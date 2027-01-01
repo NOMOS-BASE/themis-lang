@@ -1,0 +1,1074 @@
+# Themis Lang tool and command reference
+
+**Status:** Draft - 0.0.1  
+**Version:** 0.0.1  
+**Date:** 1 January 2027  
+**Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
+
+## 0. Purpose and scope
+
+This manual maps every executable that the compiler workspace builds to the crate that builds it, records the usage line and flags that each binary prints, and gives one runnable example per tool and per workflow.
+
+The manual is generated from the actual behaviour of the release binaries in `compiler/target/release/` on macOS 27.3.1 on Apple Silicon arm64, with Rust 1.101.0 and `/usr/bin/clang` Apple clang 21.0.0. Every command and output block below was run against the tracked tree; the output is the recorded output of those runs. An unknown flag is rejected with the tool's usage or error line.
+
+A binary that does not implement `--help` prints its usage line on an unknown or missing argument instead. This manual records that real behaviour; the "usage" line of such a binary is the string in its error output.
+
+Read this manual together with:
+
+- [Getting started](getting-started.md) for the first build, the example programs and the scope limits.
+- [README.md](../README.md) for the document inventory.
+- [Themis Lang Documentation Index](../spec/documentation-index.md) for the authority map.
+
+## 1. Tool map
+
+The workspace under `compiler/crates/` has 24 crates. Eighteen of them build 22 executables; 6 are libraries only (`themis-lexer`, `themis-tir`, `themis-bytecode`, `themis-vm`, `themis-host-runtime` and `themis-diag`, whose command is built by `themis-diag-adapt`).
+
+| Binary | Crate (`compiler/crates/`) | Purpose | Stage |
+|---|---|---|---|
+| `themis-parse` | `themis-parser` | Parse a `.themis` source file, optionally canonicalize it or emit diagnostics as JSON. | Front end |
+| `themis-check` | `themis-typeck` | Type-check and analyse source files; `--check` sets the exit status on a diagnostic. | Front end |
+| `themis-fuzz` | `themis-parser` | Fuzz the parser with a seeded, time-bounded input campaign. | Front end |
+| `themis-lower` | `themis-tir-lower` | Lower source to canonical TIR 0.0.8 JSON and compute the TIR hash. | TIR |
+| `themis-print` | `themis-tir-lower` | Print canonical source from a canonical TIR document. | TIR |
+| `tir-check` | `themis-tir-check` | Validate a TIR document against the schema and canonical form; verify fixture hashes. | TIR |
+| `tir-opt` | `themis-tir-opt` | TIR optimisation pass, differential corpus run and fuzz driver. | TIR |
+| `tir-verify` | `themis-verify` | Independent verifier: obligation claims, evidence and verdicts. | Verification |
+| `themis-llc` | `themis-llvm` | Emit LLVM IR text or the module metadata record from a TIR document. | Native |
+| `themis-build` | `themis-llvm` | Build driver: source or TIR to LLVM IR, object, Mach-O arm64 executable and sidecar records. | Native |
+| `themis-diag` | `themis-diag-adapt` | Project, unproject and validate schema 1.2 diagnostics in LSP and SARIF form. | Diagnostics |
+| `themis-agent` | `themis-agent` | Typed agent interface: JSON request envelope in, JSON response envelope out. | Agent |
+| `themis-bench` | `themis-bench` | Agent benchmark harness over the sealed corpus and fixed seed manifests. | Benchmark |
+| `themis-lsp` | `themis-lsp` | Language Server Protocol server over standard input and output. | Language server |
+| `themis-translate` | `themis-translator` | Translator report generation and validation, TCTL checks and review records. | Translation |
+| `themis-policy` | `themis-policy` | Fail-closed promotion policy engine and decision record verifier. | Policy |
+| `themis-assurance` | `themis-assurance` | Evidence package validation, effective-status propagation, package hash and mutation reports. | Assurance |
+| `themis-pkg` | `themis-pkg` | Package manifest, deterministic lock, content-addressed store, provenance and reproducible build tools. | Packaging |
+| `themis-mutate` | `themis-mutate` | E14 V1 mutation campaign runner. | Mutation |
+| `themis-runtime-demo` | `themis-runtime` | Runtime evolution fixtures `LOAD-01` to `LOAD-05` and `MIG-01`. | Runtime |
+| `themis-supervisor` | `themis-supervisor` | External supervisor: health probes, bounded restarts, retained rollback archives, durable state. | Supervisor |
+| `themis-supervisor-stub` | `themis-supervisor` | Worker stub driven by `themis-supervisor` over child-process pipes. | Supervisor |
+
+The workspace builds no standalone bytecode VM command; the `themis-bytecode` and `themis-vm` crates are libraries reached through the conformance runner and through `themis-runtime` (L4 bytecode tier).
+
+## 2. Build and environment
+
+### 2.1 Workspace layout
+
+Run every command in this manual from the repository root unless a step says otherwise.
+
+| Path | Content |
+|---|---|
+| `compiler/` | Cargo workspace. `compiler/Cargo.toml` lists the crates; `compiler/rust-toolchain.toml` pins the toolchain. |
+| `compiler/crates/` | One directory per compiler crate; see the tool map in §1. |
+| `compiler/target/release/` | The 22 release binaries after `cargo build --release`. |
+| `spec/` | Normative specifications and companion artifacts, including `spec/diagnostics/registry.json`, `spec/diagnostics/fixtures/`, `spec/agent/fixtures/`, `spec/policy/fixtures/`, `spec/evidence/`, `spec/packaging/`, `spec/runtime/fixtures/` and `spec/tir/fixtures/`. |
+| `tests/` | One conformance suite directory per subject, each with a `run_*.py` runner, `RESULTS.md` and fixtures. |
+| `std/` | The 27 delivered standard-library modules. |
+| `scripts/` | `check-docs.py` (documentation rules) and `check-dco.py` (sign-off check). |
+| `examples/` | Four small source programs for the native path. |
+| `docs/` | Non-normative documentation: guides, roadmaps, design notes, decision records and plans. |
+| `policy/` | Project policies. |
+
+The tracked layout of record is in [Repository organization](repo-organization.md) §1.1.
+
+### 2.2 Toolchain and PATH
+
+Install the Rust toolchain with `rustup` and put cargo on the path for the shell session:
+
+```
+export PATH="$HOME/.cargo/bin:$PATH"
+```
+
+Build all 22 binaries:
+
+```
+cd compiler
+cargo build --release
+cd ..
+```
+
+The toolchain is pinned by `compiler/rust-toolchain.toml` (channel `1.101.0`, `minimal` profile, `rustfmt` component) and the native path has a second pin: `themis-build` runs `/usr/bin/clang --version` and accepts only the string `Apple clang version 21.0.0 (clang-2100.5.3.3)`. A different value fails with `BUILD-E-TOOLCHAIN-PIN`. The native path accepts `-O0` only.
+
+Run a binary from the repository root with the path `compiler/target/release/<binary>`. The rest of this manual writes `B=compiler/target/release` once and uses `$B/<binary>`.
+
+## 3. Per-tool reference
+
+### 3.1 Front end
+
+#### `themis-parse`
+
+Usage:
+
+```
+themis-parse [--json] [--check] [--canonical] [FILE|-]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--json` | Print one JSON document with `ok`, `schema_version` `1.2` and a `diagnostics[]` array. |
+| `--check` | Make the exit status reflect the parse result. |
+| `--canonical` | Print the canonical source text of the parsed module. |
+| `FILE` or `-` | Input path, or standard input. |
+
+Input: Themis source text. Output: the summary `ok` or the rendered diagnostic followed by `error`, the JSON document with `--json`, or the canonical source with `--canonical`. Exit status: `0` on success; without `--check` a diagnostic still exits `0`; with `--check` a diagnostic exits `1`; usage errors exit `2`.
+
+```
+$ $B/themis-parse --check examples/invalid.themis; echo "exit=$?"
+main: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+error
+exit=1
+```
+
+```
+$ $B/themis-parse --canonical examples/hello.themis
+module m id "themis.examples.hello" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end
+```
+
+#### `themis-check`
+
+Usage:
+
+```
+themis-check [--json] [--check] [--profile FILE] FILE...
+themis-check [--json] [--check] [--profile FILE] -
+```
+
+| Flag | Meaning |
+|---|---|
+| `--json` | Print one JSON document with `diagnostics[]`, `diagnostic_codes[]` and `compile_time_budgets`. |
+| `--check` | Exit `1` when any diagnostic is reported. |
+| `--profile FILE` | Read a resource profile with compile-time budget overrides (for example `tests/type/mono/depth_limit/profile.json`). |
+| `FILE...` or `-` | One or more input paths, or standard input. |
+
+Output: `ok`, or one rendered diagnostic per diagnostic followed by `error`. Exit status: `0` on success, `1` with `--check` on a diagnostic, `2` on usage or read errors.
+
+```
+$ $B/themis-check --check examples/hello.themis; echo "exit=$?"
+ok
+exit=0
+```
+
+```
+$ $B/themis-check --json --check tests/type/negative/typ_arity_mismatch/main.themis > /dev/null; echo "exit=$?"
+exit=1
+```
+
+#### `themis-fuzz`
+
+Usage:
+
+```
+themis-fuzz --seed <u64> --seconds <u64> [--max-inputs <u64>] [--fail-dir DIR]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--seed <u64>` | Required seed. |
+| `--seconds <u64>` | Required time budget in seconds. |
+| `--max-inputs <u64>` | Optional limit on the number of inputs. |
+| `--fail-dir DIR` | Directory for inputs that crash or hang. |
+
+Input: the parser corpus built into the binary. Output: one corpus line and one summary line (`themis-fuzz summary seed=... inputs=... parsed_ok=... crashes=... hangs=...`). Exit status: `0` without a crash or hang, `3` on the first crash or hang, `2` on usage errors.
+
+```
+$ $B/themis-fuzz --seed 1 --seconds 2 --max-inputs 50 --fail-dir fuzz-fail; echo "exit=$?"
+corpus full_tasks=96 pilot_tasks=12 samples=4 modules=139 bytes=456190
+themis-fuzz summary seed=1 inputs=146 parsed_ok=47 crashes=0 hangs=0 max_latency_us=1278 elapsed_ms=23
+exit=0
+```
+
+### 3.2 TIR
+
+#### `themis-lower`
+
+Usage:
+
+```
+themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--json` | Write the canonical TIR document to standard output. |
+| `--hash` | Write the digest record `{"canonicalization_version","digest","hash_algorithm"}` instead of the document. |
+| `--profile FILE` | Read a resource profile with budget overrides. |
+| `--source-revision S` | Bind the lowered document to a non-empty source revision string. |
+| `FILE` or `-` | Input path, or standard input. |
+
+`--json` and `--hash` are mutually exclusive. Output: canonical TIR 0.0.8 JSON, or the digest record. Exit status: `0` on success, `1` when lowering reports a diagnostic (the line is printed and no document is written), `2` on usage or read errors.
+
+```
+$ $B/themis-lower --hash examples/hello.themis
+{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+```
+
+```
+$ $B/themis-lower examples/invalid.themis; echo "exit=$?"
+SYN-EXPECTED-TOKEN: examples/invalid.themis: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+exit=1
+```
+
+#### `themis-print`
+
+Usage:
+
+```
+themis-print [FILE|-]
+```
+
+Input: one canonical TIR JSON document on the path or on standard input. Output: the canonical source text. Exit status: `0` on success, `2` on usage or conversion errors.
+
+```
+$ $B/themis-print hello.tir.json
+module m id "themis.examples.hello" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end
+```
+
+#### `tir-check`
+
+Usage:
+
+```
+tir-check <fixtures-dir>
+tir-check --document <file> [--json]
+```
+
+| Form | Meaning |
+|---|---|
+| `<fixtures-dir>` | Verify the positive fixtures in the directory against `expected-tir-hashes.json` and reject the `TIR-N*.json` negative fixtures. Reports `tir-check: <n> fixtures verified, <k> negative fixtures rejected, <f> failures`. |
+| `--document <file>` | Validate one TIR document against the schema and canonical form. Prints the digest record on success or the diagnostic (`code` and rendered line) on failure. `--json` switches the failure output to one JSON document with `diagnostics[]` and `diagnostic_codes[]`. |
+
+Exit status: `0` on success, `1` on a rejected document or fixture failure, `2` on usage errors.
+
+```
+$ $B/tir-check --document hello.tir.json; echo "exit=$?"
+{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+exit=0
+```
+
+```
+$ $B/tir-check spec/tir/fixtures | tail -1
+tir-check: 49 fixtures verified, 32 negative fixtures rejected, 0 failures
+```
+
+```
+$ $B/tir-check --document spec/tir/fixtures/TIR-N30.json; echo "exit=$?"
+TIR-22 TIR-22: reference, type or control-flow rule is not satisfied; expected document.module.functions[0].regions[0].blocks[0].terminator.arms[0]; actual TIR-22 some pattern requires a option scrutinee
+exit=1
+```
+
+#### `tir-opt`
+
+Usage:
+
+```
+tir-opt <input.json> [--out <out.json>]
+tir-opt --diff-corpus <dir> [--out <report.json>] [--inject-mismatch]
+tir-opt --fuzz --cases <N> --seed <S> [--out <report.json>] [--inject-mismatch]
+tir-opt --version
+```
+
+| Form | Meaning |
+|---|---|
+| `<input.json>` | Run the `tir-opt` pass on one canonical TIR document. Prints the summary record (`changed`, `pass_id`, `pass_version`, `preservation_contract`, `defined_behaviour_subset`, counts). With `--out` it writes the post-pass document to the path. |
+| `--diff-corpus <dir>` | Run the differential harness over a corpus directory and print `differential: corpus=<n> defect_count=<k> duration_ms=<t>`. |
+| `--fuzz --cases <N> --seed <S>` | Run seeded differential fuzzing and print `fuzz: cases=<n> defect_count=<k> duration_ms=<t>`. |
+| `--inject-mismatch` | Inject a deliberate mismatch to exercise the rejection path of the harness. |
+| `--version` | Print `tir-opt 0.1.0`. |
+
+Exit status: `0` when the pass or harness reports no defect, `1` on a defect or input error, `2` on usage errors.
+
+```
+$ $B/tir-opt hello.tir.json --out hello.opt.tir.json
+{"changed":false,"contract_id":"PRES-CONTRACT-TIR-OPT-01","defined_behaviour_subset":"DB-0.1","eliminated_instructions":0,"folded_binops":0,"pass_id":"tir-opt","pass_version":"0.1.0","preservation_contract":"themis.preservation_contract.v1","supported_functions":1,"tir_schema_version":"0.0.8","unsupported_functions":0}
+```
+
+```
+$ $B/tir-opt --diff-corpus spec/tir/fixtures
+differential: corpus=49 defect_count=0 duration_ms=28
+```
+
+### 3.3 Verification
+
+#### `tir-verify`
+
+Usage:
+
+```
+tir-verify <fixtures-dir>
+tir-verify --json FILE
+tir-verify --claims FILE
+tir-verify --pair FILE_A FILE_B
+tir-verify --fuzz N --seed S [--fixtures DIR]
+```
+
+| Form | Meaning |
+|---|---|
+| `<fixtures-dir>` | Verify the fixture directory: positive fixtures must pass and negative fixtures must be rejected consistently by the compiler pipeline and the verifier. Prints one JSON line per fixture with `agree` and `obligations`. |
+| `--json FILE` | Verify one canonical TIR document and print the full machine-readable result: `verdict`, `verifier`, `verifier_version`, `ruleset`, `ruleset_version`, `tir_schema_version`, `tir_hash`, `claims[]`, `evidence[]` and decoder bounds. |
+| `--claims FILE` | Print the same verification result restricted to the claim list. |
+| `--pair FILE_A FILE_B` | Compare two TIR documents and report the semantic change class (`change_class`, `changed_classes`, `documents[].tir_hash`). |
+| `--fuzz N --seed S [--fixtures DIR]` | Run `N` seeded mutations of the fixtures and report `cases`, `crashes`, `hangs`, `mutations`. |
+
+`tir-verify` does not implement `--help`; it prints `tir-verify: unknown option --help`. Exit status: `0` on `pass` or agreement, `1` on `fail` or disagreement, `2` on usage errors.
+
+```
+$ $B/tir-verify --json hello.tir.json | head -c 120; echo
+{"canonical_form_version":"0.0.8","claims":[{"claim_id":"clm_000001","domain":"capability","evidence_id"
+```
+
+```
+$ $B/tir-verify --fuzz 4 --seed 1
+{"cases":4,"corpus_fixtures":81,"crashes":0,"duration_ms":0,"hangs":0,"mutations":8,"random":1,"seed":1}
+```
+
+### 3.4 Native
+
+#### `themis-llc`
+
+Usage:
+
+```
+themis-llc [--meta] [--host-bindings <FILE>] [FILE|-]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--meta` | Print the `module_meta` JSON record (ABI profile version, dispatch slots, export table, entry grants) instead of the IR text. |
+| `--host-bindings <FILE>` | Read the host bindings file. |
+| `FILE` or `-` | Canonical TIR JSON input, or standard input. |
+
+Output: LLVM IR text for the Apple ARM64 target, or the module metadata JSON with `--meta`. Exit status: `0` on success, `1` on input errors (`themis-llc: LLVM-E-INPUT: ...`), `2` on usage errors.
+
+```
+$ $B/themis-llc hello.tir.json | head -4
+; Themis LLVM IR emitted by themis-llvm 0.0.1
+; ABI profile 0.0.1; TIR schema 0.0.8
+target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
+target triple = "arm64-apple-macosx14.0.0"
+```
+
+#### `themis-build`
+
+Usage:
+
+```
+themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]
+```
+
+| Flag | Meaning |
+|---|---|
+| `<source.themis>` | Source input, or the TIR document passed with `--tir`. |
+| `-o <exe\|object.o>` | Output path: a Mach-O arm64 executable, or an object file with `--lib`. |
+| `--lib` | Build a library module to an object file. A module that exports `themis_main` is rejected with `BUILD-E-LIB-ENTRY`. |
+| `--tir <tir.json>` | Skip parse, type check and lowering and build from a canonical TIR document. |
+| `--span-table <json>` | Read a span table. |
+| `--source-root <dir>` | Root against which source coordinates are made relative. A source file outside the root fails with `BUILD-E-SOURCE-PATH`. |
+| `--opt O0` | Optimisation level. Only `O0` is accepted; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. |
+| `--host-bindings <FILE>` | Read the host bindings file. |
+
+Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors.
+
+```
+$ $B/themis-build examples/hello.themis -o out/hello --source-root .; echo "exit=$?"
+themis-build: ok exe=out/hello provenance=out/hello.provenance.json source_map=out/hello.sourcemap.json span_table=out/hello.span_table.json
+exit=0
+$ file out/hello
+out/hello: Mach-O 64-bit executable arm64
+$ ./out/hello; echo "exit=$?"
+exit=42
+```
+
+### 3.5 Diagnostics
+
+#### `themis-diag`
+
+Usage:
+
+```
+themis-diag <project|unproject|validate|runtime-check> ...
+```
+
+`themis-diag` does not implement `--help`; it prints `unknown command "--help"` and exits `2`.
+
+| Subcommand | Form | Meaning |
+|---|---|---|
+| `project` | `project --format lsp\|sarif [--registry FILE] FILE` | Project one schema 1.2 diagnostic, or a document with `diagnostics[]`, to an LSP 3.17 `Diagnostic` (one object or an array) or to a SARIF 2.1.0 log. The registry defaults to `spec/diagnostics/registry.json` in the current or the parent directory; pass `--registry FILE` to point elsewhere. |
+| `unproject` | `unproject --format lsp\|sarif FILE` | Convert an LSP diagnostic or array, or a SARIF log or result, back to a `diagnostics` document with `schema_version` `1.2`. |
+| `validate` | `validate [--registry FILE] FILE` | Validate one diagnostic, a `diagnostics` document, or a runtime-check record with `record_kind` `runtime_check`. Prints nothing on success and one message per error on failure. |
+| `runtime-check` | `runtime-check --check FILE [--registry FILE]` | Validate one runtime-check diagnostic record. Takes no positional arguments. |
+
+Exit status: `0` on success, `1` on validation or unprojection errors, `2` on usage or read errors.
+
+```
+$ $B/themis-diag project --format lsp --registry spec/diagnostics/registry.json tests/diagnostics/snapshots/type/TYP-ARITY-MISMATCH.json
+{"code":"TYP-ARITY-MISMATCH","data":{...},"message":"line 6:9: TYP-ARITY-MISMATCH: expected 1 arguments, found 2 arguments","range":{"end":{"character":15,"line":5},"start":{"character":8,"line":5}},"severity":1,"source":"themis-lang"}
+```
+
+```
+$ $B/themis-diag unproject --format lsp diag.lsp.json
+{"diagnostics":[{...}],"schema_version":"1.2"}
+```
+
+### 3.6 Agent and benchmark
+
+#### `themis-agent`
+
+Usage:
+
+```
+themis-agent --request FILE | --ndjson [--source-root DIR]
+```
+
+| Flag | Meaning |
+|---|---|
+| `--request FILE` | Read one request envelope (`themis.agent_request.v1`) from the path and print one response envelope (`themis.agent_response.v1`). |
+| `--ndjson` | Read one compact JSON request per line from standard input and print one response per line. Pretty-printed multi-line JSON is not a valid line. |
+| `--source-root DIR` | Root directory for source revisions the host serves. |
+
+The 17 operations, the closed parameter and result shapes and the nine `AGENT-ERR-*` codes are defined in [THEMIS-AGENT-001](../spec/agent/themis-agent-api.md). Exit status: `0` when every response has `ok` `true`, `1` when any response has `ok` `false`, `2` on usage, read or transport errors.
+
+```
+$ $B/themis-agent --request spec/agent/fixtures/request.parse_validate.json | head -c 110; echo
+{"canonicalization_version":"jcs-rfc8785-1","ok":true,"op":"parse_validate","record_kind":"themis.agent_response.v1","re
+```
+
+```
+$ $B/themis-agent --request spec/agent/fixtures/request.apply_typed_patch.json; echo "exit=$?"
+{"canonicalization_version":"jcs-rfc8785-1","error":{"code":"AGENT-ERR-NOT-FOUND","details":{"kind":"source_revision","subject_id":"rev-0001"},"message":"Referenced subject does not exist in the agent host"},"ok":false,"op":"apply_typed_patch","record_kind":"themis.agent_response.v1","request_id":"req-patch-001","schema_version":"1.0"}
+exit=1
+```
+
+#### `themis-bench`
+
+Usage:
+
+```
+themis-bench 0.0.1
+  themis-bench run [--corpus DIR] [--seed N] [--arm NAME|--both] [--out FILE] [--deterministic-out FILE]
+  themis-bench verify [--corpus DIR]
+  themis-bench --help
+```
+
+| Form | Meaning |
+|---|---|
+| `run` | Run the corpus and seed manifests. Arms: `syntax_reference_arm`, `cold_start_arm`, `both` (default). `--seed N` selects the run seed; `--out FILE` writes the report; `--deterministic-out FILE` writes the determinism record. |
+| `verify [--corpus DIR]` | Check the corpus and seed manifests and print `task_count`, `strata_counts`, `corpus_sha256` and `seed_manifest_sha256`. |
+| `--help` | Print the usage block. |
+
+Output of `run`: the corpus and seed manifest digests, `report_id`, `report_content_hash`, `threshold_state`, `solved_counts` and the eight-metric table. Both arms are deterministic transcript arms that make no model call. The contract is in [THEMIS-BENCH-001](../spec/benchmark/themis-benchmark.md). Exit status: `0` on success, `2` on usage errors, `1` on runtime or corpus errors.
+
+```
+$ $B/themis-bench run --seed 1 --both | tail -9
+solved_counts: syntax_reference_arm=24 cold_start_arm=24
+metric                           syntax_reference_arm  cold_start_arm
+first_pass_parse_rate            0.916667              1.0
+first_pass_verification_success  0.791667              0.958333
+generation_tokens                50.958333             43.333333
+context_size                     798.125               105.125
+repair_iterations                0.208333              0.041667
+regression_rate                  0.0                   0.0
+build_time                       0.0                   0.0
+verification_cost                0.0                   0.0
+```
+
+### 3.7 Translation, policy and assurance
+
+#### `themis-translate`
+
+Usage:
+
+```
+themis-translate <generate|validate|tctl|review-validate|review-delta> ...
+```
+
+`themis-translate` does not implement `--help`; it prints `unknown subcommand: --help` and exits `2`.
+
+| Subcommand | Form | Meaning |
+|---|---|---|
+| `generate` | `generate --tir FILE --profile P [--evidence FILE] [--registry FILE] [--baseline-tir FILE] [--out FILE]` | Generate a translator report (`themis.translation_report.v1`). `P` is one of `human_review`, `security`, `performance`, `architecture`, `compliance`, `debug`. The registry defaults to the TCTL terminology registry. `--baseline-tir` adds the semantic diff section. |
+| `validate` | `validate --report FILE [--evidence FILE] [--registry FILE]` | Validate a report against `TRP-VR-01` to `TRP-VR-20`. Prints `{"findings":[],"invalid_reason":null,"report_id":...,"status":"valid","tctl_validation":{...},"validator_version":"0.1.0"}`. |
+| `tctl` | `tctl --report FILE [--registry FILE]` | Run only the TCTL terminology check and print the validator result (`registry_id`, `registry_version`, `status`, `findings`). |
+| `review-validate` | `review-validate --report FILE (--comment FILE... | --decision FILE... | --decisions DIR)` | Validate review comment and decision records (`themis.review_comment.v1`, `themis.review_decision.v1`) against a report. |
+| `review-delta` | `review-delta --old FILE --new FILE [--decisions DIR] [--out FILE]` | Compute the review carry-forward state between two reports; prints a `claims[]` array with `outcome` values such as `carry_forward`. |
+
+Exit status: `0` when `status` is `valid` (or the review state is `reviewed`), `1` when the record is invalid, `2` on usage or read errors. `generate` with `--out` writes the canonical report and prints nothing.
+
+```
+$ $B/themis-translate generate --tir hello.tir.json --profile human_review --out report.json; echo "exit=$?"
+exit=0
+$ $B/themis-translate tctl --report report.json
+{"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"}
+```
+
+#### `themis-policy`
+
+Usage:
+
+```
+themis-policy evaluate --policy P --evidence E --tcb T --profiles X --out decision.json [--store-root DIR] [--now TS] [--decision-id ID]
+themis-policy validate-policy --policy P [--profiles X]
+themis-policy verify-decision --decision D --policy P --evidence E [--tcb T]
+```
+
+`themis-policy` does not implement `--help`; it prints the usage block and exits `2`.
+
+| Subcommand | Standard input | Output |
+|---|---|---|
+| `validate-policy` | Policy record (`themis.promotion_policy.v1`) and optional profiles file. | `{"errors":[],"valid":true}`. |
+| `evaluate` | Policy record, evaluation input (`themis.policy_evaluation_input.v1`), optional TCB manifest (`--tcb`) and optional profiles file (`--profiles`, with `assurance_profiles` and `target_profiles` arrays). `--now TS` fixes the evaluation time; `--decision-id ID` fixes the record id. | Writes the decision record (`themis.promotion_decision_record.v1`) to `--out`, appends it to the audit store under `--store-root` (default: the parent directory of `--out`) at `decisions/<date>/<id>.json` with `decisions/index.jsonl`, and prints a summary with `decision`, `decision_id`, `blocking[]`, `audit_path` and `record_content_hash`. |
+| `verify-decision` | Decision record, policy record and evaluation input. | `{"errors":[],"valid":true}`. |
+
+Exit status: `evaluate` exits `0` whenever it writes a decision record, including a `block` decision; read the `decision` and `blocking[]` fields. Only usage and store write errors exit non-zero. `validate-policy` and `verify-decision` exit `0` on a valid record and `1` on an invalid one. The contract is in [THEMIS-POLICY-001](../spec/policy/themis-promotion-policy.md).
+
+```
+$ $B/themis-policy evaluate --policy spec/policy/fixtures/policy.development.json --evidence spec/policy/fixtures/evaluation-input.development.json --out decision.json --store-root policy-store --now 2027-01-01T00:00:00Z | head -c 180; echo
+{"audit_path":"decisions/2027-01-01/dec-b2a26a054b3798e5e990e25a.json","blocking":[],"decision":"allow","decision_id":"dec-b2a26a054b3798e5e990e25a","out":"decision.json",
+```
+
+```
+$ $B/themis-policy verify-decision --decision decision.json --policy spec/policy/fixtures/policy.development.json --evidence spec/policy/fixtures/evaluation-input.development.json
+{"errors":[],"valid":true}
+```
+
+#### `themis-assurance`
+
+Usage:
+
+```
+themis-assurance verify-package <PACKAGE> [--source-revision R] [--tir-hash H]
+themis-assurance validate-package <PACKAGE> [--source-revision R] [--tir-hash H]
+themis-assurance mutation-report <FILE>...
+```
+
+`themis-assurance` does not implement `--help`; it prints the usage block and exits `2`.
+
+| Subcommand | Meaning |
+|---|---|
+| `validate-package <PACKAGE>` | Validate an evidence package (`themis.evidence_package.v1`) and print a JSON object with `claims_status[]`, `errors[]`, `package_hash`, `stale` and `valid`. |
+| `verify-package <PACKAGE>` | Verify a package with revision binding: `--source-revision R` and `--tir-hash H` bind the package to a revision and TIR hash and mark a mismatch stale. Prints the same result shape. |
+| `mutation-report <FILE>...` | Validate one or more E0a mutation evidence reports and print `{"errors":[],"mutation_score":{"decimal","denominator","numerator"},"records":[...]}`. |
+
+Exit status: `0` when `valid` is `true` (or `errors` is empty for `mutation-report`), `1` on a validation error, `2` on usage errors. The contract is in [THEMIS-EVIDENCE-001](../spec/evidence/themis-evidence-package.md).
+
+```
+$ $B/themis-assurance verify-package spec/evidence/example-evidence-package.json > verify.json; echo "exit=$?"
+exit=0
+$ python3 -c 'import json; d=json.load(open("verify.json")); print(sorted(d))'
+['claims_status', 'errors', 'package_hash', 'stale', 'valid']
+```
+
+```
+$ $B/themis-assurance mutation-report tests/assurance/fixtures/mutation-report.valid.json | head -c 150; echo
+{"errors":[],"mutation_score":{"decimal":"0.8947368421052632","denominator":19,"numerator":17},"records":[
+```
+
+### 3.8 Packaging
+
+#### `themis-pkg`
+
+Usage:
+
+```
+themis-pkg <command> [options]
+
+Commands:
+  resolve [--manifest FILE] [--lock-out FILE] [--store DIR] [--offline]
+          [--profile release|development] [--root-dir DIR] [--yanks FILE]
+  verify-lock [--manifest FILE] [--lock FILE] [--store DIR] [--yanks FILE]
+              [--profile release|development]
+  add|put --package DIR [--store DIR] [--provenance FILE] [--manifest FILE]
+  build-provenance --package DIR --out FILE [--build-id ID] [--manifest FILE]
+                   [--lock FILE] [--artifact PATH]... [--profile release|development]
+                   [--source-date-epoch N] [--recorded-at STRING]
+  repro --package DIR [--out FILE] [--report-id ID] [--manifest FILE]
+        [--lock FILE] [--profile release|development] [--source-date-epoch N]
+```
+
+`themis-pkg` with no arguments or `--help` prints the usage block and exits `0`.
+
+| Subcommand | Meaning |
+|---|---|
+| `resolve` | Resolve the manifest dependencies with the deterministic MVS resolver. Prints `resolved <n> pin(s)` and one line per pin, and writes the lock record (`themis.package_lock.v1`) to `--lock-out`. The profile defaults to `development`; `--offline` forbids network location; `--yanks FILE` applies yank records. |
+| `verify-lock` | Re-derive the lock from the manifest, the store and the profile and report drift, missing store entries (`PKG-ERR-HASH-MISMATCH`) or profile mismatch (`PKG-ERR-UNPINNED-DEP`). Prints `verify-lock: OK (<n> pin(s), profile <p>)`. |
+| `add` (alias `put`) | Copy one package directory into the content-addressed store and print `stored sha-256:<digest> at sha-256/<xx>/<digest>`. An identical re-add is a no-op. |
+| `build-provenance` | Write a `themis.package_provenance.v1` record for a package; at least one `--artifact PATH` is required. |
+| `repro` | Build the package twice and compare the content hashes. Prints `content_hash ...`, `second build ...` and `result identical` or a difference report; writes the reproducibility report to `--out`. |
+
+Exit status: `0` on success, `1` on a `PKG-ERR-*` error (for example an unknown command prints `error[PKG-ERR-SCHEMA]: unknown command ...`), `2` on argument errors. The contract is in [THEMIS-PKG-001](../spec/packaging/themis-package-manifest.md).
+
+```
+$ $B/themis-pkg resolve --manifest tests/packages/fixtures/root/themis.manifest.json --store store --profile release --lock-out lock.json
+resolved 1 pin(s)
+lib_c 1.2.0 sha-256:bec1feb67b1d6aa7ef1eee665fd9b6531134753577663b85dc1fb1d894623ba0 current
+$ $B/themis-pkg verify-lock --manifest tests/packages/fixtures/root/themis.manifest.json --lock lock.json --store store --profile release
+verify-lock: OK (1 pin(s), profile release)
+```
+
+```
+$ $B/themis-pkg repro --package spec/packaging/example-package --out repro.json; echo "exit=$?"
+content_hash sha-256:2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb
+second build sha-256:2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb
+result identical
+exit=0
+```
+
+### 3.9 Mutation
+
+#### `themis-mutate`
+
+Usage:
+
+```
+themis-mutate [--repo <path>] [--out <path>] [--seed <text>]
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--repo <path>` | `.` | Repository root that holds the declared mutation sites. |
+| `--out <path>` | `docs/design/mutation-campaign-report.json` under the repo | Output path for the campaign report. |
+| `--seed <text>` | The catalog seed | Seed text for the campaign. |
+| `--help`, `-h` | | Print the usage line and exit `0`. |
+
+Output: one summary block per target class (`generated`, `killed`, `survived`, `equivalent`, `score`, `duration_ms`), a line per non-killed mutant, a `totals:` line, and `report written to <path>`. The campaign applies mutants to declared sites and runs the per-class test commands, so a full run takes about 5 minutes. Exit status: `0` on success, `1` when the campaign or report validation fails, `2` on argument errors.
+
+```
+$ $B/themis-mutate --repo . --out mutation-report.json
+campaign campaign:E14:V1
+operator set ops-assurance-v1 v1.0
+  verifier_rules: generated=13 killed=11 survived=2 equivalent=0 score=11/13 duration_ms=20128
+    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:822) weaken-boundary OWN live linear definition order
+    mut_ver_04 survived (compiler/crates/verify/src/obligations.rs:899) drop-guard LIFE borrow type undeclared region
+  tctl_validator_rules: generated=17 killed=13 survived=4 equivalent=0 score=13/17 duration_ms=115590
+  claim_mapping_rules: generated=22 killed=13 survived=9 equivalent=0 score=13/22 duration_ms=163384
+totals: generated=52 killed=37 survived=15 equivalent=0
+report written to mutation-report.json
+```
+
+The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; a surviving mutant is reported with its file, line, operator and description. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
+
+### 3.10 Runtime and supervisor
+
+#### `themis-runtime-demo`
+
+Usage:
+
+```
+themis-runtime-demo [--all | --list | --fixture <ID>] (IDs: LOAD-01, LOAD-02, LOAD-03, LOAD-04, LOAD-05, MIG-01)
+```
+
+| Flag | Meaning |
+|---|---|
+| (no flag) or `--all` | Run all six fixtures and print one JSON line per fixture. |
+| `--list` | Print the fixture ids, one per line. |
+| `--fixture <ID>` | Run one fixture and print its JSON outcome. |
+
+Output: one JSON object per fixture with `fixture_id`, `passed`, `details[]` and `records[]` (runtime evidence `themis.runtime_evidence.v1`, reachability reports, quiescence records, migration validations). Exit status: `0` when every run passed, `1` when a fixture failed, `2` on usage errors or an unknown fixture id. The fixtures are defined in [THEMIS-REVEVO-001 §6](../spec/runtime/themis-runtime-evolution.md).
+
+```
+$ $B/themis-runtime-demo --list
+LOAD-01
+LOAD-02
+LOAD-03
+LOAD-04
+LOAD-05
+MIG-01
+```
+
+```
+$ $B/themis-runtime-demo --all | python3 -c 'import sys,json; [print(json.loads(l)["fixture_id"], json.loads(l)["passed"]) for l in sys.stdin]'
+LOAD-01 True
+LOAD-02 True
+LOAD-03 True
+LOAD-04 True
+LOAD-05 True
+MIG-01 True
+```
+
+#### `themis-supervisor`
+
+Usage (printed on an unknown mode with the prefix `error REVO-ERR-PROTOCOL:`):
+
+```
+themis-supervisor <run|serve> [options]
+```
+
+`run` executes a scripted sequence against a worker child process; `serve` starts the worker and probes it at a fixed interval.
+
+| Option | Meaning |
+|---|---|
+| `--worker <path>` | Worker executable; use `themis-supervisor-stub` for the tracked fixtures. |
+| `--worker-args <text>` | Arguments passed to the worker. The placeholders `{durable_dir}`, `{generation}` and `{checkpoint}` are expanded by the supervisor. Repeat `--worker-arg <value>` to add single arguments. |
+| `--durable-dir <dir>` | Durable state directory; it holds `state.json`, `state-store/`, `archives/` and the evidence record. |
+| `--evidence-out <file>` | Write the `themis.runtime_evidence.v1` record, including `supervisor_events`, to the path. |
+| `--module-id <id>` | Reloadable unit module id that the supervisor manages. |
+| `--script <file>` (run) | Script file with one command per line, for example `probe`, `status`, `sigkill-worker`. |
+| `--init-spec <file>` (run, serve) | Initial generation specification (`generation`, `tier`, `carrier`, `tir_hash`, `bytecode_version`, `artifacts[]`, `retained_for_rollback`). |
+| `--retain <file>` (run, serve) | Retained rollback archive specification; repeatable. |
+| `--deployment <file>` (run, serve) | Deployment record (`themis.deployment_record.v1`). |
+| `--supervisor-id <id>` | Supervisor identity recorded in the evidence. |
+| `--max-restarts <n>` (default `3`), `--period-seconds <s>` (default `60`) | Bounded restart policy. |
+| `--probe-timeout-ms <ms>` (default `300`), `--worker-start-timeout-ms <ms>` (default `2000`) | Health probe and worker start timeouts. |
+| `--backoff-base-ms <ms>`, `--backoff-cap-ms <ms>` | Restart backoff, default `0`. |
+| `--policy <file>`, `--escalation <value>` | Restart policy record and escalation mode. |
+| `--build-hash <hex>` | Override the build artifact hash in the evidence. |
+| `--fake-clock-start <ts>` | Deterministic clock start. |
+| `--probes <n>` (default `1000`), `--probe-interval-ms <ms>` (default `100`), `--ready-file <file>` (serve) | Probe count, interval and the readiness marker file. |
+
+Output of `run`: one line per script command (`probe outcome=no_failure`, `status current_generation=... rollback_target=... write_seq=... durable_state_ref=...`). Exit status: `0` on a clean run, `3` when the escalation mode ends in a fail-closed stop, `2` on protocol or usage errors (`error REVO-ERR-PROTOCOL: ...`). The contract is in [THEMIS-REVEVO-001 §4](../spec/runtime/themis-runtime-evolution.md).
+
+```
+$ $B/themis-supervisor run --worker $B/themis-supervisor-stub \
+    --worker-args "--module-id fixture.revevo.order --state-store-dir {durable_dir}/state-store --generation {generation} --checkpoint {checkpoint}" \
+    --durable-dir sup/durable --evidence-out sup/evidence.json \
+    --module-id fixture.revevo.order --script sup/script.txt \
+    --init-spec sup/spec-fixture_revevo_order_g1.json \
+    --deployment spec/runtime/fixtures/deployment-record.json; echo "exit=$?"
+probe outcome=no_failure
+status current_generation=fixture.revevo.order@g1 rollback_target=fixture.revevo.order@g1 write_seq=1 durable_state_ref=cp-0001
+exit=0
+```
+
+#### `themis-supervisor-stub`
+
+The worker stub takes no command of its own and prints nothing on standard input; `themis-supervisor` starts it as a child process and speaks the health-check protocol over its pipes. It accepts the arguments that the supervisor expands: `--module-id`, `--generation`, `--checkpoint`, `--state-store-dir`, `--mode`, `--side-effect-file`, `--pid-file` and `--start-delay-ms`. `--mode` injects worker faults (`unhealthy`, `degraded`, `no-response`, `kill-on-replace`, `kill-on-rollback`, `crash-on-start`, `timeout-once`); `--side-effect-file` simulates an external side effect that survives rollback; `--pid-file` records the worker process id. It exits on standard input end of file. Exit status: `0`.
+
+```
+$ $B/themis-supervisor-stub < /dev/null; echo "exit=$?"
+exit=0
+```
+
+### 3.11 Language server
+
+#### `themis-lsp`
+
+Usage:
+
+```
+Usage: themis-lsp [--version | --help]
+
+Runs the Themis language server over stdio.
+```
+
+The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument.
+
+```
+$ printf '' | $B/themis-lsp; echo "exit=$?"
+exit=0
+```
+
+```
+$ $B/themis-lsp --version
+themis-lsp 0.0.1
+```
+
+## 4. Workflow recipes
+
+Each recipe is a sequence of commands that was run against the tracked tree. The recipes share one shell variable:
+
+```
+B=compiler/target/release
+```
+
+### 4.1 Check, lower and verify a source program
+
+```
+$ $B/themis-parse examples/hello.themis
+ok
+$ $B/themis-check --check examples/hello.themis; echo "exit=$?"
+ok
+exit=0
+$ $B/themis-lower --json examples/hello.themis > hello.tir.json; echo "exit=$?"
+exit=0
+$ $B/tir-check --document hello.tir.json; echo "exit=$?"
+{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+exit=0
+$ $B/tir-verify --json hello.tir.json | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["verdict"], d["verifier"], d["verifier_version"], d["ruleset"], d["tir_schema_version"], len(d["claims"]))'
+pass themis-verify 0.1.0 themis-verify.obligations.v2 0.0.8 9
+```
+
+`tir-verify` reports `pass` when no claim is `fail`; claims whose coverage is incomplete are `unknown` with a rule such as `CAP-ANALYSIS-INCOMPLETE`. An `unknown` claim does not count as `proven_static`.
+
+### 4.2 Build and run a native executable
+
+```
+$ $B/themis-build examples/hello.themis -o out/hello --source-root .; echo "exit=$?"
+themis-build: ok exe=out/hello provenance=out/hello.provenance.json source_map=out/hello.sourcemap.json span_table=out/hello.span_table.json
+exit=0
+$ file out/hello
+out/hello: Mach-O 64-bit executable arm64
+$ ./out/hello; echo "exit=$?"
+exit=42
+```
+
+The same build from a TIR document:
+
+```
+$ $B/themis-build --tir hello.tir.json -o out/hello2 --source-root .; echo "exit=$?"
+themis-build: ok exe=out/hello2 provenance=out/hello2.provenance.json source_map=out/hello2.sourcemap.json span_table=out/hello2.span_table.json
+exit=0
+$ ./out/hello2; echo "exit=$?"
+exit=42
+```
+
+The exit status is the low 8 bits of the `Int` result of `themis_main`.
+
+### 4.3 Agent request over the JSON envelope
+
+```
+$ $B/themis-agent --request spec/agent/fixtures/request.parse_validate.json | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["op"], d["ok"], [x["code"] for x in d["result"]["diagnostics"]])'
+parse_validate True ['SYN-EXPECTED-TOKEN']
+```
+
+```
+$ $B/themis-agent --request spec/agent/fixtures/request.tir_validate_canonicalize.json; echo "exit=$?"
+{"canonicalization_version":"jcs-rfc8785-1","error":{"code":"AGENT-ERR-NOT-FOUND","details":{"kind":"source_revision","subject_id":"rev-0002"},"message":"Referenced subject does not exist in the agent host"},"ok":false,"op":"tir_validate_canonicalize","record_kind":"themis.agent_response.v1","request_id":"req-tir-001","schema_version":"1.0"}
+exit=1
+```
+
+The bundled `request.tir_validate_canonicalize.json` and `request.apply_typed_patch.json` name source revisions the host does not hold, so they answer `AGENT-ERR-NOT-FOUND` and exit `1`. The fixtures under `spec/agent/fixtures/response.*.json` record the expected response shapes; the conformance suite is `python3 tests/agent/run_agent_suite.py` (52 cases).
+
+### 4.4 Run the agent benchmark
+
+```
+$ $B/themis-bench run --seed 1 --both
+```
+
+The output is the block recorded in §3.6 and in [Getting started](getting-started.md#the-agent-benchmark). The header lines are:
+
+```
+corpus_version: v1
+corpus_sha256: 0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d
+seed_manifest_version: v1
+seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22
+seeds: 1
+report_id: report-seed-1-arm-both
+report_content_hash: 1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9
+threshold_state: fixed
+solved_counts: syntax_reference_arm=24 cold_start_arm=24
+```
+
+Check the corpus before a run with:
+
+```
+$ $B/themis-bench verify
+task_count: 24
+strata_counts: unit_level=8 repository_level=6 contamination_free_contest=5 terminal_agentic=5
+corpus_sha256: 0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d
+seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22
+```
+
+### 4.5 Translator report, TCTL check, policy evaluation and assurance verification
+
+```
+$ $B/themis-translate generate --tir hello.tir.json --profile human_review --out report.json; echo "exit=$?"
+exit=0
+$ $B/themis-translate validate --report report.json --evidence tests/translator/fixtures/evidence-mock.json
+{"findings":[],"invalid_reason":null,"report_id":"rpt_human_review_b83fc0b2354b","status":"valid","tctl_validation":{"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"},"validator_version":"0.1.0"}
+$ $B/themis-translate tctl --report report.json; echo "exit=$?"
+{"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"}
+exit=0
+```
+
+The policy engine reads an evaluation input, not a raw report: a translator report presented as evidence is rejected by the rule `POL-TRANSLATOR-NOT-EVIDENCE`.
+
+```
+$ $B/themis-policy validate-policy --policy spec/policy/fixtures/policy.development.json
+{"errors":[],"valid":true}
+$ $B/themis-policy evaluate --policy spec/policy/fixtures/policy.development.json --evidence spec/policy/fixtures/evaluation-input.development.json --out decision.json --store-root policy-store --now 2027-01-01T00:00:00Z; echo "exit=$?"
+{"audit_path":"decisions/2027-01-01/dec-b2a26a054b3798e5e990e25a.json","blocking":[],"decision":"allow","decision_id":"dec-b2a26a054b3798e5e990e25a","out":"decision.json","policy_errors":[],"record_content_hash":{"canonicalization_version":"jcs-rfc8785-1","digest":"b3ed2acbb7b3734ac73b691ec2f829beeb079ea0694d2809622604b4d7b5cc3c","hash_algorithm":"sha-256"}}
+exit=0
+$ $B/themis-policy verify-decision --decision decision.json --policy spec/policy/fixtures/policy.development.json --evidence spec/policy/fixtures/evaluation-input.development.json
+{"errors":[],"valid":true}
+```
+
+The block fixture `spec/policy/fixtures/evaluation-input.development.block.json` yields `"decision":"block"` with two blocking rules (`POL-STALE-BLOCK` and `POL-TRANSLATOR-NOT-EVIDENCE`) and still exits `0`.
+
+The assurance engine validates the evidence package that policy input refers to:
+
+```
+$ $B/themis-assurance verify-package spec/evidence/example-evidence-package.json > verify.json; echo "exit=$?"
+exit=0
+$ python3 -c 'import json; d=json.load(open("verify.json")); print(sorted(d), d["valid"], d["stale"])'
+['claims_status', 'errors', 'package_hash', 'stale', 'valid'] True []
+```
+
+The conformance suites for the three tools are `python3 tests/translator/run_translator_suite.py`, `python3 tests/policy/run_policy_suite.py` and `python3 tests/assurance/run_assurance_suite.py`.
+
+### 4.6 Package resolve, verify-lock and reproducible build
+
+Populate a store from the fixture packages, resolve the root manifest and verify the lock:
+
+```
+$ for p in tests/packages/fixtures/packages/*/; do $B/themis-pkg add --package "$p" --store store > /dev/null; done
+$ $B/themis-pkg resolve --manifest tests/packages/fixtures/root/themis.manifest.json --store store --profile release --lock-out lock.json
+resolved 1 pin(s)
+lib_c 1.2.0 sha-256:bec1feb67b1d6aa7ef1eee665fd9b6531134753577663b85dc1fb1d894623ba0 current
+$ $B/themis-pkg verify-lock --manifest tests/packages/fixtures/root/themis.manifest.json --lock lock.json --store store --profile release
+verify-lock: OK (1 pin(s), profile release)
+```
+
+Without `--profile release`, `resolve` writes a `development` lock and `verify-lock` (default profile `release`) fails with `error[PKG-ERR-UNPINNED-DEP]: release build requires a lock with build_profile release`. Pass the same profile to both commands.
+
+A reproducible build over a package directory:
+
+```
+$ $B/themis-pkg repro --package spec/packaging/example-package --out repro.json; echo "exit=$?"
+content_hash sha-256:2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb
+second build sha-256:2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb
+result identical
+exit=0
+```
+
+### 4.7 Mutation campaign
+
+```
+$ $B/themis-mutate --repo . --out mutation-report.json
+campaign campaign:E14:V1
+operator set ops-assurance-v1 v1.0
+  verifier_rules: generated=13 killed=11 survived=2 equivalent=0 score=11/13 duration_ms=20128
+  tctl_validator_rules: generated=17 killed=13 survived=4 equivalent=0 score=13/17 duration_ms=115590
+  claim_mapping_rules: generated=22 killed=13 survived=9 equivalent=0 score=13/22 duration_ms=163384
+totals: generated=52 killed=37 survived=15 equivalent=0
+report written to mutation-report.json
+```
+
+The survivors printed between the class lines are omitted above for length; the recorded run is the same as §3.9 and takes about 5 minutes. The campaign uses the three V1 target classes and the 52 declared mutation sites; it restores every mutated file.
+
+### 4.8 Runtime evolution fixtures and the supervisor
+
+```
+$ $B/themis-runtime-demo --all | python3 -c 'import sys,json; [print(json.loads(l)["fixture_id"], json.loads(l)["passed"]) for l in sys.stdin]'
+LOAD-01 True
+LOAD-02 True
+LOAD-03 True
+LOAD-04 True
+LOAD-05 True
+MIG-01 True
+```
+
+A scripted supervisor run needs four inputs: a generation specification, a payload file that the specification names, a script file and the deployment record. Write them under a scratch directory:
+
+```python
+import hashlib, json, pathlib
+d = pathlib.Path("sup"); d.mkdir(parents=True, exist_ok=True)
+generation = "fixture.revevo.order@g1"
+(d / "spec-fixture_revevo_order_g1.payload").write_bytes(b"bytecode-v1")
+spec = {"generation": generation, "tier": "L4", "carrier": "bytecode",
+        "tir_hash": hashlib.sha256(generation.encode()).hexdigest(),
+        "bytecode_version": "0.0.1",
+        "artifacts": [{"artifact_kind": "bytecode_container",
+                       "path": "spec-fixture_revevo_order_g1.payload"}],
+        "retained_for_rollback": True}
+(d / "spec-fixture_revevo_order_g1.json").write_text(json.dumps(spec))
+(d / "script.txt").write_text("probe\nstatus\n")
+```
+
+Then run the supervisor:
+
+```
+$ $B/themis-supervisor run --worker $B/themis-supervisor-stub \
+    --worker-args "--module-id fixture.revevo.order --state-store-dir {durable_dir}/state-store --generation {generation} --checkpoint {checkpoint}" \
+    --durable-dir sup/durable --evidence-out sup/evidence.json \
+    --module-id fixture.revevo.order --script sup/script.txt \
+    --init-spec sup/spec-fixture_revevo_order_g1.json \
+    --deployment spec/runtime/fixtures/deployment-record.json; echo "exit=$?"
+probe outcome=no_failure
+status current_generation=fixture.revevo.order@g1 rollback_target=fixture.revevo.order@g1 write_seq=1 durable_state_ref=cp-0001
+exit=0
+```
+
+The run writes `sup/durable/state.json`, `sup/durable/state-store/`, `sup/durable/archives/` and the evidence record `sup/evidence.json` (`themis.runtime_evidence.v1` with `supervisor_events`). The full conformance suite with restart, escalation, rollback and serve cases is `python3 tests/runtime-evolution/run_runtime_evolution_suite.py`.
+
+### 4.9 Language server over stdio
+
+The client sends `Content-Length`-framed JSON-RPC messages. Send one `initialize` request and read the response:
+
+```python
+import json, subprocess
+body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                   "params": {"processId": None, "rootUri": None, "capabilities": {}}}).encode()
+message = b"Content-Length: %d\r\n\r\n" % len(body) + body
+done = subprocess.run(["compiler/target/release/themis-lsp"], input=message,
+                      capture_output=True, timeout=10)
+print(done.returncode)
+header, payload = done.stdout.decode().split("\r\n\r\n", 1)
+print(header)
+print(payload)
+```
+
+The recorded response is:
+
+```
+0
+Content-Length: 126
+{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"textDocumentSync":1},"serverInfo":{"name":"themis-lsp","version":"0.0.1"}}}
+```
+
+A frame without a `Content-Length` header exits `1` with `themis-lsp: frame error: missing Content-Length header`. The suite is `python3 tests/lsp/run_lsp_suite.py`.
+
+### 4.10 Diagnostics projection, validation and unprojection
+
+Take a schema 1.2 diagnostic snapshot, validate it, project it to LSP 3.17 and back to the internal form:
+
+```
+$ $B/themis-diag validate --registry spec/diagnostics/registry.json tests/diagnostics/snapshots/type/TYP-ARITY-MISMATCH.json; echo "exit=$?"
+exit=0
+$ $B/themis-diag project --format lsp --registry spec/diagnostics/registry.json tests/diagnostics/snapshots/type/TYP-ARITY-MISMATCH.json > diag.lsp.json; echo "exit=$?"
+exit=0
+$ $B/themis-diag unproject --format lsp diag.lsp.json > diag.internal.json; echo "exit=$?"
+exit=0
+$ $B/themis-diag project --format sarif --registry spec/diagnostics/registry.json tests/diagnostics/snapshots/type/TYP-ARITY-MISMATCH.json | head -c 120; echo
+{"$schema":"https://docs.oasis-open.org/sarif/sarif/v2.1.0/cs01/schemas/sarif-schema-2.1.0.json","runs":[{"results":[{"level":"error",
+```
+
+The unprojected document equals the snapshot, because `project` carries the whole internal diagnostic in the LSP `data` field and `unproject` reads `data` only. Validate a runtime-check record the same way:
+
+```
+$ $B/themis-diag runtime-check --check spec/diagnostics/fixtures/runtime-check-record.json --registry spec/diagnostics/registry.json; echo "exit=$?"
+exit=0
+```
+
+The suite is `python3 tests/diagnostics/run_diagnostics_suite.py` (131 cases).
+
+## 5. Experimental, demo-only and limited scope
+
+State expectations against the recorded limits:
+
+- **Early design, no production claim.** The specification set is at version 0.0.71, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
+- **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. The L0 to L3 `aot_native` tier is outside the Stage F loader and is rejected with `REVO-ERR-TIER`.
+- **The supervisor is exercised with a stub worker.** `themis-supervisor` is driven with `themis-supervisor-stub` in the tracked suite because the runtime host adapter is not integrated yet (`tests/runtime-evolution/README.md`). Behaviour of the `themis-runtime` and `themis-supervisor` libraries that the demo does not show is defined in [THEMIS-REVEVO-001](../spec/runtime/themis-runtime-evolution.md) and covered by the suite.
+- **No standalone VM command.** `themis-bytecode` and `themis-vm` are libraries. The conformance runner `tests/native/run_native_suite.py` drives the reference TIR evaluator and the validated VM.
+- **One native target.** The native path targets macOS Apple Silicon ARM64 with `/usr/bin/clang` Apple clang 21.0.0 and `-O0` only. The native and VM paths cover the defined-behaviour subset `DB-0.1`.
+- **The benchmark makes no model call.** Both benchmark arms are deterministic transcript arms that measure the arm strategies, not a language model (recorded limitation in [Build plan](plan/build-plan.md)).
+- **Verifier coverage is bounded.** `tir-verify` reports `unknown` for obligations outside its declared logic (`VR-CAP` and `VR-EFF` on the hello program); an `unknown` claim never counts as proven.
+- **Agent limits.** `run_compiler` supports the `tir` and `tir-opt` targets, and the bridge operations `translator_report` and `runtime_state_trace` answer `result.supported` `false` ([Build plan](plan/build-plan.md), Declared limitations).
+- **Success is not the exit status of every tool.** `themis-parse` without `--check` exits `0` on a diagnostic, and `themis-policy evaluate` exits `0` for a `block` decision. Read the printed record.
+- **Executable bytes are not reproducible.** Two native builds produce equal IR text, span table, source map, provenance and object file, but the linked Mach-O executable differs in its UUID.
+- **No `--help` on some tools.** `themis-diag`, `themis-translate`, `themis-supervisor`, `themis-policy`, `themis-assurance`, `themis-agent`, `themis-llc`, `themis-runtime-demo`, `tir-opt` and `tir-verify` print a usage block on a bad argument instead of implementing `--help`. `themis-diag`, `themis-translate`, `tir-verify` and `themis-supervisor` print an error for `--help` itself and exit `2`.
+
+## 6. Where to read next
+
+| Document | Why read it |
+|---|---|
+| [Getting started](getting-started.md) | First build, example programs, pipeline trace and limitations. |
+| [README.md](../README.md) | Repository entry point and the document inventory. |
+| [Themis Lang Documentation Index](../spec/documentation-index.md) | Authority map, document inventory and the decision register. |
+| [Agent interface companion artifact](../spec/agent/themis-agent-api.md) | Request and response envelopes, the seventeen operations and the error codes. |
+| [Benchmark companion artifact](../spec/benchmark/themis-benchmark.md) | Corpus, seeds, arms, metrics and thresholds. |
+| [Translator report companion artifact](../spec/translation/themis-report.md) | Report, review records, TCTL rule ids and review workflow. |
+| [Promotion policy companion artifact](../spec/policy/themis-promotion-policy.md) | Policy record, rule set, evaluation input and decision record. |
+| [Evidence package companion artifact](../spec/evidence/themis-evidence-package.md) | Claim, evidence, assumption and package records, statuses and package hash. |
+| [Package manifest companion artifact](../spec/packaging/themis-package-manifest.md) | Manifest, lock, resolver, store, provenance and reproducibility. |
+| [Runtime evolution companion artifact](../spec/runtime/themis-runtime-evolution.md) | Reloadable units, reachability registry, migration, supervisor contract and LOAD fixtures. |
+| [Apple ARM64 ABI profile](../spec/abi/themis-abi-arm64.md) | Entry point, exit-status mapping, host boundary and provenance. |
+| [Diagnostics schema and code registry](../spec/diagnostics/themis-diagnostics-registry.md) | Diagnostic codes, snapshot scheme and the LSP and SARIF adapters. |
+| [Repository organization](repo-organization.md) | Tracked layout of record and workflow rules. |
+| [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |
