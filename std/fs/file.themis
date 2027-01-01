@@ -69,16 +69,18 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   //   (exported fn or main); their source bodies are never executed, the
   //   binder rewrites every intra-module call site to the host call. The
   //   rt_alloc_raw/rt_free_raw intrinsics are private (no capability).
-  // - Static capability rights (WP-29 closure of the STD-FS-03 read-only
-  //   clause): the read operations declare a grant parameter `requires read`,
-  //   write operations declare `requires write` and metadata queries declare
-  //   `requires read`; a read-only attenuated binding that reaches file_write
-  //   is statically rejected with CAP-RIGHT-ABSENT (capability fixture
-  //   attenuated_read_only_write). The host still enforces the `write` right on
-  //   themis_rt_fs_write (a refused capability maps to STD-E-FS-03). Runtime
-  //   attenuation (capability_derive) still has no LLVM lowering, so the
-  //   runtime attenuated-right refusal path is not executed by a build-mode
-  //   fixture; the static rule covers the attenuated-rights clause.
+  // - Static and runtime capability rights (WP-29 closure of the STD-FS-03
+  //   read-only clause): the public read operations declare a grant parameter
+  //   `requires read`, write operations declare `requires write` and metadata
+  //   queries declare `requires read`; a read-only attenuated binding that
+  //   reaches file_write is statically rejected with CAP-RIGHT-ABSENT
+  //   (capability fixture attenuated_read_only_write). The exported host-bound
+  //   intrinsics carry no `requires` annotation (they are module bindings, not
+  //   public operations): calling them with a derived read-only capability
+  //   reaches the host check, whose refused write right maps to STD-E-FS-03
+  //   (negative/attenuated_write_denied executes `attenuate` and the runtime
+  //   rejection). The host also enforces `read` on fs_read and the metadata
+  //   queries.
   // - Deferred to std.fs.dir (section 8.1): directory listing, create and
   //   remove; directory-entry selector 5 (name length) is not exposed here.
 
@@ -91,16 +93,16 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   export version 1 fn rt_fs_open_raw (grant cap: capability filesystem_cap, path: Text, flags: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_read_raw (grant cap: capability filesystem_cap requires read, handle: Int, buf_ptr: Int, buf_len: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_read_raw (grant cap: capability filesystem_cap, handle: Int, buf_ptr: Int, buf_len: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_write_raw (grant cap: capability filesystem_cap requires write, handle: Int, data: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_write_raw (grant cap: capability filesystem_cap, handle: Int, data: Text) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_seek_raw (grant cap: capability filesystem_cap, handle: Int, offset: Int, whence: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap requires read, handle: Int, selector: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_close_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
@@ -109,7 +111,7 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
 
   // Bound intrinsic: host symbol themis_rt_fs_read_bytes (ABI 0.5.0) returning a
   // host-buffer handle whose length is the bytes read (0 at EOF).
-  export version 1 fn rt_fs_read_bytes_raw (grant cap: capability filesystem_cap requires read, handle: Int, heap: Int, max_len: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_read_bytes_raw (grant cap: capability filesystem_cap, handle: Int, heap: Int, max_len: Int) -> Int effects filesystem do
     ret 0
   end
 

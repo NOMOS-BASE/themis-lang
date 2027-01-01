@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let d: capability policy_cap = attenuate c { read }
+  let rv: policy_receipt = policy_check_value(move d, { class_tag: 1, rights_mask: 1, audit: 0 })
+  ret match rv.decision { ok(v) -> if v eq 1 then 0 else 1, err(_) -> 1 }
+end

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/negative/attenuated_write_denied",
+  "module_id": "std.fs.dir",
+  "conformance_id": "STD-FS-03",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Runtime attenuated-right refusal (STD-FS-03): a directory is created under the boundary filesystem capability, the capability is then attenuated to read only with `attenuate c { read }`, and the derived handle executes through TIR capability_derive; the host-binding call rt_fs_dir_remove_raw is refused on the write right (status -3), while rt_fs_dir_open_raw succeeds with the read right (positive handle) and rt_fs_close_raw closes it (0). The fixture returns 703 on the observed runtime refusal.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/negative/attenuated_write_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_create"
+        ],
+        "arguments": [],
+        "expected_result": 703,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-03"
+  }
+}

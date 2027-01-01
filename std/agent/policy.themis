@@ -17,19 +17,26 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
   //   `rt_capability_check_raw` (grant parameter, effects none). It holds no
   //   filesystem host symbol and performs no host access; every export is
   //   `effects none` (section 14.4: pure evaluation, no host effect).
-  // - RECORDED GAP class absence (design 2.3, Q3): `themis_rt_capability_check`
-  //   checks liveness and the rights mask only, not the capability class; the
-  //   capability class is not queryable from module code. A class-mismatched
-  //   policy with a subset rights mask would pass; the observable refusal is
-  //   the missing-right clause (policy masks 4/8/12/15 denied on the
-  //   provisioned filesystem boundary grant rights 3).
+  // - Capability class identity (WP-29 closure of the design 2.3 Q3 gap): the
+  //   module binds `themis_rt_capability_class` (ABI 0.5.0) through
+  //   `rt_capability_class_raw`, which returns the closed class tag of a live
+  //   capability (1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device,
+  //   0 generic default) or -1 when the handle is not live. policy_check
+  //   compares the observed class tag with the policy `class_tag` and refuses
+  //   a missing or mismatched class closed with STD-E-AGT-08, then checks the
+  //   policy rights mask; a class-mismatched policy with a subset rights mask
+  //   is therefore denied (negative/class_mismatch_denied).
   // - Attenuated rights (WP-29 closure, design 2.3 Q6): runtime attenuation
-  //   (capability_derive) still has no LLVM lowering, so an attenuated
-  //   capability cannot be executed at runtime; the static rule covers the
-  //   attenuated-rights clause: a grant parameter that declares
-  //   `requires read` is rejected with CAP-RIGHT-ABSENT when the caller's live
-  //   capability binding lacks `read` (for example a write-only attenuation).
-  //   The rights-missing runtime clause still carries STD-E-AGT-08.
+  //   executes: TIR `capability_derive` lowers to
+  //   `_themis_rt_capability_derive`, the derived binding carries the narrowed
+  //   rights mask, and the policy check grant argument uses the derived
+  //   capability value. A read-only attenuated capability evaluated against a
+  //   policy requiring write/call/attenuate is denied closed at runtime with
+  //   STD-E-AGT-08 (negative/attenuated_rights_denied); TIR `capability_revoke`
+  //   lowers to `_themis_rt_capability_revoke`. The static rule also covers a
+  //   grant parameter that declares `requires read`: a write-only attenuated
+  //   binding is rejected with CAP-RIGHT-ABSENT
+  //   (capability/attenuated_without_read_refused).
   // - RECORDED GAP policy without audit marker is a result code: the
   //   non-attenuable root-grant classes 3, 4 and 5 declared without an audit
   //   marker return STD-E-AGT-09 as a Result code (section 14.2, 14.3; a
@@ -50,12 +57,26 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
     ret 0
   end
 
+  // Bound intrinsic: host symbol themis_rt_capability_class (ABI 0.5.0).
+  // Returns the closed class tag of the live boundary/derived capability
+  // (1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device, 0 generic
+  // default) or -1 when the handle is not live.
+  export version 1 fn rt_capability_class_raw (grant cap: capability policy_cap requires read) -> Int effects none do
+    ret 0
+  end
+
   // Capability policy record: class tag 0 generic default (attenuable),
   // 1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device; rights mask
   // bits read 1, write 2, call 4, attenuate 8 (subset of 15, 0 allowed);
   // audit marker 0/1, MUST be 1 for class tags 3, 4, 5 (non-attenuable
   // root-grant classes).
   record agent_policy { class_tag: Int, rights_mask: Int, audit: Int }
+
+  // Evaluation receipt returned by the capability-value evaluation API: the
+  // policy decision plus the supplied capability value carried back so the
+  // linear capability stays consumed exactly once. Dropping the receipt drops
+  // the handle (it is no longer reachable from module code).
+  record policy_receipt { decision: Result <Int, Text>, cap: capability policy_cap }
 
   // Policy table entry: a tool tag 1..16 mapped to its required policy.
   record policy_entry { tool_tag: Int, policy: agent_policy }
@@ -159,11 +180,27 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
   end
 
   // Evaluates the capability value against a policy: policy validation
-  // failure -> STD-E-AGT-09; then the host capability check of the policy
-  // rights mask against the live boundary grant: 1 admits ok(rights_mask), 0
-  // refuses closed with STD-E-AGT-08 (a policy restricts and grants nothing).
+  // failure -> STD-E-AGT-09; then the observed capability class tag
+  // (rt_capability_class_raw) must equal the policy class_tag and the host
+  // capability check of the policy rights mask must return 1; a missing or
+  // mismatched class or a missing right refuses closed with STD-E-AGT-08 (a
+  // policy restricts and grants nothing).
   export version 1 fn policy_check (grant c: capability policy_cap requires read, p: agent_policy) -> Result <Int, Text> effects none do
-    ret match policy_validate(p) { ok(_) -> if rt_capability_check_raw(p.rights_mask) eq 1 then ok(p.rights_mask) else err("STD-E-AGT-08"), err(m) -> err(m) }
+    ret match policy_validate(p) { ok(_) -> if (rt_capability_class_raw() ne p.class_tag) or (rt_capability_check_raw(p.rights_mask) eq 0) then err("STD-E-AGT-08") else ok(p.rights_mask), err(m) -> err(m) }
+  end
+
+  // Evaluates an explicitly supplied capability value (which may be an
+  // attenuated capability derived by `attenuate`) against a policy and returns
+  // a receipt carrying the decision and the capability value. This is the
+  // runtime attenuation path: the capability class tag and rights mask are
+  // observed on the supplied handle, so a read-only attenuation whose rights do
+  // not cover the policy is refused closed with STD-E-AGT-08, and a capability
+  // whose class differs from the policy class_tag is refused closed. The
+  // caller passes `move d` for a derived capability (consuming it), or its
+  // boundary grant binding for the root grant.
+  export version 1 fn policy_check_value (c: capability policy_cap, p: agent_policy) -> policy_receipt effects none do
+    let decision: Result <Int, Text> = match policy_validate(p) { ok(_) -> if (rt_capability_class_raw() ne p.class_tag) or (rt_capability_check_raw(p.rights_mask) eq 0) then err("STD-E-AGT-08") else ok(p.rights_mask), err(m) -> err(m) }
+    ret { decision: decision, cap: move c }
   end
 
   // Looks up the policy for a tool tag and evaluates the capability value

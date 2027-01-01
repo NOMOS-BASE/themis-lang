@@ -2117,17 +2117,40 @@ impl<'a> Lowerer<'a> {
                     Some(ast_ty) => ty_to_tir_annotated(ty, ast_ty, self.insts)?,
                     None => ty_to_tir(ty)?,
                 };
+                let capability_binding =
+                    if let_ty.get("kind").and_then(Value::as_str) == Some("capability") {
+                        let_ty
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                    } else {
+                        None
+                    };
                 let instruction_id = self.emit_instr(
                     "let",
                     vec![("name", string(name)), ("value", string(&value_id))],
                     let_ty,
                 );
-                self.env_bind(name, instruction_id);
+                self.env_bind(name, instruction_id.clone());
+                // A capability-typed binding (for example a derived capability
+                // from `attenuate`) becomes the live capability value for later
+                // grant-parameter call arguments of that capability, so the
+                // binder passes the derived handle instead of the boundary
+                // grant handle.
+                if let Some(capability) = capability_binding {
+                    self.capability_values.insert(capability, instruction_id);
+                }
                 Ok(())
             }
             TypedStmtKind::Assign { target, value } => {
                 let value_id = self.lower_expr(value)?;
                 let ty = ty_to_tir(&value.ty)?;
+                let capability_binding =
+                    if ty.get("kind").and_then(Value::as_str) == Some("capability") {
+                        ty.get("name").and_then(Value::as_str).map(str::to_string)
+                    } else {
+                        None
+                    };
                 let instruction_id = self.emit_instr(
                     "let",
                     vec![
@@ -2136,7 +2159,10 @@ impl<'a> Lowerer<'a> {
                     ],
                     ty,
                 );
-                self.env_assign(&target.binding.name, instruction_id);
+                self.env_assign(&target.binding.name, instruction_id.clone());
+                if let Some(capability) = capability_binding {
+                    self.capability_values.insert(capability, instruction_id);
+                }
                 Ok(())
             }
             TypedStmtKind::Ret { value } => {

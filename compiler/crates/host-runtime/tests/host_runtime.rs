@@ -4,11 +4,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use themis_host_runtime::{
-    capability_check, capability_grant, clear_module_registry_for_test, clock_monotonic, fnv1a64,
-    init_runtime, log_write_record, module_meta_lookup, module_meta_self, module_meta_value,
-    panic_is_trap, panic_line, register_capability, register_capability_with_class,
-    register_module_meta, release_capability, task_cancel, task_checkpoint, task_join,
-    task_set_deadline, task_spawn, termination_requested, write_log_line,
+    capability_check, capability_class, capability_derive, capability_grant, capability_revoke,
+    clear_module_registry_for_test, clock_monotonic, fnv1a64, init_runtime, log_write_record,
+    module_meta_lookup, module_meta_self, module_meta_value, panic_is_trap, panic_line,
+    register_capability, register_capability_with_class, register_module_meta, release_capability,
+    task_cancel, task_checkpoint, task_join, task_set_deadline, task_spawn, termination_requested,
+    write_log_line,
 };
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -89,6 +90,9 @@ extern "C" {
     fn themis_rt_arena_create(scope: i64, size_hint: i64) -> i64;
     fn themis_rt_arena_destroy(handle: i64);
     fn themis_rt_capability_check(handle: i64, rights_mask: i64) -> i32;
+    fn themis_rt_capability_class(handle: i64) -> i64;
+    fn themis_rt_capability_derive(parent: i64, rights_mask: i64) -> i64;
+    fn themis_rt_capability_revoke(handle: i64) -> i32;
     fn themis_rt_panic(record_ptr: i64, record_len: i64);
     fn themis_rt_clock_monotonic() -> i64;
     fn themis_rt_clock_wall() -> i64;
@@ -222,6 +226,119 @@ fn capability_check_evaluates_rights_masks() {
     assert_eq!(unsafe { themis_rt_capability_check(handle, 0b0001) }, 0);
     assert_eq!(unsafe { themis_rt_capability_check(999_998, 0) }, 0);
     assert!(!release_capability(handle));
+}
+
+#[test]
+fn capability_class_reports_closed_class_tags_and_liveness() {
+    let _g = serial();
+    let filesystem = register_capability_with_class(3, b"filesystem", false);
+    let network = register_capability_with_class(7, b"network", false);
+    let process = register_capability_with_class(15, b"process_control", true);
+    let ffi = register_capability_with_class(15, b"ffi", true);
+    let device = register_capability_with_class(15, b"device", true);
+    let generic = register_capability_with_class(3, b"generic", false);
+    assert_eq!(capability_class(filesystem), 1);
+    assert_eq!(capability_class(network), 2);
+    assert_eq!(capability_class(process), 3);
+    assert_eq!(capability_class(ffi), 4);
+    assert_eq!(capability_class(device), 5);
+    assert_eq!(capability_class(generic), 0);
+    assert_eq!(capability_class(0), -1);
+    assert_eq!(capability_class(999_997), -1);
+    // The C wrapper agrees with the public API.
+    assert_eq!(unsafe { themis_rt_capability_class(filesystem) }, 1);
+    assert_eq!(unsafe { themis_rt_capability_class(999_997) }, -1);
+    // A revoked capability is no longer live: the class query is -1.
+    assert!(release_capability(filesystem));
+    assert_eq!(capability_class(filesystem), -1);
+    for handle in [network, process, ffi, device, generic] {
+        assert!(release_capability(handle));
+    }
+}
+
+#[test]
+fn capability_derive_narrows_rights_and_refuses_widening_and_non_attenuable() {
+    let _g = serial();
+    let root = register_capability_with_class(3, b"filesystem", false);
+    // Narrow to read only: fresh handle, same class, reduced rights mask.
+    let read_only = capability_derive(root, 1);
+    assert!(read_only > 0 && read_only != root);
+    assert_eq!(capability_check(read_only, 1), 1);
+    assert_eq!(capability_check(read_only, 2), 0);
+    assert_eq!(capability_check(read_only, 3), 0);
+    assert_eq!(capability_class(read_only), 1);
+    // Widening or asking for a right the parent does not hold is refused.
+    assert_eq!(capability_derive(read_only, 2), 0);
+    assert_eq!(capability_derive(read_only, 3), 0);
+    // An empty or out-of-set mask is refused.
+    assert_eq!(capability_derive(root, 0), 0);
+    assert_eq!(capability_derive(root, -1), 0);
+    assert_eq!(capability_derive(root, 16), 0);
+    // Narrowing a derived handle to a subset is allowed.
+    let write_only = capability_derive(root, 2);
+    assert!(write_only > 0);
+    assert_eq!(capability_check(write_only, 2), 1);
+    assert_eq!(capability_check(write_only, 1), 0);
+    // Non-attenuable root-grant classes are refused even with all rights.
+    let process = register_capability_with_class(15, b"process_control", true);
+    let ffi = register_capability_with_class(15, b"ffi", true);
+    let device = register_capability_with_class(15, b"device", true);
+    assert_eq!(capability_derive(process, 15), 0);
+    assert_eq!(capability_derive(process, 1), 0);
+    assert_eq!(capability_derive(ffi, 1), 0);
+    assert_eq!(capability_derive(device, 1), 0);
+    // A network capability can be narrowed with the call right.
+    let network = register_capability_with_class(7, b"network", false);
+    let call_only = capability_derive(network, 4);
+    assert!(call_only > 0);
+    assert_eq!(capability_class(call_only), 2);
+    assert_eq!(capability_check(call_only, 4), 1);
+    assert_eq!(capability_check(call_only, 8), 0);
+    // Unknown and zero parents are refused.
+    assert_eq!(capability_derive(0, 1), 0);
+    assert_eq!(capability_derive(999_996, 1), 0);
+    // The C wrapper agrees with the public API.
+    let wrapped = unsafe { themis_rt_capability_derive(root, 1) };
+    assert!(wrapped > 0);
+    assert_eq!(capability_check(wrapped, 1), 1);
+    for handle in [
+        root, read_only, write_only, process, ffi, device, network, call_only, wrapped,
+    ] {
+        assert!(release_capability(handle));
+    }
+}
+
+#[test]
+fn capability_revoke_marks_handles_dead_and_is_idempotent() {
+    let _g = serial();
+    let root = register_capability_with_class(3, b"filesystem", false);
+    let derived = capability_derive(root, 1);
+    assert!(derived > 0);
+    assert_eq!(capability_check(derived, 1), 1);
+    // Revoking the derived handle kills only the derived handle; the parent
+    // stays live.
+    assert_eq!(capability_revoke(derived), 0);
+    assert_eq!(capability_check(derived, 1), 0);
+    assert_eq!(capability_class(derived), -1);
+    assert_eq!(capability_check(root, 3), 1);
+    // A second revoke of the same handle reports not-live (1).
+    assert_eq!(capability_revoke(derived), 1);
+    // Zero, unknown and non-capability handles are not revoked.
+    assert_eq!(capability_revoke(0), 1);
+    assert_eq!(capability_revoke(999_995), 1);
+    let arena = themis_host_runtime::arena_create(1, 0);
+    assert!(arena > 0);
+    assert_eq!(capability_revoke(arena), 1);
+    themis_host_runtime::arena_destroy(arena);
+    // Revoking a root grant handle kills it and makes the grant lookup fail
+    // closed (0) while the grant record still exists.
+    assert_eq!(capability_revoke(root), 0);
+    assert_eq!(capability_check(root, 3), 0);
+    assert_eq!(capability_revoke(root), 1);
+    // The C wrapper agrees with the public API.
+    let second = register_capability_with_class(1, b"filesystem", false);
+    assert_eq!(unsafe { themis_rt_capability_revoke(second) }, 0);
+    assert_eq!(unsafe { themis_rt_capability_revoke(second) }, 1);
 }
 
 #[test]

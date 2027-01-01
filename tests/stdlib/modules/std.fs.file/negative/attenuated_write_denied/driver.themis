@@ -1,0 +1,13 @@
+fn fx_consume (move v: capability filesystem_cap) -> capability filesystem_cap effects filesystem do
+  ret v
+end
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem, memory_mutate do
+  let ro: Result <Int, Text> = file_open("wp29_atten.tmp", 15)
+  let h: Int = match ro { ok(v) -> v, err(_) -> 0 }
+  let opened: Bool = h gt 0
+  let d: capability filesystem_cap = attenuate c { read }
+  let st: Int = if opened then rt_fs_write_raw(h, "x") else 0
+  let rc: Int = if opened then rt_fs_close_raw(h) else 0
+  fx_consume(move d)
+  ret if opened and (st eq (0 sub 3)) and (rc eq 0) then 703 else 1
+end

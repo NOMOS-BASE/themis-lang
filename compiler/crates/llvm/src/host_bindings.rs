@@ -12,7 +12,7 @@
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the fifty-eight C identifiers of ABI section 3.4 (0.5.0 symbol set)
+//! - `host_symbol`: one of the sixty-one C identifiers of ABI section 3.4 (0.5.0 symbol set)
 //!   without the Darwin leading underscore;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
 //!   where params are `i64`/`i32`/`text` and the result is `i64`/`i32`/`void`.
@@ -60,8 +60,8 @@ pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
 pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.2";
 pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.5.0";
 
-/// Closed fifty-eight C identifiers of ABI 0.5.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 58] = [
+/// Closed sixty-one C identifiers of ABI 0.5.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 61] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -69,6 +69,9 @@ pub const HOST_SYMBOLS: [&str; 58] = [
     "themis_rt_arena_create",
     "themis_rt_arena_destroy",
     "themis_rt_capability_check",
+    "themis_rt_capability_class",
+    "themis_rt_capability_derive",
+    "themis_rt_capability_revoke",
     "themis_rt_panic",
     "themis_rt_clock_monotonic",
     "themis_rt_clock_wall",

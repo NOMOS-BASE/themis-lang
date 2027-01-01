@@ -1,0 +1,14 @@
+fn fx_decl (name: Text, rights: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 100, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: rights, audit: 0 } }
+end
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("write_tool", 2))
+  let in_ok: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 4 }
+  let d: capability policy_cap = attenuate c { read }
+  let rv: tool_receipt = tool_invoke_value(move d, t1, "write_tool", in_ok, 64, 1000, 0)
+  ret match rv.decision { ok(_) -> 1, err(m) -> if m eq "STD-E-AGT-08" then 1308 else 1 }
+end

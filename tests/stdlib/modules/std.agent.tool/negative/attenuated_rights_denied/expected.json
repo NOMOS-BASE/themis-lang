@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/attenuated_rights_denied",
+  "module_id": "std.agent.tool",
+  "conformance_id": "STD-AGT-04",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Runtime attenuation refusal at dispatch (attenuation whose rights do not cover the tool policy): the boundary filesystem capability is attenuated to read only; tool_invoke_value observes the derived handle and refuses closed with STD-E-AGT-08 (1308) a tool whose policy requires the write right (mask 2), without invoking the handler (a handler run would return ok with ival 5); the receipt decision is err.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/attenuated_rights_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_invoke_value"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

@@ -23,6 +23,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_capability_class_raw",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__rt_x5fcapability_x5fclass_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "policy_new",
           "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fnew",
           "visibility": "global"
@@ -60,6 +65,11 @@
         {
           "export_name": "policy_check",
           "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fcheck",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_check_value",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fcheck_x5fvalue",
           "visibility": "global"
         },
         {

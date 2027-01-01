@@ -152,12 +152,16 @@ checks the closed-set membership rules:
   `{standalone_source}` with non-empty strings;
 - `positive`/`negative` require `phase: build`; `expected` is closed
   `{entries, error_code, trap?, allowed_stderr?, expected_stderr?,
-  entry_allocator?}` (`entry_allocator` is an optional boolean, default
-  false) with one or more entries closed
+  entry_allocator?, expected_signal?}` (`entry_allocator` is an optional
+  boolean, default false; `expected_signal` is an optional enum with the one
+  value `SIGTERM` and is mutually exclusive with `trap`) with one or more
+  entries closed
   `{export_name, native_symbol?, exercises, arguments, expected_result,
   expected_exit_status}`; `arguments` must be `[]`; `exercises` must be
-  non-empty unless `trap` is present; without `trap` the exit status is `0`,
-  with `SIGTRAP` it is `133` and with `SIGABRT` it is `134`;
+  non-empty unless `trap` is present; without `trap`/`expected_signal` the
+  exit status is `0`, with `SIGTRAP` it is `133` and with `SIGABRT` it is
+  `134`; with `expected_signal: "SIGTERM"` every entry `expected_exit_status`
+  is `143`;
 - `positive` requires `error_code: null` and `expected_result: 0`;
   `negative` requires a parsed `STD-E-*` code whose `area_index * 100 + NN`
   value equals every entry `expected_result`;
@@ -186,6 +190,20 @@ checks the closed-set membership rules:
     verdict: "allowed"}`. The schema lists `control` as optional, but the
     harness descriptor validator requires the body-only control pair and the
     runner validator matches it.
+
+`expected.expected_signal: "SIGTERM"` is the process-signal expectation for a
+fixture that proves real signal delivery without a runtime-check record: the
+harness `call` mode requires the launched fixture process to be terminated by
+signal 15 (`observation.signal == Some(15)`), the shell status to equal `143`
+and every entry `expected_exit_status`, and stdout to be empty (the launcher
+prints no result line); no `returned_values` assertion applies. It is used by
+`std.os.process/positive/self_signal_delivery` (`process_terminate` target 0
+signal 15 delivers `SIGTERM` to the calling process). `expected.trap` and
+`expected.expected_signal` are mutually exclusive; the runner `--self-test`
+checks both the accept and reject descriptor cases. LOAD-05 TIR document
+versions are accepted over the TIR 0.0.9 compatibility window `0.0.7`, `0.0.8`
+and `0.0.9` (the tracked documents remain 0.0.8 and are accepted by the
+0.0.9 `tir-verify`).
 
 A descriptor that fails validation is recorded with outcome `fail` and never
 reaches the harness.
@@ -672,9 +690,10 @@ Recorded gaps carried from WP-22 to WP-25:
 
 WP-28 closed the recorded network gaps of the WP-24 QA record. The artifacts
 that carry the closure are THEMIS-ABI-001 0.5.0 (host-buffer convention, ten
-new symbols, real TLS provider contract, `_themis_rt_process_terminate` real
+network/host-buffer symbols plus the three WP-29 capability-closure symbols,
+real TLS provider contract, `_themis_rt_process_terminate` real
 self-signal delivery), `std/host-bindings.json` (ABI artifact version 0.5.0;
-135 bindings), `compiler/crates/host-runtime` (host-buffer handle table,
+137 bindings after the WP-29 capability class-query bindings), `compiler/crates/host-runtime` (host-buffer handle table,
 socket/UDP receive bytes, file read bytes, directory-entry name bytes, DNS
 address formatting, macOS Security.framework SecureTransport/SecTrust TLS 1.2
 provider with local CA-signed EC P-256 test certificates under
@@ -763,6 +782,125 @@ request path/method echo, custom status/body, handler error propagation and
 pairs for both modules were regenerated at TIR 0.0.9 for the new signatures.
 `STD-HTT-01`..`STD-HTT-05` and the router/middleware module rows are
 `implemented`.
+
+## WP-29 system and Agent SDK closure update (V1.1, task-7)
+
+WP-29 closed the recorded WP-23 system and WP-25 Agent SDK gaps. The artifacts
+that carry the closure are THEMIS-ABI-001 0.5.0 (sixty-one host runtime
+symbols: the three capability-closure symbols `_themis_rt_capability_class`,
+`_themis_rt_capability_derive` and `_themis_rt_capability_revoke`),
+`std/host-bindings.json` (ABI artifact version 0.5.0; 137 bindings),
+`compiler/crates/host-runtime` (closed class-tag query, attribute-narrowing
+derivation with widening and non-attenuable refusal, handle revocation),
+`compiler/crates/llvm` (`capability_derive` and `capability_revoke` lowering)
+and `compiler/crates/tir-lower` (a capability-typed `let`/assignment records
+the live capability value so grant-parameter host calls receive a derived
+handle), `std/fs/*`, `std/os/process`, `std/crypto/*`, `std/core/types`,
+`std/log/trace`, `std/test/introspect`, `std/agent/*` and the fixtures below.
+The full suite measured 358 fixtures, all `pass`.
+
+Closed clauses and their fixtures:
+
+- Static and runtime capability rights (`STD-FS-03`): public `std.fs.file` and
+  `std.fs.dir` operations declare `requires read` / `requires write` grant
+  parameters and the capability fixtures
+  `std.fs.{file,dir}/capability/attenuated_read_only_write` assert the static
+  `CAP-RIGHT-ABSENT` refusal. Runtime attenuation executes: `attenuate c
+  { read }` lowers to TIR `capability_derive` and `_themis_rt_capability_derive`
+  and the host refuses the write right on the derived handle (status `-3`,
+  mapped to `STD-E-FS-03`), asserted by
+  `std.fs.file/negative/attenuated_write_denied` and
+  `std.fs.dir/negative/attenuated_write_denied` through the exported
+  host-bound intrinsics `rt_fs_write_raw` / `rt_fs_dir_remove_raw` (the
+  intrinsics carry no `requires` annotation; the public wrappers carry it).
+- `fs.path.join` allocator fixture: `std.fs.path/positive/path_join_allocator`
+  and `negative/path_join_invalid` use a `(allocator)->i64` entry
+  (`entry_allocator: true`) and join real paths after the allocator-argument
+  lifetime fix.
+- Byte observability (`Q7`): `std.fs.file/file_read_into`,
+  `std.fs.dir/dir_entry_name_into`, `std.os.process/process_arg_into` and
+  `process_env_into`, `std.crypto.random/rand_into`, module-side log payload
+  encoding with stderr assertions (`std.log.trace/positive/log_and_span`) and
+  metadata record text buffers with `metadata_contains` and the real keyed
+  `introspect_meta` (`std.test.introspect/positive/introspect_and_assert`).
+- Process signals: `_themis_rt_process_terminate` delivers real `SIGTERM`;
+  `std.os.process/positive/self_signal_delivery` expects signal death through
+  `expected.expected_signal: "SIGTERM"` and the previous positive fixture no
+  longer terminates itself. `std.os.process/negative/byte_buffer_too_small`
+  covers the empty/too-small destination buffer (`STD-E-OS-04`).
+- Crypto `Bytes` entry points: `sha256_bytes_digest`, `hmac_sha256_bytes_digest`,
+  `verify_tag_bytes` (64-byte lowercase hex tag Bytes), `sha256_hex_bytes`,
+  `hmac_sha256_hex_bytes`, `rand_into` and `rand_bytes_value`; the pre-existing
+  `hex_digit_text` mapping bug (`sha256_hex` returned `0000...`) was fixed; see
+  `std.crypto.digest/positive/digest_vectors`,
+  `std.crypto.digest/negative/{bytes_invalid_key,bytes_invalid_tag_length}` and
+  `std.crypto.random/positive/entropy_fill`.
+- Core `Bytes` equality: `std.core.types` exports `bytes_eq`/`bytes_ne` (TIR
+  0.0.9 `bytes_eq`) and `positive/compare_and_convert` constructs `Bytes` with
+  `bytes_from_text`.
+- Agent capability class identity (`STD-AGT-03`/`STD-AGT-04`):
+  `std.agent.policy` and `std.agent.tool` bind `themis_rt_capability_class`
+  (`rt_capability_class_raw`) and compare the observed class tag with the policy
+  `class_tag`; `std.agent.policy/negative/class_mismatch_denied` and
+  `std.agent.tool/negative/class_mismatch_denied` assert that network,
+  process_control, generic, ffi and device policies are refused closed with
+  `STD-E-AGT-08` on the filesystem boundary capability (masks that the granted
+  rights would otherwise satisfy), while class `1` policies remain admitted.
+- Agent runtime attenuation (`STD-AGT-03`/`STD-AGT-04`): the value-taking APIs
+  `policy_check_value`, `tool_invoke_value` and `tool_invoke_handler_value`
+  evaluate a caller-supplied (possibly `attenuate`-derived) capability value
+  and return a receipt carrying the decision and the capability value;
+  `std.agent.policy/{positive/attenuated_rights_allowed,negative/attenuated_rights_denied}`
+  and
+  `std.agent.tool/{positive/attenuated_rights_allowed,negative/attenuated_rights_denied}`
+  assert that a read-only attenuation admits a read-only policy and refuses a
+  policy requiring write/call/attenuate with `STD-E-AGT-08` without invoking
+  the handler. The static attenuated-rights refusal remains covered by
+  `std.agent.{tool,policy}/capability/attenuated_without_read_refused`.
+- Agent handler function values and typed multi-field/list inputs: already
+  realised by `tool_invoke_handler` (`fn_ref`/`call_indirect`), the
+  `tool_args` record kinds 4/5 and `negative/{handler_input_validation,handler_elapsed_timeout}`.
+- Agent elapsed invocation timeout: `std.agent.tool` dispatch declares the
+  `clock` effect, arms the structured-scope deadline with
+  `_themis_rt_task_set_deadline`, reads `_themis_rt_clock_monotonic` and
+  enforces elapsed overrun (`STD-E-AGT-10`); `negative/handler_elapsed_timeout`
+  asserts the slow function-value handler overruns `timeout_ms = 1` and admits
+  `timeout_ms = 1000`.
+- Agent refusal fixtures: `std.agent.policy/refusal/tool_call_capability_absent`
+  is the policy module's own `CAP-ABSENT` refusal fixture alongside
+  `std.agent.tool/refusal/tool_call_capability_absent`.
+- `capability_revoke` lowering: TIR `capability_revoke` lowers to
+  `_themis_rt_capability_revoke` and marks the handle dead.
+  `compiler/crates/host-runtime/tests/host_runtime.rs` covers attribute
+  narrowing, widening refusal, non-attenuable refusal, class tags, revocation
+  and idempotence; `compiler/crates/llvm/src/build_tests.rs`
+  `test_capability_derive_and_revoke_lowering_and_runtime` builds a native
+  executable whose derived handle passes a capability check, is revoked by an
+  injected TIR `capability_revoke`, and fails the next check. No Themis source
+  construct emits `capability_revoke` yet (lexical revocation at scope exit is
+  a compiler-card reopening, not a GATE-13 clause).
+- `FEATURE-MAP.md`: the duplicated "## Module map" block was deduplicated to one
+  copy; `STD-AGT-01`..`STD-AGT-06` and the system rows list the new fixtures
+  and are `implemented` except where noted below.
+
+Remaining recorded gaps after WP-29 (honest, not claimed as covered):
+
+- WP-22: (a) LOAD-02..04 W1 projection and (d) host `task_spawn` bookkeeping
+  remain outside this closure (runtime/lead cards); `load_02`..`load_04`
+  fixtures still run as the recorded projection scenario.
+- WP-23: (b) `STD-CRY-02` effect rejection stays a `capability` fixture with
+  `EFX-OUTSIDE-SET` (the artifact does not prefix that clause as a refusal);
+  (f) `os.system` API scope follows section 9.2; (j) the host
+  `process_terminate` status 4 path and the unmappable `STD-E-OS-06` clause are
+  unreachable in the V1 host runtime (the `system_error_map` fixture covers
+  the mapping API). No behavior is fabricated for these.
+- WP-25: (a) the capability value carrier remains the boundary grant
+  `policy_cap filesystem` (`grant policy_cap at boundary main`), plus the
+  value-taking receipt APIs for explicitly supplied/attenuated values; a
+  distinct runtime capability value representation is still a reopening
+  condition of §14.2/§14.4. Source-level `capability_revoke` emission at
+  lexical scope exit is not wired (TIR lowering and native execution are
+  verified). No other WP-25 gap remains open.
 
 ## Files
 

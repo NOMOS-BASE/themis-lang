@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/positive/attenuated_rights_allowed",
+  "module_id": "std.agent.policy",
+  "conformance_id": "STD-AGT-01",
+  "kind": "positive",
+  "phase": "build",
+  "description": "Runtime attenuation allowed path: the boundary filesystem capability is attenuated to the read right only (`attenuate c { read }`), the derived handle executes through TIR capability_derive and _themis_rt_capability_derive, and policy_check_value observes class tag 1 and rights mask 1 on the derived handle and returns ok(1) in the receipt decision.",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/positive/attenuated_rights_allowed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2epolicy__fixture_x5fcheck",
+        "exercises": [
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

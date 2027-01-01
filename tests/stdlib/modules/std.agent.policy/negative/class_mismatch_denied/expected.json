@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/negative/class_mismatch_denied",
+  "module_id": "std.agent.policy",
+  "conformance_id": "STD-AGT-04",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Capability class identity refusal: the boundary capability is class filesystem (tag 1); policies naming network (2), process_control (3, audit 1), generic default (0), ffi (4, audit 1) or device (5, audit 1) with a subset rights mask that the filesystem grant would otherwise satisfy are refused closed with STD-E-AGT-08 (1308) because rt_capability_class_raw observes class tag 1 and the class does not match the policy class_tag; class 1 policies with masks 0 and 3 remain admitted; the class mismatch is also refused through policy_check_value with the boundary grant value.",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/negative/class_mismatch_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2epolicy__fixture_x5fcheck",
+        "exercises": [
+          "policy_check",
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

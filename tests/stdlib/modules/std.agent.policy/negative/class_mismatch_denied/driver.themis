@@ -1,0 +1,21 @@
+fn fx_pol (cls: Int, rights: Int, audit: Int) -> agent_policy effects none do
+  ret { class_tag: cls, rights_mask: rights, audit: audit }
+end
+fn fx_err (cls: Int, rights: Int, audit: Int) -> Bool effects none do
+  ret match policy_check(fx_pol(cls, rights, audit)) { ok(_) -> false, err(m) -> m eq "STD-E-AGT-08" }
+end
+fn fx_ok (cls: Int, rights: Int, audit: Int, expect: Int) -> Bool effects none do
+  ret match policy_check(fx_pol(cls, rights, audit)) { ok(v) -> v eq expect, err(_) -> false }
+end
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let d_net: Bool = fx_err(2, 1, 0)
+  let d_proc: Bool = fx_err(3, 1, 1)
+  let d_generic: Bool = fx_err(0, 0, 0)
+  let d_ffi: Bool = fx_err(4, 1, 1)
+  let d_dev: Bool = fx_err(5, 1, 1)
+  let ok_zero: Bool = fx_ok(1, 0, 0, 0)
+  let ok_three: Bool = fx_ok(1, 3, 0, 3)
+  let rv: policy_receipt = policy_check_value(c, fx_pol(2, 1, 0))
+  let rv_err: Bool = match rv.decision { ok(_) -> false, err(m) -> m eq "STD-E-AGT-08" }
+  ret if d_net and d_proc and d_generic and d_ffi and d_dev and ok_zero and ok_three and rv_err then 1308 else 1
+end

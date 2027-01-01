@@ -3,8 +3,7 @@
 ## Recorded run
 
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh), diagnostics suite re-run after the TIR
-  schema 0.0.8 re-baseline of the two TIR fixtures (schema 1.2, 121-code
-  registry 0.0.5)
+  TIR schema 0.0.9 / diagnostics registry 0.0.6 baseline (schema 1.2, 122 codes)
 - Command:
 
 ```
@@ -14,9 +13,9 @@ find tests/diagnostics/snapshots -name '*.json' | wc -l
 python3 scripts/check-docs.py
 ```
 
-- Registered codes: 121 (`spec/diagnostics/registry.json` 0.0.5, schema `1.2`)
-- Snapshot files: 103 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
-  = 103); case files: 103; library-only codes: 18; total 103 + 18 = 121
+- Registered codes: 122 (`spec/diagnostics/registry.json` 0.0.6, schema `1.2`)
+- Snapshot files: 104 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
+  = 104); case files: 104; library-only codes: 18; total 104 + 18 = 122
 
 ## Category summary
 
@@ -24,7 +23,7 @@ python3 scripts/check-docs.py
 |---|---|---|---|
 | borrow | 4 | 4 | 0 |
 | budget | 5 | 5 | 0 |
-| capability | 6 | 5 | 1 |
+| capability | 7 | 6 | 1 |
 | coherence | 3 | 2 | 1 |
 | effect | 3 | 1 | 2 |
 | error | 12 | 10 | 2 |
@@ -35,7 +34,7 @@ python3 scripts/check-docs.py
 | syntax | 41 | 36 | 5 |
 | tir | 9 | 6 | 3 |
 | type | 20 | 20 | 0 |
-| total | 121 | 103 | 18 |
+| total | 122 | 104 | 18 |
 
 ## Stage B additions
 
@@ -89,15 +88,15 @@ Reasons and file locations are in `tests/diagnostics/library-only.json`.
 
 | Check | Cases |
 |---|---|
-| snapshot regeneration plus validate (one per snapshot) | 103 |
+| snapshot regeneration plus validate (one per snapshot) | 104 |
 | validation negatives (code, severity, category, rendered, schema_version) | 5 |
 | remediation four-grade fixture and diagnostics | 1 |
 | LSP 3.17 project/unproject round-trip | 10 |
 | SARIF 2.1.0 project/unproject round-trip | 10 |
 | runtime-check record valid and missing `evidence_ref` | 2 |
-| total | 131 |
+| total | 132 |
 
-The runner exits 0 and prints `ALL 131 CASES PASS`.
+The runner exits 0 and prints `ALL 132 CASES PASS`.
 
 ## Notes
 

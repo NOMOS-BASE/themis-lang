@@ -2967,6 +2967,191 @@ fn test_capability_grant_library_metadata_and_asm() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn test_capability_derive_and_revoke_lowering_and_runtime() {
+    // Source: a boundary grant is attenuated to read only (TIR
+    // capability_derive); two host capability checks observe the derived handle
+    // (1 before the injected revoke, 0 after it). The test injects a
+    // capability_revoke instruction between the two calls (no source construct
+    // emits it yet) and asserts that the native executable observes the revoked
+    // handle: exit status 0 means before == 1 and after == 0.
+    let dir = TmpDir::new("cap-derive-revoke");
+    let manifest_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../std/host-bindings.json");
+    let host_bindings = parse_host_bindings(&fs::read(&manifest_path).unwrap()).unwrap();
+
+    // Library source (no program entry): the attenuate expression lowers to
+    // capability_derive and, before the revoke injection, no revoke is emitted.
+    let lib_src = dir.path().join("cap_derive_lib.themis");
+    fs::write(
+        &lib_src,
+        "module m id \"std.agent.policy\" generation 1 aliasing tree_borrows do\n  export version 1 capability policy_cap filesystem\n  grant policy_cap at boundary main\n  fn fx_consume (move v: capability policy_cap) -> capability policy_cap effects none do\n    ret v\n  end\n  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap requires read, rights_mask: Int) -> Int effects none do\n    ret 0\n  end\n  export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do\n    let d: capability policy_cap = attenuate c { read }\n    let before: Int = rt_capability_check_raw(1)\n    fx_consume(move d)\n    ret before\n  end\nend\n",
+    )
+    .unwrap();
+    let (lib_document, lib_table) = load_source_document(&lib_src, dir.path(), None).unwrap();
+    let lib = build_library(BuildRequest {
+        document: lib_document,
+        span_table: lib_table,
+        output: dir.path().join("cap_derive.o"),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: host_bindings.clone(),
+    })
+    .expect("library build succeeds");
+    assert!(
+        lib.assembly_text
+            .contains("bl\t_themis_rt_capability_derive"),
+        "{}",
+        lib.assembly_text
+    );
+    assert!(
+        !lib.assembly_text.contains("_themis_rt_capability_revoke"),
+        "{}",
+        lib.assembly_text
+    );
+
+    // Program source: two host capability checks on the derived handle; a
+    // capability_revoke instruction is injected between them below.
+    let src = dir.path().join("cap_derive_main.themis");
+    fs::write(
+        &src,
+        "module m id \"std.agent.policy\" generation 1 aliasing tree_borrows do\n  export version 1 capability policy_cap filesystem\n  grant policy_cap at boundary main\n  fn fx_consume (move v: capability policy_cap) -> capability policy_cap effects none do\n    ret v\n  end\n  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap requires read, rights_mask: Int) -> Int effects none do\n    ret 0\n  end\n  export version 1 fn themis_main (grant c: capability policy_cap) -> Int effects none do\n    let d: capability policy_cap = attenuate c { read }\n    let before: Int = rt_capability_check_raw(1)\n    let after: Int = rt_capability_check_raw(1)\n    fx_consume(move d)\n    ret if before eq 1 then (if after eq 0 then 0 else 1) else 2\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+
+    // Inject capability_revoke between the two capability checks.
+    let mut mutated = document.clone();
+    let module = match &mut mutated {
+        Value::Object(map) => map.get_mut("module").expect("module"),
+        _ => panic!("document is not an object"),
+    };
+    let functions = match module {
+        Value::Object(map) => map.get_mut("functions").expect("functions"),
+        _ => panic!("module is not an object"),
+    };
+    let functions = match functions {
+        Value::Array(items) => items,
+        _ => panic!("functions is not an array"),
+    };
+    let main_fn = functions
+        .iter_mut()
+        .find(|f| {
+            matches!(f, Value::Object(map)
+                if map.get("display_name").and_then(Value::as_str) == Some("themis_main"))
+        })
+        .expect("themis_main function");
+    let main_fn = match main_fn {
+        Value::Object(map) => map,
+        _ => panic!("function is not an object"),
+    };
+    let regions = match main_fn.get_mut("regions").expect("regions") {
+        Value::Array(items) => items,
+        _ => panic!("regions is not an array"),
+    };
+    let mut injected = false;
+    for region in regions.iter_mut() {
+        let region = match region {
+            Value::Object(map) => map,
+            _ => continue,
+        };
+        let blocks = match region.get_mut("blocks").expect("blocks") {
+            Value::Array(items) => items,
+            _ => continue,
+        };
+        for block in blocks.iter_mut() {
+            let block = match block {
+                Value::Object(map) => map,
+                _ => continue,
+            };
+            let instructions = match block.get_mut("instructions").expect("instructions") {
+                Value::Array(items) => items,
+                _ => continue,
+            };
+            let derive_id = instructions.iter().find_map(|instr| match instr {
+                Value::Object(map)
+                    if map.get("kind").and_then(Value::as_str) == Some("capability_derive") =>
+                {
+                    map.get("id").and_then(Value::as_str).map(str::to_string)
+                }
+                _ => None,
+            });
+            let Some(derive_id) = derive_id else {
+                continue;
+            };
+            let call_indices: Vec<usize> = instructions
+                .iter()
+                .enumerate()
+                .filter_map(|(index, instr)| match instr {
+                    Value::Object(map)
+                        if map.get("kind").and_then(Value::as_str) == Some("call") =>
+                    {
+                        Some(index)
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                call_indices.len() >= 2,
+                "expected two capability check calls, found {:?}",
+                call_indices
+            );
+            // Insert the revoke between the first and the second capability
+            // check: the first check observes the live derived handle, the
+            // second observes the revoked handle.
+            let insert_at = call_indices[0] + 1;
+            let mut revoke = BTreeMap::new();
+            revoke.insert("kind".to_string(), s("capability_revoke"));
+            revoke.insert("id".to_string(), s("v9999"));
+            revoke.insert("value".to_string(), s(&derive_id));
+            revoke.insert("type".to_string(), obj(vec![("kind", s("unit"))]));
+            instructions.insert(insert_at, Value::Object(revoke));
+            injected = true;
+            break;
+        }
+        if injected {
+            break;
+        }
+    }
+    assert!(injected, "capability_revoke was not injected");
+
+    let exe = dir.path().join("cap_derive_exe");
+    let artifacts = build(BuildRequest {
+        document: mutated,
+        span_table: None,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings,
+    })
+    .expect("executable build succeeds");
+    assert!(
+        artifacts
+            .assembly_text
+            .contains("bl\t_themis_rt_capability_derive"),
+        "{}",
+        artifacts.assembly_text
+    );
+    assert!(
+        artifacts
+            .assembly_text
+            .contains("bl\t_themis_rt_capability_revoke"),
+        "{}",
+        artifacts.assembly_text
+    );
+    let out = run_exe(&exe);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "revoked handle must fail the second check (before == 1, after == 0); stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stderr.is_empty(),
+        "unexpected stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn test_process_arg_count_uses_startup_argv() {
     let dir = TmpDir::new("proc-argv");
     let src = dir.path().join("proc.themis");

@@ -2,7 +2,9 @@
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents author Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
 
-**Release set:** 0.1.0 · **Status:** early design, specification-first · **V1 (release set 0.1.0): all 13 gates GATE-01 to GATE-13 recorded `Passed`** · **V1.1/V1.2 closure in progress** on branch `v1.1-closure` (WP-26 to WP-35; GATE-14 and GATE-15 not yet recorded; no 1.0.0 version exists)
+**Release set:** 0.2.0 · **Status:** early design, specification-first · **all 15 gates GATE-01 to GATE-15 `Passed` at release set 0.2.0** (GATE-15 with declared limitations; no 1.0.0 version exists)
+
+Release set 0.2.0 (1 January 2027) consolidates the additive V1.1 and V1.2 closure tracks into one release. The V1 release set 0.1.0 and its gate records remain history; the 0.2.0 closure adds the editor language server, the language and runtime prerequisites, the network and system/Agent SDK closure, native execution closure, verifier coverage closure, benchmark and mutation closure, runtime-evolution closure and the permanent GATE-02 measurement scope.
 
 ## Start here
 
@@ -24,27 +26,24 @@ The build prints `themis-build: ok exe=hello ...` and the executable exits with 
 
 ## Status
 
-> **V1.1/V1.2 closure in progress.** The 0.1.0 release set and its V1 gate records are history and are not changed by the closure work. Branch `v1.1-closure` carries work packages WP-26 to WP-35 for the plan-level gates GATE-14 (V1.1) and GATE-15 (V1.2) of the [build plan](docs/plan/build-plan.md). Neither gate has a gate record yet, and several suites are still being re-run, so the closure work is not a released or gate-passed state. The next release-set versions are cut by the release manager after the gate records exist; this tree keeps release set 0.1.0.
-
-The table records the 0.1.0 V1 release state. GATE-09 and GATE-10 were recorded at 14 and 10 criteria at 0.1.0; decision [D-32](docs/decisions/DR-LDS-D32.md) adds AC-15 and architecture criterion 11, and the V1.1 re-record (15 and 11 criteria) is pending the GATE-14 closure.
-
 | Gate | Stage | Recorded state |
 |---|---|---|
-| GATE-01 to GATE-08 | Readiness, Stage 0 and Stages A to F | `Passed`: GATE-01 `2e9b86f`, GATE-02 `cc729ae` (under plan change record `BP-CHG-01`), GATE-03 `9e90d49`, GATE-04 `3755fdc`, GATE-05 `6631d40`, GATE-06 `5007c46`, GATE-07 `331b82e`, GATE-08 `f7deb2f` |
-| GATE-09 to GATE-12 | V1 acceptance (Language Design §20, Architecture §20, Assurance §20, Translation §14) | `Passed` at revision `74cfe9d` (14 of 14, 10 of 10, 12 of 12 and 12 of 12 criteria), re-recorded at revision `88c5583` with unchanged verdicts |
-| GATE-13 | V1 standard library | `Passed` at revision `88c5583`: 27 of 27 modules under `std/`, 318 of 318 fixtures, 53 of 53 conformance IDs |
-| GATE-14 | V1.1 editor integration and standard-library closure | **In progress; no gate record yet.** LSP suite 24 of 24; WP-27 to WP-30 gap-closure fixtures and the re-run of the standard-library suite are not yet recorded as closed |
-| GATE-15 | V1.2 execution and verification closure | **In progress; no gate record yet.** Candidate evidence exists for verifier obligations v3, `-O1`/`-O2` and reproducible linked executables, runtime evolution 0.1.0 and the benchmark schema 2.0 stub arm; DB-1.0, the expanded mutation campaign, the benchmark threshold revision and the GATE-02 re-record are not complete |
+| GATE-01 to GATE-08 | Readiness, Stage 0 and Stages A to F | `Passed`: GATE-01 `2e9b86f`, GATE-02 `cc729ae` (now under the permanent D-33 measurement scope; re-recorded at the V1.2 closure), GATE-03 `9e90d49`, GATE-04 `3755fdc`, GATE-05 `6631d40`, GATE-06 `5007c46`, GATE-07 `331b82e`, GATE-08 `f7deb2f` |
+| GATE-09, GATE-10 | V1 acceptance (Language Design §20, Architecture §20) | `Passed` at revision `88c5583` at 0.1.0 (14 and 10 criteria), re-recorded at the V1.1 revision `cefbaa1` with 15 and 11 criteria: AC-15 and architecture criterion 11 added by decision D-32 |
+| GATE-11, GATE-12 | V1 acceptance (Assurance §20, Translation §14) | `Passed` at revision `88c5583` (12 and 12 items), re-recorded unchanged at the V1.1 revision `cefbaa1` |
+| GATE-13 | V1 standard library | `Passed` at revision `cefbaa1` as the normative standard-library gate under D-32: 27 of 27 modules, 358 of 358 fixtures, 53 of 53 conformance IDs; the 0.1.0 record at `88c5583` is kept as history |
+| GATE-14 | V1.1 editor integration and standard-library closure | `Passed` at revision `cefbaa1`: LSP suite 24 of 24; GATE-13 closure evidence (358 of 358 fixtures, 27 of 27 modules, 53 of 53 conformance IDs, no `partial` standard-library row); language, host-buffer, TLS, DNS, WebSocket, HTTP, task-runtime and system/Agent SDK gap-closure fixtures pass; the GATE-09, GATE-10 and GATE-13 re-records are in the same revision. Declared limitations: the residual WP-22/WP-23 design decisions and the absence of automatic `capability_revoke` emission (revocation is explicit through the runtime symbol) |
+| GATE-15 | V1.2 execution and verification closure | `Passed` at revision `cefbaa1`, **with declared limitations**: `DB-1.0` reached; native 147 of 147 cases; verifier obligations v3 0.2.0 with 31 of 31 suite cases and 141 crate tests; runtime evolution 0.1.0 with 58 of 58 cases and 537 checks; benchmark 0.0.5 with 28 of 28 cases; mutation campaign 129 generated / 118 killed / 11 survived / 0 equivalent with all 125 rules covered; GATE-02 re-recorded under D-33 |
 
-The gate records, the revision identity and the evidence for each gate live in the [build plan](docs/plan/build-plan.md) §Gate records. Declared limitations of the 0.1.0 release are recorded with each gate record: `BP-CHG-01`, the AC-12 deterministic template-proxy benchmark arms, the E14 mutation campaign scope and the standard-library gaps in [tests/stdlib/README.md](tests/stdlib/README.md). The native path targets macOS Apple Silicon ARM64; the shared native/VM/reference path covers the defined-behaviour TIR subset `DB-0.1` (the V1.2 closure target `DB-1.0` is not reached: the bytes primitives are native-only and `fn_ref`/`call_indirect` are not in the shared three-path corpus). Runtime evolution runs on the L4 bytecode tier in the 0.1.0 record; the V1.1/V1.2 closure adds the L0 to L3 native path through a process-isolated native executable bridge, with the DECIDED in-process machine-code limit of [THEMIS-REVEVO-001 §9.3 item 8](spec/runtime/themis-runtime-evolution.md). Do not treat the compiler as production-ready. The [feature roadmap](docs/feature-roadmap.md) states what V1 covers and what is Post-V1 or not planned.
+The gate records, the revision identity and the evidence for each gate live in the [build plan](docs/plan/build-plan.md) §Gate records. Declared limitations are recorded with each gate record. At release set 0.2.0 they include: residual verifier `unknown` triggers by design (non-`tree_borrows` aliasing, low-level or unsupported constructs, unresolved dispatch or indirect-call targets, unavailable capability provenance and rejected proofs; `VR-SCP`, `VR-EXH` and `VR-ABI` have no unknown triggers) recorded in [the verifier release record](docs/design/verifier-release-record.md); no real-language-model benchmark baseline (the schema 2.0 model-arm baseline is the deterministic built-in stub, not a measured model; the evidence gap is declared and not closed); the process-isolated native executable bridge of [THEMIS-REVEVO-001 §9.3 item 8](spec/runtime/themis-runtime-evolution.md) (no in-process Mach-O loading, nullary `i64` entry points only); and the application-code mutation scope decided out of scope for V1 by DR-ASR-D15 revision 3. The native path targets macOS Apple Silicon ARM64. Do not treat the compiler as production-ready. The [feature roadmap](docs/feature-roadmap.md) states what the release covers and what is Post-V1 or not planned.
 
 ## What is in the repository
 
 ```
-spec/        normative specification set (6 documents) and companion artifacts, including the grammar v1.2 artifact (0.0.39), TIR schema 0.0.9, ABI 0.5.0, runtime evolution 0.1.0 and benchmark 0.0.5
+spec/        normative specification set (6 documents at 0.2.0) and companion artifacts: grammar v1.2 (0.0.39), TIR schema 0.0.9, diagnostics registry 0.0.6, ABI 0.5.0 (61 host runtime symbols), bytecode 0.0.2, preservation 0.0.5, standard library 0.0.8, runtime evolution 0.1.0, benchmark 0.0.5, promotion policy 0.0.4
 compiler/    cargo workspace: 24 crates, 18 of them building 22 release binaries
 std/         27 standard-library modules
-tests/       conformance suites per area, each with its RESULTS.md record (including tests/verify for the independent verifier obligations v3)
+tests/       19 conformance suites under tests/, each with its RESULTS.md record (including tests/verify and tests/stdlib)
 examples/    hello, add2, counter and invalid source programs
 docs/        documentation hub, guidance, roadmaps, plans, design records and decisions
 policy/      ecosystem policies (IP, licensing, publishing, trademark, contribution, governance)
@@ -54,7 +53,7 @@ scripts/     check-docs.py (documentation consistency) and check-dco.py (sign-of
 
 ## Documentation
 
-The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.1.0. Read the Documentation Index first: it owns the authority map and the consolidated decision register (81 rows DECIDED, 0 OPEN at the current working set, with 48 decision records after adding D-32 and D-33; the 0.1.0 release recorded 79).
+The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.2.0. Read the Documentation Index first: it owns the authority map and the consolidated decision register (81 rows DECIDED, 0 OPEN, with 48 decision records: D-32 and D-33 added at the closure; the 0.1.0 release recorded 79).
 
 | Document | Authoritative for | Path |
 |---|---|---|
@@ -69,10 +68,10 @@ Where a non-normative document conflicts with a normative specification, the own
 
 ## Assurance and verification
 
-- **One semantic authority.** The compiler, the independent verifier `themis-verify` (`tir-verify` 0.1.0, ruleset `themis-verify.obligations.v3` 0.2.0), the optimizer and the translators consume the same versioned canonical TIR, at schema version 0.0.9 (53 instruction kinds, including the WP-27 bytes primitives, `fn_ref`, `call_indirect` and `byte_text`).
-- **Static-first verification.** Every claim carries one of eight assurance statuses with a recorded status basis; a verifier verdict never collapses them into a pass state, and obligations outside the declared logic are reported `unknown`.
+- **One semantic authority.** The compiler, the independent verifier `themis-verify` (`tir-verify` 0.1.0, ruleset `themis-verify.obligations.v3` 0.2.0), the optimizer and the translators consume the same versioned canonical TIR, at schema version 0.0.9 (53 instruction kinds, including the WP-27 bytes primitives, `fn_ref`, `call_indirect` and `byte_text`, and `requires` rights on grant capability arguments).
+- **Static-first verification.** Every claim carries one of eight assurance statuses with a recorded status basis; a verifier verdict never collapses them into a pass state, and obligations outside the declared logic are reported `unknown`. The verifier reports all 11 obligation ids; `VR-EXH` and `VR-ABI` are re-derived semantically under ruleset v3.
 - **Fail-closed promotion.** An independent policy engine decides promotion; missing, stale, invalid or unknown evidence blocks, and a translator report never counts as evidence or as authorization.
-- **Evidence on record.** Each gate record names its criteria, revision identity, evidence artifact and check output; the recorded suite results under [`tests/`](tests/stdlib/RESULTS.md) are linked from the [documentation hub](docs/README.md). The V1.1/V1.2 closure adds the tracked verifier suite [`tests/verify`](tests/verify/RESULTS.md) (23 of 23 cases, 204 checks) and re-runs the affected suites; those runs are candidate evidence until GATE-14 and GATE-15 are recorded.
+- **Evidence on record.** Each gate record names its criteria, revision identity, evidence artifact and check output; the recorded suite results under [`tests/`](docs/README.md#conformance-results) are linked from the [documentation hub](docs/README.md). The tracked verifier suite [`tests/verify`](tests/verify/RESULTS.md) records 31 of 31 cases and 279 checks; all 19 conformance suites pass and `cargo test` records 1837 passing tests at the release revision.
 
 Full gate records and declared limitations: [build plan](docs/plan/build-plan.md) §Gate records.
 
@@ -92,7 +91,7 @@ The table lists the core supporting documents; the complete list, including comp
 |---|---|---|
 | Getting started | Guidance | [`docs/getting-started.md`](docs/getting-started.md), [`examples/`](examples/README.md) |
 | Tool and command reference | Guidance | [`docs/manual.md`](docs/manual.md) |
-| Landing page: what works in V1, evidence, roadmap, honest status | Guidance | [`docs/landing.md`](docs/landing.md) |
+| Landing page: what works, evidence, roadmap, honest status | Guidance | [`docs/landing.md`](docs/landing.md) |
 | Feature roadmap | Roadmap | [`docs/feature-roadmap.md`](docs/feature-roadmap.md) |
 | Technical roadmap | Roadmap | [`docs/technical-roadmap.md`](docs/technical-roadmap.md) |
 | Build plan | Plan | [`docs/plan/build-plan.md`](docs/plan/build-plan.md) |

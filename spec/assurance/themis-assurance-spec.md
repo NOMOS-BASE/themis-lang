@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -991,3 +991,11 @@ silently applied; each references the owning document where a decision is requir
 - O-12: Authoritative single definition of the eight statuses in other documents; §4
   declares this section authoritative and requires citation or verbatim quotation, but
   `[THEMIS-INDEX-001 §4]` alignment is a cross-document change. Owner: Documentation Index.
+
+## 22. Revision history
+
+This specification carries no revision-history table before version 0.2.0; the earlier version history is recorded in the [Documentation Index §11](../documentation-index.md) and the [CHANGELOG](../../CHANGELOG.md). The 0.2.0 row records the release-set alignment and the closure evidence.
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.2.0 | 1 January 2027 | MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `cefbaa1`, GATE-15 with declared limitations); version header aligned to 0.2.0; no assurance rule, status, obligation id or acceptance item changed. The closure evidence moves the verifier to ruleset `themis-verify.obligations.v3` 0.2.0, records the E14 mutation campaign at revision 3 of [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) (129 mutants generated, 118 killed, 11 survived, 0 equivalent; thresholds unchanged; application-code mutation out of scope for V1) and records 35 of 35 evidence cases. | THEMIS-ASSURANCE-SPEC-001 |

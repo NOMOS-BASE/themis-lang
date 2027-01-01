@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/negative/attenuated_rights_denied",
+  "module_id": "std.agent.policy",
+  "conformance_id": "STD-AGT-04",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Runtime attenuation refusal (attenuation whose rights do not cover the policy): the boundary filesystem capability is attenuated to read only; policy_check_value observes the derived handle and the policy requiring write|call|attenuate (mask 14) is refused closed with STD-E-AGT-08 (1308); the receipt decision is err.",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/negative/attenuated_rights_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2epolicy__fixture_x5fcheck",
+        "exercises": [
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

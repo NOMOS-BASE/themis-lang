@@ -66,15 +66,17 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   //   parameter model admits a `grant` parameter only at an entry boundary
   //   (exported fn or main); their source bodies are never executed, the
   //   binder rewrites every intra-module call site to the host call.
-  // - Static capability rights (WP-29 closure of the STD-FS-03 read-only
-  //   clause): dir_open, dir_next, entry metadata and name queries declare a
-  //   grant parameter `requires read`; dir_create and dir_remove declare
-  //   `requires write`; a read-only attenuated binding that reaches dir_create
-  //   is statically rejected with CAP-RIGHT-ABSENT (capability fixture
-  //   attenuated_read_only_write). The host still enforces the `write` right on
-  //   themis_rt_fs_dir_create/remove (a refused capability maps to
-  //   STD-E-FS-03). Runtime attenuation (capability_derive) still has no LLVM
-  //   lowering; the static rule covers the attenuated-rights clause.
+  // - Static and runtime capability rights (WP-29 closure of the STD-FS-03
+  //   read-only clause): dir_open, dir_next, entry metadata and name queries
+  //   declare a grant parameter `requires read`; dir_create and dir_remove
+  //   declare `requires write`; a read-only attenuated binding that reaches
+  //   dir_create is statically rejected with CAP-RIGHT-ABSENT (capability
+  //   fixture attenuated_read_only_write). The exported host-bound intrinsics
+  //   carry no `requires` annotation (module bindings, not public operations):
+  //   calling them with a derived read-only capability reaches the host check,
+  //   whose refused write right maps to STD-E-FS-03
+  //   (negative/attenuated_write_denied executes `attenuate` and the runtime
+  //   rejection).
 
   // Exported capability: the host provisions the root filesystem grant from
   // the metadata entry_grants record (ABI 3.5, section 7.1).
@@ -83,19 +85,19 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
 
   // Bound intrinsics: host symbols themis_rt_fs_dir_* and the shared
   // themis_rt_fs_stat/close (ABI 3.4, section 3).
-  export version 1 fn rt_fs_dir_open_raw (grant cap: capability filesystem_cap requires read, path: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_open_raw (grant cap: capability filesystem_cap, path: Text) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_next_raw (grant cap: capability filesystem_cap requires read, handle: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_next_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_create_raw (grant cap: capability filesystem_cap requires write, path: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_create_raw (grant cap: capability filesystem_cap, path: Text) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_remove_raw (grant cap: capability filesystem_cap requires write, path: Text, mode: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_remove_raw (grant cap: capability filesystem_cap, path: Text, mode: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap requires read, handle: Int, selector: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_close_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
@@ -104,7 +106,7 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
 
   // Bound intrinsic: host symbol themis_rt_fs_dir_name_bytes (ABI 0.5.0)
   // returning a host-buffer handle holding the entry name bytes.
-  export version 1 fn rt_fs_dir_name_bytes_raw (grant cap: capability filesystem_cap requires read, token: Int, heap: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_name_bytes_raw (grant cap: capability filesystem_cap, token: Int, heap: Int) -> Int effects filesystem do
     ret 0
   end
 

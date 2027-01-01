@@ -1,6 +1,6 @@
 //! Themis host runtime ABI (THEMIS-ABI-001 0.5.0 section 3.4).
 //!
-//! Exposes the 58 C symbols expected by compiled Themis modules. Each
+//! Exposes the 61 C symbols expected by compiled Themis modules. Each
 //! `#[no_mangle] pub extern "C" fn` is a thin wrapper over a public Rust API
 //! function so the same semantics can be exercised without FFI.
 //!
@@ -16,8 +16,11 @@
 //! `fs_dir_name_bytes`), `tls_accept`, `tls_loopback`, `net_resolve_addr` and
 //! `task_set_deadline`; the macOS TLS provider is
 //! Security.framework SecureTransport with certificate verification by
-//! default (see `tls.rs`). Intentionally skipped: no runtime revocation of
-//! provisioned root grants and no partial copies into caller buffers.
+//! default (see `tls.rs`). The 0.5.0 capability closure adds
+//! `capability_derive` (narrow a live attenuable capability handle to a rights
+//! subset), `capability_revoke` (mark a capability handle dead) and
+//! `capability_class` (closed class-tag query of a live capability). The
+//! runtime still makes no partial copies into caller buffers.
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod macos;
@@ -625,6 +628,82 @@ pub fn capability_check(handle: i64, rights_mask: i64) -> i32 {
     match rt.handles.get(&handle) {
         Some(HandleEntry::Capability(data)) if (data.rights & rights_mask) == rights_mask => 1,
         _ => 0,
+    }
+}
+
+/// `themis_rt_capability_class`: closed class tag of a live capability handle,
+/// or -1 when the handle is not a live capability. The tag set matches the
+/// closed policy class tags of `std.agent.tool`/`std.agent.policy`: 0 generic
+/// default (any class outside the named set), 1 filesystem, 2 network,
+/// 3 process_control, 4 ffi, 5 device.
+pub fn capability_class(handle: i64) -> i64 {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Capability(data)) => match data.class.as_slice() {
+            CAP_CLASS_FILESYSTEM => 1,
+            CAP_CLASS_NETWORK => 2,
+            CAP_CLASS_PROCESS_CONTROL => 3,
+            b"ffi" => 4,
+            b"device" => 5,
+            _ => 0,
+        },
+        _ => -1,
+    }
+}
+
+/// `themis_rt_capability_derive`: narrow a live capability handle to the
+/// requested rights mask. Returns a fresh positive handle of the same class
+/// and audit marker, or 0 when the parent is not a live capability, the
+/// requested mask is empty or carries bits outside the closed rights set
+/// (read 1, write 2, call 4, attenuate 8), the parent class is non-attenuable
+/// (`process_control`, `ffi`, `device`), or the parent does not hold every
+/// requested right (widening is refused; fail closed). The parent handle stays
+/// live (the source linear rule consumes the parent binding).
+pub fn capability_derive(parent: i64, rights_mask: i64) -> i64 {
+    const ALL_RIGHTS: i64 = RIGHTS_READ | RIGHTS_WRITE | RIGHTS_CALL | RIGHTS_ATTENUATE;
+    if rights_mask <= 0 || (rights_mask & !ALL_RIGHTS) != 0 {
+        return 0;
+    }
+    let mut rt = state();
+    let (class, audit, parent_rights) = match rt.handles.get(&parent) {
+        Some(HandleEntry::Capability(data)) => {
+            let class = data.class.as_slice();
+            if class == CAP_CLASS_PROCESS_CONTROL || class == b"ffi" || class == b"device" {
+                return 0;
+            }
+            (data.class.clone(), data.audit, data.rights)
+        }
+        _ => return 0,
+    };
+    if parent_rights < 0 || (parent_rights & rights_mask) != rights_mask {
+        return 0;
+    }
+    let handle = rt.alloc_handle();
+    rt.handles.insert(
+        handle,
+        HandleEntry::Capability(CapabilityData {
+            rights: rights_mask,
+            class,
+            audit,
+        }),
+    );
+    handle
+}
+
+/// `themis_rt_capability_revoke`: marks a live capability handle dead by
+/// removing it from the host handle table. Returns 0 when the handle was a
+/// live capability and is now revoked, and 1 when it is 0, unknown or not a
+/// capability. A revoked handle fails `capability_check`, `capability_class`
+/// (-1), every capability-gated host operation and `capability_grant` lookup
+/// for a root grant.
+pub fn capability_revoke(handle: i64) -> i32 {
+    let mut rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Capability(_)) => {
+            rt.handles.remove(&handle);
+            0
+        }
+        _ => 1,
     }
 }
 
@@ -1243,6 +1322,24 @@ pub extern "C" fn themis_rt_arena_destroy(handle: i64) {
 #[no_mangle]
 pub extern "C" fn themis_rt_capability_check(handle: i64, rights_mask: i64) -> i32 {
     capability_check(handle, rights_mask)
+}
+
+/// `themis_rt_capability_class` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_capability_class(handle: i64) -> i64 {
+    capability_class(handle)
+}
+
+/// `themis_rt_capability_derive` wrapper (TIR `capability_derive`).
+#[no_mangle]
+pub extern "C" fn themis_rt_capability_derive(parent: i64, rights_mask: i64) -> i64 {
+    capability_derive(parent, rights_mask)
+}
+
+/// `themis_rt_capability_revoke` wrapper (TIR `capability_revoke`).
+#[no_mangle]
+pub extern "C" fn themis_rt_capability_revoke(handle: i64) -> i32 {
+    capability_revoke(handle)
 }
 
 /// `themis_rt_panic` wrapper (aborts; never returns).

@@ -23,6 +23,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_capability_class_raw",
+          "native_symbol": "themis_std_x2eagent_x2etool__rt_x5fcapability_x5fclass_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "tool_new",
           "native_symbol": "themis_std_x2eagent_x2etool__tool_x5fnew",
           "visibility": "global"
@@ -55,6 +60,16 @@
         {
           "export_name": "tool_invoke_handler",
           "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke_x5fhandler",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_invoke_value",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke_x5fvalue",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_invoke_handler_value",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke_x5fhandler_x5fvalue",
           "visibility": "global"
         }
       ]

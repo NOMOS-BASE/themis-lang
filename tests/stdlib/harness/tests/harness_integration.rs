@@ -623,8 +623,9 @@ Path(sys.argv[2]).write_text(json.dumps(doc), encoding="utf-8")
     let spec = stdlib_qa_harness::specindex::load_file(&out_path).expect("load spec index");
     assert_eq!(spec.modules.len(), 27);
     assert_eq!(spec.error_codes.len(), 80);
-    // ABI 0.5.0 closed host runtime symbol set has 58 symbols.
-    assert_eq!(spec.abi_symbols.len(), 58);
+    // ABI 0.5.0 closed host runtime symbol set has 61 symbols (the network and
+    // system closure rows plus the three capability closure symbols).
+    assert_eq!(spec.abi_symbols.len(), 61);
     (out_path, spec)
 }
 
@@ -1764,7 +1765,7 @@ fn clock_probe(label: &str) -> (ProbeRepo, String) {
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 fn host_bindings_manifest(function: &str, host_symbol: &str) -> String {
     format!(
-        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.3.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.5.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
         function, host_symbol
     )
 }

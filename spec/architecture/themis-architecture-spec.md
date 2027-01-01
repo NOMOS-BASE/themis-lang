@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -358,7 +358,7 @@ The TIR schema MUST be published as a versioned companion normative artifact und
 
 The first schema version MUST reserve the generation ID and versioned export fields required by the reloadable-unit contract of D-11 and D-13, so that the module identity, generation ID and versioned export table of the compiler and of every V1 standard-library module are representable in canonical TIR without a later breaking change (§11, §18, §19).
 
-The companion artifact is published under `spec/tir/` as THEMIS-TIR-SCHEMA-001; this release publishes schema version 0.0.5 and canonical form version 0.0.5, covering the V1 closed subset of DR-LDS-O14 and its hash re-baseline.
+The companion artifact is published under `spec/tir/` as THEMIS-TIR-SCHEMA-001; this release publishes schema version 0.0.9 and canonical form version 0.0.9 (53 instruction kinds), covering the V1 closed subset of DR-LDS-O14 and its hash re-baseline.
 
 TIR must represent:
 - Module and symbol identities.
@@ -835,3 +835,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.35 | 30 December 2026 | PATCH: §24 records the republication of the diagnostics companion artifact [THEMIS-DIAG-REG-001](../../spec/diagnostics/themis-diagnostics-registry.md) (`spec/diagnostics/`, version 0.0.2, diagnostics schema_version 1.1, registry version 0.0.2, 60 codes, runtime-check record shape, snapshot scheme and lossless adapters); no decision value, status or normative rule changed; version header aligned to 0.0.35. | THEMIS-ARCH-LANG-001 |
 | 0.0.36 | 30 December 2026 | PATCH: §18 replaces the OPEN schema wording for the package manifest and lock record (OD-06) with the decision record DR-ARCH-D09 and the WP-20 publication status; §24 records the change; no decision value, status or normative rule changed; version header aligned to 0.0.36. | THEMIS-ARCH-LANG-001 |
 | 0.1.0 | 1 January 2027 | MINOR: version header aligned to the 0.1.0 V1 release set (release-set milestone recorded in the change record under THEMIS-VERSION-001 §5.1: all thirteen gates GATE-01 to GATE-13 `Passed`, the V1 implementation delivered across Stages A to F); no decision value, status or normative rule changed. | THEMIS-ARCH-LANG-001 |
+| 0.2.0 | 1 January 2027 | MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `cefbaa1`, GATE-15 with declared limitations); version header aligned to 0.2.0; §7.1 records the TIR schema companion artifact at schema version 0.0.9 and canonical form version 0.0.9; GATE-13 is the normative standard-library gate under D-32 and AC-15/criterion 11 are recorded at the V1.1 revision; no decision value, status or normative rule changed. | THEMIS-ARCH-LANG-001 |

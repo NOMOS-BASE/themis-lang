@@ -1,11 +1,11 @@
 # Themis Lang documentation hub
 
-**Release set:** 0.1.0
+**Release set:** 0.2.0
 **Updated:** 1 January 2027
 
 This page is the single index of the documentation in this repository. It lists every tracked document in one place, grouped by the question it answers, with the intended audience and the nature of the document. The normative authority map is the [Documentation Index](../spec/documentation-index.md) (THEMIS-INDEX-001); where this hub and the Index differ, the Index governs.
 
-> **V1.1/V1.2 closure in progress.** The 0.1.0 release set and the V1 gate records (GATE-01 to GATE-13 `Passed`) are history. Branch `v1.1-closure` carries WP-26 to WP-35 for the plan-level gates GATE-14 (V1.1) and GATE-15 (V1.2); neither gate has a gate record yet and several suites are still being re-run. The current working tree is not a released state and keeps the 0.1.0 release-set headers until the release manager cuts the next release sets. See the [technical roadmap](technical-roadmap.md) for the closure work-package status.
+Release set 0.2.0 (1 January 2027) consolidates the additive V1.1 and V1.2 closure tracks into one release: all 15 gates GATE-01 to GATE-15 are `Passed` at the release revision (GATE-15 with declared limitations), the V1.1 closure work packages WP-26 to WP-30 and the V1.2 closure work packages WP-31 to WP-35 are complete, and the 0.1.0 V1 release facts are kept as history in the [CHANGELOG](../CHANGELOG.md). The current gate records and declared limitations are in the [build plan](plan/build-plan.md) §Gate records.
 
 Nature values used in the tables:
 
@@ -26,12 +26,12 @@ Read in this order when you are new to the repository:
 
 1. [Getting started](getting-started.md) and the [examples](../examples/README.md) — build the compiler, produce a native macOS ARM64 executable and run the four example programs.
 2. [Tool and command reference](manual.md) — every release binary, its usage, flags, input, output and exit status, plus workflow recipes.
-3. [Landing page](landing.md) — what works in V1, what the V1.1/V1.2 closure has and has not yet verified, how it is proven, the roadmap and the honest status.
+3. [Landing page](landing.md) — what the 0.2.0 release delivers, what its evidence shows and what its declared limitations are.
 4. [Documentation Index](../spec/documentation-index.md) (THEMIS-INDEX-001) — document inventory, authority map and the consolidated decision register.
 
 ## Understand the language
 
-The normative specification set consists of six documents. All six are at release-set version 0.1.0.
+The normative specification set consists of six documents. All six are at release-set version 0.2.0.
 
 | Document | Audience | Nature | Path |
 |---|---|---|---|
@@ -47,15 +47,15 @@ Normative companion artifacts, owned by the specification set:
 | Document | Audience | Nature | Path |
 |---|---|---|---|
 | V1 grammar artifact (grammar v1.2, version 0.0.39, 112 keywords) | Implementers, parser authors | Normative companion artifact | [`spec/grammar/themis-grammar-v1.md`](../spec/grammar/themis-grammar-v1.md) |
-| Apple ARM64 ABI profile and execution model (THEMIS-ABI-001, version 0.5.0, 58 host runtime symbols) | Backend implementers | Normative companion artifact | [`spec/abi/themis-abi-arm64.md`](../spec/abi/themis-abi-arm64.md) |
-| VM bytecode format (THEMIS-BYTECODE-001, version 0.0.1) | VM and tooling implementers | Normative companion artifact | [`spec/bytecode/themis-bytecode.md`](../spec/bytecode/themis-bytecode.md) |
+| Apple ARM64 ABI profile and execution model (THEMIS-ABI-001, version 0.5.0, 61 host runtime symbols, 137 host bindings, host-buffer convention, real TLS 1.2 provider, DNS address formatting, TLS loopback, task deadline and capability class/derive/revoke) | Backend implementers | Normative companion artifact | [`spec/abi/themis-abi-arm64.md`](../spec/abi/themis-abi-arm64.md) |
+| VM bytecode format (THEMIS-BYTECODE-001, version 0.0.2, DB-1.0 type tokens and opcodes) | VM and tooling implementers | Normative companion artifact | [`spec/bytecode/themis-bytecode.md`](../spec/bytecode/themis-bytecode.md) |
 | Diagnostic schema and code registry (schema 1.2, registry 0.0.6, 122 codes) | Tool authors, agent integrators | Machine-readable | [`spec/diagnostics/themis-diagnostics-registry.md`](../spec/diagnostics/themis-diagnostics-registry.md) |
 | Evidence package (THEMIS-EVIDENCE-001, version 0.0.1) | Assurance reviewers | Normative companion artifact | [`spec/evidence/themis-evidence-package.md`](../spec/evidence/themis-evidence-package.md) |
 | Package manifest, lock record, provenance and reproducible build (THEMIS-PKG-001, version 0.0.1) | Package tool users | Normative companion artifact | [`spec/packaging/themis-package-manifest.md`](../spec/packaging/themis-package-manifest.md) |
-| Promotion policy and decision record (THEMIS-POLICY-001, version 0.0.3) | Policy reviewers, auditors | Normative companion artifact | [`spec/policy/themis-promotion-policy.md`](../spec/policy/themis-promotion-policy.md) |
-| Preservation contract and TCB manifest (THEMIS-PRES-001, version 0.0.3) | Compiler auditors | Normative companion artifact | [`spec/preservation/themis-preservation-and-tcb.md`](../spec/preservation/themis-preservation-and-tcb.md) |
+| Promotion policy and decision record (THEMIS-POLICY-001, version 0.0.4) | Policy reviewers, auditors | Normative companion artifact | [`spec/policy/themis-promotion-policy.md`](../spec/policy/themis-promotion-policy.md) |
+| Preservation contract and TCB manifest (THEMIS-PRES-001, version 0.0.5, TIR 0.0.9, defined-behaviour subset `DB-1.0`) | Compiler auditors | Normative companion artifact | [`spec/preservation/themis-preservation-and-tcb.md`](../spec/preservation/themis-preservation-and-tcb.md) |
 | Runtime evolution and supervisor (THEMIS-REVEVO-001, version 0.1.0, record schema 1.1) | Runtime operators | Normative companion artifact | [`spec/runtime/themis-runtime-evolution.md`](../spec/runtime/themis-runtime-evolution.md) |
-| Standard library (THEMIS-STDLIB-001, version 0.0.5) | Standard-library users | Normative companion artifact | [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md) |
+| Standard library (THEMIS-STDLIB-001, version 0.0.8) | Standard-library users | Normative companion artifact | [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md) |
 | TIR schema companion artifact (schema version 0.0.9, canonical form 0.0.9, 53 instruction kinds) | Compiler and verifier implementers | Normative companion artifact | [`spec/tir/themis-tir-schema.md`](../spec/tir/themis-tir-schema.md) |
 | Translator report and review records (THEMIS-REPORT-001, version 0.0.1) | Translators, reviewers | Normative companion artifact | [`spec/translation/themis-report.md`](../spec/translation/themis-report.md) |
 | Agent interface (THEMIS-AGENT-001, version 0.0.1) | Agent integrators | Normative companion artifact | [`spec/agent/themis-agent-api.md`](../spec/agent/themis-agent-api.md) |
@@ -66,9 +66,9 @@ Normative companion artifacts, owned by the specification set:
 
 | Document | Audience | Nature | Path |
 |---|---|---|---|
-| Landing page: what works in V1, evidence, roadmap, honest status | New readers, evaluators | Guidance | [`docs/landing.md`](landing.md) |
-| Feature roadmap: V1 capabilities in plain language, with the owning source per row, plus the V1.1 editor-integration rows | Product evaluators, users | Roadmap | [`docs/feature-roadmap.md`](feature-roadmap.md) |
-| Technical roadmap: stage gates GATE-01 to GATE-13 (recorded) and GATE-14/GATE-15 (V1.1/V1.2 closure in progress), work package status, decision counts | Contributors, auditors | Roadmap | [`docs/technical-roadmap.md`](technical-roadmap.md) |
+| Landing page: what works, evidence, roadmap, honest status | New readers, evaluators | Guidance | [`docs/landing.md`](landing.md) |
+| Feature roadmap: V1 capabilities in plain language, with the owning source per row, plus the V1.1/V1.2 closure rows | Product evaluators, users | Roadmap | [`docs/feature-roadmap.md`](feature-roadmap.md) |
+| Technical roadmap: stage gates GATE-01 to GATE-15, work package status, decision counts | Contributors, auditors | Roadmap | [`docs/technical-roadmap.md`](technical-roadmap.md) |
 | Build plan: work packages, exit criteria, gate records and declared limitations | Contributors, auditors | Plan | [`docs/plan/build-plan.md`](plan/build-plan.md) |
 
 ## Plans
@@ -88,18 +88,18 @@ Normative companion artifacts, owned by the specification set:
 | Language design brief | Language designers | Design record | [`docs/design/language-design-brief.md`](design/language-design-brief.md) |
 | TIR schema design draft | Compiler implementers | Design record | [`docs/design/tir-schema-draft.md`](design/tir-schema-draft.md) |
 | Claim and evidence schema design draft | Assurance implementers | Design record | [`docs/design/claim-evidence-schema-draft.md`](design/claim-evidence-schema-draft.md) |
-| Independent TIR verifier release record | Auditors | Design record | [`docs/design/verifier-release-record.md`](design/verifier-release-record.md) |
+| Independent TIR verifier release record (ruleset v3 0.2.0, coverage matrix and residual unknowns) | Auditors | Design record | [`docs/design/verifier-release-record.md`](design/verifier-release-record.md) |
 | Independent TIR verifier fuzz report | Auditors | Design record | [`docs/design/verifier-fuzz-report.md`](design/verifier-fuzz-report.md) |
 | TCB manifests (development, staging, production) | Compiler auditors | Machine-readable | [`docs/design/tcb-manifest.development.json`](design/tcb-manifest.development.json), [`docs/design/tcb-manifest.staging.json`](design/tcb-manifest.staging.json), [`docs/design/tcb-manifest.production.json`](design/tcb-manifest.production.json) |
 | Preservation reports for the `tir-opt` pass (contract, corpus, fuzz 2000 seed 1) | Compiler auditors | Machine-readable | [`docs/design/preservation-report-tir-opt-contract.json`](design/preservation-report-tir-opt-contract.json), [`docs/design/preservation-report-tir-opt-corpus.json`](design/preservation-report-tir-opt-corpus.json), [`docs/design/preservation-report-tir-opt-fuzz-2000-s1.json`](design/preservation-report-tir-opt-fuzz-2000-s1.json) |
 | Package reproducibility report | Package tool users, auditors | Design record | [`docs/design/package-reproducibility-report.md`](design/package-reproducibility-report.md) |
 | Authority matrix check record (60 cells, 50 MUST NOT boundaries) | Auditors | Design record | [`docs/design/authority-matrix-check.md`](design/authority-matrix-check.md) and [`docs/design/authority-matrix-check.json`](design/authority-matrix-check.json) |
-| E14 V1 mutation campaign report (52 mutants) | Assurance reviewers | Machine-readable | [`docs/design/mutation-campaign-report.json`](design/mutation-campaign-report.json) |
+| E14 V1 mutation campaign report (129 mutants, 125 of 125 declared rules covered) | Assurance reviewers | Machine-readable | [`docs/design/mutation-campaign-report.json`](design/mutation-campaign-report.json) |
 | V1 acceptance audit (GATE-09 to GATE-12 criteria to evidence) | Auditors | Design record | [`docs/design/v1-acceptance-audit.md`](design/v1-acceptance-audit.md) and [`docs/design/v1-acceptance-audit.json`](design/v1-acceptance-audit.json) |
 
 ## Decisions
 
-The decision register is [Documentation Index §3](../spec/documentation-index.md). At the current working set all 81 register rows are DECIDED and 0 are OPEN (the 0.1.0 release recorded 79). Each DECIDED `O-` or `D-` row has one record file under [`docs/decisions/`](decisions/README.md): 48 decision records after adding [DR-LDS-D32](decisions/DR-LDS-D32.md) and [DR-LDS-D33](decisions/DR-LDS-D33.md).
+The decision register is [Documentation Index §3](../spec/documentation-index.md). All 81 register rows are DECIDED and 0 are OPEN (the 0.1.0 release recorded 79). Each DECIDED `O-` or `D-` row has one record file under [`docs/decisions/`](decisions/README.md): 48 decision records, including [DR-LDS-D32](decisions/DR-LDS-D32.md), [DR-LDS-D33](decisions/DR-LDS-D33.md), [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 and [DR-LDS-O15](decisions/DR-LDS-O15.md) revision 2.
 
 | Document | Audience | Nature | Path |
 |---|---|---|---|
@@ -123,29 +123,29 @@ The decision register is [Documentation Index §3](../spec/documentation-index.m
 
 ## Conformance results
 
-The recorded results of the conformance suites under `tests/` are the evidence behind the gate records in the [build plan](plan/build-plan.md) §Gate records. The table below is the state of the tracked results at this working tree: the V1.1/V1.2 closure has re-recorded some suites and is still re-running others, so these runs are candidate evidence and **not** gate records for GATE-14 or GATE-15. Each suite records counts, verdict and replay instructions; ten suites also publish a machine-readable `RESULTS.json` (the new `tests/verify` suite is the tenth). The 0.1.0 baseline figures for the changed suites are kept in the [CHANGELOG](../CHANGELOG.md) `[0.1.0]` section.
+The recorded results of the conformance suites under `tests/` are the evidence behind the gate records in the [build plan](plan/build-plan.md) §Gate records. At release set 0.2.0 all 19 suites pass; each suite records counts, verdict and replay instructions, and ten suites also publish a machine-readable `RESULTS.json`. The 0.1.0 baseline figures for the suites the closure changed are kept in the [CHANGELOG](../CHANGELOG.md) `[0.1.0]` section.
 
 | Suite | Recorded result | Path |
 |---|---|---|
 | Grammar | 5 suites pass (141 positive, 144 negative, 2 ambiguity probes; grammar v1.2) | [`tests/grammar/RESULTS.md`](../tests/grammar/RESULTS.md) |
 | Type | 104 fixtures pass | [`tests/type/RESULTS.md`](../tests/type/RESULTS.md) |
-| TIR | 46 fixtures pass | [`tests/tir/RESULTS.md`](../tests/tir/RESULTS.md) |
-| Diagnostics | 131 cases pass recorded at 0.1.0; the `CAP-RIGHT-ABSENT` case added by WP-27 is awaiting re-record | [`tests/diagnostics/RESULTS.md`](../tests/diagnostics/RESULTS.md) |
+| TIR | 46 fixtures pass (TIR schema 0.0.9) | [`tests/tir/RESULTS.md`](../tests/tir/RESULTS.md) |
+| Diagnostics | 132 cases pass (tracked record; registry 0.0.6 carries 122 codes, including `CAP-RIGHT-ABSENT`) | [`tests/diagnostics/RESULTS.md`](../tests/diagnostics/RESULTS.md) |
 | Ownership | 60 cases pass | [`tests/ownership/RESULTS.md`](../tests/ownership/RESULTS.md) |
 | Effects | 28 cases pass | [`tests/effects/RESULTS.md`](../tests/effects/RESULTS.md) |
 | Errors | 37 cases pass | [`tests/errors/RESULTS.md`](../tests/errors/RESULTS.md) |
-| Native | 144 cases pass (21 e2e, 45 opt, 26 ABI, 10 debug, 4 provenance, 3 negative, 35 WP-12) | [`tests/native/RESULTS.md`](../tests/native/RESULTS.md) |
-| Preservation | 22 cases pass | [`tests/preservation/RESULTS.md`](../tests/preservation/RESULTS.md) |
+| Native | 147 cases pass (22 e2e including the canonical TIR row, 45 opt, 26 ABI, 10 debug, 4 provenance, 3 negative, 35 WP-12, 2 WP-27 `DB-1.0`) | [`tests/native/RESULTS.md`](../tests/native/RESULTS.md) |
+| Preservation | 22 cases pass (49 inspected fixtures, 6 executable in `DB-1.0`, 2000-case fuzz, defect count 0; THEMIS-PRES-001 0.0.5) | [`tests/preservation/RESULTS.md`](../tests/preservation/RESULTS.md) |
 | Packages | 41 cases pass | [`tests/packages/RESULTS.md`](../tests/packages/RESULTS.md) |
-| Assurance | 34 cases recorded; the expanded E14 mutation campaign is in progress and the recorded suite is being re-run | [`tests/assurance/RESULTS.md`](../tests/assurance/RESULTS.md) |
+| Assurance | 35 cases pass | [`tests/assurance/RESULTS.md`](../tests/assurance/RESULTS.md) |
 | Translator | 51 cases pass | [`tests/translator/RESULTS.md`](../tests/translator/RESULTS.md) |
 | Policy | 38 cases pass | [`tests/policy/RESULTS.md`](../tests/policy/RESULTS.md) |
 | Agent API | 52 cases pass | [`tests/agent/RESULTS.md`](../tests/agent/RESULTS.md) |
-| Agent benchmark | 28 cases pass (includes the schema 2.0 `model_runner_arm` stub baseline, not a real-model baseline) | [`tests/bench/RESULTS.md`](../tests/bench/RESULTS.md) |
-| Runtime evolution and supervisor | 58 cases pass, 537 checks | [`tests/runtime-evolution/RESULTS.md`](../tests/runtime-evolution/RESULTS.md) |
-| Independent verifier (WP-32) | 23 cases pass, 204 checks (ruleset `themis-verify.obligations.v3` 0.2.0) | [`tests/verify/RESULTS.md`](../tests/verify/RESULTS.md) |
+| Agent benchmark | 28 cases pass (schema 1.0 deterministic arms and the schema 2.0 model-arm stub baseline, not a real-model baseline) | [`tests/bench/RESULTS.md`](../tests/bench/RESULTS.md) |
+| Runtime evolution and supervisor | 58 cases pass, 537 checks (THEMIS-REVEVO-001 0.1.0, record schema 1.1) | [`tests/runtime-evolution/RESULTS.md`](../tests/runtime-evolution/RESULTS.md) |
+| Independent verifier (WP-32) | 31 cases pass, 279 checks (ruleset `themis-verify.obligations.v3` 0.2.0; 141 crate tests) | [`tests/verify/RESULTS.md`](../tests/verify/RESULTS.md) |
 | LSP | 24 cases pass | [`tests/lsp/RESULTS.md`](../tests/lsp/RESULTS.md) |
-| Standard library | 318 of 318 fixtures recorded at 0.1.0 (27 of 27 modules, 53 of 53 conformance IDs); the WP-27 to WP-29 closure fixtures are in the working tree, the tracked result still carries the 0.1.0 baseline and `FEATURE-MAP.md` still has `partial` rows, so the suite has not been re-recorded | [`tests/stdlib/RESULTS.md`](../tests/stdlib/RESULTS.md) |
+| Standard library | 358 of 358 fixtures pass (27 of 27 modules, 53 of 53 conformance IDs; THEMIS-STDLIB-001 0.0.8) | [`tests/stdlib/RESULTS.md`](../tests/stdlib/RESULTS.md) |
 
 ## Related entry points
 

@@ -31,9 +31,9 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - record_kind: `themis.benchmark_report.v2` schema_version `2.0`
 - runner: `stub`; model identity `{"model_id": "themis-bench-stub", "model_version": "1.0.0", "provider": "themis-bench"}`
 - candidate arm: `model_runner_arm`; rows met 8/8; AC-12 outcome `pass`
-- harness_version: `0.1.0`; harness_sha256: `6413d201a068e5b65e2d0f7a073af98dd691ca1d910a13100c9a5c3b21eae470`
+- harness_version: `0.1.0`; harness_sha256: `3d09690be51597a2e1dbca9211e999c8f008654fe9a1ddf93ca0a8d588ebb632`
 - transcript_sha256: `1af75f651b960573f3e09082fdf312c90dcb5cb66d44a3f060d04eb04d2f711c`
-- report_content_hash: `b9ab20d85ac8583699c5d231ce340a0bb193daf902062e2ac56c487045ffcebf`
+- report_content_hash: `92b3d8f7c6173f28435d6494ae8ba305301ba64f13167c2af823190de20cf8fd`
 - This is a deterministic protocol/schema baseline from the built-in stub, not a real language-model baseline.
 
 | Metric | model_runner_arm | model pass |

@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "gate": "GATE-13",
-  "spec_version": "0.0.7",
-  "abi_profile_symbol_count": 58,
+  "spec_version": "0.0.8",
+  "abi_profile_symbol_count": 61,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
@@ -11,6 +11,9 @@
     "_themis_rt_arena_create",
     "_themis_rt_arena_destroy",
     "_themis_rt_capability_check",
+    "_themis_rt_capability_class",
+    "_themis_rt_capability_derive",
+    "_themis_rt_capability_revoke",
     "_themis_rt_panic",
     "_themis_rt_clock_monotonic",
     "_themis_rt_clock_wall",
@@ -230,13 +233,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 122,
-  "fixtures_found": 350,
-  "fixtures_total": 350,
-  "fixtures_run": 350,
-  "fixtures_passed": 350,
+  "fixtures_found": 358,
+  "fixtures_total": 358,
+  "fixtures_run": 358,
+  "fixtures_passed": 358,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 350,
+  "expected_files": 358,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -1215,6 +1218,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.fs.file/negative/attenuated_write_denied",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "attenuated_write_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.fs.file/negative/closed_handle",
       "conformance_id": "STD-FS-02",
       "module_id": "std.fs.file",
@@ -1374,6 +1388,17 @@
       "module_id": "std.fs.dir",
       "kind": "negative",
       "case": "absent_dir",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.dir/negative/attenuated_write_denied",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.dir",
+      "kind": "negative",
+      "case": "attenuated_write_denied",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -3701,6 +3726,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.tool/positive/attenuated_rights_allowed",
+      "conformance_id": "STD-AGT-01",
+      "module_id": "std.agent.tool",
+      "kind": "positive",
+      "case": "attenuated_rights_allowed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.tool/positive/handler_fn_values",
       "conformance_id": "STD-AGT-01",
       "module_id": "std.agent.tool",
@@ -3734,11 +3770,33 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.tool/negative/attenuated_rights_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "attenuated_rights_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.tool/negative/cancelled_token",
       "conformance_id": "STD-AGT-02",
       "module_id": "std.agent.tool",
       "kind": "negative",
       "case": "cancelled_token",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/class_mismatch_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "class_mismatch_denied",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -3987,11 +4045,44 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.policy/positive/attenuated_rights_allowed",
+      "conformance_id": "STD-AGT-01",
+      "module_id": "std.agent.policy",
+      "kind": "positive",
+      "case": "attenuated_rights_allowed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.policy/positive/policy_eval_allow",
       "conformance_id": "STD-AGT-01",
       "module_id": "std.agent.policy",
       "kind": "positive",
       "case": "policy_eval_allow",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/attenuated_rights_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "attenuated_rights_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/class_mismatch_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "class_mismatch_denied",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -4240,7 +4331,7 @@
     },
     "std.fs.file": {
       "positive": 1,
-      "negative": 6,
+      "negative": 7,
       "capability": 3,
       "refusal": 0,
       "reloadable": 5,
@@ -4254,7 +4345,7 @@
     },
     "std.fs.dir": {
       "positive": 1,
-      "negative": 6,
+      "negative": 7,
       "capability": 3,
       "refusal": 0,
       "reloadable": 5,
@@ -4449,8 +4540,8 @@
       ]
     },
     "std.agent.tool": {
-      "positive": 3,
-      "negative": 13,
+      "positive": 4,
+      "negative": 15,
       "capability": 4,
       "refusal": 1,
       "reloadable": 5,
@@ -4463,8 +4554,8 @@
       ]
     },
     "std.agent.policy": {
-      "positive": 1,
-      "negative": 2,
+      "positive": 2,
+      "negative": 4,
       "capability": 1,
       "refusal": 1,
       "reloadable": 5,
@@ -4488,6 +4579,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "7ac434ef96fc57efb2920028337148b14240d93c",
+  "commit": "cebfaa15d2f0df28ff95bf76decce7498f485b5f",
   "date": "2027-01-01"
 }

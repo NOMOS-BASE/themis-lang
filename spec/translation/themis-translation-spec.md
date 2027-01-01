@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -537,3 +537,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.35 — 30 December 2026: PATCH: version header aligned to the 0.0.35 release set; no content change (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`).
 - 0.0.36 — 30 December 2026: PATCH: version header aligned to the 0.0.36 release set; no content change (the Architecture Specification, Language Design Specification, Versioning Policy and Documentation Index replace the remaining OPEN wording for decided items; no translation decision changed and no translation content changed).
 - 0.1.0 — 1 January 2027: MINOR: version header aligned to the 0.1.0 V1 release set (release-set milestone recorded in the change record under THEMIS-VERSION-001 §5.1: all thirteen gates GATE-01 to GATE-13 `Passed`); no content change and no translation decision, rule or conformance ID changed.
+- 0.2.0 — 1 January 2027: MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `cefbaa1`, GATE-15 with declared limitations); version header aligned to 0.2.0; no translation decision, rule, TCTL rule id or conformance ID changed. The translator accepts the TIR 0.0.7/0.0.8/0.0.9 compatibility window at the closure and the recorded translator suite is 51 of 51 cases.

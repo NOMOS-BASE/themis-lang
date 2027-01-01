@@ -21,36 +21,45 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
   //   `task_control, cancel, clock` (section 14.4 plus the clock effect for the
   //   elapsed invocation timeout) and take the boundary grant parameter; all
   //   other exports are `effects none`.
-  // - RECORDED GAP class absence (design 2.3, Q3): `themis_rt_capability_check`
-  //   checks liveness and the rights mask only, not the capability class; the
-  //   capability class is not queryable from module code. A class-mismatched
-  //   policy with a subset rights mask would pass; the observable refusal is
-  //   the missing-right clause (policy masks 4/8/12/15 denied on the
-  //   provisioned filesystem boundary grant rights 3).
+  // - Capability class identity (WP-29 closure of the design 2.3 Q3 gap): the
+  //   module binds `themis_rt_capability_class` (ABI 0.5.0) through
+  //   `rt_capability_class_raw`, which returns the closed class tag of a live
+  //   capability (1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device,
+  //   0 generic default) or -1 when the handle is not live. Dispatch compares
+  //   the observed capability class tag with the tool policy's `class_tag`
+  //   and refuses a missing or mismatched policy class closed with
+  //   STD-E-AGT-08, then checks the policy rights mask with
+  //   `themis_rt_capability_check`; a class-mismatched policy with a subset
+  //   rights mask is therefore denied (negative/class_mismatch_denied).
   // - Attenuated rights (WP-29 closure of the design 2.3 Q6 clause): the grant
-  //   parameters of rt_capability_check_raw, tool_invoke and tool_invoke_handler
-  //   declare `requires read`, so a live capability binding without `read` (a
-  //   write-only attenuation) is rejected statically with CAP-RIGHT-ABSENT
-  //   (capability fixture attenuated_without_read_refused). Runtime attenuation
-  //   (capability_derive) still has no LLVM lowering, so an attenuated
-  //   capability cannot be executed at runtime; the rights-missing runtime
-  //   clause still carries STD-E-AGT-08.
+  //   parameters of rt_capability_check_raw, rt_capability_class_raw,
+  //   tool_invoke and tool_invoke_handler declare `requires read`, so a live
+  //   capability binding without `read` (a write-only attenuation) is rejected
+  //   statically with CAP-RIGHT-ABSENT (capability fixture
+  //   attenuated_without_read_refused). Runtime attenuation executes: TIR
+  //   `capability_derive` lowers to `_themis_rt_capability_derive`, the derived
+  //   handle carries the narrowed rights mask, and the dispatch grant argument
+  //   uses the derived capability binding. A read-only attenuated capability
+  //   whose policy requires write (mask 2), call (4), attenuate (8) or a
+  //   combination is denied closed at runtime with STD-E-AGT-08
+  //   (negative/attenuated_rights_denied); TIR `capability_revoke` lowers to
+  //   `_themis_rt_capability_revoke` and marks a handle dead.
   // - Elapsed invocation timeout (WP-29 closure of the Q6 gap): before dispatch
   //   the module reads `_themis_rt_clock_monotonic` and arms the structured
   //   scope deadline with `_themis_rt_task_set_deadline` (ABI 0.5.0)
   //   (`deadline = now + timeout_ms * 1_000_000`, capped below the i64 maximum so
   //   the addition cannot wrap). A checkpoint then returns 2 after expiry
-  //   (STD-E-AGT-10), and after the fn_handler returns the module measures the
-  //   elapsed monotonic time against the declared budget so a slow fn_handler that
+  //   (STD-E-AGT-10), and after the handler returns the module measures the
+  //   elapsed monotonic time against the declared budget so a slow handler that
   //   never observes a checkpoint still returns STD-E-AGT-10. `timeout_ms <= 0`
   //   is refused deterministically before any host call. Dispatch paths declare
   //   the effects `task_control`, `cancel` and `clock`.
   // - Handler function values (WP-29 closure of the Q4 gap): grammar v1.2 /
   //   TIR 0.0.9 lower function values and indirect calls, so
-  //   `tool_invoke_handler` takes an application fn_handler function value of type
+  //   `tool_invoke_handler` takes an application handler function value of type
   //   `fn (tool_decl, tool_args) -> Result <tool_result, Text>` and invokes it
   //   through an indirect call after the same find, policy, timeout/cancel and
-  //   argument validation as `tool_invoke`. The closed built-in fn_handler tags
+  //   argument validation as `tool_invoke`. The closed built-in handler tags
   //   1..3 (1 echo, 2 zero, 3 fail) of `tool_invoke` remain for tag-only
   //   dispatch and for existing fixtures.
   // - Typed multi-field and list inputs (WP-29 closure of the Q5 gap):
@@ -72,6 +81,14 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
   // because a grant parameter is admitted only on an entry function (P1);
   // effects none (P3); right mask checked against the live boundary grant.
   export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap requires read, rights_mask: Int) -> Int effects none do
+    ret 0
+  end
+
+  // Bound intrinsic: host symbol themis_rt_capability_class (ABI 0.5.0).
+  // Returns the closed class tag of the live boundary/derived capability
+  // (1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device, 0 generic
+  // default) or -1 when the handle is not live.
+  export version 1 fn rt_capability_class_raw (grant cap: capability policy_cap requires read) -> Int effects none do
     ret 0
   end
 
@@ -107,7 +124,7 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
 
   // Structured tool declaration: bounded ASCII name, typed parameter kind 1
   // Int / 2 Bool / 3 Text with declared closed range or text length bound,
-  // result kind 1..3, built-in fn_handler tag 1 echo / 2 zero / 3 fail, fn_handler
+  // result kind 1..3, built-in handler tag 1 echo / 2 zero / 3 fail, handler
   // effect set bit mask subset of 31 and capability policy.
   record tool_decl { name: Text, param_kind: Int, min_value: Int, max_value: Int, max_text_len: Int, result_kind: Int, handler_tag: Int, handler_effects: Int, policy: tool_policy }
 
@@ -119,15 +136,20 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
   // in bytes.
   record tool_input { kind: Int, present: Int, ival: Int, tval: Text, encoded_size: Int }
 
-  // Invocation arguments for a function-value fn_handler: kind 1 Int, 2 Bool,
+  // Invocation arguments for a function-value handler: kind 1 Int, 2 Bool,
   // 3 Text, 4 a bounded two-field record (ival: Int, tval: Text) and 5 a
   // bounded list of 0..4 Int elements (list_len elements in l0..l3); present
   // 1/0; caller-supplied encoded_size in bytes.
   record tool_args { kind: Int, present: Int, ival: Int, tval: Text, list_len: Int, l0: Int, l1: Int, l2: Int, l3: Int, encoded_size: Int }
 
-  // Structured result: closed fn_handler tag that ran, declared result kind, the
+  // Structured result: closed handler tag that ran, declared result kind, the
   // result scalar Int/Bool in ival and result Text in tval.
   record tool_result { handler_tag: Int, result_kind: Int, ival: Int, tval: Text }
+
+  // Dispatch receipt returned by the capability-value dispatch API: the
+  // dispatch decision plus the supplied capability value carried back so the
+  // linear capability stays consumed exactly once.
+  record tool_receipt { decision: Result <tool_result, Text>, cap: capability policy_cap }
 
   // Empty policy value used by the empty slot declaration.
   fn empty_policy () -> tool_policy effects none do
@@ -189,7 +211,7 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
     ret base_ok and ((not policy_audit_required(p.class_tag)) or (p.audit eq 1))
   end
 
-  // Declaration attribute validation: closed kinds and fn_handler tag, fn_handler
+  // Declaration attribute validation: closed kinds and handler tag, handler
   // effect mask subset of 31, non-inverted range, non-negative text bound.
   fn tool_attr_ok (decl: tool_decl) -> Bool effects none do
     let kind_ok: Bool = ((decl.param_kind ge 1) and (decl.param_kind le 5)) and ((decl.result_kind ge 1) and (decl.result_kind le 3))
@@ -284,9 +306,9 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
     ret if args.present eq 0 then err("STD-E-AGT-05") else if args.kind ne decl.param_kind then err("STD-E-AGT-04") else if not tool_args_bounds_ok(decl, args) then err("STD-E-AGT-06") else if (max_input_bytes lt 0) or (args.encoded_size gt max_input_bytes) then err("STD-E-AGT-07") else ok(args)
   end
 
-  // Runs the closed built-in fn_handler: 1 echo returns the validated input value
+  // Runs the closed built-in handler: 1 echo returns the validated input value
   // in the declared result kind; 2 zero returns 0/empty; 3 fail returns
-  // err("handler-failure") unchanged (section 14.2 fn_handler failure).
+  // err("handler-failure") unchanged (section 14.2 handler failure).
   fn tool_run_handler (decl: tool_decl, input: tool_input) -> Result <tool_result, Text> effects none do
     let echo_ival: Int = if decl.result_kind eq 3 then 0 else input.ival
     let echo_tval: Text = if decl.result_kind eq 3 then input.tval else ""
@@ -296,7 +318,7 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
 
   // Input validation in declared order: present 0 -> STD-E-AGT-05; kind
   // mismatch -> STD-E-AGT-04; bounds -> STD-E-AGT-06; max_input_bytes negative
-  // or encoded_size above it -> STD-E-AGT-07; then run the fn_handler.
+  // or encoded_size above it -> STD-E-AGT-07; then run the handler.
   fn tool_validate_input (decl: tool_decl, input: tool_input, max_input_bytes: Int) -> Result <tool_result, Text> effects none do
     ret if input.present eq 0 then err("STD-E-AGT-05") else if input.kind ne decl.param_kind then err("STD-E-AGT-04") else if not tool_bounds_ok(decl, input) then err("STD-E-AGT-06") else if (max_input_bytes lt 0) or (input.encoded_size gt max_input_bytes) then err("STD-E-AGT-07") else tool_run_handler(decl, input)
   end
@@ -336,25 +358,25 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
   end
 
   // Timeout check before the checkpoint (timeout_ms <= 0 -> STD-E-AGT-10)
-  // then cancellation check, then the input validation and fn_handler dispatch.
+  // then cancellation check, then the input validation and handler dispatch.
   fn tool_invoke_checked (decl: tool_decl, input: tool_input, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> Result <tool_result, Text> effects task_control, clock do
     let started: Int = tool_arm_deadline(timeout_ms, cancel_scope)
     ret if timeout_ms le 0 then err("STD-E-AGT-10") else match tool_cancel_check(cancel_scope) { ok(_) -> match tool_validate_input(decl, input, max_input_bytes) { ok(res) -> if tool_elapsed_ok(started, timeout_ms) then ok(res) else err("STD-E-AGT-10"), err(m) -> err(m) }, err(m) -> err(m) }
   end
 
-  // Invoke the application fn_handler function value after validating the
+  // Invoke the application handler function value after validating the
   // multi-field/list arguments, then enforce the elapsed timeout budget on the
-  // fn_handler Result.
+  // handler Result.
   fn tool_run_handler_fn (decl: tool_decl, args: tool_args, fn_handler: fn (tool_decl, tool_args) -> Result <tool_result, Text>, started: Int, timeout_ms: Int) -> Result <tool_result, Text> effects clock do
     let res: Result <tool_result, Text> = fn_handler(decl, args)
     ret if tool_elapsed_ok(started, timeout_ms) then res else err("STD-E-AGT-10")
   end
 
-  // Function-value fn_handler dispatch: arm the deadline and read the clock, refuse
+  // Function-value handler dispatch: arm the deadline and read the clock, refuse
   // a non-positive timeout, observe the cancel checkpoint, validate the
-  // arguments, then call the fn_handler through an indirect call and enforce the
+  // arguments, then call the handler through an indirect call and enforce the
   // elapsed timeout budget. A checkpoint return of 1 is STD-E-AGT-11 and of 2
-  // is STD-E-AGT-10; the fn_handler failure is returned unchanged unless the
+  // is STD-E-AGT-10; the handler failure is returned unchanged unless the
   // elapsed budget expired.
   fn tool_invoke_handler_checked (decl: tool_decl, args: tool_args, fn_handler: fn (tool_decl, tool_args) -> Result <tool_result, Text>, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> Result <tool_result, Text> effects task_control, clock do
     let started: Int = tool_arm_deadline(timeout_ms, cancel_scope)
@@ -364,20 +386,41 @@ module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
   // Dispatches a registered tool by name under the policy, timeout and cancel
   // scope. Check order: tool_find -> STD-E-AGT-03; capability policy via
   // rt_capability_check_raw(rights_mask) -> 0 refuses closed with
-  // STD-E-AGT-08 without invoking the fn_handler; timeout/cancel -> STD-E-AGT-10
-  // / -11; then input presence, kind, bounds, size and the fn_handler.
+  // STD-E-AGT-08 without invoking the handler; timeout/cancel -> STD-E-AGT-10
+  // / -11; then input presence, kind, bounds, size and the handler.
   export version 1 fn tool_invoke (grant c: capability policy_cap requires read, table: tool_table, name: Text, input: tool_input, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> Result <tool_result, Text> effects task_control, cancel, clock do
-    ret match tool_find(table, name) { ok(decl) -> if rt_capability_check_raw(decl.policy.rights_mask) eq 0 then err("STD-E-AGT-08") else tool_invoke_checked(decl, input, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+    ret match tool_find(table, name) { ok(decl) -> if (rt_capability_class_raw() ne decl.policy.class_tag) or (rt_capability_check_raw(decl.policy.rights_mask) eq 0) then err("STD-E-AGT-08") else tool_invoke_checked(decl, input, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
   end
 
   // Dispatches a registered tool by name under the policy, timeout and cancel
-  // scope, invoking the application fn_handler function value `fn_handler` through an
-  // indirect call instead of the closed built-in fn_handler tag. Check order:
+  // scope, invoking the application handler function value `fn_handler` through an
+  // indirect call instead of the closed built-in handler tag. Check order:
   // tool_find -> STD-E-AGT-03; capability policy via
   // rt_capability_check_raw(rights_mask) -> STD-E-AGT-08 without invoking the
-  // fn_handler; timeout -> STD-E-AGT-10; cancel checkpoint -> STD-E-AGT-11; then
-  // argument presence, kind, bounds, size and the fn_handler function value.
+  // handler; timeout -> STD-E-AGT-10; cancel checkpoint -> STD-E-AGT-11; then
+  // argument presence, kind, bounds, size and the handler function value.
   export version 1 fn tool_invoke_handler (grant c: capability policy_cap requires read, table: tool_table, name: Text, args: tool_args, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int, fn_handler: fn (tool_decl, tool_args) -> Result <tool_result, Text>) -> Result <tool_result, Text> effects task_control, cancel, clock do
-    ret match tool_find(table, name) { ok(decl) -> if rt_capability_check_raw(decl.policy.rights_mask) eq 0 then err("STD-E-AGT-08") else tool_invoke_handler_checked(decl, args, fn_handler, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+    ret match tool_find(table, name) { ok(decl) -> if (rt_capability_class_raw() ne decl.policy.class_tag) or (rt_capability_check_raw(decl.policy.rights_mask) eq 0) then err("STD-E-AGT-08") else tool_invoke_handler_checked(decl, args, fn_handler, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+  end
+
+  // Dispatches a registered tool against an explicitly supplied capability
+  // value (which may be an attenuated capability derived by `attenuate`) and
+  // returns a receipt carrying the dispatch decision and the capability value.
+  // The class identity and rights mask are observed on the supplied handle, so
+  // a read-only attenuation whose rights do not cover the tool policy is
+  // refused closed with STD-E-AGT-08 without invoking the handler, and a
+  // capability class that differs from the policy class_tag is refused closed.
+  // Uses the built-in handler tag dispatch (kinds 1..3).
+  export version 1 fn tool_invoke_value (c: capability policy_cap, table: tool_table, name: Text, input: tool_input, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> tool_receipt effects task_control, cancel, clock do
+    let decision: Result <tool_result, Text> = match tool_find(table, name) { ok(decl) -> if (rt_capability_class_raw() ne decl.policy.class_tag) or (rt_capability_check_raw(decl.policy.rights_mask) eq 0) then err("STD-E-AGT-08") else tool_invoke_checked(decl, input, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+    ret { decision: decision, cap: move c }
+  end
+
+  // Function-value handler variant of tool_invoke_value: dispatches with the
+  // supplied capability value, the multi-field/list argument record and the
+  // application handler function value, returning the dispatch receipt.
+  export version 1 fn tool_invoke_handler_value (c: capability policy_cap, table: tool_table, name: Text, args: tool_args, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int, fn_handler: fn (tool_decl, tool_args) -> Result <tool_result, Text>) -> tool_receipt effects task_control, cancel, clock do
+    let decision: Result <tool_result, Text> = match tool_find(table, name) { ok(decl) -> if (rt_capability_class_raw() ne decl.policy.class_tag) or (rt_capability_check_raw(decl.policy.rights_mask) eq 0) then err("STD-E-AGT-08") else tool_invoke_handler_checked(decl, args, fn_handler, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+    ret { decision: decision, cap: move c }
   end
 end

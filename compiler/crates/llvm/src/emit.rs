@@ -288,6 +288,8 @@ struct Emitter<'a> {
     arena_used: bool,
     cap_check_used: bool,
     capability_grant_used: bool,
+    capability_derive_used: bool,
+    capability_revoke_used: bool,
     string_globals: Vec<String>,
     string_counter: usize,
     const_global_lines: Vec<String>,
@@ -1868,6 +1870,71 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    /// Lowers TIR `capability_derive` (ABI section 3.5): calls
+    /// `_themis_rt_capability_derive(parent_handle, rights_mask)` with the
+    /// closed rights bits read=1, write=2, call=4, attenuate=8. The host fails
+    /// closed (returns 0) on an unknown parent, a widening request or a
+    /// non-attenuable class; a 0 result is the absent capability handle.
+    fn lower_capability_derive(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let parent = req_str(instr, "parent")?;
+        let parent_operand = self.scalar_operand(parent)?;
+        let rights = req_array(instr, "rights")?;
+        let mut mask: i64 = 0;
+        for right in rights {
+            match right.as_str() {
+                Some("read") => mask |= 1,
+                Some("write") => mask |= 2,
+                Some("call") => mask |= 4,
+                Some("attenuate") => mask |= 8,
+                other => {
+                    return Err(fail(
+                        "LLVM-E-VALIDATION",
+                        format!(
+                        "capability_derive at {}.{}.{}: right {:?} is not in the closed rights set",
+                        self.current_fn_id, block_id, id, other
+                    ),
+                    ))
+                }
+            }
+        }
+        buf.push_str(&format!(
+            "  %{} = call i64 @themis_rt_capability_derive(i64 {}, i64 {})\n",
+            id, parent_operand, mask
+        ));
+        self.capability_derive_used = true;
+        self.insert_repr(id, Repr::Val(format!("%{}", id)));
+        Ok(())
+    }
+
+    /// Lowers TIR `capability_revoke` (ABI section 3.5): calls
+    /// `_themis_rt_capability_revoke(handle)` and yields unit. The host marks
+    /// the handle dead; later checks on it fail closed (`capability_check` 0,
+    /// `capability_class` -1, capability-gated operations refused).
+    fn lower_capability_revoke(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let value = req_str(instr, "value")?;
+        let value_operand = self.scalar_operand(value)?;
+        buf.push_str(&format!(
+            "  %{} = call i32 @themis_rt_capability_revoke(i64 {})\n",
+            id, value_operand
+        ));
+        let _ = block_id;
+        self.capability_revoke_used = true;
+        self.insert_repr(id, Repr::Unit);
+        Ok(())
+    }
+
     fn lower_instruction(
         &mut self,
         instr: &Value,
@@ -2118,6 +2185,8 @@ impl<'a> Emitter<'a> {
             "byte_text" => self.lower_byte_text(&id, instr, block_id, buf)?,
             "int_bitwise" => self.lower_int_bitwise(&id, instr, block_id, buf)?,
             "capability_grant" => self.lower_capability_grant(&id, instr, block_id, buf)?,
+            "capability_derive" => self.lower_capability_derive(&id, instr, block_id, buf)?,
+            "capability_revoke" => self.lower_capability_revoke(&id, instr, block_id, buf)?,
             "convert" => self.lower_convert(&id, instr, block_id, buf)?,
             "propagate" => self.lower_propagate(&id, instr, block_id, buf)?,
             "panic" => self.lower_panic(&id, instr, block_id, buf)?,
@@ -4748,6 +4817,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         arena_used: false,
         cap_check_used: false,
         capability_grant_used: false,
+        capability_derive_used: false,
+        capability_revoke_used: false,
         string_globals: Vec::new(),
         string_counter: 0,
         const_global_lines: Vec::new(),
@@ -4830,6 +4901,12 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     if emitter.capability_grant_used {
         lines.push_str("declare i64 @themis_rt_capability_grant(ptr, i64, ptr, i64)\n");
     }
+    if emitter.capability_derive_used {
+        lines.push_str("declare i64 @themis_rt_capability_derive(i64, i64)\n");
+    }
+    if emitter.capability_revoke_used {
+        lines.push_str("declare i32 @themis_rt_capability_revoke(i64)\n");
+    }
     for (symbol, (ret_llty, param_lltys)) in &emitter.bound_decls {
         let already_declared = match symbol.as_str() {
             "themis_rt_panic" => emitter.panic_used,
@@ -4838,6 +4915,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
             "themis_rt_arena_create" | "themis_rt_arena_destroy" => emitter.arena_used,
             "themis_rt_capability_check" => emitter.cap_check_used,
             "themis_rt_capability_grant" => emitter.capability_grant_used,
+            "themis_rt_capability_derive" => emitter.capability_derive_used,
+            "themis_rt_capability_revoke" => emitter.capability_revoke_used,
             _ => false,
         };
         if !already_declared {

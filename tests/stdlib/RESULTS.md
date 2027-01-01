@@ -2,9 +2,9 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `7ac434ef96fc57efb2920028337148b14240d93c`.
-- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.7 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 58 host runtime symbols (parsed at run time).
+- Repository HEAD at the recorded run: `cebfaa15d2f0df28ff95bf76decce7498f485b5f`.
+- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.8 (parsed at run time).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 61 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -18,13 +18,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
 - Status: `complete`
-- Spec version: 0.0.7
+- Spec version: 0.0.8
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 350, passed 350, failed 0, not implemented 0
+- Fixtures: total 358, passed 358, failed 0, not implemented 0
 - Modules: 27, missing coverage: 0
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 0
-- ABI host runtime symbols: 58
+- ABI host runtime symbols: 61
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
@@ -41,8 +41,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
 | `std.fs.path` | 2 | 2 | 0 | 0 | 5 |
-| `std.fs.file` | 1 | 6 | 3 | 0 | 5 |
-| `std.fs.dir` | 1 | 6 | 3 | 0 | 5 |
+| `std.fs.file` | 1 | 7 | 3 | 0 | 5 |
+| `std.fs.dir` | 1 | 7 | 3 | 0 | 5 |
 | `std.os.process` | 2 | 5 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 1 | 6 | 0 | 0 | 5 |
@@ -56,8 +56,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.router` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 4 | 9 | 3 | 0 | 5 |
-| `std.agent.tool` | 3 | 13 | 4 | 1 | 5 |
-| `std.agent.policy` | 1 | 2 | 1 | 1 | 5 |
+| `std.agent.tool` | 4 | 15 | 4 | 1 | 5 |
+| `std.agent.policy` | 2 | 4 | 1 | 1 | 5 |
 
 ### Fixture results
 
@@ -151,6 +151,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.path/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.fs.file/positive/file_lifecycle` | pass | call | 0 | ok |
 | `std.fs.file/negative/absent_path` | pass | call | 0 | ok |
+| `std.fs.file/negative/attenuated_write_denied` | pass | call | 0 | ok |
 | `std.fs.file/negative/closed_handle` | pass | call | 0 | ok |
 | `std.fs.file/negative/invalid_path` | pass | call | 0 | ok |
 | `std.fs.file/negative/io_failure` | pass | call | 0 | ok |
@@ -166,6 +167,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.file/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.fs.dir/positive/dir_lifecycle` | pass | call | 0 | ok |
 | `std.fs.dir/negative/absent_dir` | pass | call | 0 | ok |
+| `std.fs.dir/negative/attenuated_write_denied` | pass | call | 0 | ok |
 | `std.fs.dir/negative/closed_handle` | pass | call | 0 | ok |
 | `std.fs.dir/negative/invalid_path` | pass | call | 0 | ok |
 | `std.fs.dir/negative/io_failure` | pass | call | 0 | ok |
@@ -377,10 +379,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.server/reloadable/load_03` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.agent.tool/positive/attenuated_rights_allowed` | pass | call | 0 | ok |
 | `std.agent.tool/positive/handler_fn_values` | pass | call | 0 | ok |
 | `std.agent.tool/positive/register_and_invoke` | pass | call | 0 | ok |
 | `std.agent.tool/positive/requirement_coverage` | pass | call | 0 | ok |
+| `std.agent.tool/negative/attenuated_rights_denied` | pass | call | 0 | ok |
 | `std.agent.tool/negative/cancelled_token` | pass | call | 0 | ok |
+| `std.agent.tool/negative/class_mismatch_denied` | pass | call | 0 | ok |
 | `std.agent.tool/negative/duplicate_tool_name` | pass | call | 0 | ok |
 | `std.agent.tool/negative/handler_elapsed_timeout` | pass | call | 0 | ok |
 | `std.agent.tool/negative/handler_input_validation` | pass | call | 0 | ok |
@@ -403,7 +408,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.tool/reloadable/load_03` | pass | load | 0 | ok |
 | `std.agent.tool/reloadable/load_04` | pass | load | 0 | ok |
 | `std.agent.tool/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.agent.policy/positive/attenuated_rights_allowed` | pass | call | 0 | ok |
 | `std.agent.policy/positive/policy_eval_allow` | pass | call | 0 | ok |
+| `std.agent.policy/negative/attenuated_rights_denied` | pass | call | 0 | ok |
+| `std.agent.policy/negative/class_mismatch_denied` | pass | call | 0 | ok |
 | `std.agent.policy/negative/invalid_policy_declaration` | pass | call | 0 | ok |
 | `std.agent.policy/negative/policy_check_denied` | pass | call | 0 | ok |
 | `std.agent.policy/capability/attenuated_without_read_refused` | pass | check | 0 | ok |

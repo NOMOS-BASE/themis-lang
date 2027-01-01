@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/positive/attenuated_rights_allowed",
+  "module_id": "std.agent.tool",
+  "conformance_id": "STD-AGT-01",
+  "kind": "positive",
+  "phase": "build",
+  "description": "Runtime attenuation allowed path through dispatch: the boundary filesystem capability is attenuated to read only (`attenuate c { read }`), the derived handle executes through TIR capability_derive, and tool_invoke_value observes class tag 1 and rights mask 1 on it, admits the read_tool policy and runs the built-in echo handler returning handler_tag 1 and ival 42.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/positive/attenuated_rights_allowed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_invoke_value"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

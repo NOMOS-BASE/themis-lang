@@ -1,0 +1,13 @@
+fn fx_consume (move v: capability filesystem_cap) -> capability filesystem_cap effects filesystem do
+  ret v
+end
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem, memory_mutate do
+  let r1: Result <Unit, Text> = dir_create("wp29atten")
+  let made: Bool = match r1 { ok(_) -> true, err(_) -> false }
+  let d: capability filesystem_cap = attenuate c { read }
+  let st: Int = if made then rt_fs_dir_remove_raw("wp29atten", 0) else 0
+  let op: Int = if made then rt_fs_dir_open_raw("wp29atten") else 0
+  let closed: Int = if op gt 0 then rt_fs_close_raw(op) else 0
+  fx_consume(move d)
+  ret if made and (st eq (0 sub 3)) and (op gt 0) and (closed eq 0) then 703 else 1
+end
