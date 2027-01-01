@@ -43,3 +43,7 @@ D-15, and the Stage E QA acceptance criteria.
 | Campaign report class or root scope_targets naming application_code (case-insensitive) rejected by the report validator and the E0a mutation payload validator (EVP-VR-13, MUT-11) | A34 |
 | E14 V1 campaign covers the full declared rule inventory (125 rules, 0 uncovered) and records the DECIDED application-code scope decision with measured cost basis (DR-ASR-D15 rev 3 A.1, MUT-11, MUT-16) | A35 |
 | ASCII/English tracked, python3 stdlib runner | suite files are ASCII; runner imports stdlib only |
+
+## Campaign scope note
+
+The tracked E14 V1 campaign covers only the V1 three-class rule inventory (129 mutants, 125 declared rules). Post-0.3.0 runtime, TIR 0.0.10 imports, package module-table, selfhost and connection-limit code is application code outside the V1 mutation-gated scope and is covered by its own suites, not by the mutation score; see DR-ASR-D15 revision 3 Annex B and the mutation campaign annex.
