@@ -23,11 +23,11 @@ Contents:
 
 Pin list for the ABI 0.6.0 / stdlib 0.0.9 update (lead updates the release,
 post-v1 and documentation-index pins at freeze): `spec/abi/themis-abi-arm64.md`
-(0.6.0, 65 rows) and `spec/stdlib/themis-stdlib.md` (0.0.9) are updated here;
+(0.6.0, 69 published rows) and `spec/stdlib/themis-stdlib.md` (0.0.9) are updated here;
 `compiler/crates/llvm/src/host_bindings.rs` (`BINDINGS_ABI_ARTIFACT_VERSION`,
 `HOST_SYMBOLS`), `std/host-bindings.json` (`abi_artifact_version`, new
-bindings), `tests/stdlib/harness/tests/harness_integration.rs` (ABI count 65
-updated, synthetic manifest version 0.6.0 with the implementation),
+bindings), `tests/stdlib/harness/tests/harness_integration.rs` (ABI count 69
+when the three output-sink rows land, synthetic manifest version 0.6.0),
 `tests/post-v1/run_post_v1_suite.py` and `tests/post-v1/RESULTS.*`,
 `tests/stdlib/RESULTS.*`, `docs/README.md`, `docs/technical-roadmap.md`,
 `docs/plan/build-plan.md`, `docs/feature-roadmap.md`, `spec/documentation-index.md`
@@ -55,5 +55,5 @@ Planned proof matrix (once implemented):
 
 The full stdlib suite (`python3 tests/stdlib/run_stdlib_suite.py`) remains the
 regression gate for all existing fixtures and APIs. The spec pins this change
-touches are ABI 0.6.0 (66 published symbols: four direct-into plus `_themis_rt_alloc_checked`; `tests/post-v1` and release docs
+touches are ABI 0.6.0 (69 published symbols: four direct-into + `_themis_rt_alloc_checked` + three output-sink; `tests/post-v1` and release docs
 are updated by the lead at freeze) and THEMIS-STDLIB-001 0.0.9.

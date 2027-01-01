@@ -623,11 +623,12 @@ Path(sys.argv[2]).write_text(json.dumps(doc), encoding="utf-8")
     let spec = stdlib_qa_harness::specindex::load_file(&out_path).expect("load spec index");
     assert_eq!(spec.modules.len(), 27);
     assert_eq!(spec.error_codes.len(), 80);
-    // ABI 0.6.0 closed host runtime symbol set has 66 symbols (the 0.5.0
-    // network/system closure rows plus the four direct-into read symbols and
-    // the runtime-resource task's additive `_themis_rt_alloc_checked`; the
-    // 0.5.0 capability closure symbols are already included).
-    assert_eq!(spec.abi_symbols.len(), 66);
+    // ABI 0.6.0 closed host runtime symbol set has 69 published symbols: the
+    // 0.5.0 closure rows, the four direct-into read symbols, the
+    // runtime-resource task's `_themis_rt_alloc_checked`, and the three
+    // output-sink symbols published in 0.6.0 (all 69 published; no private
+    // bootstrap symbols).
+    assert_eq!(spec.abi_symbols.len(), 69);
     (out_path, spec)
 }
 
