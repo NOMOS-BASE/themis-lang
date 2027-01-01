@@ -1,0 +1,7 @@
+module b id "selfhost.typecheck.neg_r66_cross_module_overlap_b" generation 1 aliasing tree_borrows do
+  record card { n: Int }
+  impl stamp for card do
+  end
+  impl stamp for card do
+  end
+end

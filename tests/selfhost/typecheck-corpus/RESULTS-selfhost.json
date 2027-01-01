@@ -2,217 +2,6 @@
   "cases": [
     {
       "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_atomics",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_atomics.themis",
-      "result": "PASS",
-      "rule": "positive.atomics",
-      "run": {
-        "expected_exit": 0,
-        "observed_exit": 0,
-        "status": "built-and-ran"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_conversion_propagate",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_conversion_propagate.themis",
-      "result": "PASS",
-      "rule": "positive.conversion-propagate",
-      "run": {
-        "expected_exit": 0,
-        "observed_exit": 0,
-        "status": "built-and-ran"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_effects_capabilities",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_effects_capabilities.themis",
-      "result": "PASS",
-      "rule": "positive.effects-capabilities",
-      "run": {
-        "expected_exit": 0,
-        "observed_exit": 0,
-        "status": "built-and-ran"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_ownership_borrow_linear",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_ownership_borrow_linear.themis",
-      "result": "PASS",
-      "rule": "positive.ownership-borrow-linear",
-      "run": {
-        "expected_exit": 0,
-        "observed_exit": 0,
-        "status": "built-and-ran"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_r66_generic_impl_and_inference",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_r66_generic_impl_and_inference.themis",
-      "result": "PASS",
-      "rule": "positive.r66-generic-impl-and-inference",
-      "run": {
-        "expected_exit": null,
-        "observed_exit": null,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
-        "status": "check-only"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_r66_specialization_select",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_r66_specialization_select.themis",
-      "result": "PASS",
-      "rule": "positive.r66-specialization-select",
-      "run": {
-        "expected_exit": null,
-        "observed_exit": null,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
-        "status": "check-only"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_r66_trait_bound_satisfied",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_r66_trait_bound_satisfied.themis",
-      "result": "PASS",
-      "rule": "positive.r66-trait-bound-satisfied",
-      "run": {
-        "expected_exit": null,
-        "observed_exit": null,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
-        "status": "check-only"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_scope_task",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_scope_task.themis",
-      "result": "PASS",
-      "rule": "positive.scope-task",
-      "run": {
-        "expected_exit": null,
-        "observed_exit": null,
-        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate",
-        "status": "check-only"
-      }
-    },
-    {
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "failures": [],
-      "kind": "positive",
-      "name": "positive_types_records_enums_arrays_tuples",
-      "observed": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
-      "result": "PASS",
-      "rule": "positive.types-records-enums-arrays-tuples",
-      "run": {
-        "expected_exit": 0,
-        "observed_exit": 0,
-        "status": "built-and-ran"
-      }
-    },
-    {
-      "expected": {
         "categories": {
           "BRW-ALIASING-VIOLATION": "borrow"
         },
@@ -1148,6 +937,107 @@
     {
       "expected": {
         "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_cross_module_impl_signature",
+      "observed": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_cross_module_impl_signature/a.themis, negative/neg_r66_cross_module_impl_signature/b.themis",
+      "programs": [
+        "negative/neg_r66_cross_module_impl_signature/a.themis",
+        "negative/neg_r66_cross_module_impl_signature/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "r66.cross-module-impl-signature",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_cross_module_overlap",
+      "observed": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_cross_module_overlap/a.themis, negative/neg_r66_cross_module_overlap/b.themis",
+      "programs": [
+        "negative/neg_r66_cross_module_overlap/a.themis",
+        "negative/neg_r66_cross_module_overlap/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "r66.cross-module-overlap",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_bound_unmet",
+      "observed": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_bound_unmet.themis",
+      "result": "PASS",
+      "rule": "r66.generic-bound-unmet",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
           "TYP-CONFLICTING-INFERENCE": "type"
         },
         "codes": [
@@ -1179,6 +1069,227 @@
     {
       "expected": {
         "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_enum_arity",
+      "observed": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_enum_arity.themis",
+      "result": "PASS",
+      "rule": "r66.generic-enum-arity",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_enum_non_exhaustive",
+      "observed": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_enum_non_exhaustive.themis",
+      "result": "PASS",
+      "rule": "r66.generic-enum-non-exhaustive",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_enum_variant_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_enum_variant_mismatch.themis",
+      "result": "PASS",
+      "rule": "r66.generic-enum-variant-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type",
+          "TYP-PATTERN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH",
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_enum_wrong_pattern",
+      "observed": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type",
+          "TYP-PATTERN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH",
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_enum_wrong_pattern.themis",
+      "result": "PASS",
+      "rule": "r66.generic-enum-wrong-pattern",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_record_arity",
+      "observed": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_record_arity.themis",
+      "result": "PASS",
+      "rule": "r66.generic-record-arity",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_record_field_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_record_field_mismatch.themis",
+      "result": "PASS",
+      "rule": "r66.generic-record-field-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_unknown_field",
+      "observed": {
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_unknown_field.themis",
+      "result": "PASS",
+      "rule": "r66.generic-unknown-field",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
           "TYP-UNRESOLVED-INFERENCE": "type"
         },
         "codes": [
@@ -1201,6 +1312,68 @@
       "program": "negative/neg_r66_generic_unresolved.themis",
       "result": "PASS",
       "rule": "r66.generic-unresolved-inference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_body_effect",
+      "observed": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_body_effect.themis",
+      "result": "PASS",
+      "rule": "r66.impl-body-effect",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_body_return_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_body_return_mismatch.themis",
+      "result": "PASS",
+      "rule": "r66.impl-body-return-mismatch",
       "run": {
         "expected_exit": null,
         "observed_exit": null,
@@ -1391,6 +1564,111 @@
       "program": "negative/neg_r66_impl_signature_mismatch.themis",
       "result": "PASS",
       "rule": "r66.impl-signature-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_orphan_blanket_foreign_trait",
+      "observed": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_orphan_blanket_foreign_trait/a.themis, negative/neg_r66_orphan_blanket_foreign_trait/b.themis",
+      "programs": [
+        "negative/neg_r66_orphan_blanket_foreign_trait/a.themis",
+        "negative/neg_r66_orphan_blanket_foreign_trait/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "r66.orphan-blanket-foreign-trait",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_orphan_foreign_trait_foreign_type",
+      "observed": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_orphan_foreign_trait_foreign_type/a.themis, negative/neg_r66_orphan_foreign_trait_foreign_type/b.themis",
+      "programs": [
+        "negative/neg_r66_orphan_foreign_trait_foreign_type/a.themis",
+        "negative/neg_r66_orphan_foreign_trait_foreign_type/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "r66.orphan-foreign-trait-foreign-type",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_orphan_foreign_trait_primitive",
+      "observed": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_orphan_foreign_trait_primitive/a.themis, negative/neg_r66_orphan_foreign_trait_primitive/b.themis",
+      "programs": [
+        "negative/neg_r66_orphan_foreign_trait_primitive/a.themis",
+        "negative/neg_r66_orphan_foreign_trait_primitive/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "r66.orphan-foreign-trait-primitive",
       "run": {
         "expected_exit": null,
         "observed_exit": null,
@@ -1768,6 +2046,393 @@
         "observed_exit": null,
         "status": "not-applicable"
       }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_atomics",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_atomics.themis",
+      "result": "PASS",
+      "rule": "positive.atomics",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_conversion_propagate",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_conversion_propagate.themis",
+      "result": "PASS",
+      "rule": "positive.conversion-propagate",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_effects_capabilities",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_effects_capabilities.themis",
+      "result": "PASS",
+      "rule": "positive.effects-capabilities",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_ownership_borrow_linear",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_ownership_borrow_linear.themis",
+      "result": "PASS",
+      "rule": "positive.ownership-borrow-linear",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_bound",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_bound.themis",
+      "result": "PASS",
+      "rule": "positive.r66.generic-bound",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_enum",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_enum.themis",
+      "result": "PASS",
+      "rule": "positive.r66.generic-enum",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_enum_let_infer",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_enum_let_infer.themis",
+      "result": "PASS",
+      "rule": "positive.r66.generic-enum-let-infer",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_impl_and_inference",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_impl_and_inference.themis",
+      "result": "PASS",
+      "rule": "positive.r66-generic-impl-and-inference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_record",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_record.themis",
+      "result": "PASS",
+      "rule": "positive.r66.generic-record",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_generic_record_fn",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_record_fn.themis",
+      "result": "PASS",
+      "rule": "positive.r66.generic-record-fn",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_orphan_local_trait_accept",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_orphan_local_trait_accept/a.themis, positive/positive_r66_orphan_local_trait_accept/b.themis",
+      "programs": [
+        "positive/positive_r66_orphan_local_trait_accept/a.themis",
+        "positive/positive_r66_orphan_local_trait_accept/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "positive.r66.orphan-local-trait-accept",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "multi-module trait/impl acceptance fixture; plain check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_orphan_local_type_accept",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_orphan_local_type_accept/a.themis, positive/positive_r66_orphan_local_type_accept/b.themis",
+      "programs": [
+        "positive/positive_r66_orphan_local_type_accept/a.themis",
+        "positive/positive_r66_orphan_local_type_accept/b.themis"
+      ],
+      "result": "PASS",
+      "rule": "positive.r66.orphan-local-type-accept",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "multi-module trait/impl acceptance fixture; plain check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_specialization_select",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_specialization_select.themis",
+      "result": "PASS",
+      "rule": "positive.r66-specialization-select",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_trait_bound_satisfied",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_trait_bound_satisfied.themis",
+      "result": "PASS",
+      "rule": "positive.r66-trait-bound-satisfied",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_scope_task",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_scope_task.themis",
+      "result": "PASS",
+      "rule": "positive.scope-task",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_types_records_enums_arrays_tuples",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
+      "result": "PASS",
+      "rule": "positive.types-records-enums-arrays-tuples",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
     }
   ],
   "checker": {
@@ -1777,9 +2442,9 @@
     "label": "selfhost checker (stage1)",
     "note": "",
     "registry_version": "0.0.8",
-    "sha256": "8a11ab47a34e4c1335265ddf5e779e729ea61d9ba16d2c855ceee6d4742fcda9",
+    "sha256": "5c4f423a6daf27f611ed0983ad9ca4b22174cdbf90f10f8141d26414c18cf33e",
     "source": "selfhost/compiler.themis",
-    "source_sha256": "7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5"
+    "source_sha256": "368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a"
   },
   "manifest": "tests/selfhost/typecheck-corpus/manifest.json",
   "results_basename": "RESULTS-selfhost",
@@ -1792,11 +2457,11 @@
   },
   "summary": {
     "built_and_ran": 5,
-    "check_only": 4,
+    "check_only": 11,
     "failed": 0,
-    "negative": 50,
-    "passed": 59,
-    "positive": 9,
-    "total": 59
+    "negative": 65,
+    "passed": 81,
+    "positive": 16,
+    "total": 81
   }
 }

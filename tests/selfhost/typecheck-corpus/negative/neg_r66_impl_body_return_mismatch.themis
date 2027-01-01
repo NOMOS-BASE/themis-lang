@@ -1,0 +1,10 @@
+module m id "selfhost.typecheck.neg_r66_impl_body_return_mismatch" generation 1 aliasing tree_borrows do
+  trait stamp do
+    fn tag () -> Int effects none
+  end
+  impl stamp for Int do
+    fn tag () -> Int effects none do
+      ret true
+    end
+  end
+end

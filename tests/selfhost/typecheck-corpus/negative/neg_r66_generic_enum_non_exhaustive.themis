@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_r66_generic_enum_non_exhaustive" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  fn get (o: opt<Int>) -> Int effects none do
+    ret match o { nil -> 0 }
+  end
+end

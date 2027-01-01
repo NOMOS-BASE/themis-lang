@@ -1,7 +1,7 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.5 checker acceptance, working toward THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). The R6 selfhost checker passes the 40/40 bounded acceptance corpus on stage1 and stage2 (see §11A); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
-**Date:** 1 January 2027
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.6 checker acceptance, continuing after THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2 (see §11A-§11C); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
+**Date:** 2 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
 const, field assignment, panic, effect lists, arena/alloc, let inference, tuple/array constructors
@@ -205,7 +205,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | **R3** | Capabilities/grants (`capability`, `grant`, grant params, `attenuate`, `capability_derive`/`capability_grant`, lexical `capability_revoke`); `propagate`/`convert_to` with identity conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`/`fn`/capability types; `move`/`borrow` expressions; atomic load/store/cas; fn values/`call_indirect`; simple `scope` regions; module `termination abort` | complete (declared partials); see §11 | 7 new native corpus programs + 5 negatives; clean gate and canonical records in §11; self-compile fixed point |
 | **R4** | Bounded R4 landed: `export const`, `low_level` blocks/flags, `dispatch` with exported-target validation, `load`/`unload` TIR markers; reviewer fixes for conservative capability revoke, grant boundary/audit propagation, exported capability runtime grant, coverage obligations `absent`, corrected negatives. Still planned: general traits/impls/generics + monomorphization, forward refs, nested patterns/full match forms, scope task/cancel/checkpoint, native load/unload | bounded complete (declared partials); see §12 | 7 new positives (including `capability_runtime_lib` + C driver) + 2 negatives; corpus 296 checks, canonical 402 checks; R4 working records in §12.1 |
 | **R5** | Post-V1 syntax surface (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, `detached task`, `impl special`) to the extent stage0 typeck/TIR/backend supports; else parse-only with honest rejection; full stdlib compile attempt and gap report | planned | separate post-V1 rows; no full-language claim until complete |
-| **R6** (beyond R5) | Type/borrow checker for the selfhost front end; registered diagnostics with codes and spans; source spans/source maps; then a genuine full-language self-compile and fixed point | partial (R6.0-R6.6 bounded slice: 59/59 typecheck corpus; see sections 11A/11B) | `COH-ORPHAN` (multi-module), `COH-GEN-OVERLAP` (generation reload), trait/impl method bodies, generic record/enum types, monomorphization/const budgets, diagnostic-text/exact-span parity, TIR spans/source maps and full checker acceptance on the compiler source remain open; no full compiler claim |
+| **R6** (beyond R5) | Type/borrow checker for the selfhost front end; registered diagnostics with codes and spans; source spans/source maps; then a genuine full-language self-compile and fixed point | partial (R6.0-R6.6 bounded slice: 81/81 typecheck corpus; see sections 11A/11B/11C) | `COH-GEN-OVERLAP` (generation reload), monomorphization/const budgets, forward type declarations, multi-module interface/import resolution, diagnostic-text/exact-span parity, TIR spans/source maps and full checker acceptance on the compiler source remain open; no full compiler claim |
 
 **Non-goals / unchanged boundary for all stages:** stage0 Rust backend/LLVM/host runtime/linker;
 TIR schema/validator; diagnostics registry (bootstrap `ERROR:` until R6); full-language claim
@@ -462,7 +462,8 @@ checks at revision `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12` (dirty tree;
 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes); stage2==stage3 object sha256 `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`; stage1
 lowered TIR `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes); stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`. R6 checker
 acceptance was **40/40** (all 6 positives; 34/34 negatives) before the R6.6 slice;
-the current R6.6 record is **59/59** in section 11B. Option A aggregate
+the expanded R6.6 record is **81/81** in section 11C (first slice 59/59 in section
+11B). Option A aggregate
 `selfhost/compiler.themis` is generated from `selfhost/src/` fragments and `ORDER.txt` by
 `scripts/build_selfhost.py` (`--check` in both runners; pre-R6.6 aggregate sha256
 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes;
@@ -502,17 +503,20 @@ stage1 binary sha256 `3e291be65b811d8aa46da3f1931698037bc3b0187578cb0853b6c73820
 `5057852f45805dc876bc01cafac23c67facde994d7a5006b28165caecfa19ca6` (same runner,
 `--no-write`). The binaries are generated bootstrap artifacts, not committed. The
 stage0-oracle record is `tests/selfhost/typecheck-corpus/RESULTS.{json,md}`. The R6.6
-slice re-ran the same runner on the expanded 59-case corpus; see section 11B.
+slices re-ran the same runner on the expanded 81-case corpus; see sections 11B and
+11C.
 
 **Declared R6 limits:** the acceptance result is coverage of the bounded corpus, not a
 general borrow/lifetime/effect/coherence checker. R6.3-R6.5 cover the local move, borrow,
 linear/capability, structured-scope/sibling-task and propagation/conversion rules exercised
-by the corpus. The R6.6 slice (section 11B) adds generic function inference, trait/impl
-declaration checks, impl signature conformance, trait-bound checks and same-module overlap
-coherence; `COH-ORPHAN` (multi-module), `COH-GEN-OVERLAP` (generation reload), trait/impl
-method bodies, generic record/enum types, monomorphization caps, const-evaluation budgets,
-general region/lifetime inference and escape, task/join escape, conversion
-ambiguity/chains/blankets and panic classification remain open. Diagnostics' text and exact
+by the corpus. The R6.6 slices (sections 11B and 11C) add generic function inference,
+trait/impl declaration and method-body checks, impl signature conformance, trait-bound
+checks, same-module and multi-module overlap coherence (`COH-ORPHAN` in 11C), and generic
+record/enum declarations and nominal type arguments; `COH-GEN-OVERLAP` (generation
+reload), monomorphization caps, const-evaluation budgets, forward type declarations,
+multi-module interface/import resolution, general region/lifetime inference and escape,
+task/join escape, conversion ambiguity/chains/blankets and panic classification remain
+open. Diagnostics' text and exact
 span byte/line values are not compared by the corpus (codes, categories, registry validity,
 span presence and positive build/run are). The stage0 Rust checker remains the oracle for
 the full registry and effect/coherence analysis; no full V1 self-hosting claim is made.
@@ -534,9 +538,9 @@ from `themis_main` and execute 42; tracked TIR-only fixtures cover straight-line
 `capability_derive`+`capability_revoke` and `load`/`unload` markers; the conservative revoke
 policy is documented as "no control construct earlier".
 
-## 11B. R6.6 bounded slice: traits, impls, coherence and generic functions (working record, 2 January 2027)
+## 11B. R6.6 first slice: traits, impls, coherence and generic functions (working record, 2 January 2027)
 
-**Scope landed (bounded single-module slice):** new Option A fragment
+**Scope landed (bounded single-module slice; superseded in part by §11C):** new Option A fragment
 `selfhost/src/55_r66_traits.themis` (order 7, between `50_checker` and `60_driver`)
 with hunk-level hooks in `50_checker.themis` and one state setter in
 `10_core_text_state.themis`.
@@ -598,20 +602,97 @@ evidence run and are not a reproducible-build promise. The tracked
 records were not rewritten by this slice (outside its write scope); a clean-tree
 re-anchor is required at the next release freeze.
 
-**Declared limits of the R6.6 slice:** `COH-ORPHAN` is not emitted by the selfhost
-checker because it consumes one source module (no foreign trait/type; stage0 emits
-it only across modules); `COH-GEN-OVERLAP` is a stage0 generation-coherence API
-check and is never emitted by single-source `themis-check`; trait/impl method
-bodies are not type-checked by the slice (headers, bounds and signatures only);
-generic record/enum declarations and generic type arguments on user-defined
-nominal types are not parsed by the selfhost checker; trait signature conformance
-is skipped for traits with more than one generic parameter (matching stage0's
-current boundary); monomorphization caps, const-evaluation budgets,
+**Declared limits of the first R6.6 slice (the continuation in §11C removes
+some of these):** `COH-ORPHAN` is not emitted by this single-module slice;
+`COH-GEN-OVERLAP` is a stage0 generation-coherence API check and is never emitted
+by single-source `themis-check`; trait/impl method bodies are not type-checked by
+the first slice; generic record/enum declarations and generic type arguments on
+user-defined nominal types are not parsed; trait signature conformance is skipped
+for traits with more than one generic parameter (matching stage0's current
+boundary); monomorphization caps, const-evaluation budgets,
 export-version/duplicate/unknown-name families beyond the corpus, diagnostic-text
 and exact-span parity, and TIR spans/source maps remain open. Spans for some
 declaration-level R6.6 diagnostics are approximate (impl span for missing
 methods/impl bounds; call position for bound failures). The stage0 Rust checker
 remains the oracle; no full V1 self-hosting or full checker claim is made.
+
+## 11C. R6.6 continuation slice: multi-module orphan/coherence, impl bodies, generic nominal types (working record, 2 January 2027)
+
+**Scope landed (continuation after v0.5.0):** hooks in
+`selfhost/src/50_checker.themis` and
+`selfhost/src/55_r66_traits.themis` (aggregate `selfhost/compiler.themis`
+regenerated; Option A 7 fragments, 385,620 bytes, sha256
+`368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`).
+
+- Multi-module source bundle mode: `check_program` prescans all concatenated
+  module headers/items then runs build-wide declaration/coherence checking and
+  per-module checking; records, enums and traits carry ownership tags and impls
+  store their owner module id. `COH-ORPHAN` is emitted at the impl span when a
+  declared trait/known `for` type has no trait or `rec:`/`enum:` type owned by the
+  impl module; cross-module `COH-OVERLAP` and `TYP-IMPL-SIGNATURE-MISMATCH` still
+  run. Selfhost CLI still accepts one source path; multi-module corpus cases
+  concatenate sources into a temporary bundle for the selfhost checker while
+  stage0 receives the original files (per-file spans).
+- Trait/impl method bodies are checked with `ck_check_fn_ctx` and impl/method
+  generics in scope (`TYP-RETURN-MISMATCH`, `EFX-OUTSIDE-SET` and existing body
+  checks), while header/signature conformance is unchanged.
+- Generic nominal records/enums: declarations parse `[t]` parameters before the
+  body; uses parse `box<Int>`/`opt<box<Int>>`/multi-argument forms into
+  `rec:NAME<args>`/`enum:NAME<args>` with `TYP-ARITY-MISMATCH`; record fields
+  are instantiated for access/literals/assignment/placement; generic enum
+  constructors infer type arguments from payloads and/or expected type and
+  patterns instantiate payload types; record unification stays structural with
+  substituted fields, enum unification is nominal with argument-wise unification;
+  generic impl heads such as `impl [t] stamp for box<t>` match `box<Int>`.
+- Fixed structural record field unification (all fields of both lists are now
+  checked) and force-appended pattern/exhaustiveness diagnostics so a wrong
+  variant pattern in a non-exhaustive match reports both `TYP-PATTERN-MISMATCH`
+  and `TYP-NON-EXHAUSTIVE-MATCH` like stage0.
+
+**Corpus and results:** `tests/selfhost/typecheck-corpus` grew from 59 to **81 cases**
+(16 positive, 65 negative; 37 distinct registered codes; the continuation adds 22
+cases: 7 positive and 15 negative, including 7 multi-module cases and 2 impl-body
+negatives). Results:
+
+- stage0 oracle: **81/81** (5 positive built and ran, 11 check-only) —
+  `tests/selfhost/typecheck-corpus/RESULTS.{json,md}`;
+- selfhost stage1 checker: **81/81** (5 built and ran, 11 check-only) —
+  `RESULTS-selfhost.{json,md}`; stage2 fixed-point checker: **81/81** (5 built and
+  ran, 11 check-only; `--no-write`);
+- full-language corpus: **340/340** checks; canonical all-suite run: **447/447**
+  checks (105 SB-0.1 + 340 corpus + 1 generator + 1 gate) with
+  `--memory-limit 3072 --jobs 2` (both re-run with `--no-write`);
+- Option A `scripts/build_selfhost.py --check`: ok, 7 fragments, 385,620 bytes,
+  sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`;
+- stage1==stage2 TIR byte-identical: `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f`
+  (25,480,539 bytes); stage2==stage3 object byte-identical:
+  `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f`;
+- stage1 checker binary sha256 `5c4f423a6daf27f611ed0983ad9ca4b22174cdbf90f10f8141d26414c18cf33e`; stage2 checker binary
+  sha256 `6820a7c0b646c98234b36ab94ba8c0f235376f30568ec53fb8ff56ab1dd35116`.
+
+Binaries are generated bootstrap artifacts (not committed); hashes identify the
+evidence run and are not a reproducible-build promise. The tracked
+`tests/selfhost/RESULTS.*` and `tests/selfhost/corpus/RESULTS.*` revision/hash
+records were not rewritten by this slice (outside its write scope); a clean-tree
+re-anchor is required at the next release freeze.
+
+**Declared limits of the continuation:** `COH-GEN-OVERLAP` is a stage0
+generation-coherence API check never emitted by single-source `themis-check`
+(no generation-pair/reload mode in selfhost); trait conformance is skipped for
+traits with more than one generic parameter (stage0's current boundary);
+record/enum/trait declarations must precede uses in source (single-pass prescan,
+unlike stage0 module-wide resolution); cross-module duplicate names, imports and
+an interface table are not resolved (multi-module input is a concatenated bundle
+with bundle-relative spans and `file: <selfhost-check>`); generic nominal support
+has no monomorphization/specialization/const evaluation; monomorphization caps,
+`TYP-NOT-CONSTANT`/`BUDGET-*`, export-version and unknown-name/duplicate families
+beyond the corpus remain open; match-arm body mismatches may report `TYP-MISMATCH`
+where stage0 reports a context-dependent `TYP-RETURN-MISMATCH` in return
+position; diagnostic text/exact spans are not compared; TIR spans/source maps
+remain open (TIR 0.0.10 is span-free per TIR-12; sidecar design in the R6 plan
+section 6, but emitting a second artifact needs a launcher/driver change outside
+this task's scope). The stage0 Rust checker remains the oracle; no full V1
+self-hosting or full checker claim is made.
 
 ## 12. R4 landing record and R4/R5/R6 plan and estimates
 

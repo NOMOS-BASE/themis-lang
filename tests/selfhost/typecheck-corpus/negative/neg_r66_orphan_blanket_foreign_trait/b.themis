@@ -1,0 +1,4 @@
+module b id "selfhost.typecheck.neg_r66_orphan_blanket_foreign_trait_b" generation 1 aliasing tree_borrows do
+  impl [t] stamp for t do
+  end
+end

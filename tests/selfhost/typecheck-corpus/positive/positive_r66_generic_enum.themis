@@ -1,0 +1,13 @@
+module m id "selfhost.typecheck.positive_r66_generic_enum" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  record box[t] { v: t }
+  fn make () -> opt<Int> effects none do
+    ret just(1)
+  end
+  fn get (o: opt<Int>) -> Int effects none do
+    ret match o { nil -> 0, just(x) -> x }
+  end
+  fn nested (o: opt<box<Int>>) -> Int effects none do
+    ret match o { nil -> 0, just(b) -> b.v }
+  end
+end

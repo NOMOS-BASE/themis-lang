@@ -1,0 +1,5 @@
+module a id "selfhost.typecheck.neg_r66_cross_module_impl_signature_a" generation 1 aliasing tree_borrows do
+  trait describe [t] do
+    fn describe (item: t) -> Int effects none
+  end
+end

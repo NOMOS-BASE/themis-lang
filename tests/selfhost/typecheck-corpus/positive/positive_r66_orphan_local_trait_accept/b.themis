@@ -1,0 +1,6 @@
+module b id "selfhost.typecheck.positive_r66_orphan_local_trait_accept_b" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  impl stamp for card do
+  end
+end

@@ -23,8 +23,72 @@
     ret ck_vget(s, c2("traitd:", nm, heap)) ne ""
   end
 
+  fn ck66_nom_base (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = find_sub(code, "<", 0, text_len(code))
+    ret if p lt 0 then code else sl(code, 0, p, heap)
+  end
+
+  fn ck66_nom_args (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = find_sub(code, "<", 0, text_len(code))
+    let n: Int = text_len(code)
+    ret if p lt 0 then "" else if (n gt p) and (byte_at(code, n sub 1) eq 62) then sl(code, p add 1, n sub 1, heap) else sl(code, p add 1, n, heap)
+  end
+
+  fn ck66_nom_name (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let base: Text = ck66_nom_base(code, heap)
+    ret if prefix_is(base, "rec:") then sl(base, 4, text_len(base), heap) else if prefix_is(base, "enum:") then sl(base, 5, text_len(base), heap) else base
+  end
+
+  fn ck66_nom_res (base: Text, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if args eq "" then base else c4(base, "<", args, ">", heap)
+  end
+
   fn ck66_rec_declared (env: Text, code: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
-    ret if prefix_is(code, "rec:") then tbl_get(env, c2("recd:", sl(code, 4, text_len(code), heap), heap), heap) ne "" else false
+    let base: Text = ck66_nom_base(code, heap)
+    ret if prefix_is(code, "rec:") then tbl_get(env, c2("recd:", sl(base, 4, text_len(base), heap), heap), heap) ne "" else false
+  end
+
+  fn ck66_angle_comma (t: Text, i: Int, n: Int, d: Int) -> Int effects none do
+    ret if i ge n then n else if (byte_at(t, i) eq 40) or (byte_at(t, i) eq 60) then ck66_angle_comma(t, i add 1, n, d add 1) else if (byte_at(t, i) eq 41) or (byte_at(t, i) eq 62) then ck66_angle_comma(t, i add 1, n, if d gt 0 then d sub 1 else 0) else if (byte_at(t, i) eq 44) and (d eq 0) then i else ck66_angle_comma(t, i add 1, n, d)
+  end
+
+  fn ck66_subst_gps (code: Text, gpnames: Text, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if (gpnames eq "") or (args eq "") then code else ck66_subst_gps_step(code, gpnames, args, heap)
+  end
+
+  fn ck66_subst_gps_step (code: Text, gpnames: Text, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pn: Int = comma_pos(gpnames, 0, text_len(gpnames))
+    let nm: Text = sl(gpnames, 0, pn, heap)
+    let rn: Text = if pn ge text_len(gpnames) then "" else sl(gpnames, pn add 1, text_len(gpnames), heap)
+    let pa: Int = ck66_angle_comma(args, 0, text_len(args), 0)
+    let arg: Text = sl(args, 0, pa, heap)
+    let ra: Text = if pa ge text_len(args) then "" else sl(args, pa add 1, text_len(args), heap)
+    let code2: Text = ck66_type_subst_one(code, nm, arg, heap)
+    ret ck66_subst_gps(code2, rn, ra, heap)
+  end
+
+  fn ck66_subst_fields (def: Text, gpnames: Text, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if def eq "" then "" else ck66_subst_fields_step(def, gpnames, args, heap)
+  end
+
+  fn ck66_subst_fields_step (def: Text, gpnames: Text, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = bar_pos(def, 0, text_len(def))
+    let seg: Text = sl(def, 0, p, heap)
+    let rest: Text = if p ge text_len(def) then "" else sl(def, p add 1, text_len(def), heap)
+    let c: Int = colon_pos(seg, 0, text_len(seg))
+    let fnm: Text = sl(seg, 0, c, heap)
+    let fty: Text = sl(seg, c add 1, text_len(seg), heap)
+    let item: Text = c3(fnm, ":", ck66_subst_gps(fty, gpnames, args, heap), heap)
+    ret if rest eq "" then item else c4(item, "|", ck66_subst_fields(rest, gpnames, args, heap), "", heap)
+  end
+
+  fn ck66_rec_fields_code (env: Text, code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let base: Text = ck66_nom_base(code, heap)
+    let name: Text = sl(base, 4, text_len(base), heap)
+    let def: Text = tbl_get(env, base, heap)
+    let gp: Text = tbl_get(env, c2("recgp:", name, heap), heap)
+    let args: Text = ck66_nom_args(code, heap)
+    ret if (def eq "") or (gp eq "") or (args eq "") then def else ck66_subst_fields(def, gp, args, heap)
   end
 
   // ---- generic parameter lists: [name[:bound], ...], then optional [region x] ----
@@ -136,6 +200,7 @@
     s = ck_put(s, c2("traitd:", tname, heap), "1")
     s = ck_put(s, c2("trait:", tname, heap), gps)
     s = ck_put(s, c2("traitml:", tname, heap), "")
+    s = ck_put(s, c3("owner:trait:", tname, "", heap), s.m.mid)
     let saved: Text = s.m.rels
     s = set_rels(s, names)
     s = ck_eat_kw(s, "do")
@@ -217,7 +282,8 @@
     let rec: Text = c7(tname, "|", forT, "|", gps, "|", int_text(impl_start, heap), heap)
     let rec2: Text = c7(rec, "|", int_text(impl_end, heap), "|", int_text(tstart, heap), "|", int_text(tend, heap), heap)
     let rec3: Text = c7(rec2, "|", if issp then "1" else "0", "|", int_text(fstart, heap), "|", int_text(fend, heap), heap)
-    ret ck_put(s, c2("impl:", int_text(idx, heap), heap), rec3)
+    let rec4: Text = c3(rec3, "|", s.m.mid, heap)
+    ret ck_put(s, c2("impl:", int_text(idx, heap), heap), rec4)
   end
 
   fn ck66_prescan_impl_methods (s0: st, idx: Int, tname: Text, forT: Text) -> st effects memory_mutate do
@@ -291,8 +357,13 @@
     s = skip_ws(s)
     s = ck_type(s)
     s = ck_eat_kw(s, "do")
-    let iend: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
-    ret set_rels(set_pos(s, iend), saved)
+    let s1: st = ck66_impl_body_loop(s, names, heap)
+    ret set_rels(s1, saved)
+  end
+
+  fn ck66_impl_body_loop (s0: st, impl_names: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else ck66_impl_body_loop(ck_check_fn_ctx(s, false, impl_names), impl_names, heap)
   end
 
   // ---- impl signature conformance and coherence ----
@@ -323,12 +394,15 @@
     let tend: Int = ck66_int_field(rec, 6, heap)
     let fstart: Int = ck66_int_field(rec, 8, heap)
     let fend: Int = ck66_int_field(rec, 9, heap)
+    let owner: Text = ck_field(rec, 10, heap)
     let tded: Bool = ck66_trait_declared(s0, tname, heap)
     let s1: st = if tded then s0 else ck66_diag(s0, "TYP-UNKNOWN-TYPE", tstart, tend, c3("impl names unknown trait `", tname, "`", heap))
     let s2: st = ck66_bounds_exist(s1, gps, istart, iend, heap)
     let known_for: Bool = not ck66_has_unknown(forT, heap)
     let s3: st = if known_for then s2 else ck66_diag(s2, "TYP-UNKNOWN-TYPE", fstart, fend, c3("impl is for unknown type `", forT, "`", heap))
-    ret if tded and known_for then ck66_impl_conform(s3, i, tname, forT, heap) else s3
+    let orphan: Bool = tded and known_for and (not ck66_orphan_ok(s3, owner, tname, forT, heap))
+    let s4: st = if orphan then ck66_diag(s3, "COH-ORPHAN", istart, iend, c5("impl of trait `", tname, "` for `", forT, "` is an orphan: neither the trait nor a type in the impl head is local to the impl module", heap)) else s3
+    ret if tded and known_for then ck66_impl_conform(s4, i, tname, forT, heap) else s4
   end
 
   fn ck66_impl_conform (s0: st, i: Int, tname: Text, forT: Text, allocator heap: Allocator) -> st effects memory_mutate do
@@ -459,6 +533,61 @@
     ret find_sub(code, "?", 0, text_len(code)) ge 0
   end
 
+  // ---- multi-module check loops and orphan ownership ----
+  fn ck66_prescan_all (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, 0)
+    ret ck66_prescan_all_loop(s)
+  end
+
+  fn ck66_prescan_all_loop (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.p.pos ge text_len(s.p.src) then s else ck66_prescan_all_loop(ck66_prescan_one(s))
+  end
+
+  fn ck66_prescan_one (s0: st) -> st effects memory_mutate do
+    let s1: st = ck_header(s0)
+    let s2: st = ck_prescan_items(s1)
+    ret skip_ws(s2)
+  end
+
+  fn ck66_check_all (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, 0)
+    ret ck66_check_all_loop(s)
+  end
+
+  fn ck66_check_all_loop (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.p.pos ge text_len(s.p.src) then s else ck66_check_all_loop(ck66_check_one_module(s))
+  end
+
+  fn ck66_check_one_module (s0: st) -> st effects memory_mutate do
+    let s1: st = ck_header(s0)
+    let s2: st = ck_check_items(s1)
+    ret skip_ws(s2)
+  end
+
+  fn ck66_owner_is (s: st, key: Text, owner: Text) -> Bool effects memory_mutate do
+    ret (owner ne "") and (ck_vget(s, key) eq owner)
+  end
+
+  fn ck66_local_type_scan (s: st, owner: Text, code: Text, i: Int, n: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let pr: Int = find_sub(code, "rec:", i, n)
+    let pe: Int = find_sub(code, "enum:", i, n)
+    ret if (pr lt 0) and (pe lt 0) then false else if (pr ge 0) and ((pe lt 0) or (pr lt pe)) then ck66_scan_named(s, owner, code, pr, n, "rec:", heap) else ck66_scan_named(s, owner, code, pe, n, "enum:", heap)
+  end
+
+  fn ck66_scan_named (s: st, owner: Text, code: Text, pos: Int, n: Int, kind: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let s0: Int = pos add text_len(kind)
+    let e: Int = if s0 lt n then scan_ident_end(code, s0 add 1, n) else s0
+    let nm: Text = sl(code, s0, e, heap)
+    let local: Bool = (nm ne "") and ck66_owner_is(s, c3("owner:", kind, nm, heap), owner)
+    ret if local then true else ck66_local_type_scan(s, owner, code, e, n, heap)
+  end
+
+  fn ck66_orphan_ok (s: st, owner: Text, tname: Text, forT: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck66_owner_is(s, c2("owner:trait:", tname, heap), owner) or ck66_local_type_scan(s, owner, forT, 0, text_len(forT), heap)
+  end
+
   // ---- type-code structure helpers ----
   fn ck66_tresolve (code: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     ret if prefix_is(code, "gvar:") then ck66_tresolve_step(code, binds, heap) else code
@@ -514,7 +643,7 @@
   end
 
   fn ck66_tunify_struct (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
-    ret if a eq b then binds else if prefix_is(a, "opt(") and prefix_is(b, "opt(") then ck66_tunify(env, opt_inner(a, heap), opt_inner(b, heap), binds, fa, fb, heap) else if prefix_is(a, "res(") and prefix_is(b, "res(") then ck66_tunify_res(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "arr(") and prefix_is(b, "arr(") then (if arr_size(a) ne arr_size(b) then "" else ck66_tunify(env, arr_elem(a, heap), arr_elem(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "tup(") and prefix_is(b, "tup(") then ck66_tunify_list(env, ck66_tup_elems(a, heap), ck66_tup_elems(b, heap), binds, fa, fb, heap) else if prefix_is(a, "slice(") and prefix_is(b, "slice(") then ck66_tunify(env, sl(a, 6, text_len(a) sub 1, heap), sl(b, 6, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "linear(") and prefix_is(b, "linear(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "atomic(") and prefix_is(b, "atomic(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "borrow(") and prefix_is(b, "borrow(") then (if (borrow_region(a, heap) ne borrow_region(b, heap)) or (borrow_mut(a, heap) ne borrow_mut(b, heap)) then "" else ck66_tunify(env, borrow_target(a, heap), borrow_target(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "fn(") and prefix_is(b, "fn(") then ck66_tunify_fn(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "rec:") or prefix_is(b, "rec:") then ck66_tunify_rec(env, a, b, binds, fa, fb, heap) else if a eq b then binds else ""
+    ret if a eq b then binds else if prefix_is(a, "opt(") and prefix_is(b, "opt(") then ck66_tunify(env, opt_inner(a, heap), opt_inner(b, heap), binds, fa, fb, heap) else if prefix_is(a, "res(") and prefix_is(b, "res(") then ck66_tunify_res(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "arr(") and prefix_is(b, "arr(") then (if arr_size(a) ne arr_size(b) then "" else ck66_tunify(env, arr_elem(a, heap), arr_elem(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "tup(") and prefix_is(b, "tup(") then ck66_tunify_list(env, ck66_tup_elems(a, heap), ck66_tup_elems(b, heap), binds, fa, fb, heap) else if prefix_is(a, "slice(") and prefix_is(b, "slice(") then ck66_tunify(env, sl(a, 6, text_len(a) sub 1, heap), sl(b, 6, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "linear(") and prefix_is(b, "linear(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "atomic(") and prefix_is(b, "atomic(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "borrow(") and prefix_is(b, "borrow(") then (if (borrow_region(a, heap) ne borrow_region(b, heap)) or (borrow_mut(a, heap) ne borrow_mut(b, heap)) then "" else ck66_tunify(env, borrow_target(a, heap), borrow_target(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "fn(") and prefix_is(b, "fn(") then ck66_tunify_fn(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "rec:") or prefix_is(b, "rec:") then ck66_tunify_rec(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "enum:") or prefix_is(b, "enum:") then ck66_tunify_enum(env, a, b, binds, fa, fb, heap) else if a eq b then binds else ""
   end
 
   fn ck66_tunify_res (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -536,13 +665,19 @@
   end
 
   fn ck66_tunify_rec_fields (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
-    let fa_f: Text = tbl_get(env, a, heap)
-    let fb_f: Text = tbl_get(env, b, heap)
+    let fa_f: Text = ck66_rec_fields_code(env, a, heap)
+    let fb_f: Text = ck66_rec_fields_code(env, b, heap)
     ret if pipe_count(fa_f) ne pipe_count(fb_f) then "" else ck66_tunify_fields(env, fa_f, fb_f, binds, fa, fb, heap)
   end
 
+  fn ck66_tunify_enum (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let ba: Text = ck66_nom_base(a, heap)
+    let bb: Text = ck66_nom_base(b, heap)
+    ret if (not prefix_is(a, "enum:")) or (not prefix_is(b, "enum:")) then "" else if ba ne bb then "" else if a eq b then binds else ck66_tunify_list(env, ck66_split_commas(ck66_nom_args(a, heap), heap), ck66_split_commas(ck66_nom_args(b, heap), heap), binds, fa, fb, heap)
+  end
+
   fn ck66_tunify_fields (env: Text, fa: Text, fb: Text, binds: Text, xa: Bool, xb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
-    ret if fa eq "" then (if fb eq "" then binds else "") else ck66_tunify_fields_step(env, fa, fb, binds, xa, xb, heap)
+    ret if fa eq "" then binds else ck66_tunify_fields_step(env, fa, fb, binds, xa, xb, heap)
   end
 
   fn ck66_tunify_fields_step (env: Text, fa: Text, fb: Text, binds: Text, xa: Bool, xb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -594,7 +729,7 @@
   end
 
   fn ck66_split_commas_at (t: Text, i: Int, n: Int, allocator heap: Allocator, acc: Text) -> Text effects memory_mutate do
-    let p: Int = tl_comma(t, i, n, 0)
+    let p: Int = ck66_angle_comma(t, i, n, 0)
     let seg: Text = sl(t, i, p, heap)
     let acc2: Text = ck_bar_add(acc, seg, heap)
     ret if p ge n then acc2 else ck66_split_commas_at(t, p add 1, n, heap, acc2)
@@ -606,7 +741,23 @@
   end
 
   fn ck66_tsub_struct (code: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
-    ret if prefix_is(code, "opt(") then c3("opt(", ck66_type_subst_one(opt_inner(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "res(") then c5("res(", ck66_type_subst_one(res_ok(code, heap), from, to, heap), ")(", ck66_type_subst_one(res_err(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "arr(") then c5("arr(", ck66_type_subst_one(arr_elem(code, heap), from, to, heap), ")(", int_text(arr_size(code), heap), ")", heap) else if prefix_is(code, "tup(") then c2("tup", ck66_tsub_tup(ck66_tup_elems(code, heap), from, to, heap), heap) else if prefix_is(code, "slice(") then c3("slice(", ck66_type_subst_one(sl(code, 6, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "linear(") then c3("linear(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "atomic(") then c3("atomic(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "borrow(") then c7("borrow(", borrow_region(code, heap), ")(", borrow_mut(code, heap), ")(", ck66_type_subst_one(borrow_target(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "fn(") then c5("fn(", ck66_tsub_params(fn_params_code(code, heap), from, to, heap), ")->", ck66_type_subst_one(fn_result_code(code, heap), from, to, heap), "", heap) else code
+    ret if prefix_is(code, "opt(") then c3("opt(", ck66_type_subst_one(opt_inner(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "res(") then c5("res(", ck66_type_subst_one(res_ok(code, heap), from, to, heap), ")(", ck66_type_subst_one(res_err(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "arr(") then c5("arr(", ck66_type_subst_one(arr_elem(code, heap), from, to, heap), ")(", int_text(arr_size(code), heap), ")", heap) else if prefix_is(code, "tup(") then c2("tup", ck66_tsub_tup(ck66_tup_elems(code, heap), from, to, heap), heap) else if prefix_is(code, "slice(") then c3("slice(", ck66_type_subst_one(sl(code, 6, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "linear(") then c3("linear(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "atomic(") then c3("atomic(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "borrow(") then c7("borrow(", borrow_region(code, heap), ")(", borrow_mut(code, heap), ")(", ck66_type_subst_one(borrow_target(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "fn(") then c5("fn(", ck66_tsub_params(fn_params_code(code, heap), from, to, heap), ")->", ck66_type_subst_one(fn_result_code(code, heap), from, to, heap), "", heap) else if prefix_is(code, "rec:") or prefix_is(code, "enum:") then ck66_tsub_nom(code, from, to, heap) else code
+  end
+
+  fn ck66_tsub_nom (code: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let base: Text = ck66_nom_base(code, heap)
+    let args: Text = ck66_nom_args(code, heap)
+    ret if args eq "" then code else ck66_nom_res(base, ck66_tsub_nom_args(args, from, to, heap), heap)
+  end
+
+  fn ck66_tsub_nom_args (t: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if t eq "" then "" else ck66_tsub_nom_args_at(t, 0, text_len(t), from, to, heap)
+  end
+
+  fn ck66_tsub_nom_args_at (t: Text, i: Int, n: Int, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = ck66_angle_comma(t, i, n, 0)
+    let seg: Text = ck66_type_subst_one(sl(t, i, p, heap), from, to, heap)
+    ret if p ge n then seg else c3(seg, ",", ck66_tsub_nom_args_at(t, p add 1, n, from, to, heap), heap)
   end
 
   fn ck66_tsub_tup (list: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -734,7 +885,7 @@
     let mut s: st = set_region(ck_expect(s0, 40), ";")
     s = ck66_call_gargs(s, pts, 0, gps, heap)
     let n: Int = s.e.num
-    let want: Int = csv_count(pts)
+    let want: Int = ck66_param_count(pts)
     let binds: Text = s.e.rgn
     s = set_region(s, saved)
     let s1: st = if n ne want then ck66_diag(s, "TYP-ARITY-MISMATCH", callpos, callpos add 1, "call arity mismatch") else s
@@ -759,7 +910,7 @@
 
   fn ck66_garg (s0: st, pts: Text, k: Int, gps: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    let want: Text = param_at(pts, k, heap)
+    let want: Text = ck66_param_at(pts, k, heap)
     let pos: Int = s.p.pos
     ret if find_sub(want, "gvar:", 0, text_len(want)) ge 0 then ck66_garg_gen(s, want, gps, pos, heap) else ck66_call_arg_plain(s, want, pos, heap)
   end
@@ -779,4 +930,132 @@
     let aty: Text = s.e.ty
     let endp: Int = s.p.pos
     ret if (want ne "") and (aty ne want) then ck66_diag(s, "TYP-MISMATCH", pos, endp, "argument type mismatch") else s
+  end
+
+  // ---- generic record and enum declarations / nominal type arguments ----
+  fn ck66_named_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret if nm eq "" then set_res(s, "?") else if ck_csv_has(s.m.rels, nm, heap) then set_res(s, c2("gvar:", nm, heap)) else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else ck66_named_resolve(s, nm, heap)
+  end
+
+  fn ck66_named_resolve (s0: st, nm: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = s0
+    let isrec: Bool = ck_vget(s, c2("recd:", nm, heap)) ne ""
+    let isenum: Bool = ck_vget(s, c2("enum:", nm, heap)) ne ""
+    ret if (not isrec) and (not isenum) then set_res(s, c2("?type:", nm, heap)) else ck66_named_args(s, nm, if isrec then "rec:" else "enum:", heap)
+  end
+
+  fn ck66_named_args (s0: st, nm: Text, pref: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let start: Int = s.p.pos
+    let hasargs: Bool = (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 60)
+    let gpkey: Text = if pref eq "rec:" then c2("recgp:", nm, heap) else c2("enumgp:", nm, heap)
+    let gps: Text = ck_vget(s, gpkey)
+    let need: Int = csv_count(gps)
+    let s1: st = if hasargs then ck66_type_args_parse(s, heap) else set_res(s, "")
+    let args: Text = s1.e.res
+    let got: Int = csv_count(args)
+    let base: Text = c2(pref, nm, heap)
+    let s2: st = if need ne got then ck66_diag(s1, "TYP-ARITY-MISMATCH", start, s1.p.pos, c7("generic type `", nm, "` expects ", int_text(need, heap), " type argument(s)", "", "", heap)) else s1
+    ret set_res(s2, if need ne got then "?" else ck66_nom_res(base, args, heap))
+  end
+
+  fn ck66_type_args_parse (s0: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = ck_expect(s0, 60)
+    ret ck66_type_args_loop(s, "", heap)
+  end
+
+  fn ck66_type_args_loop (s0: st, acc: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 62) then set_res(set_pos(s, s.p.pos add 1), acc) else ck66_type_args_one(s, acc, heap)
+  end
+
+  fn ck66_type_args_one (s0: st, acc: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_type(s0)
+    let tc: Text = s.e.res
+    let acc2: Text = if acc eq "" then tc else c3(acc, ",", tc, heap)
+    s = skip_ws(s)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 44) then ck66_type_args_loop(set_pos(s, s.p.pos add 1), acc2, heap) else set_res(ck_expect(s, 62), acc2)
+  end
+
+  fn ck66_gargs_from_binds (names: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if names eq "" then "" else ck66_gargs_from_binds_at(names, binds, comma_pos(names, 0, text_len(names)), heap)
+  end
+
+  fn ck66_gargs_from_binds_at (names: Text, binds: Text, p: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let nm: Text = sl(names, 0, p, heap)
+    let b: Text = tbl_get(binds, nm, heap)
+    let one: Text = if b eq "" then c2("gvar:", nm, heap) else b
+    let rest: Text = if p ge text_len(names) then "" else ck66_gargs_from_binds(sl(names, p add 1, text_len(names), heap), binds, heap)
+    ret if rest eq "" then one else c3(one, ",", rest, heap)
+  end
+
+  fn ck66_variant_plain (s0: st, enm: Text, pts: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 40)
+    s = ck_call_args(s, pts, 0, heap)
+    let n: Int = s.e.num
+    let want: Int = ck66_param_count(pts)
+    let s1: st = if n ne want then ck_diag(s, "TYP-ARITY-MISMATCH", 0, 1, "variant constructor arity mismatch", false) else s
+    ret set_ty(s1, c2("enum:", enm, heap))
+  end
+
+  fn ck66_call_variant_ctor (s0: st, vinfo: Text, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let enm: Text = ck_field(vinfo, 0, heap)
+    let pts: Text = ck_field(vinfo, 1, heap)
+    let gps: Text = ck_vget(s0, c2("enumgp:", enm, heap))
+    ret if gps eq "" then ck66_variant_plain(s0, enm, pts, heap) else ck66_variant_generic(s0, enm, pts, gps, ety, heap)
+  end
+
+  fn ck66_variant_generic (s0: st, enm: Text, pts: Text, gps: Text, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let start: Int = skip_ws(s0).p.pos
+    let saved: Text = s0.e.rgn
+    let mut s: st = set_region(ck_expect(s0, 40), ";")
+    s = ck66_var_args(s, pts, 0, heap)
+    let n: Int = s.e.num
+    let binds: Text = s.e.rgn
+    let want: Int = ck66_param_count(pts)
+    let base: Text = c2("enum:", enm, heap)
+    let args0: Text = ck66_gargs_from_binds(gps, binds, heap)
+    let rty: Text = ck66_nom_res(base, args0, heap)
+    let etyok: Bool = prefix_is(ety, "enum:") and (ck66_nom_base(ety, heap) eq base)
+    let b2: Text = if etyok then ck66_tunify(s.m.env, rty, ety, binds, false, false, heap) else ""
+    let rty2: Text = if (etyok and (b2 ne "")) then ety else ck66_nom_res(base, ck66_gargs_from_binds(gps, if b2 ne "" then b2 else binds, heap), heap)
+    let s1: st = if n ne want then ck66_diag(s, "TYP-ARITY-MISMATCH", start, s.p.pos, "variant constructor arity mismatch") else s
+    s = set_region(s1, saved)
+    ret set_ty(s, rty2)
+  end
+
+  fn ck66_var_args (s0: st, pts: Text, k: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (byte_at(s.p.src, s.p.pos) eq 41) then set_num(set_pos(s, s.p.pos add 1), k) else ck66_var_arg(s, pts, k, heap)
+  end
+
+  fn ck66_var_arg (s0: st, pts: Text, k: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let want: Text = ck66_param_at(pts, k, heap)
+    let pos: Int = s0.p.pos
+    let binds0: Text = s0.e.rgn
+    let mut s: st = ck_expr(s0, "")
+    let aty: Text = s.e.ty
+    let nb: Text = ck66_tunify(s0.m.env, want, aty, binds0, true, false, heap)
+    let endp: Int = s.p.pos
+    s = skip_ws(s)
+    let s1: st = if nb eq "" then ck66_diag(s, "TYP-MISMATCH", pos, endp, "variant argument type mismatch") else set_region(s, nb)
+    ret if (s1.p.pos lt text_len(s1.p.src)) and (byte_at(s1.p.src, s1.p.pos) eq 44) then ck66_var_args(set_pos(s1, s1.p.pos add 1), pts, k add 1, heap) else set_num(ck_expect(s1, 41), k add 1)
+  end
+
+  fn ck66_count_commas (t: Text, i: Int, n: Int) -> Int effects none do
+    let p: Int = ck66_angle_comma(t, i, n, 0)
+    ret if p ge n then 0 else ck66_count_commas(t, p add 1, n) add 1
+  end
+
+  fn ck66_param_count (ps: Text) -> Int effects none do
+    ret if ps eq "" then 0 else ck66_count_commas(ps, 0, text_len(ps)) add 1
+  end
+
+  fn ck66_param_at (ps: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(ps)
+    let p: Int = ck66_angle_comma(ps, 0, n, 0)
+    ret if ps eq "" then "" else if k eq 0 then sl(ps, 0, p, heap) else ck66_param_at(sl(ps, p add 1, n, heap), k sub 1, heap)
   end

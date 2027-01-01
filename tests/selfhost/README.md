@@ -77,16 +77,17 @@ full-language gate, with the pre-R6.6 tracked revisions `c2818d63fd896131c14b44b
 `tests/selfhost/RESULTS.*` and `tests/selfhost/corpus/RESULTS.*`; the R6.6 slice re-ran both
 with `--no-write --jobs 2 --memory-limit 3072` and measured **447/447** and **340/340**
 (tracked revision/hash records are refreshed by the selfhost owner at the next freeze).
-R6 selfhost checker acceptance: **59 of 59** typecheck corpus cases pass (all 9 positives;
-50/50 negatives; 5 positive build/run checks, 4 check-only), on both stage1 and the stage2
-fixed-point compiler. R6.0-R6.5 plus the bounded R6.6 slice (generic function
-parameters/inference, trait and impl declaration checks, impl signature conformance,
-trait-bound checks and same-module overlap coherence with strict `impl special` ordering)
-are implemented for the expanded acceptance corpus; `COH-ORPHAN` (multi-module),
-`COH-GEN-OVERLAP` (generation-reload API), trait/impl method bodies, generic record/enum
-types, monomorphization caps, const-evaluation budgets, full diagnostics parity and TIR
-spans/source maps remain open, and this is not a full type/borrow checker claim. The
-previous working R4 records were 402/402 at `7dcabe6` and 296/296 at `38e320a`.
+R6 selfhost checker acceptance: **81 of 81** typecheck corpus cases pass (all 16 positives;
+65/65 negatives; 5 positive build/run checks, 11 check-only), on both stage1 and the stage2
+fixed-point compiler. R6.0-R6.5 plus the bounded R6.6 slices (generic function
+parameters/inference, trait and impl declaration and method-body checks, impl signature
+conformance, trait-bound checks, same-module and multi-module bundle coherence including
+`COH-ORPHAN` with strict `impl special` ordering, and generic record/enum declarations and
+nominal type arguments) are implemented for the expanded acceptance corpus;
+`COH-GEN-OVERLAP` (generation-reload API), monomorphization caps, const-evaluation budgets,
+forward type declarations, multi-module interface/import resolution, full diagnostics
+parity and TIR spans/source maps remain open, and this is not a full type/borrow checker
+claim. The previous working R4 records were 402/402 at `7dcabe6` and 296/296 at `38e320a`.
 
 Plan A memory guards: the compiler streams TIR sections to host-runtime file-backed
 sinks opened by the launcher; the launcher enforces the runtime resource contract
@@ -95,10 +96,13 @@ sinks opened by the launcher; the launcher enforces the runtime resource contrac
 override the local watchdog/timeout; `THEMIS_SELFHOST_REPORT=1` prints peak RSS and
 elapsed; `THEMIS_SELFHOST_ALLOC_STATS=1` reports allocator diagnostics). The runtime
 allocation ledger is indexed by allocator so arena destroy is linear. The recorded
-stage1 self-compile peaks at 1.75-2.04 GB RSS in 12-14 s before R6.6. For the R6.6 slice the
-stage1==stage2 TIR digest is
-`af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and
+stage1 self-compile peaks at 1.75-2.04 GB RSS in 12-14 s before R6.6. For the R6.6
+continuation slice the stage1==stage2 TIR digest is
+`4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes) and
 the stage2==stage3 object digest is
+`d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` (14,476,520 bytes);
+the first R6.6 slice digests were
+`af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and
 `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8`; the pre-R6.6 digests
 were `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes)
 and `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`.
@@ -106,9 +110,10 @@ The Option A aggregate is `selfhost/compiler.themis` generated from `selfhost/sr
 (`ORDER.txt` + `_template.themis` + seven ordered fragments, including `55_r66_traits.themis`)
 by `scripts/build_selfhost.py`; both runners execute `scripts/build_selfhost.py --check`
 and fail on drift. The current aggregate digest is
-`7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5` (369,295 bytes; the
-pre-R6.6 aggregate was `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`,
-321,855 bytes).
+`368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a` (385,620 bytes; the
+first R6.6 aggregate was `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`,
+369,295 bytes; the pre-R6.6 aggregate was
+`12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes).
 
 Tracked records are deterministic
 (no timestamps or elapsed times); elapsed time is printed to stdout only. A clean-tree

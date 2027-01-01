@@ -1,0 +1,13 @@
+module m id "selfhost.typecheck.neg_r66_impl_body_effect" generation 1 aliasing tree_borrows do
+  fn inner () -> Int effects clock do
+    ret 1
+  end
+  trait stamp do
+    fn tag () -> Int effects logging
+  end
+  impl stamp for Int do
+    fn tag () -> Int effects logging do
+      ret inner()
+    end
+  end
+end

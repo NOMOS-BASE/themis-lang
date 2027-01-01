@@ -10,10 +10,10 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
 
 ## Summary
 
-- Cases: 59 (9 positive, 50 negative)
-- Passed: 59
+- Cases: 81 (16 positive, 65 negative)
+- Passed: 81
 - Failed: 0
-- Positive build/run: 5 built and ran, 4 check-only
+- Positive build/run: 5 built and ran, 11 check-only
 - Checker under test: stage0 themis-check (`themis-check`, sha256 `185db78e7cd3397a408f51cdd4d72897405b8130ed88fcc2c548b28d80f27c92`)
 - Stage0 reference contract: `themis-check` (themis-typeck schema 1.2), registry version 0.0.8
 
@@ -25,7 +25,14 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
 | `positive_conversion_propagate` | `positive.conversion-propagate` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 | `positive_effects_capabilities` | `positive.effects-capabilities` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 | `positive_ownership_borrow_linear` | `positive.ownership-borrow-linear` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
+| `positive_r66_generic_bound` | `positive.r66.generic-bound` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_generic_enum` | `positive.r66.generic-enum` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_generic_enum_let_infer` | `positive.r66.generic-enum-let-infer` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_r66_generic_impl_and_inference` | `positive.r66-generic-impl-and-inference` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_generic_record` | `positive.r66.generic-record` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_generic_record_fn` | `positive.r66.generic-record-fn` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_orphan_local_trait_accept` | `positive.r66.orphan-local-trait-accept` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_orphan_local_type_accept` | `positive.r66.orphan-local-type-accept` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_r66_specialization_select` | `positive.r66-specialization-select` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_r66_trait_bound_satisfied` | `positive.r66-trait-bound-satisfied` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_scope_task` | `positive.scope-task` | ok=True | ok=True codes=[] | check-only | PASS |
@@ -65,14 +72,29 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
 | `neg_r66_bound_trait_missing` | `r66.bound-missing-trait` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
 | `neg_r66_coh_overlap_blanket` | `r66.coh-overlap-blanket` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
 | `neg_r66_coh_overlap_same` | `r66.coh-overlap-same-head` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
+| `neg_r66_cross_module_impl_signature` | `r66.cross-module-impl-signature` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_cross_module_overlap` | `r66.cross-module-overlap` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
+| `neg_r66_generic_bound_unmet` | `r66.generic-bound-unmet` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
 | `neg_r66_generic_conflicting` | `r66.generic-conflicting-inference` | TYP-CONFLICTING-INFERENCE (type) | TYP-CONFLICTING-INFERENCE | PASS |
+| `neg_r66_generic_enum_arity` | `r66.generic-enum-arity` | TYP-ARITY-MISMATCH (type) | TYP-ARITY-MISMATCH | PASS |
+| `neg_r66_generic_enum_non_exhaustive` | `r66.generic-enum-non-exhaustive` | TYP-NON-EXHAUSTIVE-MATCH (type) | TYP-NON-EXHAUSTIVE-MATCH | PASS |
+| `neg_r66_generic_enum_variant_mismatch` | `r66.generic-enum-variant-mismatch` | TYP-RETURN-MISMATCH (type) | TYP-RETURN-MISMATCH | PASS |
+| `neg_r66_generic_enum_wrong_pattern` | `r66.generic-enum-wrong-pattern` | TYP-NON-EXHAUSTIVE-MATCH (type), TYP-PATTERN-MISMATCH (type) | TYP-NON-EXHAUSTIVE-MATCH, TYP-PATTERN-MISMATCH | PASS |
+| `neg_r66_generic_record_arity` | `r66.generic-record-arity` | TYP-ARITY-MISMATCH (type) | TYP-ARITY-MISMATCH | PASS |
+| `neg_r66_generic_record_field_mismatch` | `r66.generic-record-field-mismatch` | TYP-MISMATCH (type) | TYP-MISMATCH | PASS |
+| `neg_r66_generic_unknown_field` | `r66.generic-unknown-field` | TYP-UNKNOWN-FIELD (type) | TYP-UNKNOWN-FIELD | PASS |
 | `neg_r66_generic_unresolved` | `r66.generic-unresolved-inference` | TYP-UNRESOLVED-INFERENCE (type) | TYP-UNRESOLVED-INFERENCE | PASS |
+| `neg_r66_impl_body_effect` | `r66.impl-body-effect` | EFX-OUTSIDE-SET (effect) | EFX-OUTSIDE-SET | PASS |
+| `neg_r66_impl_body_return_mismatch` | `r66.impl-body-return-mismatch` | TYP-RETURN-MISMATCH (type) | TYP-RETURN-MISMATCH | PASS |
 | `neg_r66_impl_bound_missing` | `r66.impl-bound-missing` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
 | `neg_r66_impl_effects_mismatch` | `r66.impl-effects-mismatch` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
 | `neg_r66_impl_extra_method` | `r66.impl-extra-method` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
 | `neg_r66_impl_missing_method` | `r66.impl-missing-method` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
 | `neg_r66_impl_sig_and_overlap` | `r66.impl-signature-and-overlap` | COH-OVERLAP (coherence), TYP-IMPL-SIGNATURE-MISMATCH (type) | COH-OVERLAP, TYP-IMPL-SIGNATURE-MISMATCH | PASS |
 | `neg_r66_impl_signature_mismatch` | `r66.impl-signature-mismatch` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_orphan_blanket_foreign_trait` | `r66.orphan-blanket-foreign-trait` | COH-ORPHAN (coherence) | COH-ORPHAN | PASS |
+| `neg_r66_orphan_foreign_trait_foreign_type` | `r66.orphan-foreign-trait-foreign-type` | COH-ORPHAN (coherence) | COH-ORPHAN | PASS |
+| `neg_r66_orphan_foreign_trait_primitive` | `r66.orphan-foreign-trait-primitive` | COH-ORPHAN (coherence) | COH-ORPHAN | PASS |
 | `neg_r66_special_same_head` | `r66.coh-special-same-head` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
 | `neg_r66_trait_bound_missing` | `r66.trait-bound-missing` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
 | `neg_r66_unknown_impl_trait` | `r66.impl-unknown-trait` | TYP-UNKNOWN-TYPE (type) | TYP-UNKNOWN-TYPE | PASS |

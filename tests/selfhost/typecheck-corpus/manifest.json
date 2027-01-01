@@ -1,150 +1,6 @@
 {
   "cases": [
     {
-      "description": "atomic(0), seq store/load/cas, and a computed main result.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_atomics",
-      "program": "positive/positive_atomics.themis",
-      "rule": "positive.atomics",
-      "run": {
-        "build": true,
-        "expected_exit": 0
-      }
-    },
-    {
-      "description": "Convert identity impl, propagate and convert_to on the failure path.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_conversion_propagate",
-      "program": "positive/positive_conversion_propagate.themis",
-      "rule": "positive.conversion-propagate",
-      "run": {
-        "build": true,
-        "expected_exit": 0
-      }
-    },
-    {
-      "description": "Effect set inclusion (logging/clock), capability and grant declarations, attenuation rights subset.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_effects_capabilities",
-      "program": "positive/positive_effects_capabilities.themis",
-      "rule": "positive.effects-capabilities",
-      "run": {
-        "build": true,
-        "expected_exit": 0
-      }
-    },
-    {
-      "description": "Move, disjoint mutable borrows, shared borrow, region/alloc/borrow, linear pass-through consumption.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_ownership_borrow_linear",
-      "program": "positive/positive_ownership_borrow_linear.themis",
-      "rule": "positive.ownership-borrow-linear",
-      "run": {
-        "build": true,
-        "expected_exit": 0
-      }
-    },
-    {
-      "description": "Generic trait conformance with substituted Int/Bool impls, blanket generic impl with methods, generic fn inference and return substitution.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_r66_generic_impl_and_inference",
-      "program": "positive/positive_r66_generic_impl_and_inference.themis",
-      "rule": "positive.r66-generic-impl-and-inference",
-      "run": {
-        "build": false,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
-      }
-    },
-    {
-      "description": "Blanket impl plus strict `impl special` for Int; coherence accepts the strict specialization and bound selection succeeds.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_r66_specialization_select",
-      "program": "positive/positive_r66_specialization_select.themis",
-      "rule": "positive.r66-specialization-select",
-      "run": {
-        "build": false,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
-      }
-    },
-    {
-      "description": "Trait declaration, impl for Int, generic fn with trait bound, bound satisfied at call.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_r66_trait_bound_satisfied",
-      "program": "positive/positive_r66_trait_bound_satisfied.themis",
-      "rule": "positive.r66-trait-bound-satisfied",
-      "run": {
-        "build": false,
-        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
-      }
-    },
-    {
-      "description": "Scope fail_fast/timeout/cancel token, task, checkpoint and join (check-only: native backend rejects the CancelToken enum).",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_scope_task",
-      "program": "positive/positive_scope_task.themis",
-      "rule": "positive.scope-task",
-      "run": {
-        "build": false,
-        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate"
-      }
-    },
-    {
-      "description": "Int/Bool/Text operators, if, let/let mut/assignment, inferred let, tuple, record fields and field assignment, enum payload match, array literal and array parameter.",
-      "expected": {
-        "categories": {},
-        "codes": [],
-        "ok": true
-      },
-      "kind": "positive",
-      "name": "positive_types_records_enums_arrays_tuples",
-      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
-      "rule": "positive.types-records-enums-arrays-tuples",
-      "run": {
-        "build": true,
-        "expected_exit": 0
-      }
-    },
-    {
       "description": "read of p while mutable borrow bm is live",
       "expected": {
         "categories": {
@@ -627,6 +483,60 @@
       "rule": "r66.coh-overlap-same-head"
     },
     {
+      "description": "Cross-module impl method return type differs from the foreign trait signature after substitution.",
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_cross_module_impl_signature",
+      "programs": [
+        "negative/neg_r66_cross_module_impl_signature/a.themis",
+        "negative/neg_r66_cross_module_impl_signature/b.themis"
+      ],
+      "rule": "r66.cross-module-impl-signature"
+    },
+    {
+      "description": "Cross-module impl pair of the same trait and local record type: overlap is detected build-wide; not an orphan because the type is local.",
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_cross_module_overlap",
+      "programs": [
+        "negative/neg_r66_cross_module_overlap/a.themis",
+        "negative/neg_r66_cross_module_overlap/b.themis"
+      ],
+      "rule": "r66.cross-module-overlap"
+    },
+    {
+      "name": "neg_r66_generic_bound_unmet",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_bound_unmet.themis",
+      "rule": "r66.generic-bound-unmet",
+      "description": "Trait bound not satisfied: only impl [t] stamp for box<t> exists, but mark is called with Int.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        }
+      }
+    },
+    {
       "description": "Generic call binds one type parameter to Int and Bool.",
       "expected": {
         "categories": {
@@ -643,6 +553,120 @@
       "rule": "r66.generic-conflicting-inference"
     },
     {
+      "name": "neg_r66_generic_enum_arity",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_enum_arity.themis",
+      "rule": "r66.generic-enum-arity",
+      "description": "Generic enum type used without its required type argument.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_enum_non_exhaustive",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_enum_non_exhaustive.themis",
+      "rule": "r66.generic-enum-non-exhaustive",
+      "description": "Match over a generic enum instance omits a variant.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_enum_variant_mismatch",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_enum_variant_mismatch.themis",
+      "rule": "r66.generic-enum-variant-mismatch",
+      "description": "Generic enum constructor argument infers the wrong type argument and the return type does not match the declared opt<Int>.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_enum_wrong_pattern",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_enum_wrong_pattern.themis",
+      "rule": "r66.generic-enum-wrong-pattern",
+      "description": "Pattern from a different generic enum plus a missing variant in a match over opt<Int>; both diagnostics accumulate.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH",
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type",
+          "TYP-PATTERN-MISMATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_record_arity",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_record_arity.themis",
+      "rule": "r66.generic-record-arity",
+      "description": "Generic record type used without its required type argument.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_record_field_mismatch",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_record_field_mismatch.themis",
+      "rule": "r66.generic-record-field-mismatch",
+      "description": "Generic record literal field type mismatch after substituting box<Int> into box[t] fields.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "categories": {
+          "TYP-MISMATCH": "type"
+        }
+      }
+    },
+    {
+      "name": "neg_r66_generic_unknown_field",
+      "kind": "negative",
+      "program": "negative/neg_r66_generic_unknown_field.themis",
+      "rule": "r66.generic-unknown-field",
+      "description": "Unknown field on a generic record instance with instantiated nominal type arguments.",
+      "expected": {
+        "ok": false,
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        }
+      }
+    },
+    {
       "description": "Return-only generic parameter cannot be inferred from the arguments.",
       "expected": {
         "categories": {
@@ -657,6 +681,38 @@
       "name": "neg_r66_generic_unresolved",
       "program": "negative/neg_r66_generic_unresolved.themis",
       "rule": "r66.generic-unresolved-inference"
+    },
+    {
+      "description": "Trait impl method body calls a clock-effect callee while declaring only logging; body effect inclusion is checked.",
+      "expected": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_body_effect",
+      "program": "negative/neg_r66_impl_body_effect.themis",
+      "rule": "r66.impl-body-effect"
+    },
+    {
+      "description": "Trait impl method body returns Bool from an Int return type; body checking now reports the return mismatch.",
+      "expected": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_body_return_mismatch",
+      "program": "negative/neg_r66_impl_body_return_mismatch.themis",
+      "rule": "r66.impl-body-return-mismatch"
     },
     {
       "description": "Impl generic parameter bound names an undeclared trait.",
@@ -755,6 +811,63 @@
       "name": "neg_r66_impl_signature_mismatch",
       "program": "negative/neg_r66_impl_signature_mismatch.themis",
       "rule": "r66.impl-signature-mismatch"
+    },
+    {
+      "description": "Blanket impl of a foreign trait: generic head names no local type.",
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_orphan_blanket_foreign_trait",
+      "programs": [
+        "negative/neg_r66_orphan_blanket_foreign_trait/a.themis",
+        "negative/neg_r66_orphan_blanket_foreign_trait/b.themis"
+      ],
+      "rule": "r66.orphan-blanket-foreign-trait"
+    },
+    {
+      "description": "Impl in module b of a trait and record type both declared in module a.",
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_orphan_foreign_trait_foreign_type",
+      "programs": [
+        "negative/neg_r66_orphan_foreign_trait_foreign_type/a.themis",
+        "negative/neg_r66_orphan_foreign_trait_foreign_type/b.themis"
+      ],
+      "rule": "r66.orphan-foreign-trait-foreign-type"
+    },
+    {
+      "description": "Impl of a foreign trait for a primitive type: no local trait or local record/enum in the head.",
+      "expected": {
+        "categories": {
+          "COH-ORPHAN": "coherence"
+        },
+        "codes": [
+          "COH-ORPHAN"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_orphan_foreign_trait_primitive",
+      "programs": [
+        "negative/neg_r66_orphan_foreign_trait_primitive/a.themis",
+        "negative/neg_r66_orphan_foreign_trait_primitive/b.themis"
+      ],
+      "rule": "r66.orphan-foreign-trait-primitive"
     },
     {
       "description": "`impl special` with the same head as the base blanket impl is not strictly more specific.",
@@ -947,9 +1060,271 @@
       "name": "neg_use_after_move",
       "program": "negative/neg_use_after_move.themis",
       "rule": "ownership.use-after-move"
+    },
+    {
+      "description": "atomic(0), seq store/load/cas, and a computed main result.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_atomics",
+      "program": "positive/positive_atomics.themis",
+      "rule": "positive.atomics",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Convert identity impl, propagate and convert_to on the failure path.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_conversion_propagate",
+      "program": "positive/positive_conversion_propagate.themis",
+      "rule": "positive.conversion-propagate",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Effect set inclusion (logging/clock), capability and grant declarations, attenuation rights subset.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_effects_capabilities",
+      "program": "positive/positive_effects_capabilities.themis",
+      "rule": "positive.effects-capabilities",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Move, disjoint mutable borrows, shared borrow, region/alloc/borrow, linear pass-through consumption.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_ownership_borrow_linear",
+      "program": "positive/positive_ownership_borrow_linear.themis",
+      "rule": "positive.ownership-borrow-linear",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "name": "positive_r66_generic_bound",
+      "kind": "positive",
+      "program": "positive/positive_r66_generic_bound.themis",
+      "rule": "positive.r66.generic-bound",
+      "description": "Trait bound satisfied by a generic impl for a generic record type (impl [t] stamp for box<t> matched against box<Int>).",
+      "expected": {
+        "ok": true,
+        "codes": [],
+        "categories": {}
+      },
+      "run": {
+        "build": false,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "name": "positive_r66_generic_enum",
+      "kind": "positive",
+      "program": "positive/positive_r66_generic_enum.themis",
+      "rule": "positive.r66.generic-enum",
+      "description": "Generic enum declaration, variant construction and pattern matching with payload types instantiated from the scrutinee type; nested generic payload.",
+      "expected": {
+        "ok": true,
+        "codes": [],
+        "categories": {}
+      },
+      "run": {
+        "build": false,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "name": "positive_r66_generic_enum_let_infer",
+      "kind": "positive",
+      "program": "positive/positive_r66_generic_enum_let_infer.themis",
+      "rule": "positive.r66.generic-enum-let-infer",
+      "description": "Generic enum construction with expected-type and payload-driven argument inference, plus generic function inference over a generic enum value.",
+      "expected": {
+        "ok": true,
+        "codes": [],
+        "categories": {}
+      },
+      "run": {
+        "build": false,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Generic trait conformance with substituted Int/Bool impls, blanket generic impl with methods, generic fn inference and return substitution.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_generic_impl_and_inference",
+      "program": "positive/positive_r66_generic_impl_and_inference.themis",
+      "rule": "positive.r66-generic-impl-and-inference",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "name": "positive_r66_generic_record",
+      "kind": "positive",
+      "program": "positive/positive_r66_generic_record.themis",
+      "rule": "positive.r66.generic-record",
+      "description": "Generic record declarations, field access and record literals with instantiated field types, including nested and multi-parameter records.",
+      "expected": {
+        "ok": true,
+        "codes": [],
+        "categories": {}
+      },
+      "run": {
+        "build": false,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "name": "positive_r66_generic_record_fn",
+      "kind": "positive",
+      "program": "positive/positive_r66_generic_record_fn.themis",
+      "rule": "positive.r66.generic-record-fn",
+      "description": "Generic functions over generic records: parameter unification binds record type arguments and substitutes them into the result type.",
+      "expected": {
+        "ok": true,
+        "codes": [],
+        "categories": {}
+      },
+      "run": {
+        "build": false,
+        "reason": "generic declaration/checking acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Cross-module impl of a trait local to the impl module for a foreign type; orphan rule satisfied by trait locality.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_orphan_local_trait_accept",
+      "programs": [
+        "positive/positive_r66_orphan_local_trait_accept/a.themis",
+        "positive/positive_r66_orphan_local_trait_accept/b.themis"
+      ],
+      "rule": "positive.r66.orphan-local-trait-accept",
+      "run": {
+        "build": false,
+        "reason": "multi-module trait/impl acceptance fixture; plain check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Cross-module impl of a foreign trait for a type local to the impl module; generic bound satisfied by that impl.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_orphan_local_type_accept",
+      "programs": [
+        "positive/positive_r66_orphan_local_type_accept/a.themis",
+        "positive/positive_r66_orphan_local_type_accept/b.themis"
+      ],
+      "rule": "positive.r66.orphan-local-type-accept",
+      "run": {
+        "build": false,
+        "reason": "multi-module trait/impl acceptance fixture; plain check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Blanket impl plus strict `impl special` for Int; coherence accepts the strict specialization and bound selection succeeds.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_specialization_select",
+      "program": "positive/positive_r66_specialization_select.themis",
+      "rule": "positive.r66-specialization-select",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Trait declaration, impl for Int, generic fn with trait bound, bound satisfied at call.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_trait_bound_satisfied",
+      "program": "positive/positive_r66_trait_bound_satisfied.themis",
+      "rule": "positive.r66-trait-bound-satisfied",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Scope fail_fast/timeout/cancel token, task, checkpoint and join (check-only: native backend rejects the CancelToken enum).",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_scope_task",
+      "program": "positive/positive_scope_task.themis",
+      "rule": "positive.scope-task",
+      "run": {
+        "build": false,
+        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate"
+      }
+    },
+    {
+      "description": "Int/Bool/Text operators, if, let/let mut/assignment, inferred let, tuple, record fields and field assignment, enum payload match, array literal and array parameter.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_types_records_enums_arrays_tuples",
+      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
+      "rule": "positive.types-records-enums-arrays-tuples",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
     }
   ],
-  "description": "Stage0 acceptance corpus for the R6 self-hosted type/borrow checker (R6.0-R6.5 base plus R6.6 traits/impls/coherence/generics slice). Each negative case records the exact sorted stage0 themis-check --json diagnostic_codes and code->category map; each positive case must pass stage0 themis-check with ok=true and zero codes, and is built and executed with stage0 themis-build where the manifest run.build flag is true.",
+  "description": "Stage0 acceptance corpus for the R6 self-hosted type/borrow checker (R6.0-R6.6 including multi-module orphan, trait/impl body, generic record/enum and generic nominal type-argument cases). Each negative case records the exact sorted stage0 themis-check --json diagnostic_codes and code->category map; each positive case must pass stage0 themis-check with ok=true and zero codes, and is built and executed with stage0 themis-build where the manifest run.build flag is true. Single-file cases use program; multi-module cases use programs and the selfhost run merges the files into one multi-module source.",
   "schema": "themis-selfhost-typecheck-corpus/1",
   "stage0": {
     "builder": "themis-build",
@@ -958,6 +1333,6 @@
     "checker_package": "themis-typeck",
     "diagnostic_schema_version": "1.2",
     "registry": "spec/diagnostics/registry.json",
-    "registry_version": "0.0.6"
+    "registry_version": "0.0.8"
   }
 }

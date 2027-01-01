@@ -191,10 +191,7 @@
     ret if s.m.err ne "" then s else if at_kw(s, "Int") then set_pos(set_res(s, "i64"), s.p.pos add 3) else if at_kw(s, "Float") then set_pos(set_res(s, "f64"), s.p.pos add 5) else if at_kw(s, "Bool") then set_pos(set_res(s, "bool"), s.p.pos add 4) else if at_kw(s, "Text") then set_pos(set_res(s, "text"), s.p.pos add 4) else if at_kw(s, "Bytes") then set_pos(set_res(s, "bytes"), s.p.pos add 5) else if at_kw(s, "Unit") then set_pos(set_res(s, "unit"), s.p.pos add 4) else if at_kw(s, "Allocator") then set_pos(set_res(s, "allocator"), s.p.pos add 9) else if at_kw(s, "Region") then set_pos(set_res(s, "region"), s.p.pos add 6) else if at_kw(s, "secret") then ck_secret_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "refine") then ck_refine_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "array") then ck_array_type(set_pos(s, s.p.pos add 5)) else if at_kw(s, "Option") then ck_opt_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "Result") then ck_result_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "linear") then ck_wrap_type(set_pos(s, s.p.pos add 6), "linear(") else if at_kw(s, "atomic") then ck_wrap_type(set_pos(s, s.p.pos add 6), "atomic(") else if at_kw(s, "slice") then ck_wrap_type(set_pos(s, s.p.pos add 5), "slice(") else if at_kw(s, "borrow") then ck_borrow_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "capability") then ck_cap_type(set_pos(s, s.p.pos add 10)) else if at_kw(s, "fn") then ck_fn_type(set_pos(s, s.p.pos add 2)) else if byte_at(s.p.src, s.p.pos) eq 40 then ck_tuple_type(s) else ck_named_type(s)
   end
   fn ck_named_type (s0: st) -> st effects memory_mutate do
-    let mut s: st = ck_ident(s0)
-    let nm: Text = s.e.res
-    let heap: Allocator = s.p.heap
-    ret if nm eq "" then set_res(s, "?") else if ck_csv_has(s.m.rels, nm, heap) then set_res(s, c2("gvar:", nm, heap)) else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
+    ret ck66_named_type(s0)
   end
   fn ck_put (s0: st, key: Text, val: Text) -> st effects memory_mutate do
     ret set_env(s0, env_bind(s0.m.env, key, val, s0.p.heap))
@@ -247,15 +244,17 @@
   fn ck_header (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "module")
     s = ck_ident(s)
+    let mn: Text = s.e.res
     s = ck_eat_kw(s, "id")
     s = ck_string(s)
+    let mid: Text = s.e.res
     s = ck_eat_kw(s, "generation")
     s = ck_read_int(s)
     s = ck_eat_kw(s, "aliasing")
     s = ck_ident(s)
     s = skip_ws(s)
     let s1: st = if at_kw(s, "termination") then ck_ident(set_pos(s, s.p.pos add 11)) else s
-    ret ck_eat_kw(s1, "do")
+    ret set_module(ck_eat_kw(s1, "do"), mn, mid)
   end
   fn ck_prescan_capability (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "capability")
@@ -285,12 +284,21 @@
     let mut s: st = ck_eat_kw(s0, "record")
     s = ck_ident(s)
     let nm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let names: Text = ck66_gp_names(gps, heap)
+    let saved: Text = s.m.rels
+    s = if names ne "" then set_rels(s, names) else s
     s = ck_expect(s, 123)
     s = ck_rec_fields(s, "")
     let def: Text = s.e.res
     s = ck_expect(s, 125)
-    let s1: st = ck_put(s, c2("rec:", nm, s.p.heap), def)
-    ret ck_put(s1, c2("recd:", nm, s.p.heap), "1")
+    s = set_rels(s, saved)
+    let s1: st = ck_put(s, c2("rec:", nm, heap), def)
+    let s2: st = ck_put(s1, c2("recd:", nm, heap), "1")
+    s = ck_put(s2, c2("recgp:", nm, heap), names)
+    ret ck_put(s, c3("owner:rec:", nm, "", heap), s.m.mid)
   end
   fn ck_rec_fields (s0: st, acc: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -313,11 +321,20 @@
     let mut s: st = ck_eat_kw(s0, "enum")
     s = ck_ident(s)
     let enm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let names: Text = ck66_gp_names(gps, heap)
+    let saved: Text = s.m.rels
+    s = if names ne "" then set_rels(s, names) else s
     s = ck_expect(s, 123)
     let s1: st = ck_enum_variants(s, enm, "")
     let vs: Text = s1.e.res
     s = ck_expect(s1, 125)
-    ret ck_put(s, c2("enum:", enm, s.p.heap), vs)
+    s = set_rels(s, saved)
+    let s2: st = ck_put(s, c2("enum:", enm, heap), vs)
+    s = ck_put(s2, c2("enumgp:", enm, heap), names)
+    ret ck_put(s, c3("owner:enum:", enm, "", heap), s.m.mid)
   end
   fn ck_enum_variants (s0: st, enm: Text, acc: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -576,14 +593,14 @@
   end
   fn ck_match_done (s0: st, scrutT: Text, covered: Text, wild: Bool, armT: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
-    let s1: st = if (prefix_is(scrutT, "enum:")) and (wild eq false) then ck_exhaust(s, sl(scrutT, 5, text_len(scrutT), heap), covered, heap) else s
+    let s1: st = if (prefix_is(scrutT, "enum:")) and (wild eq false) then ck_exhaust(s, ck66_nom_name(scrutT, heap), covered, heap) else s
     s = ck_expect(s1, 125)
     ret s
   end
   fn ck_exhaust (s0: st, ename: Text, covered: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let vs: Text = ck_vget(s0, c2("enum:", ename, heap))
     let ok: Bool = ck_all_covered(vs, covered, heap)
-    ret if ok then s0 else ck_diag(s0, "TYP-NON-EXHAUSTIVE-MATCH", s0.p.pos, s0.p.pos add 1, "match is not exhaustive over enum variants", false)
+    ret if ok then s0 else ck_diag(s0, "TYP-NON-EXHAUSTIVE-MATCH", s0.p.pos, s0.p.pos add 1, "match is not exhaustive over enum variants", true)
   end
   fn ck_pattern (s0: st, scrutT: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -644,9 +661,13 @@
     let enm: Text = ck_field(vinfo, 0, heap)
     let pts: Text = ck_field(vinfo, 1, heap)
     let want: Text = c2("enum:", enm, heap)
-    let s1: st = if scrutT eq want then s else ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "variant pattern does not match enum scrutinee", false)
+    let gps: Text = ck_vget(s, c2("enumgp:", enm, heap))
+    let sbase: Text = if prefix_is(scrutT, "enum:") then ck66_nom_base(scrutT, heap) else ""
+    let ok: Bool = (scrutT eq want) or ((gps ne "") and (sbase eq want))
+    let s1: st = if ok then s else ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "variant pattern does not match enum scrutinee", true)
+    let pts2: Text = if (pts ne "") and (gps ne "") and (sbase eq want) then ck66_subst_gps(pts, gps, ck66_nom_args(scrutT, heap), heap) else pts
     s = skip_ws(s1)
-    ret if pts eq "" then set_res(s, name) else ck_pat_variant_args(ck_expect(s, 40), pts, 0, heap, name)
+    ret if pts2 eq "" then set_res(s, name) else ck_pat_variant_args(ck_expect(s, 40), pts2, 0, heap, name)
   end
   fn ck_pat_variant_args (s0: st, pts: Text, k: Int, allocator heap: Allocator, name: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -674,7 +695,7 @@
     let fname: Text = s.e.res
     let heap: Allocator = s.p.heap
     let bt: Text = s.e.ty
-    let def: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let def: Text = if prefix_is(bt, "rec:") then ck66_rec_fields_code(s.m.env, bt, heap) else ""
     let ft: Text = ck_field_lookup(def, fname, heap)
     let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
     ret set_ty(s1, if ft eq "" then "?" else ft)
@@ -746,8 +767,7 @@
   fn ck_atom_record (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = ck_expect(s0, 123)
     let heap: Allocator = s.p.heap
-    let rnm: Text = if prefix_is(ety, "rec:") then sl(ety, 4, text_len(ety), heap) else ""
-    let def: Text = if rnm eq "" then "" else ck_vget(s, c2("rec:", rnm, heap))
+    let def: Text = if prefix_is(ety, "rec:") then ck66_rec_fields_code(s.m.env, ety, heap) else ""
     s = skip_ws(s)
     ret if byte_at(s.p.src, s.p.pos) eq 125 then ck_rec_lit_done(set_pos(s, s.p.pos add 1), ety, def, "", heap) else ck_rec_lit_fields(s, ety, def, "", heap)
   end
@@ -1043,14 +1063,18 @@
     let name: Text = s.e.res
     s = skip_ws(s)
     let heap: Allocator = s.p.heap
-    ret if byte_at(s.p.src, s.p.pos) eq 40 then ck_call_named(s, name, ety, false) else ck_ident_read(s, name)
+    ret if byte_at(s.p.src, s.p.pos) eq 40 then ck_call_named(s, name, ety, false) else ck_ident_read(s, name, ety)
   end
-  fn ck_ident_read (s0: st, name: Text) -> st effects memory_mutate do
+  fn ck_ident_read (s0: st, name: Text, ety: Text) -> st effects memory_mutate do
     let s: st = s0
     let heap: Allocator = s.p.heap
     let def: Text = ck_vget(s, name)
     let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
-    let typ: Text = if def ne "" then ck_field(def, 0, heap) else if vinfo ne "" then c2("enum:", ck_field(vinfo, 0, heap), heap) else "?"
+    let vn: Text = if vinfo ne "" then ck_field(vinfo, 0, heap) else ""
+    let vgps: Text = if vn ne "" then ck_vget(s, c2("enumgp:", vn, heap)) else ""
+    let vbase: Text = c2("enum:", vn, heap)
+    let ebase: Text = if prefix_is(ety, "enum:") then ck66_nom_base(ety, heap) else ""
+    let typ: Text = if def ne "" then ck_field(def, 0, heap) else if vinfo ne "" then (if (vgps ne "") and (ebase eq vbase) then ety else vbase) else "?"
     let start: Int = s.p.pos sub text_len(name)
     let endb: Int = s.p.pos
     let skipb: Bool = (s.m.disp eq "move") or (s.m.disp eq "borrow")
@@ -1084,7 +1108,7 @@
     let mut s: st = s0
     let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
     let sig: Text = ck_vget(s, c2("fn:", name, heap))
-    ret if vinfo ne "" then ck_call_variant(s, vinfo, heap) else if sig ne "" then ck_call_fn(s, sig, heap) else if ck_vget(s, name) ne "" then ck_call_notcallable(s) else ck_call_unknown(s)
+    ret if vinfo ne "" then ck_call_variant(s, vinfo, ety, heap) else if sig ne "" then ck_call_fn(s, sig, heap) else if ck_vget(s, name) ne "" then ck_call_notcallable(s) else ck_call_unknown(s)
   end
   fn ck_call_notcallable (s0: st) -> st effects memory_mutate do
     let s: st = ck_diag(s0, "TYP-NOT-CALLABLE", 0, 1, "callee is not a function", false)
@@ -1095,15 +1119,8 @@
     let s: st = ck_skip_parens(s0)
     ret set_ty(s, "?")
   end
-  fn ck_call_variant (s0: st, vinfo: Text, allocator heap: Allocator) -> st effects memory_mutate do
-    let enm: Text = ck_field(vinfo, 0, heap)
-    let pts: Text = ck_field(vinfo, 1, heap)
-    let mut s: st = ck_expect(s0, 40)
-    s = ck_call_args(s, pts, 0, heap)
-    let n: Int = s.e.num
-    let want: Int = csv_count(pts)
-    let s1: st = if n ne want then ck_diag(s, "TYP-ARITY-MISMATCH", 0, 1, "variant constructor arity mismatch", false) else s
-    ret set_ty(s1, c2("enum:", enm, heap))
+  fn ck_call_variant (s0: st, vinfo: Text, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    ret ck66_call_variant_ctor(s0, vinfo, ety, heap)
   end
   fn ck_call_fn (s0: st, sig: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let pts: Text = ck_field(sig, 0, heap)
@@ -1118,7 +1135,7 @@
     let mut s: st = ck_expect(s0, 40)
     s = ck_call_args(s, pts, 0, heap)
     let n: Int = s.e.num
-    let want: Int = csv_count(pts)
+    let want: Int = ck66_param_count(pts)
     let s1: st = if n ne want then ck_diag(s, "TYP-ARITY-MISMATCH", 0, 1, "call arity mismatch", false) else s
     let s2: st = if ck_eff_sub(eff, s1.m.caps, heap) then s1 else ck_diag(s1, "EFX-OUTSIDE-SET", 0, 1, "callee effects are outside the caller effect set", false)
     let s3: st = if greq ne "" then ck_check_grant(s2, gcap, greq, heap) else s2
@@ -1126,7 +1143,7 @@
   end
   fn ck_call_args (s0: st, pts: Text, k: Int, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
-    let want: Text = param_at(pts, k, heap)
+    let want: Text = ck66_param_at(pts, k, heap)
     ret if (s.p.pos ge text_len(s.p.src)) or (byte_at(s.p.src, s.p.pos) eq 41) then set_num(set_pos(s, s.p.pos add 1), k) else ck_call_arg(s, pts, k, want, heap)
   end
   fn ck_call_arg (s0: st, pts: Text, k: Int, want: Text, allocator heap: Allocator) -> st effects memory_mutate do
@@ -1176,7 +1193,7 @@
     let mut s: st = ck_ident(set_pos(s0, s0.p.pos add 1))
     let fname: Text = s.e.res
     let bt: Text = s.e.ty
-    let def: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let def: Text = if prefix_is(bt, "rec:") then ck66_rec_fields_code(s.m.env, bt, heap) else ""
     let ft: Text = ck_field_lookup(def, fname, heap)
     let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
     ret ck_postfix_tail(set_ty(s1, if ft eq "" then "?" else ft), ety)
@@ -1345,7 +1362,7 @@
     let heap: Allocator = s.p.heap
     let def: Text = ck_vget(s, name)
     let bt: Text = ck_field(def, 0, heap)
-    let rdef: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let rdef: Text = if prefix_is(bt, "rec:") then ck66_rec_fields_code(s.m.env, bt, heap) else ""
     let ft: Text = ck_field_lookup(rdef, fnm, heap)
     let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
     s = ck_expr(s1, ft)
@@ -1495,6 +1512,9 @@
     ret ck_bind_params(s5, ptypes, if iscap then 1 else hascap)
   end
   fn ck_check_fn (s0: st, exported: Bool) -> st effects memory_mutate do
+    ret ck_check_fn_ctx(s0, exported, "")
+  end
+  fn ck_check_fn_ctx (s0: st, exported: Bool, base_names: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
     let env0: Text = s.m.env
@@ -1502,11 +1522,11 @@
     s = ck_eat_kw(s, "fn")
     s = ck_ident(s)
     let fname: Text = s.e.res
-    s = set_module(s, fname, "")
+    s = set_module(s, fname, s.m.mid)
     s = ck66_gparams_check(s, heap)
     let gps: Text = s.e.res
     let gnames: Text = ck66_gp_names(gps, heap)
-    s = set_rels(s, gnames)
+    s = set_rels(s, ck66_names_join(base_names, gnames, heap))
     s = ck_expect(s, 40)
     s = ck_bind_params(s, "", 0)
     let hascap: Int = s.e.num
@@ -1550,12 +1570,9 @@
   end
   export version 1 fn check_program (source: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     let mut s: st = ck_init(source, heap)
-    s = ck_header(s)
-    s = ck_prescan_items(s)
-    s = set_pos(s, 0)
-    s = ck_header(s)
+    s = ck66_prescan_all(s)
     s = ck66_check_decls(s)
-    s = ck_check_items(s)
+    s = ck66_check_all(s)
     let okv: Bool = s.m.check_ids eq ""
     let diags: Text = if s.m.derived eq "" then "[]" else c3("[", s.m.derived, "]", heap)
     let codes: Text = if s.m.check_ids eq "" then "[]" else c3("[", s.m.check_ids, "]", heap)

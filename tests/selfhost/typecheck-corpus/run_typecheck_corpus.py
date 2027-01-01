@@ -123,13 +123,16 @@ def resolve_binary(
     return path
 
 
-def run_check(binary: Path, program: Path) -> tuple[int, bytes, bytes]:
-    proc = subprocess.run(
-        [str(binary), "--json", "--check", str(program)],
-        cwd=str(ROOT),
-        capture_output=True,
-    )
+def run_check(binary: Path, programs: list[Path]) -> tuple[int, bytes, bytes]:
+    cmd = [str(binary), "--json", "--check"] + [str(program) for program in programs]
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True)
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def case_programs(case: dict) -> list[str]:
+    if "programs" in case:
+        return list(case["programs"])
+    return [case["program"]]
 
 
 def check_case(
@@ -139,6 +142,7 @@ def check_case(
     registry: dict,
     registry_codes: dict,
     no_run: bool,
+    checker_kind: str,
 ) -> dict:
     name = case["name"]
     failures: list[str] = []
@@ -160,23 +164,38 @@ def check_case(
                 % (code, want_categories.get(code), entry.get("category"))
             )
 
-    program = SUITE_DIR / case["program"]
-    if not program.exists():
-        failures.append("missing program %s" % case["program"])
-        return {
+    rel_programs = case_programs(case)
+    programs = [SUITE_DIR / rel for rel in rel_programs]
+    missing = [rel for rel, path in zip(rel_programs, programs) if not path.exists()]
+    if missing:
+        failures.append("missing program(s) %s" % ", ".join(missing))
+        record = {
             "name": name,
             "kind": case["kind"],
             "rule": case["rule"],
-            "program": case["program"],
+            "program": ", ".join(rel_programs),
             "expected": {"ok": want_ok, "codes": want_codes, "categories": want_categories},
             "observed": {"ok": None, "codes": [], "categories": {}},
             "run": {"status": "not-run", "expected_exit": None, "observed_exit": None},
             "failures": failures,
             "result": "FAIL",
         }
+        if len(rel_programs) > 1:
+            record["programs"] = rel_programs
+        return record
 
-    rc1, out1, err1 = run_check(check_binary, program)
-    rc2, out2, err2 = run_check(check_binary, program)
+    program = programs[0]
+    with tempfile.TemporaryDirectory(prefix="themis-typecheck-corpus-") as merge_tmp:
+        run_programs = programs
+        if checker_kind == "selfhost" and len(programs) > 1:
+            merged = Path(merge_tmp) / "bundle.themis"
+            merged.write_text(
+                "\n".join(path.read_text(encoding="utf-8") for path in programs) + "\n",
+                encoding="utf-8",
+            )
+            run_programs = [merged]
+        rc1, out1, err1 = run_check(check_binary, run_programs)
+        rc2, out2, err2 = run_check(check_binary, run_programs)
     if out1 != out2:
         failures.append("stdout differs between run 1 and run 2 (non-deterministic)")
     if rc1 != rc2:
@@ -316,11 +335,11 @@ def check_case(
             run_info["status"] = "check-only"
             run_info["reason"] = run_spec.get("reason", "")
 
-    return {
+    record = {
         "name": name,
         "kind": case["kind"],
         "rule": case["rule"],
-        "program": case["program"],
+        "program": ", ".join(rel_programs),
         "expected": {"ok": want_ok, "codes": want_codes, "categories": want_categories},
         "observed": {
             "ok": observed_ok,
@@ -331,6 +350,9 @@ def check_case(
         "failures": failures,
         "result": "PASS" if not failures else "FAIL",
     }
+    if len(rel_programs) > 1:
+        record["programs"] = rel_programs
+    return record
 
 
 def render_markdown(record: dict) -> str:
@@ -469,12 +491,16 @@ def render_markdown(record: dict) -> str:
             "borrow/lifetime checker."
         )
         lines.append(
-            "- R6.6 coverage is same-module: `COH-ORPHAN` needs a multi-module build "
-            "and `COH-GEN-OVERLAP` is a stage0 generation-reload API check never "
-            "emitted by single-source `themis-check`, so neither is in this "
-            "single-file corpus. Trait/impl method bodies, generic record/enum "
-            "types, monomorphization caps and const-evaluation budgets are not "
-            "checked by the R6.6 selfhost slice; see the R6 plan section 3.6."
+            "- R6.6 coverage includes trait/impl method bodies, generic record/enum "
+            "declarations and nominal type arguments, and a multi-module bundle mode "
+            "(`programs`: the selfhost checker receives the concatenated source, "
+            "while stage0 receives the original files) for `COH-ORPHAN` and "
+            "cross-module coherence/signature checks. `COH-GEN-OVERLAP` is a stage0 "
+            "generation-reload API check never emitted by single-source "
+            "`themis-check`; monomorphization caps and const-evaluation budgets are "
+            "not checked. Multi-module selfhost spans are bundle-relative, and "
+            "diagnostic text/exact spans are not compared; see the R6 plan "
+            "section 3.6."
         )
     else:
         lines.append(
@@ -523,6 +549,9 @@ def main() -> int:
             "themis-build", "themis-llvm", args.themis_build, args.no_build, cargo
         )
 
+    checker_kind = args.checker_kind or "selfhost" if check_binary.name != "themis-check" else "stage0"
+    if args.checker_kind:
+        checker_kind = args.checker_kind
     results: list[dict] = []
     for case in cases:
         results.append(
@@ -533,6 +562,7 @@ def main() -> int:
                 registry,
                 registry_codes,
                 args.no_run,
+                checker_kind,
             )
         )
 
@@ -542,9 +572,6 @@ def main() -> int:
     negative = [item for item in results if item["kind"] == "negative"]
     built_and_ran = sum(1 for item in positive if item["run"]["status"] == "built-and-ran")
     check_only = sum(1 for item in positive if item["run"]["status"] == "check-only")
-    checker_kind = args.checker_kind or "selfhost" if check_binary.name != "themis-check" else "stage0"
-    if args.checker_kind:
-        checker_kind = args.checker_kind
     checker_label = args.checker_label or (
         "selfhost checker (%s)" % check_binary.name if checker_kind == "selfhost" else "stage0 themis-check"
     )

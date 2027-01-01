@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_r66_generic_enum_arity" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  fn f (o: opt) -> Int effects none do
+    ret 0
+  end
+end

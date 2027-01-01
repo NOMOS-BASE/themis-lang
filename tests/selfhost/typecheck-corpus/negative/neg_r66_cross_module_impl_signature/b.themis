@@ -1,0 +1,8 @@
+module b id "selfhost.typecheck.neg_r66_cross_module_impl_signature_b" generation 1 aliasing tree_borrows do
+  record card { n: Int }
+  impl describe for card do
+    fn describe (item: card) -> Text effects none do
+      ret "x"
+    end
+  end
+end

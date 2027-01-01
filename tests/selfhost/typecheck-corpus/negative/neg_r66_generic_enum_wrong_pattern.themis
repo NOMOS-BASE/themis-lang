@@ -1,0 +1,7 @@
+module m id "selfhost.typecheck.neg_r66_generic_enum_wrong_pattern" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  enum other[t] { nil2, just2(t) }
+  fn f (o: opt<Int>) -> Int effects none do
+    ret match o { nil -> 0, just2(x) -> x }
+  end
+end

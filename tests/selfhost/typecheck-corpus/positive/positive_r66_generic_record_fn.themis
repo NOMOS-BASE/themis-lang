@@ -1,0 +1,20 @@
+module m id "selfhost.typecheck.positive_r66_generic_record_fn" generation 1 aliasing tree_borrows do
+  record box[t] { v: t }
+  record pair[a, b] { first: a, second: b }
+  fn wrap [t] (x: t) -> box<t> effects none do
+    ret { v: x }
+  end
+  fn flip [x, y] (p: pair<x, y>) -> pair<y, x> effects none do
+    ret { first: p.second, second: p.first }
+  end
+  fn get [u] (b: box<u>) -> u effects none do
+    ret b.v
+  end
+  fn use () -> Int effects none do
+    let b: box<Int> = wrap(1)
+    let p: pair<Int, Bool> = { first: 2, second: true }
+    let q: pair<Bool, Int> = flip(p)
+    let n: Int = get(b)
+    ret n
+  end
+end

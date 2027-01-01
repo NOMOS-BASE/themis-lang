@@ -1,0 +1,16 @@
+module m id "selfhost.typecheck.positive_r66_generic_enum_let_infer" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  fn make () -> opt<Int> effects none do
+    let e: opt<Int> = nil
+    let f: opt<Int> = just(1)
+    let g = f
+    let h = just(1)
+    ret g
+  end
+  fn same [t] (x: t) -> t effects none do
+    ret x
+  end
+  fn keep (o: opt<Int>) -> opt<Int> effects none do
+    ret same(o)
+  end
+end

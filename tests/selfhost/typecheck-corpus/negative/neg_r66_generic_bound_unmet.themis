@@ -1,0 +1,13 @@
+module m id "selfhost.typecheck.neg_r66_generic_bound_unmet" generation 1 aliasing tree_borrows do
+  record box[t] { v: t }
+  trait stamp do
+  end
+  impl [t] stamp for box<t> do
+  end
+  fn mark [x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use () -> Int effects none do
+    ret mark(1)
+  end
+end

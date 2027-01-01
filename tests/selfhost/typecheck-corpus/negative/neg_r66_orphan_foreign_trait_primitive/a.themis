@@ -1,0 +1,4 @@
+module a id "selfhost.typecheck.neg_r66_orphan_foreign_trait_primitive_a" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+end

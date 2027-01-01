@@ -1,0 +1,12 @@
+module b id "selfhost.typecheck.positive_r66_orphan_local_type_accept_b" generation 1 aliasing tree_borrows do
+  record card { n: Int }
+  impl stamp for card do
+  end
+  fn mark [x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use () -> Int effects none do
+    let c: card = { n: 1 }
+    ret mark(c)
+  end
+end

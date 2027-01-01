@@ -1,0 +1,17 @@
+module m id "selfhost.typecheck.positive_r66_generic_record" generation 1 aliasing tree_borrows do
+  record box[t] { v: t, tag: Text }
+  record pair[a, b] { first: a, second: b }
+  fn bump (b: box<Int>) -> Int effects none do
+    let c: box<Int> = { v: b.v add 1, tag: "x" }
+    ret c.v
+  end
+  fn first (p: pair<Int, Bool>) -> Int effects none do
+    ret p.first
+  end
+  fn second (p: pair<Int, Bool>) -> Bool effects none do
+    ret p.second
+  end
+  fn nested (b: box<box<Int>>) -> Int effects none do
+    ret b.v.v
+  end
+end

@@ -1,0 +1,4 @@
+module b id "selfhost.typecheck.neg_r66_orphan_foreign_trait_foreign_type_b" generation 1 aliasing tree_borrows do
+  impl stamp for card do
+  end
+end

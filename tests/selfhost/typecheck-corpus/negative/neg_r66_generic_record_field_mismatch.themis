@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_r66_generic_record_field_mismatch" generation 1 aliasing tree_borrows do
+  record box[t] { v: t }
+  fn f () -> box<Int> effects none do
+    ret { v: true }
+  end
+end
