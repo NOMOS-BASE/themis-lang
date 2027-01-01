@@ -17,9 +17,9 @@ evidence records 36/36 conformance suites (0 failed, 1017.2 s) and
 170 test binaries at `a354fa3`, plus a clean E14 mutation campaign at `e2039a1`
 (129/129/0/0; 125/125 rules; 298859 ms; report SHA-256 `cc5e49a8...`);
 `cargo fmt --all --check` is not clean on several new files (formatting residual
-declared). The independent 0.4.0 audit addendum is not yet recorded at this
-commit: reviewer-dev appends it to this file after the release commit (build-plan
-lead-update item), and no 0.4.0 audit sign-off is claimed here. The recorded 0.3.0 snapshot in this file cites TIR 0.0.9/53 kinds and 38 verifier cases/346 checks; release set 0.4.0 publishes TIR 0.0.10 (54 instruction kinds; 96 fixture files; V1 no-import emission remains 0.0.9), records 39 verifier cases/352 checks, records THEMIS-ABI-001 0.6.0 with the current consumed TIR pin 0.0.9 (54 published kinds; 0.0.10 external constructs outside the ABI record literals) and publishes THEMIS-PRES-001 PATCH 0.0.6 (DB-1.0, consumed TIR 0.0.9/bytecode 0.0.2, seeds unchanged).
+declared). The independent 0.4.0 audit addendum is recorded in section 10. It is
+scoped to the 0.4.0 release increments at release commit `7964140`; it does not
+replace this 0.3.0 whole-repo audit. The recorded 0.3.0 snapshot in this file cites TIR 0.0.9/53 kinds and 38 verifier cases/346 checks; release set 0.4.0 publishes TIR 0.0.10 (54 instruction kinds; 96 fixture files; V1 no-import emission remains 0.0.9), records 39 verifier cases/352 checks, records THEMIS-ABI-001 0.6.0 with the current consumed TIR pin 0.0.9 (54 published kinds; 0.0.10 external constructs outside the ABI record literals) and publishes THEMIS-PRES-001 PATCH 0.0.6 (DB-1.0, consumed TIR 0.0.9/bytecode 0.0.2, seeds unchanged).
 
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic
@@ -947,3 +947,149 @@ capability-revocation ownership boundary, LOAD-02 to LOAD-04 projection for 20
 of 27 standard-library modules, the loopback-only registry and distributed
 runtime, the single native platform, the deterministic-stub model-arm baseline,
 and application-code mutation being out of scope for V1.
+
+## 10. Independent 0.4.0 audit addendum (2 January 2027)
+
+### 10.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.4.0 audit of the post-0.3.0 release
+increments, the task-26 closure and the release documentation. It is not a new
+whole-repo audit: sections 0 to 9 remain the independent 0.3.0 whole-repo audit,
+and this review relies on those results, the tracked suite records and the
+targeted checks below. The audit was read-only except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `7964140217d3c67fc4d24f9c10481cb46d33d54f` (clean tree) |
+| Verification source revision | `a354fa3` (final conformance and cargo runs) |
+| Mutation campaign revision | `e2039a174f9138cf966439d9f3a4c8897886e65d` |
+| Release-set date / addendum date | 2 January 2027 / 2 January 2027 |
+
+`git diff --name-status a354fa3..7964140` contains documentation, specification,
+preservation-result and preservation-schema changes only. After mutation
+revision `e2039a1`, the only non-documentation changes are test count
+alignments in `compiler/crates/verify/tests/verify.rs`,
+`compiler/crates/tir-check/tests/` and `compiler/crates/dist/src/resource.rs`,
+plus assurance/preservation records; the dist change is comment-only and no
+verifier or translator production source changed. The mutation campaign was
+measured at `e2039a1` and was not rerun at `a354fa3`.
+
+### 10.2 Blocking findings and closure
+
+The initial audit at `520ac33` found two blocking normative inconsistencies and
+reported stale release-document pins. All were fixed and re-audited:
+
+- **B1, ABI 0.6.0 TIR pin.** The ABI profile now records consumed TIR `0.0.9`
+  (the V1 no-import emission within the accepted `0.0.7`-`0.0.10` window) in the
+  artifact, its JSON Schema title/description/constants and the spec index;
+  additive `0.0.10` external-reference constructs are declared outside the
+  profile record literals. Native evidence is recorded on the `0.0.9` tuple.
+- **B2, preservation artifact.** THEMIS-PRES-001 is republished as PATCH `0.0.6`:
+  the header, section 8.1 version fields (`0.0.6`, `DB-1.0`, bytecode `0.0.2`,
+  TIR consumed `0.0.9`), the consumed-version rule and the JSON Schema agree;
+  the three seed manifests and hashes are unchanged. `check-preservation.py`
+  and the 22-case preservation suite pass.
+- **N1/N2, stale release-document pins.** The build-plan companion-artifact
+  table, documentation-index preservation description (including the final
+  `DB-1.0` wording in `7964140`), packaging TIR range and the historical
+  evidence/policy pin notes were corrected; the preservation revision table is
+  contiguous. The final release docs consistently record final freeze pins and
+  mark formatting as a declared residual.
+- **N4, distributed resource comment.** The comment now matches the explicit-rate
+  checkpoint throttling implemented by the shared runtime contract.
+
+No blocking finding remains in the scoped 0.4.0 release review.
+
+### 10.3 Evidence
+
+**Task-26 closure.** Previously verified at `8bf17c5`/`ec50dee` and unchanged
+at the release source except for added tests and the comment-only dist edit:
+arena-owned host-buffer invalidation on `arena_destroy`/`finish_runtime` (stale
+`buf_len`/`buf_copy`/`buf_release` return `-1`, never read freed memory);
+verifier effects/signature/record/capability tamper rejection as
+`MOD-ERR-INTERFACE-MISMATCH`; launcher length-bounded output scanning
+(`text_contains`) and last `--memory-limit` wins (5/5 launcher regression);
+TOTAL_CORES/USABLE_CORES resource/scheduler mirroring; explicit
+`THEMIS_RESOURCE_CPU_BUDGET_US=0` rejected with `RES-E-CPU-BUDGET-FORMAT`;
+`fs_read` closed `1..=1_048_576` bound; and the 40/40 R6 selfhost checker
+evidence/docs.
+
+**New post-`ec50dee` work reviewed.** The 50 ms stage0 in-process RSS watchdog
+is armed by `themis-build`, `themis-lower`, `themis-check` and `tir-check`,
+emits `RES-E-COMPILER-MEMORY` and exits 70 with the declared residuals
+(unsampled clang/linker children, 50 ms/asynchronous partial-output window,
+sampling inactive outside macOS/Linux). The task-32 R3 slice validates the
+ambient runtime contract at VM/post/dist startup, checks CPU budgets at
+interpreter checkpoints, enforces post task caps and maps dist overruns to
+`DIST-ERR-RESOURCE` without killing the node; value/heap accounting and the
+remaining per-invocation/thread/cap gaps are declared. Stage 3a checks and
+lowers modules against provider interface records, rejects tampered provider
+TIR/contract records, and preserves provider-body independence; the external
+enum caveat remains as documented. Package manifest 1.1 and the module table
+are published and checked, while the build driver consumption is explicitly
+not claimed. TIR 0.0.10 publishes 54 instruction kinds, 50 positive + 46
+negative fixtures and the `0.0.7`-`0.0.10` window; the post-V1 closure record
+and TCB manifests were refreshed.
+
+Targeted checks run by this auditor:
+
+| Check | Result |
+|---|---|
+| `cargo test -p themis-host-runtime --test resource_stress` | 8/8 passed |
+| `cargo test -p themis-runner --test runner` | 16/16 passed |
+| `cargo test -p themis-vm -p themis-post -p themis-dist --test resource_contract` | 2/2 VM, 6/6 post, 5/5 dist passed |
+| `cargo test -p themis-modules --test permodule --test interface --test split --test separate` | 9/9, 5/5, 3/3, 3/3 passed |
+| `python3 tests/imports/run_imports_suite.py` | 43/43 cases passed; reversed import order passes `tir-equal`/`executable-equal` |
+| `python3 tests/preservation/run_preservation_suite.py` | 22/22 cases passed |
+| `python3 spec/preservation/check-preservation.py` | PASS: 3 seed manifests hash-checked, 2 seed records, 7 negative probes rejected |
+| `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures` / `--self-test` | 50 verified, 46 negative rejected, 0 failures / 147 passed |
+| `python3 spec/packaging/check-package.py` | PASS: 11 seed records, 47 negative probes rejected |
+| `ABI_SUITE.json` validation against ABI 0.6.0 schema | valid |
+| `python3 scripts/refresh-tcb-manifests.py --check` | all six TCB manifests unchanged |
+| Mutation report | SHA-256 `cc5e49a897bdfe28f3cdfbbad3dd94474954ef62b352dad237a76f68466a6282`, revision `e2039a1`, 129/129/0/0, 125/125 rules, 298859 ms |
+| `python3 scripts/run-conformance.py --list` | 36 suites discovered |
+| `cargo fmt --all --check` | non-zero with diffs in multiple files; declared formatting residual |
+| `python3 scripts/check-docs.py` | 12/12 rules passed |
+
+**Final release totals.** The release-engine measurements recorded in the
+release documentation at `7964140` and supplied to the auditor are: conformance
+36 of 36 suites passed, 0 failed, 1017.2 s total; `cargo test --workspace
+--no-fail-fast` 2203 passed, 0 failed, 0 ignored across 170 test binaries, both
+at source revision `a354fa3`; and the E14 mutation campaign at `e2039a1` with
+129 generated / 129 killed / 0 survived / 0 equivalent, 125/125 rules,
+298859 ms and the report SHA-256 above. The auditor verified the 36-suite
+inventory, the mutation report hash/counts and the consistency of these pins
+across the release documents, but did **not** rerun the full conformance,
+cargo or mutation campaigns and does not independently certify those totals.
+
+### 10.4 Limits and conclusion
+
+- The final conformance, cargo and mutation totals are the release engine's
+  recorded measurements at the revisions above; they are not independently
+  remeasured in this addendum.
+- `cargo fmt --all --check` is not clean on several new files. This is a declared
+  formatting residual; no formatting-clean claim is made for release set 0.4.0.
+- The selfhost artifact remains the 0.5.0 working record with dirty-tree records
+  at `c2818d63...` and `86cbf8cf...`; the clean-tree refresh was not completed.
+  The R9 backend is a prototype TIR subset: R9.0-R9.7 and C1/C2/C3 fixed-point
+  evidence do not exist and the generator still depends on the C driver, Rust
+  host runtime, stage0 and clang. No full V1 self-hosting, self-contained
+  compiler or PGO claim is made.
+- This addendum does not re-audit the full 0.3.0 whole-repo scope or the R9
+  Mach-O emitter implementation in depth; sections 0 to 9 remain the 0.3.0
+  audit and its declared limits. The performance baseline is non-normative.
+- The release documents at `7964140` correctly state that this addendum was not
+  yet recorded at that commit and identify the build-plan lead-update item. The
+  maintainer owns replacing that item and any release-document wording intended
+  to describe the tagged revision after this addendum is committed.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.4.0
+release increments and release set 0.4.0 may proceed within the declared
+limitations, including the formatting residual and the selfhost/R9 gaps. This
+addendum is bounded: it does not certify the final totals independently, does
+not claim a clean-format release, and does not claim a full self-hosted or
+self-contained compiler.
