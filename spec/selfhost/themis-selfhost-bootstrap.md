@@ -547,7 +547,7 @@ records `RESULTS.json` and `RESULTS.md` under `tests/selfhost/`.
 Recorded on the final worktree (see [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md)
 and [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json)):
 
-- Suite status: **pass**, **105 of 105 checks passed**, 0 failed, elapsed 57.97 s.
+- Suite status: **pass**, **105 of 105 checks passed**, 0 failed, elapsed 61.6 s.
 - Bootstrap tier: `SB-0.1 full self-compile fixed point: stage1 and stage2 TIR
   byte-identical`.
 - Bootstrap recursion budget written to the compiler's own TIR metadata:

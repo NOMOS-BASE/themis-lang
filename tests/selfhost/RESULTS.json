@@ -1169,9 +1169,9 @@
       "stage2_exit": 42
     }
   ],
-  "elapsed_seconds": 56.67,
+  "elapsed_seconds": 61.6,
   "failed_count": 0,
-  "generated_utc": "2027-01-01T09:46:30Z",
+  "generated_utc": "2027-01-01T10:00:15Z",
   "negative": {
     "exit": 1,
     "expected_diagnostic_byte_offset": 146,
@@ -1181,9 +1181,9 @@
   },
   "passed_count": 105,
   "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
-  "repository_revision": "cf29734b683d7de0989e35f903b06ab6cb3d43a5",
+  "repository_revision": "b363053e8f367dd9fef5c0c03f2a838203be0663",
   "schema": "themis.selfhost_bootstrap_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_selfhost_suite.py",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }

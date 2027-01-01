@@ -236,8 +236,8 @@ Command:
 python3 tests/selfhost/run_selfhost_suite.py
 ```
 
-Result: **pass, 105 of 105 checks, 0 failed**, elapsed 57.97 s, at repository revision
-`a9fae976095316743fc8fed0235d1d20e51b902b` with the new selfhost files uncommitted (the runner
+Result: **pass, 105 of 105 checks, 0 failed**, elapsed 61.6 s, at repository revision
+`b363053e8f367dd9fef5c0c03f2a838203be0663` on a clean working tree (the runner
 records the dirty working tree; commit this change to make the record clean). Recorded artifacts:
 [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
 [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md). Every corpus program was compiled
