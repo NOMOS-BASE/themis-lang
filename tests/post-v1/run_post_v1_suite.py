@@ -1843,14 +1843,16 @@ def item_capability_derive(audit: Audit) -> dict:
     )
     checks.append(
         source_check(
-            "LLVM build test asserts derive and injected-revoke runtime behavior",
+            "LLVM build test asserts derive and automatic plus injected revoke behavior",
             "compiler/crates/llvm/src/build_tests.rs",
             [
                 "fn test_capability_derive_and_revoke_lowering_and_runtime",
                 'contains("bl\\t_themis_rt_capability_derive")',
                 'contains("bl\\t_themis_rt_capability_revoke")',
-                "no source construct",
-                "emits it yet",
+                "Source lowering now emits",
+                "capability_revoke automatically at lexical scope exit",
+                "injects an earlier revoke",
+                "automatic lexical revoke is emitted at the return",
             ],
         )
     )
@@ -1896,17 +1898,36 @@ def item_capability_derive(audit: Audit) -> dict:
         )
     )
     checks.append(
-        source_check(
-            "recorded source-level capability_revoke limitation",
-            "CHANGELOG.md",
-            ["absence of automatic `capability_revoke` emission"],
+        audit.cargo_check(
+            "cargo: tir-lower automatic capability_revoke and composite ownership tests",
+            "themis-tir-lower",
+            ["--lib", "--", "revoked"],
+            [
+                "tests::call_returned_capability_is_not_auto_revoked",
+                "tests::composite_capability_return_is_not_revoked",
+                "tests::derived_capability_is_revoked_at_scope_exit_after_consumption",
+                "tests::extracted_composite_capability_is_not_revoked",
+                "tests::returned_derived_capability_is_transferred_not_revoked",
+                "tests::returned_derived_capability_through_move_and_identity_call_is_not_revoked",
+                "tests::root_grant_forwarded_through_call_is_not_revoked",
+                "tests::branch_derived_capabilities_are_not_revoked_at_join",
+            ],
+            min_passed=8,
         )
     )
     checks.append(
         source_check(
-            "recorded source-level capability_revoke limitation in the build plan",
-            "docs/plan/build-plan.md",
-            ["absence of automatic lexical `capability_revoke` emission"],
+            "tir-lower emits conservative lexical capability_revoke and composite ownership tracking",
+            "compiler/crates/tir-lower/src/lower.rs",
+            [
+                "capability_scopes",
+                "fn escape_set",
+                "fn mark_composite_handles",
+                "fn taint_derives_since",
+                "fn rebuild_record",
+                "composite_handles",
+                '"capability_revoke"',
+            ],
         )
     )
     return {
@@ -1916,9 +1937,9 @@ def item_capability_derive(audit: Audit) -> dict:
         "status": item_status(checks),
         "checks": checks,
         "residual_limits": [
-            "No source construct emits capability_revoke: the TIR marker has no source revoke operator and revocation is explicit through the runtime symbol. The LLVM build test injects capability_revoke into canonical TIR to exercise the lowering and runtime revocation.",
+            "Automatic lexical capability_revoke is emitted only for straight-line non-composite attenuate-derived handles at function, region, task or scope exit after pending joins. Handles returned or forwarded through calls, capability-typed call results, handles derived in if/match branches, handles embedded in or extracted through composites, and provisioned root grants are left live and are not auto-revoked.",
             "The parent handle stays live at the host after derivation; the source linear rule consumes the parent binding.",
-            "The derivation records are recorded in TIR; runtime revocation on the derivation tree has no automatic lexical emission in this release.",
+            "There is no source revoke operator. Capability-typed call results and composite-carried handles have no caller-side automatic revocation; their lifetime is program scope unless a new handle is derived from them.",
         ],
     }
 
@@ -2040,7 +2061,7 @@ def item_native_bridge(audit: Audit) -> dict:
     )
     checks.append(
         source_check(
-            "README declares the process-isolated bridge and capability_revoke limit",
+            "README declares the process-isolated native executable bridge",
             "README.md",
             [
                 "process-isolated native executable bridge",
@@ -2582,8 +2603,9 @@ def render_markdown(results: dict) -> str:
     lines.append("")
     lines.append(
         "This record is test evidence at the measured revision, not proof of "
-        "universal correctness. The declared limits above and the source-level "
-        "`capability_revoke` emission limit are not closed by this audit."
+        "universal correctness. The declared limits above, including the "
+        "conservative automatic capability revocation boundary, are not closed "
+        "by this audit."
     )
     lines.append("")
     return "\n".join(lines)

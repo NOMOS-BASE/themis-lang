@@ -4,9 +4,9 @@ Deterministic record of the last run of `tests/post-v1/run_post_v1_suite.py`; no
 
 ## Source state
 
-- Repository HEAD at the recorded run: `cf29734b683d7de0989e35f903b06ab6cb3d43a5`.
-- Tracked working-tree modifications at the recorded run: 19 (status sha-256 `afe9ad0b32a07ac27e57c9014f1cdb715daccc454e1099ced684ead31986fe50`; untracked files excluded).
-- Evidence files hashed at the recorded run: 54 (sha-256 `3752116c964ce11c46b982e5f008ba871238c84d392651c6a75f338542106db6`; each check names its evidence files).
+- Repository HEAD at the recorded run: `c3913022bc1d55242b2675357c67ee307b63bdcf`.
+- Tracked working-tree modifications at the recorded run: 19 (status sha-256 `d606244d3219bdfe28f490513db7c1dc7ac2c9304d177e64f96e67a9e8482f61`; untracked files excluded).
+- Evidence files hashed at the recorded run: 52 (sha-256 `2476b1621d900a7ab822f839bc159f6f15a79bf4dfc7e83b367512135ef0566f`; each check names its evidence files).
 - Options: cargo tests `enabled`; conformance suites re-run `enabled`.
 
 ## Replay
@@ -22,7 +22,7 @@ python3 tests/post-v1/run_post_v1_suite.py --self-test
 - Status: `complete`
 - Items: 7 total, 7 pass, 0 pass with skips, 0 fail.
 - Checks: 99 total, 99 passed, 0 failed, 0 skipped.
-- Cargo runs: 14 (0 failed).
+- Cargo runs: 15 (0 failed).
 - Conformance suites re-run: 2 (0 failed).
 - Gaps: 0.
 
@@ -42,9 +42,9 @@ python3 tests/post-v1/run_post_v1_suite.py --self-test
 |---|---|---|---|
 | ABI 0.5.0 closed host runtime symbol set | artifact | PASS | 61 unique 3.4 symbol rows (expected 61); version 0.5.0: yes; target symbols 19/19 |
 | host bindings table at ABI 0.5.0 | artifact | PASS | abi_artifact_version=0.5.0; 137 bindings (expected 137) |
-| tracked stdlib conformance results | artifact | PASS | status=complete spec=0.0.8 fixtures=358/358 failed=0 not_implemented=0 abi_symbols=61 |
+| tracked stdlib conformance results | artifact | PASS | status=complete spec=0.0.8 fixtures=363/363 failed=0 not_implemented=0 abi_symbols=61 |
 | tracked runtime-evolution conformance results | artifact | PASS | total=58 passed=58 failed=0 |
-| stdlib suite re-run (JSON mode) | suite | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0; fresh status=complete fixtures=358/358 failed=0 |
+| stdlib suite re-run (JSON mode) | suite | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0; fresh status=complete fixtures=363/363 failed=0 |
 | runtime-evolution suite re-run | suite | PASS | exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0; fresh total=58 passed=58 failed=0 |
 
 ## PV-1 - Real TLS provider
@@ -190,19 +190,19 @@ Claim: A source attenuate expression lowers to TIR capability_derive (parent, ca
 | TIR suite records 46 of 46 fixtures | source | PASS | 2/2 required tokens in tests/tir/RESULTS.md |
 | LLVM backend emits themis_rt_capability_derive | source | PASS | 8/8 required tokens in compiler/crates/llvm/src/emit.rs |
 | LLVM backend emits themis_rt_capability_revoke | source | PASS | 4/4 required tokens in compiler/crates/llvm/src/emit.rs |
-| LLVM build test asserts derive and injected-revoke runtime behavior | source | PASS | 5/5 required tokens in compiler/crates/llvm/src/build_tests.rs |
+| LLVM build test asserts derive and automatic plus injected revoke behavior | source | PASS | 7/7 required tokens in compiler/crates/llvm/src/build_tests.rs |
 | cargo: LLVM capability_derive lowering and runtime test | test | PASS | 1 passed, 0 failed, 0 ignored; required tests 1/1 present |
 | host runtime capability_derive narrows rights and refuses widening | source | PASS | 4/4 required tokens in compiler/crates/host-runtime/src/lib.rs |
 | cargo: host-runtime capability_derive runtime test | test | PASS | 53 passed, 0 failed, 0 ignored; required tests 1/1 present |
 | stdlib fixtures: attenuated rights allowed and denied | artifact | PASS | 6/6 fixtures pass in tracked RESULTS and the fresh --json run |
-| recorded source-level capability_revoke limitation | source | PASS | 1/1 required tokens in CHANGELOG.md |
-| recorded source-level capability_revoke limitation in the build plan | source | PASS | 1/1 required tokens in docs/plan/build-plan.md |
+| cargo: tir-lower automatic capability_revoke and composite ownership tests | test | PASS | 8 passed, 0 failed, 0 ignored; required tests 8/8 present |
+| tir-lower emits conservative lexical capability_revoke and composite ownership tracking | source | PASS | 7/7 required tokens in compiler/crates/tir-lower/src/lower.rs |
 
 Residual limits:
 
-- No source construct emits capability_revoke: the TIR marker has no source revoke operator and revocation is explicit through the runtime symbol. The LLVM build test injects capability_revoke into canonical TIR to exercise the lowering and runtime revocation.
+- Automatic lexical capability_revoke is emitted only for straight-line non-composite attenuate-derived handles at function, region, task or scope exit after pending joins. Handles returned or forwarded through calls, capability-typed call results, handles derived in if/match branches, handles embedded in or extracted through composites, and provisioned root grants are left live and are not auto-revoked.
 - The parent handle stays live at the host after derivation; the source linear rule consumes the parent binding.
-- The derivation records are recorded in TIR; runtime revocation on the derivation tree has no automatic lexical emission in this release.
+- There is no source revoke operator. Capability-typed call results and composite-carried handles have no caller-side automatic revocation; their lifetime is program scope unless a new handle is derived from them.
 
 ## PV-7 - Process-isolated native executable bridge
 
@@ -217,7 +217,7 @@ Claim: themis-runtime executes native machine code only by spawning a themis-bui
 | evolution runs Executable-backed symbols as child processes and maps exit status | source | PASS | 8/8 required tokens in compiler/crates/runtime/src/evolution.rs |
 | runtime specification records the DECIDED process-isolated boundary | source | PASS | 5/5 required tokens in spec/runtime/themis-runtime-evolution.md |
 | runtime-evolution README states the isolation boundary | source | PASS | 3/3 required tokens in tests/runtime-evolution/README.md |
-| README declares the process-isolated bridge and capability_revoke limit | source | PASS | 2/2 required tokens in README.md |
+| README declares the process-isolated native executable bridge | source | PASS | 2/2 required tokens in README.md |
 | themis-build binary available for the native bridge tests | test | PASS | themis-build present at compiler/target/debug/themis-build, compiler/target/release/themis-build |
 | cargo: runtime native executable bridge integration test | test | PASS | 2 passed, 0 failed, 0 ignored; required tests 2/2 present |
 | cargo: runtime stage_f native path tests | test | PASS | 51 passed, 0 failed, 0 ignored; required tests 4/4 present |
@@ -246,6 +246,7 @@ Residual limits:
 | `cargo test -p themis-runtime --test stage_f -- --test-threads=1` | 0 | 51 | 0 | 0 | 51 |
 | `cargo test -p themis-tir byte_text` | 0 | 1 | 0 | 0 | 1 |
 | `cargo test -p themis-tir positive_wp27_instructions_validate_and_roundtrip` | 0 | 1 | 0 | 0 | 1 |
+| `cargo test -p themis-tir-lower --lib -- revoked` | 0 | 8 | 0 | 0 | 8 |
 | `cargo test -p themis-tir-lower capability_class_grant_audit_and_attenuate_round_trip` | 0 | 1 | 0 | 0 | 1 |
 | `cargo test -p themis-typeck attenuat` | 0 | 6 | 0 | 0 | 6 |
 | `cargo test -p themis-typeck byte_text` | 0 | 2 | 0 | 0 | 2 |
@@ -255,7 +256,7 @@ Residual limits:
 
 | Command | Exit | Result | Detail |
 |---|---:|---|---|
-| `python3 tests/stdlib/run_stdlib_suite.py --json` | 0 | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0 |
+| `python3 tests/stdlib/run_stdlib_suite.py --json` | 0 | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0 |
 | `python3 tests/runtime-evolution/run_runtime_evolution_suite.py` | 0 | PASS | exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0 |
 
 ## Gaps
@@ -279,12 +280,12 @@ No failed check was recorded in this run.
 - The class tag is observed only for a live handle at runtime; the query returns -1 after capability_revoke. (PV-5)
 - The source-level binding exists in std.agent.policy and std.agent.tool; other modules do not bind the query. (PV-5)
 - Closed class tags: 0 generic default, 1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device. (PV-5)
-- No source construct emits capability_revoke: the TIR marker has no source revoke operator and revocation is explicit through the runtime symbol. The LLVM build test injects capability_revoke into canonical TIR to exercise the lowering and runtime revocation. (PV-6)
+- Automatic lexical capability_revoke is emitted only for straight-line non-composite attenuate-derived handles at function, region, task or scope exit after pending joins. Handles returned or forwarded through calls, capability-typed call results, handles derived in if/match branches, handles embedded in or extracted through composites, and provisioned root grants are left live and are not auto-revoked. (PV-6)
 - The parent handle stays live at the host after derivation; the source linear rule consumes the parent binding. (PV-6)
-- The derivation records are recorded in TIR; runtime revocation on the derivation tree has no automatic lexical emission in this release. (PV-6)
+- There is no source revoke operator. Capability-typed call results and composite-carried handles have no caller-side automatic revocation; their lifetime is program scope unless a new handle is derived from them. (PV-6)
 - The executable entry point is nullary themis_main () -> i64 only; multi-export units, argument-passing entry points and in-process symbol binding are not supported. (PV-7)
 - The OS truncates the exit status to 0..=255 on Unix and the bridge exposes it verbatim; a spawn failure or signal termination is REVO-ERR-VM. (PV-7)
 - L4 bytecode continues to execute on the verified VM; lifting the machine-code boundary needs a safe host-owned loader API or a launcher protocol. (PV-7)
 - themis-runtime has no unsafe code and no dlopen/dlsym/libloading; this is a DECIDED limitation of THEMIS-REVEVO-001 section 9.3 item 8. (PV-7)
 
-This record is test evidence at the measured revision, not proof of universal correctness. The declared limits above and the source-level `capability_revoke` emission limit are not closed by this audit.
+This record is test evidence at the measured revision, not proof of universal correctness. The declared limits above, including the conservative automatic capability revocation boundary, are not closed by this audit.

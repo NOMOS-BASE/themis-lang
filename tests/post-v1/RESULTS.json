@@ -19,7 +19,7 @@
       "ok": true
     },
     {
-      "detail": "status=complete spec=0.0.8 fixtures=358/358 failed=0 not_implemented=0 abi_symbols=61",
+      "detail": "status=complete spec=0.0.8 fixtures=363/363 failed=0 not_implemented=0 abi_symbols=61",
       "evidence": [
         "tests/stdlib/RESULTS.json"
       ],
@@ -38,7 +38,7 @@
     },
     {
       "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0; fresh status=complete fixtures=358/358 failed=0",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0; fresh status=complete fixtures=363/363 failed=0",
       "kind": "suite",
       "name": "stdlib suite re-run (JSON mode)",
       "ok": true
@@ -153,6 +153,16 @@
       "test_count": 1
     },
     {
+      "command": "cargo test -p themis-tir-lower --lib -- revoked",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 8,
+      "skipping": false,
+      "test_count": 8
+    },
+    {
       "command": "cargo test -p themis-tir-lower capability_class_grant_audit_and_attenuate_round_trip",
       "exit_code": 0,
       "failed": 0,
@@ -194,8 +204,8 @@
     }
   ],
   "evidence": {
-    "files": 54,
-    "sha256": "3752116c964ce11c46b982e5f008ba871238c84d392651c6a75f338542106db6"
+    "files": 52,
+    "sha256": "2476b1621d900a7ab822f839bc159f6f15a79bf4dfc7e83b367512135ef0566f"
   },
   "gaps": [],
   "items": [
@@ -896,12 +906,12 @@
           "ok": true
         },
         {
-          "detail": "5/5 required tokens in compiler/crates/llvm/src/build_tests.rs",
+          "detail": "7/7 required tokens in compiler/crates/llvm/src/build_tests.rs",
           "evidence": [
             "compiler/crates/llvm/src/build_tests.rs"
           ],
           "kind": "source",
-          "name": "LLVM build test asserts derive and injected-revoke runtime behavior",
+          "name": "LLVM build test asserts derive and automatic plus injected revoke behavior",
           "ok": true
         },
         {
@@ -937,30 +947,28 @@
           "ok": true
         },
         {
-          "detail": "1/1 required tokens in CHANGELOG.md",
-          "evidence": [
-            "CHANGELOG.md"
-          ],
-          "kind": "source",
-          "name": "recorded source-level capability_revoke limitation",
+          "command": "cargo test -p themis-tir-lower --lib -- revoked",
+          "detail": "8 passed, 0 failed, 0 ignored; required tests 8/8 present",
+          "kind": "test",
+          "name": "cargo: tir-lower automatic capability_revoke and composite ownership tests",
           "ok": true
         },
         {
-          "detail": "1/1 required tokens in docs/plan/build-plan.md",
+          "detail": "7/7 required tokens in compiler/crates/tir-lower/src/lower.rs",
           "evidence": [
-            "docs/plan/build-plan.md"
+            "compiler/crates/tir-lower/src/lower.rs"
           ],
           "kind": "source",
-          "name": "recorded source-level capability_revoke limitation in the build plan",
+          "name": "tir-lower emits conservative lexical capability_revoke and composite ownership tracking",
           "ok": true
         }
       ],
       "claim": "A source attenuate expression lowers to TIR capability_derive (parent, capability, rights) and then to the ABI call themis_rt_capability_derive(parent, rights_mask); widening and non-attenuable classes are refused statically and at runtime.",
       "id": "PV-6",
       "residual_limits": [
-        "No source construct emits capability_revoke: the TIR marker has no source revoke operator and revocation is explicit through the runtime symbol. The LLVM build test injects capability_revoke into canonical TIR to exercise the lowering and runtime revocation.",
+        "Automatic lexical capability_revoke is emitted only for straight-line non-composite attenuate-derived handles at function, region, task or scope exit after pending joins. Handles returned or forwarded through calls, capability-typed call results, handles derived in if/match branches, handles embedded in or extracted through composites, and provisioned root grants are left live and are not auto-revoked.",
         "The parent handle stays live at the host after derivation; the source linear rule consumes the parent binding.",
-        "The derivation records are recorded in TIR; runtime revocation on the derivation tree has no automatic lexical emission in this release."
+        "There is no source revoke operator. Capability-typed call results and composite-carried handles have no caller-side automatic revocation; their lifetime is program scope unless a new handle is derived from them."
       ],
       "status": "pass",
       "title": "capability_derive lowering"
@@ -1037,7 +1045,7 @@
             "README.md"
           ],
           "kind": "source",
-          "name": "README declares the process-isolated bridge and capability_revoke limit",
+          "name": "README declares the process-isolated native executable bridge",
           "ok": true
         },
         {
@@ -1100,10 +1108,10 @@
       "title": "Process-isolated native executable bridge"
     }
   ],
-  "measured_head": "cf29734b683d7de0989e35f903b06ab6cb3d43a5",
+  "measured_head": "c3913022bc1d55242b2675357c67ee307b63bdcf",
   "measured_worktree": {
     "clean": false,
-    "status_sha256": "afe9ad0b32a07ac27e57c9014f1cdb715daccc454e1099ced684ead31986fe50",
+    "status_sha256": "d606244d3219bdfe28f490513db7c1dc7ac2c9304d177e64f96e67a9e8482f61",
     "tracked_changes": 19
   },
   "options": {
@@ -1117,7 +1125,7 @@
   "suite_runs": [
     {
       "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0",
       "exit_code": 0,
       "ok": true
     },
@@ -1129,7 +1137,7 @@
     }
   ],
   "summary": {
-    "cargo_runs": 14,
+    "cargo_runs": 15,
     "cargo_runs_failed": 0,
     "checks_failed": 0,
     "checks_passed": 99,
