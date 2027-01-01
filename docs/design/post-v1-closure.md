@@ -780,7 +780,7 @@ is finalized (2 January 2027) and none of these is a new gate re-record.
   0.0.9, bytecode 0.0.2, seeds unchanged). The 0.3.0 `cargo test` total (1995
   passing across 143 test binaries) and E14 mutation report SHA-256
   `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa` remain
-  historical. The independent 0.4.0 audit addendum is handled separately per
-  the build-plan lead-update item and is not claimed recorded at this commit.
+  historical. The independent 0.4.0 audit addendum is recorded in section 10 of
+  [post-v1-audit.md](post-v1-audit.md) (commit `6c45e91`; no blocking finding).
   No new release version beyond 0.4.0 is set; the next release version remains
   undecided.
