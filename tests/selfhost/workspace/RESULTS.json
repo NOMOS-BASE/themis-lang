@@ -1,11 +1,11 @@
 {
   "artifacts": {
     "stage1_self_tir": {
-      "sha256": "adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d",
-      "size": 22917571
+      "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+      "size": 24810615
     },
     "stage2_object": {
-      "sha256": "d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6"
+      "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
     },
     "workspace_stage1_tir": {
       "sha256": "1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796",
@@ -105,20 +105,20 @@
     "stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis",
     "stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root . --host-bindings ./std/host-bindings.json",
     "link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1",
-    "stage1 self compile for stage2: $WORK/stage1 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage1_self.tir.json",
+    "stage1 self compile for stage2: $WORK/stage1 ./selfhost/compiler.themis $WORK/stage1_self.tir.json",
     "stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root . --host-bindings ./std/host-bindings.json",
     "link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2",
     "stage0 workspace resolution and merged source: ./compiler/target/release/themis-build --workspace ./tests/selfhost/workspace --check --emit-merged-source $WORK/workspace/merged.themis --emit-tir $WORK/workspace/workspace.tir.json --emit-build-plan $WORK/workspace/build_plan.txt",
-    "stage1 compile merged workspace: $WORK/stage1 --jobs 2 --memory-limit 3072 $WORK/workspace/merged.themis $WORK/workspace/stage1_workspace.tir.json",
+    "stage1 compile merged workspace: $WORK/stage1 $WORK/workspace/merged.themis $WORK/workspace/stage1_workspace.tir.json",
     "stage1 workspace native build: ./compiler/target/release/themis-build --tir $WORK/workspace/stage1_workspace.tir.json -o $WORK/workspace/stage1_workspace.exe --source-root .",
-    "stage2 compile merged workspace: $WORK/stage2 --jobs 2 --memory-limit 3072 $WORK/workspace/merged.themis $WORK/workspace/stage2_workspace.tir.json"
+    "stage2 compile merged workspace: $WORK/stage2 $WORK/workspace/merged.themis $WORK/workspace/stage2_workspace.tir.json"
   ],
   "failed_count": 0,
   "note": "stage0 workspace resolution + merged source bridge; not selfhost import syntax support",
   "passed_count": 16,
-  "repository_revision": "591122a57a1b05c60284db15740dae198009ebae",
+  "repository_revision": "0ae29f0fdccd65ddac9710a2f91439831c91322a",
   "schema": "themis.selfhost.workspace_bridge.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_workspace_suite.py",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
