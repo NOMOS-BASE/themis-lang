@@ -63,6 +63,8 @@ nav:
           - App runtime resource manager: docs/design/runtime-resource-manager.md
           - Runtime task scheduler: docs/design/runtime-task-scheduler.md
           - Zero-copy host-buffer reads: docs/design/zero-copy-host-buffers.md
+          - Self-contained compiler: docs/design/self-contained-compiler.md
+          - Self-hosted self-contained backend plan: docs/design/selfhost-self-contained-backend-plan.md
       - Decision records:
           - Decision register: docs/decisions/README.md
           - DR-ARCH-D01: docs/decisions/DR-ARCH-D01.md
