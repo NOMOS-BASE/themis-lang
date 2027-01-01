@@ -1,8 +1,16 @@
 # Compiler resource manager: safe use of free hardware with core and memory limits
 
-**Status:** Design proposal (non-normative). This note implements nothing. No
-grammar, compiler, driver, TIR, ABI, diagnostics, package, selfhost or release
-artifact changes accompany it.
+**Status:** Design plus implemented R1 stage0 policy/flags/report (non-normative
+design; implementation is tracked in `tests/runtime-perf` and the stage0
+tools). `themis-build`, `themis-lower`, `themis-check` and `tir-check` accept
+`--jobs`/`-j`, `--memory-limit` and `--resource-report`; the shared policy,
+parser, summary and report live in `compiler/crates/runner/src/compiler_resource.rs`.
+The 85 percent default policy and clamps are implemented and reported; memory
+enforcement/admission, the full module-graph scheduler and the default
+`<output>.resources.json` sidecar are not (R2). Workspace `--separate` builds
+already run up to `--jobs` independent module-object workers with byte-identical
+outputs (measured in `tests/runtime-perf`). No grammar, TIR, ABI, diagnostics,
+package or release artifact change accompanies it.
 **Date:** 1 January 2027
 **Scope:** The owner requirement that the compiler use free hardware safely,
 without crashing, with user flags for cores and RAM, and with a default policy
@@ -62,28 +70,36 @@ Non-claims of this note, restated in full in section 9:
 These facts are from the current tree and frame the staging in section 8.
 
 - `themis-parse` parses one source input (or a Stage 0 task JSON); `themis-check
-  [--json] [--check] [--profile FILE] FILE...` accepts several source files and
-  checks them in one invocation, sequentially, in argument order. It has no
-  worker threads and no resource flags.
-- `themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]`
-  lowers exactly one module to one TIR document. There is no module graph and no
-  cross-module TIR reference.
+  [--json] [--check] [--profile FILE] [resource flags] FILE...` accepts several
+  source files and checks them in one invocation, sequentially, in argument
+  order. It has no worker threads; the R1 resource flags are parsed/reported
+  with effective concurrency 1.
+- `themis-lower [--json] [--hash] [--profile FILE] [--source-revision S]
+  [resource flags] [FILE|-]` lowers exactly one module to one TIR document.
+  There is no module graph and no cross-module TIR reference; it has the same
+  R1 flags with effective concurrency 1.
 - `themis-build [--lib] <source.themis> -o <out> [--tir ...] [--span-table ...]
-  [--source-root ...] [--opt O0|O1|O2] [--host-bindings ...]` builds exactly one
-  module (or one TIR document) into one object, or one executable linked with
-  the startup object and host runtime. It writes sidecars `.provenance.json`,
-  `.sourcemap.json`, `.span_table.json` and `.build.json`. It has no `--jobs`
-  or memory flag.
+  [--source-root ...] [--opt O0|O1|O2] [--host-bindings ...] [resource flags]`
+  builds one module/TIR document, or a workspace (merged pipeline, or stage 2c
+  `--separate` per-module objects linked deterministically). It writes sidecars
+  `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json`.
+  `--jobs`/`--memory-limit` are validated and reported; `--separate` uses up to
+  `--jobs` workers for independent module objects (bounded pool, deterministic
+  link order, byte-identical objects across job counts).
 - The selfhost compiler in `selfhost/compiler.themis` is one Themis module
-  exporting `compile_program (source: Text, allocator heap: Allocator) -> Text`
-  (and, in the current workstream, `check_program`). `selfhost/launcher.c` is a
-  C I/O shim: it reads one file, creates one pthread with a larger native stack
-  for the single compile call, writes the returned text and maps `ERROR:` to
-  exit 1. The pthread is a stack-size measure, not parallel compilation.
-- No compiler crate calls `setrlimit`, `sysctl`, `host_statistics64`,
-  `getloadavg`, reads cgroups or detects container limits. The compiler crates
-  are mostly std-only and several declare `#![forbid(unsafe_code)]`; no crate
-  depends on the `libc` crate.
+  exporting `compile_program`/`check_program`; `selfhost/launcher.c` is the C
+  I/O shim with `--jobs`/`--memory-limit` (mapped to the runtime
+  `THEMIS_RESOURCE_*` contract) and a resource watchdog. Compilation is still
+  single-threaded; the pthread is a stack-size measure, not parallel
+  compilation.
+- Hardware detection is now implemented in `themis-runner::detect` (one audited
+  FFI module for macOS `sysctlbyname`/`host_statistics64`/`getloadavg`, Linux
+  `/proc` and cgroup reads); stage0 tools link the std-only `themis-runner`
+  crate for `compiler_resource::{parse_args, detect_and_resolve, render_report}`.
+  Stage0 tools themselves do not call `setrlimit`, do not spawn a watchdog and
+  do not enforce memory admission in R1; `--memory-limit` is policy/report
+  only until R2 enforcement. `#![forbid(unsafe_code)]` remains on the tool
+  binaries.
 - The build provenance record `themis.build_provenance.v1` is a closed JSON
   object with fixed fields (THEMIS-ABI-001 section 6.1); adding a field to it is
   an ABI/schema change, not a local edit. The build record `.build.json` and
@@ -395,15 +411,26 @@ With 10 total online cores, no affinity or quota bound, and 12 GiB available of
 free in the cgroup: `jobs = min(2, 13) = 2`, `T_total = 2 GiB`,
 `B = min(1.5 GiB, floor(1.7 GiB)) = 1.5 GiB`.
 
-### 3.4 What the flags mean before parallel units exist
+### 3.4 What the flags mean with R1 units
 
-In the current single-unit tools, the requested jobs are validated, recorded and
-reported, but the effective concurrency is 1: there is one unit and no module
-graph. `--jobs` is not a promise of speedup until R2. `--memory-limit` is
-meaningful immediately because it bounds the single compilation and its
-children, and the record shows `units: 1`, `jobs_requested`, `jobs_policy` and
-`jobs_effective: 1`. This is stated in the help text so a user is not misled by
-an accepted flag that currently cannot parallelise one module.
+Single-file `themis-check`, `themis-lower` and `themis-build` have one unit:
+requested jobs are validated, recorded and reported, but effective concurrency
+is 1 (`jobs_effective: 1`, `units: 1`). `themis-build --workspace --separate`
+has one object unit per reachable module and uses a bounded worker pool of up to
+`--jobs` (default 85 percent policy, capped at 256) for the independent
+`themis_llvm::build::build_module_object_with_opt` calls; link order and
+diagnostic order remain deterministic by module order. R1 measures a 3-module
+tiny workspace at about 1.9x with `--jobs 3` vs `--jobs 1` with byte-identical
+objects and executable (`tests/runtime-perf/BASELINE.md`).
+
+`--memory-limit` is currently a policy/validation/reporting value: stage0 tools
+do not yet set `RLIMIT_AS`/`RLIMIT_RSS`, do not run the driver-reserve admission
+scheduler, and do not isolate clang children. The report records
+`reserve_bytes`/driver reserve and the effective budget for R2, and `--jobs`
+should be lowered when a workspace has large modules. The default sidecar
+`<output>.resources.json` is also deferred; `--resource-report FILE` writes the
+`themis.build_resources.v1` record explicitly. This is stated in the docs so a
+user is not misled by accepted flags that are not yet enforced.
 
 ## 4. Scheduler architecture
 
@@ -1071,7 +1098,8 @@ artifact and a decision (section 9).
 **R0 (this note).** `docs/design/compiler-resource-manager.md` only. Exit: doc
 reviewed and linked; no code, flags, pins or release docs changed.
 
-**R1: detect, parse, report, single-unit enforce.**
+**R1: detect, parse, report, single-unit enforce (stage0 policy/flags/report
+implemented; memory enforcement deferred to R2).**
 - Add the resource crate: detection with fake/real probes, policy function,
   CLI parser, record types and writer, process-footprint sampling; unit tests
   and golden vectors from section 7.1/7.2.
@@ -1086,8 +1114,22 @@ reviewed and linked; no code, flags, pins or release docs changed.
 - Exit: resource suite green with one-node graph; existing suites unchanged;
   default 85 percent values covered by table tests; no new use of `unsafe`
   outside the audited probe module; docs updated for the flags.
-- Known limit: no parallel speedup; `jobs_effective` is 1 for one module;
-  in-process allocator abort residual declared.
+- Known limit: no parallel speedup for one module; `jobs_effective` is 1 for
+  one module; in-process allocator abort residual declared.
+- **R1 implementation status (2027-01-01):** `compiler/crates/runner/src/compiler_resource.rs`
+  implements detection/policy/flag parsing/summary/`themis.build_resources.v1`
+  report (7 unit tests); `themis-build`, `themis-lower`, `themis-check` and
+  `tir-check` accept `--jobs`/`-j`, `--memory-limit`, `--resource-report`, print
+  the stable resource summary when a resource flag/report is requested (the
+  default silent path keeps existing stderr-determinism gates green), and write
+  the report on success (themis-build also on build failure). `--jobs` bounds
+  the parallel `--separate` module-object pool; single-module tools keep
+  effective concurrency 1. Not yet implemented: `RLIMIT`/child limits, driver
+  reserve admission, default sidecar, failure-path reports for lower/check,
+  and the module-graph scheduler. `tests/runtime-perf` exercises the flags,
+  report arithmetic, artifact identity across limits and the parallel separate
+  build; stage0 compile/selfhost compile timings are in its non-normative
+  `BASELINE.md`.
 
 **R2: module-graph parallel driver.**
 - After the module and import build plan lands: consume

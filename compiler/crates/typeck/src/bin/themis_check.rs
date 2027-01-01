@@ -4,21 +4,55 @@
 //! `themis-check [--json] [--check] [--profile FILE] FILE...`.
 
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
 use std::process::exit;
 
+use themis_runner::compiler_resource;
 use themis_typeck::{check_sources_with_profile, document_json};
 
-const HELP: &str = "usage: themis-check [--json] [--check] [--profile FILE] FILE...
-       themis-check [--json] [--check] [--profile FILE] -";
+const HELP: &str = "usage: themis-check [--json] [--check] [--profile FILE] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] FILE...
+       themis-check [--json] [--check] [--profile FILE] [--jobs N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] -";
 
 fn main() {
+    let raw_args: Vec<OsString> = env::args_os().skip(1).collect();
+    let cli = match compiler_resource::parse_args(&raw_args) {
+        Ok(cli) => cli,
+        Err(error) => {
+            eprintln!("themis-check: {}", error.rendered());
+            eprintln!("{}", HELP);
+            exit(error.exit_code);
+        }
+    };
+    let computed = match compiler_resource::detect_and_resolve(&cli.requested) {
+        Ok(computed) => computed,
+        Err(error) => {
+            eprintln!("themis-check: {}", error.rendered());
+            if error.exit_code == 2 {
+                eprintln!("{}", HELP);
+            }
+            exit(error.exit_code);
+        }
+    };
+    let effective = &computed.effective;
+    if compiler_resource::reporting_requested(&cli.requested, cli.report.as_deref()) {
+        for warning in &computed.warnings {
+            eprintln!("themis-check: {}: {}", warning.code, warning.message);
+        }
+        eprintln!(
+            "{}",
+            compiler_resource::summary_line("themis-check", effective)
+        );
+    }
     let mut json_mode = false;
     let mut check = false;
     let mut profile_path: Option<String> = None;
     let mut paths: Vec<String> = Vec::new();
-    let mut args = env::args().skip(1);
+    let mut args = cli
+        .rest
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned());
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--json" => json_mode = true,
@@ -92,8 +126,27 @@ fn main() {
         eprintln!("{}", if result.ok { "ok" } else { "error" });
     }
 
-    if check && !result.ok {
-        exit(1);
+    let exit_status = if check && !result.ok { 1 } else { 0 };
+    let report_unit = paths
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "files".to_string());
+    if let Err(error) = compiler_resource::write_report_if_requested(
+        cli.report.as_deref(),
+        "themis-check",
+        env!("CARGO_PKG_VERSION"),
+        &cli.requested,
+        effective,
+        &computed.warnings,
+        &report_unit,
+        exit_status,
+        None,
+    ) {
+        eprintln!("themis-check: {}", error.rendered());
+        exit(error.exit_code);
+    }
+    if exit_status != 0 {
+        exit(exit_status);
     }
 }
 

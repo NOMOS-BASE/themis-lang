@@ -19,6 +19,7 @@
 //! paths, implicit fail-fast) is a later step that requires the host-runtime
 //! changes described there; this crate computes and exports the policy now.
 
+pub mod compiler_resource;
 pub mod config;
 pub mod detect;
 pub mod env;

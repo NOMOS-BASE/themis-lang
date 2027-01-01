@@ -13,3 +13,4 @@ path = "src/bin/themis_check.rs"
 
 [dependencies]
 themis-parser = { path = "../parser" }
+themis-runner = { path = "../runner" }

@@ -72,6 +72,7 @@ version = "0.0.1"
 dependencies = [
  "themis-modules",
  "themis-parser",
+ "themis-runner",
  "themis-tir",
  "themis-tir-lower",
  "themis-tir-opt",
@@ -168,6 +169,7 @@ dependencies = [
 name = "themis-tir-check"
 version = "0.0.1"
 dependencies = [
+ "themis-runner",
  "themis-tir",
 ]
 
@@ -176,6 +178,7 @@ name = "themis-tir-lower"
 version = "0.0.1"
 dependencies = [
  "themis-parser",
+ "themis-runner",
  "themis-tir",
  "themis-typeck",
 ]
@@ -201,6 +204,7 @@ name = "themis-typeck"
 version = "0.0.1"
 dependencies = [
  "themis-parser",
+ "themis-runner",
 ]
 
 [[package]]

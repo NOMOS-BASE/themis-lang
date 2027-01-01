@@ -1,0 +1,278 @@
+# Runtime and compiler performance: baseline, low-risk wins and optimization plan
+
+**Status:** Investigation and baseline plus implemented low-risk wins (task-24).
+**Date:** 1 January 2027
+**Scope:** Deterministic performance baseline and safe optimizations for the
+stage0 compiler, the native host runtime and the process-isolated executable
+bridge. The measured record is
+[`runtime-performance-baseline.md`](runtime-performance-baseline.md) and
+`tests/runtime-perf/BASELINE.json`; deterministic checks are
+`tests/runtime-perf/RESULTS.json`.
+
+Related records: [runtime resource manager](runtime-resource-manager.md),
+[compiler resource manager](compiler-resource-manager.md), [runtime task
+scheduler](runtime-task-scheduler.md), [zero-copy host
+buffers](zero-copy-host-buffers.md), [distributed runtime](distributed-runtime.md),
+and the [compiler resource manager design](compiler-resource-manager.md).
+
+## 1. Baseline method and records
+
+`tests/runtime-perf/run_runtime_perf_suite.py` builds the release stage0 tools
+and a standalone Rust benchmark fixture (`fixtures/runtime_bench`, linked
+against the public `themis-host-runtime` crate), then measures five areas:
+
+1. **Compiler stage0 and selfhost**: `themis-lower --json` and
+   `themis-build --lib --tir` on `selfhost/compiler.themis` (patched bootstrap
+   recursion budget 4,000,000, stage-0 host bindings), then the linked stage1
+   selfhost launcher compiling `selfhost/compiler.themis` with
+   `--memory-limit 3072 --jobs 2`.
+2. **App runtime memory/allocator**: native Themis executables generated from
+   `std.mem.allocator` (64 MiB allocate/release and 512 x 4 MiB churn), plus a
+   `themis-run` wrapper run to expose wrapper overhead.
+3. **Task scheduler throughput**: the public runtime task ABI
+   (`themis_rt_task_spawn`/`join`) with 262,144 explicit tasks in 64-task
+   batches, `THEMIS_RESOURCE_JOBS=8`, `THEMIS_RESOURCE_MAX_TASKS=256`, empty
+   child bodies (scheduling overhead, not application work).
+4. **Zero-copy large reads**: 2 GiB of cached 8 MiB file reads via
+   `themis_rt_fs_read` (direct-into, 1 MiB chunks) versus the host-buffer
+   `themis_rt_fs_read_bytes` fallback (64 KiB chunks); counters verify no host
+   buffer/copy on the direct path.
+5. **TLS and network**: 512 `themis_rt_tls_loopback` handshakes and a 1 GiB TCP
+   loopback transfer in 64 KiB chunks using `net_send` + `net_recv_into`.
+6. **Exec-bridge floor** (context for section 5): 30 isolated spawns of a tiny
+   Themis-built executable, the OS spawn lower bound before the distributed
+   bridge's 5 ms child poll and HTTP dispatch.
+
+Timings and peak RSS are measured with `os.wait4` per child (wall clock,
+`ru_maxrss`) so values are per-process, not a running maximum; fast runtime
+workloads are the median of three samples and compiler stages run once. They
+are written only to the explicitly non-normative `BASELINE.json`/`BASELINE.md`
+with revision, dirty state, host and date. `RESULTS.json`/`RESULTS.md` contain
+only deterministic checks (counters, exit statuses, artifact identity hashes,
+policy arithmetic and validation codes). No check fails on a timing value.
+
+## 2. Measured baseline summary
+
+The settled-revision measurements are recorded in
+[`runtime-performance-baseline.md`](runtime-performance-baseline.md) and
+`tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
+Highlights at that record (reference Apple M4, 10 CPUs, 16 GiB):
+
+- stage0 `themis-lower --json selfhost/compiler.themis`: about 2.4 s,
+  ~1.66 GB peak RSS, 22.26 MB TIR.
+- stage0 `themis-build --lib --tir` building the stage1 object: about 36 s,
+  ~1.79 GB peak RSS, 13.0 MB object. This is the dominant stage0 cost in the
+  selfhost bootstrap path; the stage1 object hash matched the recorded
+  `5edb7c4e...` digest in the last full bootstrap record.
+- selfhost stage1 self-compile (`--memory-limit 3072 --jobs 2`): about 13.5 s,
+  ~2.03 GB peak RSS, 22.92 MB TIR with the recorded
+  `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` digest.
+- app allocator hold/churn: a few milliseconds each; churn ~67k allocation
+  ops/s; `themis-run` wrapper adds about 20 ms of process/wrapper overhead to
+  the 15 ms churn run (dominated by spawning the wrapper, not runtime calls).
+- scheduler: ~255k explicit tasks/s (262,144 spawn+join tasks in ~1.03 s,
+  ~130 MB peak RSS); each task child was empty.
+- zero-copy direct fs reads: ~31.9 GiB/s versus ~12.6 GiB/s for the 64 KiB
+  host-buffer fallback (2.54x) on cached data, with the fallback allocating a
+  host buffer and copying.
+- TLS: ~476 loopback handshakes/s (512 handshakes in ~1.08 s); TCP loopback:
+  ~10.1 GiB/s (1 GiB in ~0.10 s).
+- parallel `--separate` workspace (3 tiny modules): median 0.30 s at
+  `--jobs 1` versus 0.16 s at `--jobs 3` (~1.9x), with identical objects and
+  executable. The fixture is tiny, so clang process startup dominates; larger
+  module graphs should benefit more.
+
+These values are non-normative snapshots; rerun `--write-baseline` on the
+target host before comparing. The baseline suite also checks artifact identity
+across `--jobs`/`--memory-limit`, so a future optimization that changes
+artifacts or provenance is caught independently of timing.
+
+## 3. Implemented low-risk wins
+
+### 3.1 Stage0 compiler resource flags and reporting
+
+`compiler/crates/runner/src/compiler_resource.rs` implements the compiler
+policy/flag layer (R1) shared by `themis-build`, `themis-lower`, `themis-check`
+and `tir-check`:
+
+- `--jobs`/`-j N|auto` (1..=256), `--memory-limit SIZE|auto` (64 MiB minimum,
+  MiB/MB/GiB/GB, bare integer MiB) and `--resource-report FILE`; `--` ends
+  option scanning. Duplicate/missing/malformed values are usage errors with
+  `RES-E-*` and exit 2.
+- default policy: `jobs = clamp(min(usable, floor(0.85 * total)), 1, 256)`,
+  `memory = min(available, floor(0.85 * total RAM))`, 64 MiB minimum,
+  `RES-W-MEMORY-CLAMPED` above the hard ceiling, conservative 128 MiB/1 worker
+  fallback, compiler driver reserve `max(8 MiB, min(64 MiB, B/10))`.
+- effective values are printed as a stable summary line only when a resource
+  flag or report is requested (the default silent path preserves existing
+  deterministic-stderr suites), and `--resource-report` writes a
+  `themis.build_resources.v1` record on success (`themis-build` also on build
+  failure). `HOST_SYMBOLS`/ABI/build provenance are unchanged; executables and
+  provenance bytes are identical with and without resource flags.
+- `--jobs` on single-module tools is validated and reported with
+  `jobs_effective: 1`, `units: 1`; `--memory-limit` is policy/report only in R1
+  (no `RLIMIT`, admission or clang-child isolation yet). This is stated in the
+  design and README so accepted flags are not mistaken for enforcement.
+
+### 3.2 Bounded parallel `--separate` module-object builds
+
+Stage 2c (`--workspace --separate`) produces independent per-module TIR
+documents and links the objects in deterministic module order. R1 adds a
+bounded worker pool of up to `--jobs` (default 85 percent policy, capped at 256)
+around the existing `themis_llvm::build::build_module_object_with_opt` calls:
+
+- each worker writes its own `<module>.o` and sidecars through the existing
+  unique temporary directory; `TempDir` uses an atomic counter plus timestamp;
+- results are collected by module index; no error is reported until all
+  workers finish, and the first failure in module order is the deterministic
+  diagnostic; link order remains `set.order`;
+- the deterministic check compares the three module objects and the linked
+  executable byte-for-byte between `--jobs 1` and `--jobs 3`;
+- measured speedup on the tiny fixture is about 1.9x. Memory admission across
+  concurrent clang children is not implemented yet, so large modules should use
+  a lower `--jobs`; this is a declared limit, not a promise of linear scaling.
+
+### 3.3 Runtime/compiler CPU-budget env compatibility (task-30 coordination)
+
+The wrapper now writes `THEMIS_RESOURCE_CPU_BUDGET_US=auto` when the effective
+no-cap value is 0 (all nine contract variables remain present) and rejects
+ambient explicit `0`/negative values with `RES-E-CPU-BUDGET-FORMAT`, matching
+the host runtime's positive-budget rule. This removes a spurious configuration
+failure between the wrapper and the runtime without changing the run record's
+`cpu_budget_us: 0` reporting or the default-policy arithmetic.
+
+## 4. PGO, LTO, SIMD and backend pass tuning investigation
+
+### 4.1 Toolchain capabilities
+
+The reference toolchain is Apple clang 21.0.0 (`clang-2100.5.3.3`) and rustc
+1.101.0. Rust supports profile-guided optimization (`-C profile-generate`,
+`-C profile-use`) and LTO (`-C lto=thin|fat`, or Cargo
+`CARGO_PROFILE_RELEASE_LTO`), and Cargo allows `codegen-units=1`. The pinned
+clang supports `-O0/-O1/-O2` and `-flto` on Mach-O, and `themis-build` already
+exposes `--opt O0|O1|O2` with a declared pass list and recipe/provenance
+recording (`themis.native_build.v1+O1/+O2`).
+
+### 4.2 LTO/PGO for the stage0 compiler binary
+
+Not adopted by default in this task, for concrete reasons:
+
+- The stage0 compiler is a Rust release binary; enabling LTO or PGO changes the
+  compiler binary build path, not the generated Themis artifacts. The build
+  provenance is a closed ABI record for the *emitted* artifact; adopting a
+  host-dependent compiler build profile would need a TCB/toolchain decision and
+  reproducibility statement, not just a Cargo profile tweak.
+- PGO requires a two-stage build (instrumented binary, representative profile
+  run, profile-use rebuild). Profile data is host/workload-specific and the
+  resulting compiler binary is not bit-reproducible across profile runs; the
+  repository's release evidence and TCB pinning assume a deterministic build
+  from the pinned toolchain. The representative profile would have to be
+  generated on the selfhost source and carried as a build input, which is a
+  release-policy change.
+- LTO (`thin`/`fat`) and `codegen-units=1` are reproducible for the same rustc
+  and inputs, but increase stage0 build time and memory; the observed stage0
+  build is already ~36 s / 1.79 GB for the stage1 object, dominated by LLVM
+  emission rather than Rust call overhead. A small compiler-runtime win would
+  not change the selfhost compile bottleneck (the stage1 compiler process, not
+  the stage0 binary).
+- `RUSTFLAGS=-C target-cpu=native` would make the compiler binary host-specific
+  and is rejected; the artifact target stays the generic arm64 triple recorded
+  in provenance.
+
+Plan (opt-in experiment, not a default change): build `themis-build` and
+`themis-lower` in a separate target directory with
+`CARGO_PROFILE_RELEASE_LTO=thin`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, and
+compare stage0 lower/build wall/RSS against the baseline with identical output
+hashes; only if the gain is material and TCB/reproducibility owners approve a
+pinned release profile should it become part of the release build. PGO is
+deferred until a reproducible profile-data policy and TCB entry exist.
+
+### 4.3 SIMD and backend pass tuning
+
+- Generated code already has `--opt O1`/`O2` opt-in levels with a documented
+  pass list; the default `O0` recipe and its provenance are pinned by existing
+  reproducibility gates. Changing the default level would change artifacts,
+  provenance recipe versions and numerous golden records, and is not a low-risk
+  change.
+- `-mcpu=native`/`-march`-style target tuning (SIMD extension selection) would
+  make emitted executables non-portable and contradict the recorded target
+  `cpu: generic`, `features: []` in `themis.build_provenance.v1`. NEON is
+  already part of the arm64 baseline; no explicit SIMD intrinsic or target
+  feature is added.
+- The runtime baselines (zero-copy 2.54x fallback, TLS/network throughput) are
+  dominated by syscall/memory-copy and handshake costs, not by scalar loop
+  vectorization. No evidence in this baseline justifies changing codegen passes
+  at the cost of artifact compatibility.
+- Plan: if a numeric kernel becomes a measured bottleneck, first evaluate
+  `--opt O2` with existing pass metadata and a pinned feature set, then add a
+  declared target-feature policy and provenance update through the ABI/TCB
+  process; do not silently tune codegen.
+
+## 5. Async/non-blocking I/O and exec-bridge overhead
+
+### 5.1 Async/non-blocking I/O
+
+Current host-runtime network and TLS calls are blocking syscalls with explicit
+timeouts and a bounded task scheduler; zero-copy direct-into reads eliminate
+host-buffer allocation and copies on the receive/read path. The measured
+baseline shows host-loopback TCP at ~10 GiB/s and TLS handshakes at ~476/s, with
+zero-copy file reads about 2.54x the fallback path.
+
+A non-blocking event-loop rewrite would touch host-runtime/standard-library I/O
+APIs (out of task-24 scope; host-runtime is under task-30 review changes) and
+change the blocking-operation cancellation semantics that the task scheduler and
+existing tests rely on. The expected gain is workload-dependent: only
+network-bound applications with many concurrent connections would benefit; the
+scheduler's worker pool already provides concurrency for blocking calls.
+
+Plan:
+- keep blocking calls + zero-copy for R1/R2;
+- first target measured hot spots: TLS session/handshake reuse for repeated
+  loopback/connection workloads, connection pooling, and avoiding redundant
+  copies in the HTTP/proto layers;
+- if a later workload profile shows worker threads blocked on I/O (not CPU),
+  evaluate an evented readiness path behind a separate host capability/ABI, not
+  a silent change to existing blocking calls; record it as a new design/TCB
+  increment with cancellation and timeout parity tests.
+
+### 5.2 Process-isolated executable bridge
+
+`themis-dist` executable exports spawn a child with `Command::new`, null stdio,
+a 5 ms `try_wait` poll loop, cancellation/deadline kill and reap, and map the
+exit status to an integer result. The overhead has two components:
+
+1. OS process spawn and startup: the benchmark measures 30 isolated spawns of
+   the tiny `min_app` executable (see baseline `exec_bridge`), which is the
+   lower bound before HTTP dispatch and the poll loop.
+2. Poll bounds: a child that exits immediately can take up to the 5 ms poll
+   interval to be observed; a short-lived export is therefore dominated by
+   spawn + poll latency, while compute or I/O in the child amortizes it.
+
+This is a deliberate process-isolation boundary, not an in-process call: the
+node is `#![forbid(unsafe_code)]`, does not load native code, and treats the
+executable as the trust boundary. For sub-millisecond expressions, the
+in-process `expr` export kind remains the correct choice. Planned low-risk
+follow-up (owned by the distributed workstream, not changed here): make the
+poll interval adaptive (for example 1 ms for the first few checks, backing off)
+and cache the executable metadata/path validation; do not replace process
+isolation with FFI/dlopen. The measured spawn floor and poll cost should be
+added to the distributed suite record before changing defaults.
+
+## 6. Not implemented / limits and next steps
+
+- Stage0 `--memory-limit` does not set `RLIMIT` or enforce admission/admission
+  reserve; stage0 `--jobs` applies only to the `--separate` worker pool. The
+  full module-graph scheduler and per-child isolation remain R2 (compiler
+  resource manager design).
+- PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
+  and TCB/reproducibility requirements are documented above.
+- Async/non-blocking I/O and exec-bridge polling changes are investigated only;
+  no host-runtime/std/dist source changed in task-24.
+- Baseline timings are single-host snapshots; a repeated/soak or cross-host
+  matrix is future work.
+- Next measurable targets (in priority order): (a) stage0 `themis-build
+  --lib --tir` on the selfhost source (~36 s) — profile where time goes before
+  changing compiler build flags; (b) parallel `--separate` with larger module
+  graphs and memory admission; (c) TLS session reuse/connection pooling if
+  network-bound workloads become representative; (d) optional LTO experiment on
+  the stage0 binary with TCB approval.

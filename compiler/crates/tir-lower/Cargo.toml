@@ -19,3 +19,4 @@ path = "src/bin/themis_print.rs"
 themis-parser = { path = "../parser" }
 themis-tir = { path = "../tir" }
 themis-typeck = { path = "../typeck" }
+themis-runner = { path = "../runner" }

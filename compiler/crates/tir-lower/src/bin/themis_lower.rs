@@ -4,14 +4,15 @@
 //! `themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]`.
 
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
 
+use themis_runner::compiler_resource;
 use themis_tir::canonical_json;
 use themis_tir_lower::lower_source_with_profile;
 
-const HELP: &str =
-    "usage: themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]";
+const HELP: &str = "usage: themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] [FILE|-]";
 
 fn main() {
     std::process::exit(run());
@@ -40,12 +41,44 @@ fn read_input(path: &str) -> Result<(String, String), String> {
 }
 
 fn run() -> i32 {
+    let raw_args: Vec<OsString> = env::args_os().skip(1).collect();
+    let cli = match compiler_resource::parse_args(&raw_args) {
+        Ok(cli) => cli,
+        Err(error) => {
+            eprintln!("themis-lower: {}", error.rendered());
+            eprintln!("{}", HELP);
+            return error.exit_code;
+        }
+    };
+    let computed = match compiler_resource::detect_and_resolve(&cli.requested) {
+        Ok(computed) => computed,
+        Err(error) => {
+            eprintln!("themis-lower: {}", error.rendered());
+            if error.exit_code == 2 {
+                eprintln!("{}", HELP);
+            }
+            return error.exit_code;
+        }
+    };
+    let effective = &computed.effective;
+    if compiler_resource::reporting_requested(&cli.requested, cli.report.as_deref()) {
+        for warning in &computed.warnings {
+            eprintln!("themis-lower: {}: {}", warning.code, warning.message);
+        }
+        eprintln!(
+            "{}",
+            compiler_resource::summary_line("themis-lower", effective)
+        );
+    }
     let mut json_mode = false;
     let mut hash_mode = false;
     let mut profile_path: Option<String> = None;
     let mut source_revision: Option<String> = None;
     let mut paths: Vec<String> = Vec::new();
-    let mut args = env::args().skip(1);
+    let mut args = cli
+        .rest
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned());
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--json" => json_mode = true,
@@ -122,6 +155,21 @@ fn run() -> i32 {
         return 1;
     }
     let digest = outcome.digest.expect("ok outcome has digest");
+    let report_unit = paths[0].clone();
+    if let Err(error) = compiler_resource::write_report_if_requested(
+        cli.report.as_deref(),
+        "themis-lower",
+        env!("CARGO_PKG_VERSION"),
+        &cli.requested,
+        effective,
+        &computed.warnings,
+        &report_unit,
+        0,
+        None,
+    ) {
+        eprintln!("themis-lower: {}", error.rendered());
+        return error.exit_code;
+    }
     if json_mode {
         print!("{}", outcome.tir_json.expect("ok outcome has tir_json"));
     } else if hash_mode {

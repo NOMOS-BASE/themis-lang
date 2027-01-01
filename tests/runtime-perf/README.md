@@ -1,0 +1,90 @@
+# tests/runtime-perf -- runtime and compiler performance baseline
+
+Deterministic suite plus a clearly separated non-normative measurement snapshot
+for the runtime and stage0 compiler performance work (task-24). The design and
+investigation are in
+[`docs/design/runtime-performance-plan.md`](../../docs/design/runtime-performance-plan.md);
+the recorded baseline is in
+[`docs/design/runtime-performance-baseline.md`](../../docs/design/runtime-performance-baseline.md).
+
+## Run
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+python3 tests/runtime-perf/run_runtime_perf_suite.py
+```
+
+The runner builds the release stage0 tools
+(`themis-build`, `themis-lower`, `themis-check`, `tir-check`, `themis-run`) and
+the standalone Rust benchmark fixture, runs 19 deterministic checks, and prints
+one line per check. `--write-results` rewrites `RESULTS.json` / `RESULTS.md`;
+`--write-baseline` rewrites the non-normative `BASELINE.json` / `BASELINE.md`;
+`--no-build` reuses existing release stage0 binaries (the Rust fixture is still
+built).
+
+The suite targets the reference macOS arm64 host: the pinned clang and TLS
+provider are macOS arm64, and the selfhost stage1 build uses the C launcher and
+host-runtime archive.
+
+## Records
+
+- `RESULTS.json` / `RESULTS.md`: deterministic checks only (schema, counters,
+  artifact-identity hashes, resource-policy arithmetic, validation exit codes
+  and help text). No timings, RSS, timestamps, host paths or revision are
+  written there; two runs on the same source produce the same record.
+- `BASELINE.json` / `BASELINE.md`: tracked **non-normative** measurement
+  snapshot with revision, dirty-tree state, host, date, wall times and peak
+  RSS. These values are environment-dependent run evidence and are excluded
+  from `RESULTS.json`, artifact hashes and build provenance. `.json` holds the
+  individual samples, host/toolchain identities and the exact workload
+  parameters; `.md` is the readable summary.
+
+## Workloads
+
+| Area | Workload | Deterministic checks | Measured in baseline |
+| --- | --- | --- | --- |
+| Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists | wall time, peak RSS, output/object bytes and SHA-256 |
+| Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`adfd1b66...` expected at this revision) |
+| Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
+| Parallel workspace | `themis-build --workspace fixtures/workspace_parallel --separate --emit-module-objects` at `--jobs 1` vs `--jobs 3` | 3 module objects + executable byte-identical; 3 objects present | median wall time, speedup, peak RSS for each job count |
+| App runtime memory/allocator | native Themis fixtures built from `std.mem.allocator`: 64 MiB allocate/release (`hold_64mib`) and 512 x 4 MiB churn | both exit 0; direct and `themis-run`-wrapped churn exit 0 | median wall time, peak RSS, allocation ops/s, wrapper overhead |
+| Scheduler | host-runtime public task ABI: 262144 explicit tasks in 64-task batches, `THEMIS_RESOURCE_JOBS=8`, `THEMIS_RESOURCE_MAX_TASKS=256` | all tasks spawned+joined, refused=0, bad_join=0 | tasks/s, wall time, peak RSS |
+| Zero-copy large reads | `themis_rt_fs_read` direct 1 MiB chunks vs `themis_rt_fs_read_bytes` host-buffer fallback 64 KiB chunks, cached 8 MiB file, 2 GiB each | bytes_read and EOF counts match; both modes exit 0 | MiB/s, wall time, peak RSS, direct/fallback speedup |
+| TLS | 512 `themis_rt_tls_loopback` handshakes with the committed local test certs | 512 handshakes, exit 0 | handshakes/s, wall time, peak RSS |
+| Network | 1 GiB loopback TCP transfer in 64 KiB chunks (`net_send` + `net_recv_into`) | bytes_sent == bytes_received == 1 GiB, exit 0 | MiB/s, wall time, peak RSS |
+| Exec-bridge floor | 30 isolated spawns of the tiny `min_app` executable (context for `themis-dist` process bridge; not a dist test) | all 30 exit 0 | median per-spawn ms, samples |
+
+Fast runtime workloads use the median of three samples; compiler stages run
+once. `BASELINE.json` keeps individual samples so variance is inspectable.
+
+## Fixtures
+
+- `fixtures/runtime_bench/` -- standalone Rust crate (`runtime-bench`) linking
+  the public `themis-host-runtime` crate; subcommands `scheduler`, `fs`, `tls`,
+  `tcp`. It prints one JSON counter line; the Python runner measures wall time
+  and peak RSS with `os.wait4` (per-child rusage, not a running maximum).
+- `fixtures/min_app.themis` -- nullary `themis_main` fixture for stage0 flag
+  and report checks.
+- `fixtures/workspace_parallel/` -- three-module import chain (base -> middle ->
+  app) for `--separate` determinism/speedup checks.
+- App allocator fixtures are generated from the live
+  `std/mem/allocator.themis` with an appended `themis_main` driver (module id
+  `std.mem.allocator` so `std/host-bindings.json` binds the allocator
+  intrinsics), mirroring the `tests/runtime-resources` native tests.
+
+## Non-claims
+
+- Timings/RSS are measured snapshots, not CI thresholds; no pass/fail depends
+  on a timing value. The deterministic checks assert counters, exit statuses,
+  byte identity and policy arithmetic only.
+- The scheduler benchmark measures spawn/join overhead with an empty child, not
+  application work; the fs benchmark reads a page-cached file and measures host
+  path/copy overhead, not disk bandwidth; the TCP loopback benchmark is a
+  single-host memory copy through the kernel, not a physical network.
+- Stage0 `--memory-limit` is policy/validation/reporting in R1: the tools do
+  not yet set `RLIMIT` or enforce admission, so the memory flag does not bound
+  in-process allocations yet. `--jobs` bounds only the parallel `--separate`
+  module-object pool; single-file tools have effective concurrency 1.
+- PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
+  document; only the low-risk parallel `--separate` and stage0 resource flags
+  are implemented here.

@@ -1,0 +1,1139 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Runtime and compiler performance baseline suite (task-24).
+
+Measures five areas with real binaries and emits two clearly separated records:
+
+- ``RESULTS.json`` / ``RESULTS.md``: deterministic checks only (schema,
+  counters, artifact identity, resource-policy arithmetic and validation). No
+  timings, RSS, timestamps, host paths or revision are written there.
+- ``BASELINE.json`` / ``BASELINE.md``: a tracked, explicitly non-normative
+  measurement snapshot with revision, host, date, wall times and peak RSS.
+  These values depend on the machine and load and are excluded from the
+  deterministic records and from artifact hashes.
+
+Workloads:
+1. Compiler: stage0 ``themis-lower --json selfhost/compiler.themis`` and
+   ``themis-build --lib --tir`` stage1 object build; selfhost stage1
+   self-compile of ``selfhost/compiler.themis`` via the C launcher.
+2. App runtime memory/allocator: native Themis fixtures built from
+   ``std.mem.allocator`` (64 MiB hold/release and 512 x 4 MiB churn).
+3. Task scheduler throughput: the host-runtime public task ABI, explicit
+   spawn/join batches through the Rust benchmark fixture.
+4. Zero-copy large reads: direct ``themis_rt_fs_read`` 1 MiB chunks versus the
+   host-buffer ``themis_rt_fs_read_bytes`` fallback over a cached 8 MiB file.
+5. TLS/network: 512 loopback TLS handshakes and a 1 GiB TCP loopback transfer.
+
+Also exercises the stage0 compiler resource-manager R1 flags
+(``--jobs``/``-j``, ``--memory-limit``, ``--resource-report``) on
+``themis-build``, ``themis-lower``, ``themis-check`` and ``tir-check``.
+
+The suite targets the repository's reference macOS arm64 host (the TLS
+provider and pinned clang are macOS arm64). Values are cached and repeated
+where cheap; compiler stages run once. Python 3 standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+COMPILER = ROOT / "compiler"
+RELEASE = COMPILER / "target" / "release"
+THEMIS_BUILD = RELEASE / "themis-build"
+THEMIS_LOWER = RELEASE / "themis-lower"
+THEMIS_CHECK = RELEASE / "themis-check"
+TIR_CHECK = RELEASE / "tir-check"
+THEMIS_RUN = RELEASE / "themis-run"
+HOST_BINDINGS = ROOT / "std" / "host-bindings.json"
+BENCH_MANIFEST = HERE / "fixtures" / "runtime_bench" / "Cargo.toml"
+MIN_APP = HERE / "fixtures" / "min_app.themis"
+PARALLEL_WORKSPACE = HERE / "fixtures" / "workspace_parallel"
+SELFHOST_SOURCE = ROOT / "selfhost" / "compiler.themis"
+SELFHOST_LAUNCHER = ROOT / "selfhost" / "launcher.c"
+HOST_RUNTIME_SRC = ROOT / "compiler" / "crates" / "host-runtime" / "src" / "lib.rs"
+RESULT_SCHEMA = "themis.runtime_perf.result.v1"
+BASELINE_SCHEMA = "themis.runtime_perf.baseline.v1"
+FAST_REPEATS = 3
+
+
+def find_tool(name: str, fallback: str) -> str:
+    found = shutil.which(name)
+    if found:
+        return found
+    return fallback if Path(fallback).exists() else name
+
+
+def find_cargo() -> str:
+    return find_tool("cargo", str(Path.home() / ".cargo" / "bin" / "cargo"))
+
+
+def find_rustc() -> str:
+    return find_tool("rustc", str(Path.home() / ".cargo" / "bin" / "rustc"))
+
+
+def baseline_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(os.environ)
+    for key in list(env):
+        if key.startswith("THEMIS_RESOURCE_") or key in (
+            "THEMIS_RUNTIME_WORKERS",
+            "THEMIS_RUNTIME_TASK_QUEUE",
+            "THEMIS_RUNTIME_TASK_MEMORY",
+        ):
+            del env[key]
+    if extra:
+        env.update(extra)
+    return env
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def median(values: list[float]) -> float:
+    return statistics.median(values) if values else 0.0
+
+
+class Measured(dict):
+    """Mapping with attribute access so callers can use proc["x"] or proc.x."""
+
+    def __getattr__(self, name: str):
+        try:
+            return self[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
+
+
+def run_measured(
+    cmd: list[str | Path],
+    *,
+    env: dict[str, str] | None = None,
+    cwd: Path | None = None,
+    timeout: float = 900.0,
+) -> dict:
+    """Run one child, returning wall time, peak RSS and captured output.
+
+    Uses ``os.wait4`` so peak RSS and wall time belong to this child only (not a
+    running maximum across earlier children). Output goes to temporary files
+    to avoid pipe deadlock on large TIR streams.
+    """
+    with tempfile.TemporaryFile() as out_file, tempfile.TemporaryFile() as err_file:
+        process = subprocess.Popen(
+            [str(part) for part in cmd],
+            cwd=str(cwd or ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=out_file,
+            stderr=err_file,
+            env=baseline_env(env),
+            start_new_session=True,
+        )
+        started = time.monotonic()
+        status = None
+        usage = None
+        while True:
+            try:
+                done, raw_status, raw_usage = os.wait4(process.pid, os.WNOHANG)
+            except ChildProcessError:
+                done, raw_status, raw_usage = process.pid, 0, None
+            if done:
+                status = raw_status
+                usage = raw_usage
+                break
+            if time.monotonic() - started > timeout:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    os.wait4(process.pid, 0)
+                except ChildProcessError:
+                    pass
+                raise TimeoutError("command timed out: %s" % " ".join(str(p) for p in cmd))
+            time.sleep(0.005)
+        elapsed = time.monotonic() - started
+        if os.WIFEXITED(status):
+            code = os.WEXITSTATUS(status)
+        elif os.WIFSIGNALED(status):
+            code = -os.WTERMSIG(status)
+        else:
+            code = 1
+        process.returncode = code
+        out_file.seek(0)
+        err_file.seek(0)
+        stdout = out_file.read().decode("utf-8", errors="replace")
+        stderr = err_file.read().decode("utf-8", errors="replace")
+        # macOS ru_maxrss is bytes; Linux reports KiB.
+        max_rss = int(usage.ru_maxrss) if usage is not None else 0
+        if sys.platform != "darwin":
+            max_rss *= 1024
+        return Measured(
+            returncode=code,
+            stdout=stdout,
+            stderr=stderr,
+            wall_seconds=elapsed,
+            max_rss_bytes=max_rss,
+            user_seconds=float(usage.ru_utime) if usage is not None else 0.0,
+            system_seconds=float(usage.ru_stime) if usage is not None else 0.0,
+        )
+
+
+def run_checked(cmd: list[str | Path], *, env: dict[str, str] | None = None,
+                cwd: Path | None = None, timeout: float = 900.0) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [str(part) for part in cmd],
+        cwd=str(cwd or ROOT),
+        capture_output=True,
+        text=True,
+        env=baseline_env(env),
+        timeout=timeout,
+    )
+
+
+class Suite:
+    def __init__(self, no_build: bool = False) -> None:
+        self.results: list[dict] = []
+        self.metrics: dict = {}
+        self.work = Path(tempfile.mkdtemp(prefix="themis-runtime-perf-"))
+        self.bench: Path | None = None
+        self.no_build = no_build
+
+    def check(self, name: str, ok: bool, detail: str) -> None:
+        self.results.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%-42s %s  %s" % (name, "PASS" if ok else "FAIL", detail), flush=True)
+
+    # -- setup ---------------------------------------------------------
+    def build_release_tools(self) -> None:
+        builds = [
+            ("themis-llvm", "themis-build"),
+            ("themis-tir-lower", "themis-lower"),
+            ("themis-typeck", "themis-check"),
+            ("themis-tir-check", "tir-check"),
+            ("themis-runner", "themis-run"),
+        ]
+        problems = []
+        if not self.no_build:
+            for package, binary in builds:
+                proc = run_checked(
+                    [
+                        find_cargo(), "build", "--release",
+                        "--manifest-path", str(COMPILER / "Cargo.toml"),
+                        "-p", package, "--bin", binary,
+                    ],
+                    timeout=1800,
+                )
+                if proc.returncode != 0:
+                    problems.append("%s/%s: %s" % (package, binary, (proc.stderr or proc.stdout).strip()[-300:]))
+        missing = [name for name, path in (
+            ("themis-build", THEMIS_BUILD), ("themis-lower", THEMIS_LOWER),
+            ("themis-check", THEMIS_CHECK), ("tir-check", TIR_CHECK),
+            ("themis-run", THEMIS_RUN),
+        ) if not path.exists()]
+        if missing:
+            problems.append("missing binaries: %s" % ", ".join(missing))
+        if self.no_build and not problems:
+            detail = "build skipped (--no-build); 5 release binaries present"
+        else:
+            detail = "5 release binaries present" if not problems else "; ".join(problems)
+        self.check("perf_release_tools_built", not problems, detail)
+
+    def build_bench(self) -> None:
+        target = self.work / "bench-target"
+        proc = run_checked(
+            [
+                find_cargo(), "build", "--release", "--locked",
+                "--manifest-path", str(BENCH_MANIFEST),
+                "--target-dir", str(target),
+            ],
+            timeout=1800,
+        )
+        if proc.returncode == 0 and (target / "release" / "runtime-bench").exists():
+            self.bench = target / "release" / "runtime-bench"
+            self.check("perf_runtime_bench_fixture_built", True, "runtime-bench release fixture")
+        else:
+            self.check("perf_runtime_bench_fixture_built", False,
+                       (proc.stderr or proc.stdout).strip()[-400:])
+
+    # -- compiler workloads --------------------------------------------
+    def compiler_workloads(self) -> None:
+        source_check = run_checked(
+            [sys.executable, str(ROOT / "scripts" / "build_selfhost.py"), "--check"], timeout=120
+        )
+        check_ok = source_check.returncode == 0
+        detail = "selfhost aggregate matches fragments"
+        if check_ok:
+            try:
+                summary = json.loads(source_check.stdout.strip().splitlines()[-1])
+                detail = "selfhost aggregate bytes=%s sha256=%s" % (
+                    summary.get("bytes"), str(summary.get("sha256"))[:16])
+            except (ValueError, IndexError):
+                pass
+        self.check("perf_selfhost_source_current", check_ok,
+                   detail if check_ok else (source_check.stderr or source_check.stdout).strip()[-300:])
+
+        compiler_metrics: dict = {}
+        # Stage0 lower of the selfhost compiler.
+        lower = run_measured([THEMIS_LOWER, "--json", SELFHOST_SOURCE], timeout=600)
+        lower_ok = lower["returncode"] == 0
+        lower_doc = None
+        if lower_ok:
+            try:
+                lower_doc = json.loads(lower["stdout"])
+            except ValueError:
+                lower_ok = False
+        if lower_ok and isinstance(lower_doc, dict):
+            compiler_metrics["stage0_lower_selfhost"] = {
+                "seconds": lower["wall_seconds"],
+                "max_rss_bytes": lower["max_rss_bytes"],
+                "output_bytes": len(lower["stdout"].encode("utf-8")),
+                "output_sha256": sha256_bytes(lower["stdout"].encode("utf-8")),
+                "tir_schema_version": lower_doc.get("tir_schema_version"),
+            }
+            self.check("perf_stage0_lower_selfhost", True,
+                       "exit 0; tir_schema_version=%s; output_bytes=%d"
+                       % (lower_doc.get("tir_schema_version"), compiler_metrics["stage0_lower_selfhost"]["output_bytes"]))
+        else:
+            self.check("perf_stage0_lower_selfhost", False,
+                       "exit %d: %s" % (lower["returncode"], lower["stderr"].strip()[-300:]))
+
+        # Patch the selfhost compiler's own recursion budget, as the bootstrap
+        # script does, and build the stage1 object with stage0 themis-build --tir.
+        if lower_ok and lower_doc is not None:
+            for check in lower_doc.get("module", {}).get("runtime_checks", []):
+                if check.get("check_kind") == "resource_quota":
+                    check["condition"] = "call depth stays at or below 4000000 nested frames"
+            lower_doc.get("module", {}).get("metadata", {}).get("recursion_budget", {})["limit"] = 4000000
+            patched = self.work / "stage1_boot.tir.json"
+            patched.write_text(json.dumps(lower_doc, sort_keys=True, separators=(",", ":")) + "\n")
+            stage1_object = self.work / "stage1.o"
+            build = run_measured(
+                [THEMIS_BUILD, "--lib", "--tir", patched, "--source-root", ROOT,
+                 "--host-bindings", HOST_BINDINGS, "-o", stage1_object], timeout=600,
+            )
+            if build["returncode"] == 0 and stage1_object.exists():
+                compiler_metrics["stage0_build_stage1_object"] = {
+                    "seconds": build["wall_seconds"],
+                    "max_rss_bytes": build["max_rss_bytes"],
+                    "object_bytes": stage1_object.stat().st_size,
+                    "object_sha256": sha256_file(stage1_object),
+                }
+                self.check("perf_stage0_build_stage1_object", True,
+                           "exit 0; object_bytes=%d" % stage1_object.stat().st_size)
+            else:
+                self.check("perf_stage0_build_stage1_object", False,
+                           "exit %d: %s" % (build["returncode"], build["stderr"].strip()[-300:]))
+                compiler_metrics["stage0_build_stage1_object"] = {
+                    "seconds": build["wall_seconds"], "max_rss_bytes": build["max_rss_bytes"]}
+
+            # Build the host-runtime archive and link the selfhost stage1
+            # launcher. These build steps are setup, not measured compile work.
+            archive = self.work / "libthemis_host_runtime.a"
+            archive_proc = run_checked(
+                [find_rustc(), "--crate-name", "themis_host_runtime", "--edition", "2021",
+                 "--crate-type", "staticlib", "-C", "opt-level=0", "-o", archive, HOST_RUNTIME_SRC],
+                timeout=600,
+            )
+            stage1 = self.work / "stage1"
+            link_proc = None
+            if archive_proc.returncode == 0:
+                link_proc = run_checked(
+                    ["/usr/bin/clang", "-target", "arm64-apple-macosx14.0.0", "-O0",
+                     SELFHOST_LAUNCHER, stage1_object, archive,
+                     "-framework", "Security", "-framework", "CoreFoundation", "-o", stage1],
+                    timeout=600,
+                )
+            link_ok = link_proc is not None and link_proc.returncode == 0 and stage1.exists()
+            self.check("perf_selfhost_stage1_launcher_linked", link_ok,
+                       "stage1 executable built" if link_ok else
+                       "archive/link failed: %s" % ((archive_proc.stderr or (link_proc.stderr if link_proc else "")).strip()[-300:]))
+            if link_ok:
+                out_tir = self.work / "stage1_out.tir.json"
+                compile_run = run_measured(
+                    [stage1, "--memory-limit", "3072", "--jobs", "2",
+                     SELFHOST_SOURCE, out_tir], timeout=600,
+                )
+                ok = compile_run["returncode"] == 0 and out_tir.exists() and out_tir.stat().st_size > 0
+                if ok:
+                    compiler_metrics["selfhost_stage1_compile"] = {
+                        "seconds": compile_run["wall_seconds"],
+                        "max_rss_bytes": compile_run["max_rss_bytes"],
+                        "output_bytes": out_tir.stat().st_size,
+                        "output_sha256": sha256_file(out_tir),
+                        "flags": ["--memory-limit", "3072", "--jobs", "2"],
+                    }
+                    self.check("perf_selfhost_stage1_compile", True,
+                               "exit 0; bytes=%d; sha256=%s" % (
+                                   out_tir.stat().st_size, sha256_file(out_tir)[:16]))
+                else:
+                    self.check("perf_selfhost_stage1_compile", False,
+                               "exit %d; output_exists=%s; stderr=%r; stdout=%r" % (
+                                   compile_run["returncode"], out_tir.exists(),
+                                   compile_run["stderr"].strip()[-300:],
+                                   compile_run["stdout"].strip()[-200:]))
+                    compiler_metrics["selfhost_stage1_compile"] = {
+                        "seconds": compile_run["wall_seconds"], "max_rss_bytes": compile_run["max_rss_bytes"]}
+        self.metrics["compiler"] = compiler_metrics
+
+    # -- stage0 resource flags -----------------------------------------
+    def stage0_flags(self) -> None:
+        work = self.work / "stage0"
+        work.mkdir(parents=True, exist_ok=True)
+        default_out = work / "default-app"
+        explicit_out = work / "explicit-app"
+        report_default = work / "default.resources.json"
+        report_explicit = work / "explicit.resources.json"
+
+        default = run_measured(
+            [THEMIS_BUILD, "--resource-report", report_default, MIN_APP.name, "-o", default_out],
+            cwd=MIN_APP.parent, timeout=300)
+        explicit = run_measured(
+            [THEMIS_BUILD, "--jobs", "3", "--memory-limit", "64MiB",
+             "--resource-report", report_explicit, MIN_APP.name, "-o", explicit_out],
+            cwd=MIN_APP.parent, timeout=300)
+
+        problems: list[str] = []
+        if default["returncode"] != 0:
+            problems.append("default exit %d: %s" % (default["returncode"], default["stderr"].strip()[-200:]))
+        if explicit["returncode"] != 0:
+            problems.append("explicit exit %d: %s" % (explicit["returncode"], explicit["stderr"].strip()[-200:]))
+        if "resources policy=explicit jobs=3 jobs_effective=1 units=1 memory_bytes=67108864" not in explicit["stderr"]:
+            problems.append("explicit stderr lacks expected resource summary: %r" % explicit["stderr"][-300:])
+        try:
+            default_report = json.loads(report_default.read_text())
+            explicit_report = json.loads(report_explicit.read_text())
+        except (OSError, ValueError) as exc:
+            default_report = explicit_report = None
+            problems.append("cannot parse reports: %s" % exc)
+        if default_report is not None:
+            det = default_report.get("detected", {})
+            eff = default_report.get("effective", {})
+            cores_total = int(det.get("cores_total", 0))
+            cores_usable = int(det.get("cores_usable", 0))
+            total_ram = int(det.get("total_ram_bytes", 0))
+            available = int(det.get("available_ram_bytes", 0))
+            expected_jobs = min(cores_usable, 85 * cores_total // 100)
+            expected_jobs = max(1, min(256, expected_jobs))
+            expected_memory = min(available, 85 * total_ram // 100)
+            if det.get("detection") != "os":
+                expected_memory = 128 * 1024 * 1024
+            if default_report.get("schema_version") != "1.0" or default_report.get("record_kind") != "build_resources":
+                problems.append("default report identity mismatch")
+            if default_report.get("policy") != "auto":
+                problems.append("default report policy=%r" % default_report.get("policy"))
+            if eff.get("jobs") != expected_jobs or eff.get("jobs_effective") != 1 or eff.get("units") != 1:
+                problems.append("default jobs effective=%r expected=%d" % (eff.get("jobs"), expected_jobs))
+            if eff.get("memory_limit_bytes") != expected_memory:
+                problems.append("default memory=%r expected=%d" % (eff.get("memory_limit_bytes"), expected_memory))
+            if default_report.get("result", {}).get("exit_status") != 0:
+                problems.append("default report result=%r" % default_report.get("result"))
+        if explicit_report is not None:
+            eff = explicit_report.get("effective", {})
+            if explicit_report.get("policy") != "explicit":
+                problems.append("explicit report policy=%r" % explicit_report.get("policy"))
+            if eff.get("jobs") != 3 or eff.get("memory_limit_bytes") != 67108864:
+                problems.append("explicit report effective=%r" % eff)
+            req = explicit_report.get("requested", {})
+            if req.get("jobs") != 3 or req.get("memory_limit") != 67108864:
+                problems.append("explicit report requested=%r" % req)
+        if default_out.exists() and explicit_out.exists():
+            if sha256_file(default_out) != sha256_file(explicit_out):
+                problems.append("executables differ across resource flags")
+            if sha256_file(Path(str(default_out) + ".provenance.json")) != sha256_file(
+                    Path(str(explicit_out) + ".provenance.json")):
+                problems.append("provenance differs across resource flags")
+        else:
+            problems.append("built executables missing")
+        self.check("perf_stage0_build_flags_and_report", not problems,
+                   "default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical"
+                   if not problems else "; ".join(problems))
+
+        # Process-isolated executable bridge lower bound: spawning a tiny
+        # Themis-built executable from a parent process. This is the OS spawn
+        # floor the themis-dist exec bridge pays before its 5 ms poll loop; it
+        # is context for the async/exec-bridge investigation, not a dist test.
+        spawn_samples: list[float] = []
+        spawn_problems: list[str] = []
+        if default_out.exists():
+            for _ in range(30):
+                spawn = run_measured([default_out], timeout=30)
+                if spawn["returncode"] != 0:
+                    spawn_problems.append("spawn exit %d" % spawn["returncode"])
+                    break
+                spawn_samples.append(spawn["wall_seconds"])
+        else:
+            spawn_problems.append("min_app executable unavailable")
+        self.check("perf_exec_bridge_spawn_floor", not spawn_problems,
+                   "30 isolated spawns of the tiny Themis executable exited 0"
+                   if not spawn_problems else "; ".join(spawn_problems))
+        if not spawn_problems:
+            self.metrics["exec_bridge"] = {
+                "spawns": len(spawn_samples),
+                "total_seconds": sum(spawn_samples),
+                "median_seconds": median(spawn_samples),
+                "samples_seconds": spawn_samples,
+                "median_per_spawn_ms": median(spawn_samples) * 1000.0,
+                "note": "lower bound for the themis-dist executable bridge (OS spawn + minimal startup); the bridge adds a 5 ms child poll loop and HTTP dispatch",
+            }
+
+        # themis-lower and themis-check flags/report.
+        lower_out = work / "min-lowered.tir.json"
+        lower_report = work / "lower.resources.json"
+        lower = run_measured(
+            [THEMIS_LOWER, "--jobs", "2", "--memory-limit", "64MiB",
+             "--resource-report", lower_report, "--json", MIN_APP], timeout=300)
+        lower_problems: list[str] = []
+        if lower["returncode"] != 0:
+            lower_problems.append("themis-lower exit %d" % lower["returncode"])
+        if "resources policy=explicit jobs=2 jobs_effective=1 units=1 memory_bytes=67108864" not in lower["stderr"]:
+            lower_problems.append("themis-lower summary missing: %r" % lower["stderr"][-200:])
+        try:
+            lower_doc = json.loads(lower["stdout"])
+            lower_report_doc = json.loads(lower_report.read_text())
+            if lower_report_doc.get("tool") != "themis-lower" or lower_report_doc.get("policy") != "explicit":
+                lower_problems.append("themis-lower report identity/policy mismatch")
+            if lower_report_doc.get("effective", {}).get("jobs") != 2:
+                lower_problems.append("themis-lower report jobs mismatch")
+            lower_out.write_text(lower["stdout"])
+        except (OSError, ValueError) as exc:
+            lower_problems.append("themis-lower output/report parse: %s" % exc)
+        if not lower_doc.get("tir_schema_version"):
+            lower_problems.append("themis-lower output lacks tir_schema_version")
+
+        check_report = work / "check.resources.json"
+        check = run_measured(
+            [THEMIS_CHECK, "--jobs", "2", "--memory-limit", "64MiB",
+             "--resource-report", check_report, "--check", MIN_APP], timeout=300)
+        check_problems: list[str] = []
+        if check["returncode"] != 0:
+            check_problems.append("themis-check exit %d" % check["returncode"])
+        try:
+            check_report_doc = json.loads(check_report.read_text())
+            if check_report_doc.get("tool") != "themis-check" or check_report_doc.get("effective", {}).get("jobs") != 2:
+                check_problems.append("themis-check report mismatch")
+        except (OSError, ValueError) as exc:
+            check_problems.append("themis-check report parse: %s" % exc)
+
+        tir_report = work / "tir-check.resources.json"
+        tir = run_measured(
+            [TIR_CHECK, "--jobs", "2", "--memory-limit", "64MiB",
+             "--resource-report", tir_report, "--document", lower_out], timeout=300)
+        tir_problems: list[str] = []
+        if tir["returncode"] != 0:
+            tir_problems.append("tir-check exit %d: %s" % (tir["returncode"], tir["stderr"].strip()[-200:]))
+        try:
+            tir_report_doc = json.loads(tir_report.read_text())
+            if tir_report_doc.get("tool") != "tir-check" or tir_report_doc.get("effective", {}).get("jobs") != 2:
+                tir_problems.append("tir-check report mismatch")
+        except (OSError, ValueError) as exc:
+            tir_problems.append("tir-check report parse: %s" % exc)
+
+        all_problems = lower_problems + check_problems + tir_problems
+        self.check("perf_stage0_lower_check_tir_flags", not all_problems,
+                   "themis-lower/themis-check/tir-check flags and reports verified" if not all_problems else "; ".join(all_problems))
+
+        # Validation matrix: usage errors exit 2 with the RES-E-* code.
+        validation_cases = [
+            ("themis-build", [THEMIS_BUILD, "--jobs", "0", MIN_APP, "-o", work / "bad"], "RES-E-JOBS-RANGE"),
+            ("themis-build", [THEMIS_BUILD, "--jobs", "257", MIN_APP, "-o", work / "bad"], "RES-E-JOBS-RANGE"),
+            ("themis-build", [THEMIS_BUILD, "--memory-limit", "32MiB", MIN_APP, "-o", work / "bad"], "RES-E-MEMORY-RANGE"),
+            ("themis-build", [THEMIS_BUILD, "--memory-limit", "1.5GiB", MIN_APP, "-o", work / "bad"], "RES-E-MEMORY-FORMAT"),
+            ("themis-build", [THEMIS_BUILD, "--jobs", "1", "-j", "2", MIN_APP, "-o", work / "bad"], "RES-E-USAGE-DUPLICATE"),
+            ("themis-lower", [THEMIS_LOWER, "--jobs", "0", MIN_APP], "RES-E-JOBS-RANGE"),
+            ("themis-lower", [THEMIS_LOWER, "--memory-limit", "32MiB", MIN_APP], "RES-E-MEMORY-RANGE"),
+            ("themis-lower", [THEMIS_LOWER, "--memory-limit"], "RES-E-USAGE"),
+            ("themis-check", [THEMIS_CHECK, "--jobs", "257", MIN_APP], "RES-E-JOBS-RANGE"),
+            ("themis-check", [THEMIS_CHECK, "--memory-limit", "1.5GiB", MIN_APP], "RES-E-MEMORY-FORMAT"),
+            ("tir-check", [TIR_CHECK, "--jobs", "0", "--document", MIN_APP], "RES-E-JOBS-RANGE"),
+            ("tir-check", [TIR_CHECK, "--memory-limit", "32MiB", "--document", MIN_APP], "RES-E-MEMORY-RANGE"),
+        ]
+        validation_problems: list[str] = []
+        for tool, command, code in validation_cases:
+            proc = run_checked(command, timeout=120)
+            if proc.returncode != 2 or code not in proc.stderr:
+                validation_problems.append("%s %s: rc=%d code=%r stderr=%r" % (
+                    tool, " ".join(str(p) for p in command[1:3]), proc.returncode,
+                    code, proc.stderr.strip()[-120:]))
+        self.check("perf_stage0_flags_validation", not validation_problems,
+                   "%d/%d usage errors exit 2 with their RES-E code" % (
+                       len(validation_cases) - len(validation_problems), len(validation_cases))
+                   if not validation_problems else "; ".join(validation_problems[:4]))
+
+        help_problems: list[str] = []
+        for tool, path in (("themis-build", THEMIS_BUILD), ("themis-lower", THEMIS_LOWER), ("themis-check", THEMIS_CHECK)):
+            proc = run_checked([path, "--help"], timeout=120)
+            if proc.returncode != 0:
+                help_problems.append("%s --help exit %d" % (tool, proc.returncode))
+            for needle in ("--jobs", "--memory-limit", "--resource-report"):
+                if needle not in proc.stdout:
+                    help_problems.append("%s --help lacks %s" % (tool, needle))
+        self.check("perf_stage0_flags_help", not help_problems,
+                   "themis-build/themis-lower/themis-check help lists --jobs/--memory-limit/--resource-report"
+                   if not help_problems else "; ".join(help_problems))
+
+        # Parallel --separate workspace build: determinism across jobs and
+        # bounded make-like speedup on independent module objects.
+        j1 = work / "parallel-j1"
+        j3 = work / "parallel-j3"
+        jobs_samples: dict[str, list[float]] = {"1": [], "3": []}
+        rss_samples: dict[str, list[int]] = {"1": [], "3": []}
+        parallel_ok = True
+        parallel_problems: list[str] = []
+        for jobs in ("1", "3"):
+            out_dir = j1 if jobs == "1" else j3
+            samples = []
+            rss = []
+            for _ in range(FAST_REPEATS):
+                proc = run_measured(
+                    [THEMIS_BUILD, "--workspace", PARALLEL_WORKSPACE, "--separate",
+                     "--jobs", jobs, "--memory-limit", "256MiB",
+                     "--emit-module-objects", out_dir / "objects",
+                     "-o", out_dir / "app"], timeout=300)
+                if proc["returncode"] != 0:
+                    parallel_ok = False
+                    parallel_problems.append("jobs=%s exit %d: %s" % (
+                        jobs, proc["returncode"], proc["stderr"].strip()[-200:]))
+                    break
+                samples.append(proc["wall_seconds"])
+                rss.append(proc["max_rss_bytes"])
+            if samples:
+                jobs_samples[jobs] = samples
+                rss_samples[jobs] = rss
+        if parallel_ok and j1.joinpath("app").exists() and j3.joinpath("app").exists():
+            if sha256_file(j1 / "app") != sha256_file(j3 / "app"):
+                parallel_ok = False
+                parallel_problems.append("executable differs between jobs=1 and jobs=3")
+            objects1 = sorted((j1 / "objects").glob("*.o")) if (j1 / "objects").exists() else []
+            objects3 = sorted((j3 / "objects").glob("*.o")) if (j3 / "objects").exists() else []
+            if len(objects1) != 3 or len(objects3) != 3:
+                parallel_ok = False
+                parallel_problems.append("expected 3 module objects, got %d/%d" % (len(objects1), len(objects3)))
+            else:
+                for left, right in zip(objects1, objects3):
+                    if left.name != right.name or sha256_file(left) != sha256_file(right):
+                        parallel_ok = False
+                        parallel_problems.append("module object differs: %s" % left.name)
+                        break
+        else:
+            parallel_ok = False
+        self.check("perf_parallel_separate_build", parallel_ok,
+                   "3 module objects and executable byte-identical for --jobs 1 vs 3"
+                   if parallel_ok else "; ".join(parallel_problems))
+        if parallel_ok:
+            t1 = median(jobs_samples["1"])
+            t3 = median(jobs_samples["3"])
+            self.metrics["workspace_parallel"] = {
+                "modules": 3,
+                "jobs_1_seconds": t1,
+                "jobs_3_seconds": t3,
+                "jobs_1_samples_seconds": jobs_samples["1"],
+                "jobs_3_samples_seconds": jobs_samples["3"],
+                "jobs_1_peak_rss_bytes": max(rss_samples["1"]),
+                "jobs_3_peak_rss_bytes": max(rss_samples["3"]),
+                "speedup": (t1 / t3) if t3 > 0 else 0.0,
+                "note": "cached tiny 3-module workspace; per-build clang startup and link dominate; artifact bytes equal across jobs",
+            }
+
+    # -- app allocator --------------------------------------------------
+    def app_allocator_workloads(self) -> None:
+        allocator_src = (ROOT / "std" / "mem" / "allocator.themis").read_text()
+        stripped = allocator_src.rstrip()
+        if not stripped.endswith("end"):
+            self.check("perf_app_allocator_build", False, "std.mem.allocator source does not end with module end")
+            return
+        base = stripped[:-3].rstrip()
+        fixtures = {
+            "hold_64mib": """
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let r: Result <Int, Text> = allocate(0, 67108864, 8)
+    let p: Int = match r { ok(v) -> v, err(_) -> 0 }
+    let rel: Result <Unit, Text> = if p gt 0 then release(0, p, 67108864, 8) else err("STD-E-MEM-01")
+    let ok: Bool = match rel { ok(_) -> true, err(_) -> false }
+    ret if (p gt 0) and ok then 0 else 1
+  end
+""",
+            "churn_512x4mib": """
+  fn churn (n: Int) -> Int effects memory_mutate do
+    let r: Result <Int, Text> = allocate(0, 4194304, 8)
+    let p: Int = match r { ok(v) -> v, err(_) -> 0 }
+    let rel: Result <Unit, Text> = if p gt 0 then release(0, p, 4194304, 8) else err("STD-E-MEM-01")
+    let ok: Bool = match rel { ok(_) -> true, err(_) -> false }
+    ret if not ok then 1 else if n le 0 then 0 else churn(n sub 1)
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    ret churn(512)
+  end
+""",
+        }
+        built: dict[str, Path] = {}
+        problems: list[str] = []
+        for name, tail in fixtures.items():
+            directory = self.work / ("app-" + name)
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "fixture.themis").write_text(base + "\n" + tail + "\nend\n")
+            exe = directory / "fixture"
+            build = run_checked(
+                [THEMIS_BUILD, "--host-bindings", HOST_BINDINGS, "fixture.themis", "-o", "fixture"],
+                cwd=directory, timeout=300,
+            )
+            if build.returncode != 0 or not exe.exists():
+                problems.append("%s build failed: %s" % (name, (build.stderr or build.stdout).strip()[-300:]))
+            else:
+                built[name] = exe
+        self.check("perf_app_allocator_build", not problems,
+                   "2 native Themis allocator fixtures built against std.mem.allocator" if not problems else "; ".join(problems))
+        if problems:
+            return
+        hold_samples, hold_rss = [], []
+        churn_samples, churn_rss = [], []
+        wrapper_samples = []
+        run_problems: list[str] = []
+        for _ in range(FAST_REPEATS):
+            proc = run_measured([built["hold_64mib"]], timeout=120)
+            if proc["returncode"] != 0:
+                run_problems.append("hold exit %d" % proc["returncode"])
+            hold_samples.append(proc["wall_seconds"])
+            hold_rss.append(proc["max_rss_bytes"])
+            proc = run_measured([built["churn_512x4mib"]], timeout=120)
+            if proc["returncode"] != 0:
+                run_problems.append("churn exit %d" % proc["returncode"])
+            churn_samples.append(proc["wall_seconds"])
+            churn_rss.append(proc["max_rss_bytes"])
+            proc = run_measured([THEMIS_RUN, built["churn_512x4mib"]], timeout=120)
+            if proc["returncode"] != 0:
+                run_problems.append("wrapper churn exit %d" % proc["returncode"])
+            wrapper_samples.append(proc["wall_seconds"])
+        self.check("perf_app_allocator_runs", not run_problems,
+                   "hold 64MiB, churn 512x4MiB and wrapper-wrapped churn exit 0"
+                   if not run_problems else "; ".join(run_problems))
+        if not run_problems:
+            self.metrics["app_runtime"] = {
+                "allocator_hold_64mib": {
+                    "seconds": median(hold_samples),
+                    "samples_seconds": hold_samples,
+                    "peak_rss_bytes": max(hold_rss),
+                    "ops": 2,
+                },
+                "allocator_churn_512x4mib": {
+                    "seconds": median(churn_samples),
+                    "samples_seconds": churn_samples,
+                    "peak_rss_bytes": max(churn_rss),
+                    "allocation_bytes": 512 * 4 * 1024 * 1024,
+                    "allocation_ops_per_second": (512 * 2) / median(churn_samples) if median(churn_samples) > 0 else 0.0,
+                },
+                "wrapper_themis_run_churn_512x4mib": {
+                    "seconds": median(wrapper_samples),
+                    "samples_seconds": wrapper_samples,
+                    "overhead_seconds": median(wrapper_samples) - median(churn_samples),
+                },
+            }
+
+    # -- runtime bench (scheduler, zero-copy, TLS, TCP) ----------------
+    def runtime_bench_workloads(self) -> None:
+        if self.bench is None:
+            self.check("perf_runtime_bench_workloads", False, "runtime-bench fixture unavailable")
+            return
+        bench = self.bench
+
+        # Scheduler throughput: explicit spawn/join batches.
+        scheduler_metrics = None
+        scheduler_problems: list[str] = []
+        scheduler_samples: list[float] = []
+        scheduler_rss: list[int] = []
+        scheduler_env = {"THEMIS_RESOURCE_JOBS": "8", "THEMIS_RESOURCE_MAX_TASKS": "256"}
+        for _ in range(FAST_REPEATS):
+            proc = run_measured(
+                [bench, "scheduler", "--tasks", "262144", "--batch", "64"],
+                env=scheduler_env, timeout=300,
+            )
+            try:
+                doc = json.loads(proc.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                scheduler_problems.append("scheduler output not JSON: %r" % proc.stdout[-200:])
+                break
+            if proc["returncode"] != 0 or doc.get("tasks") != 262144 or doc.get("joined") != 262144:
+                scheduler_problems.append("scheduler rc=%d doc=%r" % (proc["returncode"], doc))
+                break
+            if doc.get("refused") != 0 or doc.get("bad_join") != 0:
+                scheduler_problems.append("scheduler refused/bad_join: %r" % doc)
+                break
+            scheduler_samples.append(proc["wall_seconds"])
+            scheduler_rss.append(proc["max_rss_bytes"])
+        self.check("perf_scheduler_explicit_tasks", not scheduler_problems,
+                   "262144 explicit tasks joined in 64-task batches; refused=0 bad_join=0"
+                   if not scheduler_problems else "; ".join(scheduler_problems))
+        if not scheduler_problems:
+            seconds = median(scheduler_samples)
+            scheduler_metrics = {
+                "tasks": 262144,
+                "batch": 64,
+                "workers": 8,
+                "max_tasks": 256,
+                "seconds": seconds,
+                "samples_seconds": scheduler_samples,
+                "peak_rss_bytes": max(scheduler_rss),
+                "tasks_per_second": 262144 / seconds if seconds > 0 else 0.0,
+            }
+            self.metrics["scheduler"] = scheduler_metrics
+
+        # Zero-copy large reads: direct (1 MiB chunks) vs host-buffer fallback
+        # (64 KiB chunks), both over a cached 8 MiB file for 2 GiB per mode.
+        file_size = 8 * 1024 * 1024
+        iterations = 256
+        expected_bytes = file_size * iterations
+        data_file = self.work / "perf-read-8mib.bin"
+        data_file.write_bytes(b"Z" * file_size)
+        fs_metrics: dict = {}
+        fs_problems: list[str] = []
+        for mode, chunk in (("direct", 1024 * 1024), ("fallback", 65536)):
+            samples: list[float] = []
+            rss: list[int] = []
+            for _ in range(FAST_REPEATS):
+                proc = run_measured(
+                    [bench, "fs", "--file", data_file, "--iterations", str(iterations),
+                     "--chunk-size", str(chunk), "--mode", mode], timeout=300,
+                )
+                try:
+                    doc = json.loads(proc.stdout.strip().splitlines()[-1])
+                except (ValueError, IndexError):
+                    fs_problems.append("%s output not JSON: %r" % (mode, proc.stdout[-200:]))
+                    break
+                if (proc["returncode"] != 0 or doc.get("bytes_read") != expected_bytes
+                        or doc.get("eof_reads") != iterations):
+                    fs_problems.append("%s rc=%d doc=%r expected_bytes=%d" % (
+                        mode, proc["returncode"], doc, expected_bytes))
+                    break
+                samples.append(proc["wall_seconds"])
+                rss.append(proc["max_rss_bytes"])
+            if samples:
+                fs_metrics[mode] = {
+                    "iterations": iterations,
+                    "bytes_read": expected_bytes,
+                    "chunk_size": chunk,
+                    "seconds": median(samples),
+                    "samples_seconds": samples,
+                    "peak_rss_bytes": max(rss),
+                    "mib_per_second": (expected_bytes / (1024 * 1024)) / median(samples)
+                    if median(samples) > 0 else 0.0,
+                }
+        self.check("perf_zero_copy_large_read", not fs_problems,
+                   "2 GiB direct (1 MiB chunks) and 2 GiB host-buffer fallback (64 KiB chunks) counters verified"
+                   if not fs_problems else "; ".join(fs_problems))
+        if not fs_problems and "direct" in fs_metrics and "fallback" in fs_metrics:
+            fs_metrics["direct_vs_fallback_speedup"] = (
+                fs_metrics["fallback"]["seconds"] / fs_metrics["direct"]["seconds"]
+                if fs_metrics["direct"]["seconds"] > 0 else 0.0)
+            self.metrics["zero_copy"] = fs_metrics
+
+        # TLS loopback handshakes.
+        tls_samples, tls_rss = [], []
+        tls_problems: list[str] = []
+        for _ in range(FAST_REPEATS):
+            proc = run_measured([bench, "tls", "--iterations", "512"], timeout=300)
+            try:
+                doc = json.loads(proc.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                tls_problems.append("tls output not JSON: %r" % proc.stdout[-200:])
+                break
+            if proc["returncode"] != 0 or doc.get("handshakes") != 512:
+                tls_problems.append("tls rc=%d doc=%r" % (proc["returncode"], doc))
+                break
+            tls_samples.append(proc["wall_seconds"])
+            tls_rss.append(proc["max_rss_bytes"])
+        self.check("perf_tls_loopback_handshakes", not tls_problems,
+                   "512 TLS loopback handshakes completed" if not tls_problems else "; ".join(tls_problems))
+        if not tls_problems:
+            seconds = median(tls_samples)
+            self.metrics["tls"] = {
+                "handshakes": 512,
+                "seconds": seconds,
+                "samples_seconds": tls_samples,
+                "peak_rss_bytes": max(tls_rss),
+                "handshakes_per_second": 512 / seconds if seconds > 0 else 0.0,
+            }
+
+        # TCP loopback transfer.
+        tcp_bytes = 1024 * 1024 * 1024
+        tcp_samples, tcp_rss = [], []
+        tcp_problems: list[str] = []
+        for _ in range(FAST_REPEATS):
+            proc = run_measured(
+                [bench, "tcp", "--bytes", str(tcp_bytes), "--chunk-size", "65536"], timeout=300)
+            try:
+                doc = json.loads(proc.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                tcp_problems.append("tcp output not JSON: %r" % proc.stdout[-200:])
+                break
+            if (proc["returncode"] != 0 or doc.get("bytes_sent") != tcp_bytes
+                    or doc.get("bytes_received") != tcp_bytes):
+                tcp_problems.append("tcp rc=%d doc=%r" % (proc["returncode"], doc))
+                break
+            tcp_samples.append(proc["wall_seconds"])
+            tcp_rss.append(proc["max_rss_bytes"])
+        self.check("perf_network_tcp_loopback", not tcp_problems,
+                   "1 GiB loopback TCP transfer sent/received" if not tcp_problems else "; ".join(tcp_problems))
+        if not tcp_problems:
+            seconds = median(tcp_samples)
+            self.metrics["network"] = {
+                "bytes": tcp_bytes,
+                "chunk_size": 65536,
+                "seconds": seconds,
+                "samples_seconds": tcp_samples,
+                "peak_rss_bytes": max(tcp_rss),
+                "mib_per_second": (tcp_bytes / (1024 * 1024)) / seconds if seconds > 0 else 0.0,
+            }
+
+    # -- reporting ------------------------------------------------------
+    def write_results(self) -> None:
+        total = len(self.results)
+        passed = sum(1 for item in self.results if item["ok"])
+        payload = {
+            "schema": RESULT_SCHEMA,
+            "suite": "tests/runtime-perf",
+            "checks": total,
+            "passed": passed,
+            "failed": total - passed,
+            "results": self.results,
+        }
+        (HERE / "RESULTS.json").write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        lines = [
+            "# tests/runtime-perf -- deterministic checks",
+            "",
+            "Replay:",
+            "",
+            "```",
+            "python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-baseline",
+            "```",
+            "",
+            "## Result",
+            "",
+            "```",
+            "ALL %d CHECKS PASS" % passed if passed == total else "%d OF %d CHECKS FAILED" % (total - passed, total),
+            "```",
+            "",
+            "This file and `RESULTS.json` contain only deterministic checks (schema, counters, artifact identity, policy arithmetic and validation). Timings and peak RSS are deliberately excluded; they live in the clearly labelled non-normative `BASELINE.json` / `BASELINE.md`. The baseline is environment-dependent run evidence and is not part of any artifact or provenance hash.",
+            "",
+            "| check | status | detail |",
+            "| --- | --- | --- |",
+        ]
+        for item in self.results:
+            lines.append("| `%s` | %s | %s |" % (
+                item["name"], "pass" if item["ok"] else "FAIL",
+                item["detail"].replace("|", "\\|")))
+        lines.append("")
+        (HERE / "RESULTS.md").write_text("\n".join(lines))
+
+    def write_baseline(self) -> None:
+        revision = run_checked(["git", "rev-parse", "HEAD"], timeout=30).stdout.strip()
+        status_proc = run_checked(["git", "status", "--porcelain"], timeout=30)
+        dirty_lines = [line for line in status_proc.stdout.splitlines() if line.strip()]
+        host = {
+            "platform": sys.platform,
+            "machine": platform.machine(),
+            "release": platform.release(),
+            "python": platform.python_version(),
+            "cpu_count": os.cpu_count(),
+            "cpu_brand": run_checked(["sysctl", "-n", "machdep.cpu.brand_string"], timeout=30).stdout.strip()
+            if sys.platform == "darwin" else "",
+            "rustc": run_checked([find_rustc(), "--version"], timeout=30).stdout.strip(),
+            "clang": run_checked(["/usr/bin/clang", "--version"], timeout=30).stdout.splitlines()[0].strip()
+            if Path("/usr/bin/clang").exists() else "",
+            "themis_build_sha256": sha256_file(THEMIS_BUILD) if THEMIS_BUILD.exists() else "",
+            "themis_lower_sha256": sha256_file(THEMIS_LOWER) if THEMIS_LOWER.exists() else "",
+        }
+        payload = {
+            "schema": BASELINE_SCHEMA,
+            "non_normative": True,
+            "note": (
+                "Measured performance snapshot. Timings and peak RSS depend on the host, "
+                "page cache and load and are not reproducible guarantees; they are excluded "
+                "from RESULTS.json, artifact hashes and provenance. Deterministic checks live "
+                "in RESULTS.json."
+            ),
+            "revision": revision,
+            "working_tree_dirty": bool(dirty_lines),
+            "dirty_paths_count": len(dirty_lines),
+            "dirty_paths_sample": dirty_lines[:10],
+            "date_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "host": host,
+            "workloads": self.metrics,
+        }
+        (HERE / "BASELINE.json").write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        lines = [
+            "# tests/runtime-perf -- non-normative measured baseline",
+            "",
+            "**Non-normative measurement.** Timings and peak RSS below are environment-dependent run evidence, not reproducibility guarantees, and are excluded from `RESULTS.json`, artifact hashes and build provenance. `RESULTS.json` holds the deterministic checks (counters, artifact identity, policy arithmetic).",
+            "",
+            "- revision: `%s`" % (revision or "?"),
+            "- working tree dirty at measurement: `%s` (%d changed paths)" % (bool(dirty_lines), len(dirty_lines)),
+            "- date (UTC): %s" % payload["date_utc"],
+            "- host: %s %s, %s CPU, %s" % (
+                host["platform"], host["machine"], host["cpu_count"], host["cpu_brand"] or "unknown CPU"),
+            "- rustc: %s" % host["rustc"],
+            "- clang: %s" % host["clang"],
+            "",
+            "## Compiler (stage0 and selfhost)",
+            "",
+            "| workload | seconds | peak RSS bytes | notes |",
+            "| --- | ---: | ---: | --- |",
+        ]
+        compiler = self.metrics.get("compiler", {})
+        for key in (
+            "stage0_lower_selfhost",
+            "stage0_build_stage1_object",
+            "selfhost_stage1_compile",
+        ):
+            item = compiler.get(key)
+            if not item:
+                continue
+            notes = ""
+            if key == "selfhost_stage1_compile":
+                notes = "flags `--memory-limit 3072 --jobs 2`; output %d bytes" % item.get("output_bytes", 0)
+            elif key == "stage0_lower_selfhost":
+                notes = "TIR %d bytes" % item.get("output_bytes", 0)
+            elif key == "stage0_build_stage1_object":
+                notes = "object %d bytes" % item.get("object_bytes", 0)
+            lines.append("| `%s` | %.4f | %d | %s |" % (
+                key, item.get("seconds", 0.0), item.get("max_rss_bytes", 0), notes))
+        parallel = self.metrics.get("workspace_parallel")
+        if parallel:
+            lines += [
+                "",
+                "### Parallel workspace `--separate` (3-module fixture)",
+                "",
+                "| configuration | median seconds | speedup vs jobs=1 | peak RSS bytes |",
+                "| --- | ---: | ---: | ---: |",
+                "| `--jobs 1` | %.4f | 1.00x | %d |" % (
+                    parallel["jobs_1_seconds"], parallel["jobs_1_peak_rss_bytes"]),
+                "| `--jobs 3` | %.4f | %.2fx | %d |" % (
+                    parallel["jobs_3_seconds"], parallel["speedup"], parallel["jobs_3_peak_rss_bytes"]),
+                "",
+                "Objects and executable are byte-identical across job counts. The fixture is tiny; clang process startup dominates, so this understates parallel savings on larger module graphs.",
+            ]
+        lines += [
+            "",
+            "## App runtime memory/allocator",
+            "",
+            "| workload | median seconds | peak RSS bytes | notes |",
+            "| --- | ---: | ---: | --- |",
+        ]
+        app = self.metrics.get("app_runtime", {})
+        hold = app.get("allocator_hold_64mib")
+        if hold:
+            lines.append("| `allocator_hold_64mib` | %.4f | %d | native std.mem.allocator 64 MiB allocate + release |" % (
+                hold["seconds"], hold["peak_rss_bytes"]))
+        churn = app.get("allocator_churn_512x4mib")
+        if churn:
+            lines.append("| `allocator_churn_512x4mib` | %.4f | %d | %.0f allocation ops/s |" % (
+                churn["seconds"], churn["peak_rss_bytes"], churn["allocation_ops_per_second"]))
+            wrapper = app.get("wrapper_themis_run_churn_512x4mib")
+            if wrapper:
+                lines.append("| `wrapper_themis_run_churn_512x4mib` | %.4f | %d | themis-run wrapper; overhead %.4f s vs direct |" % (
+                    wrapper["seconds"], churn["peak_rss_bytes"], wrapper["overhead_seconds"]))
+        lines += [
+            "",
+            "## Scheduler, zero-copy, TLS and network",
+            "",
+            "| workload | metric | peak RSS bytes |",
+            "| --- | --- | ---: |",
+        ]
+        scheduler = self.metrics.get("scheduler")
+        if scheduler:
+            lines.append("| scheduler 262144 explicit tasks (8 workers, batch 64) | %.4f s; %.0f tasks/s | %d |" % (
+                scheduler["seconds"], scheduler["tasks_per_second"], scheduler["peak_rss_bytes"]))
+        zero = self.metrics.get("zero_copy", {})
+        if zero.get("direct"):
+            d = zero["direct"]
+            lines.append("| zero-copy direct fs read, 2 GiB in 1 MiB chunks | %.4f s; %.0f MiB/s | %d |" % (
+                d["seconds"], d["mib_per_second"], d["peak_rss_bytes"]))
+        if zero.get("fallback"):
+            f = zero["fallback"]
+            lines.append("| host-buffer fallback fs read, 2 GiB in 64 KiB chunks | %.4f s; %.0f MiB/s | %d |" % (
+                f["seconds"], f["mib_per_second"], f["peak_rss_bytes"]))
+        if zero.get("direct") and zero.get("fallback"):
+            lines.append("| direct vs fallback | %.2fx | - |" % zero.get("direct_vs_fallback_speedup", 0.0))
+        tls = self.metrics.get("tls")
+        if tls:
+            lines.append("| TLS loopback handshakes (512) | %.4f s; %.0f handshakes/s | %d |" % (
+                tls["seconds"], tls["handshakes_per_second"], tls["peak_rss_bytes"]))
+        network = self.metrics.get("network")
+        if network:
+            lines.append("| TCP loopback 1 GiB (64 KiB chunks) | %.4f s; %.0f MiB/s | %d |" % (
+                network["seconds"], network["mib_per_second"], network["peak_rss_bytes"]))
+        bridge = self.metrics.get("exec_bridge")
+        if bridge:
+            lines.append("| process spawn floor (30 isolated spawns of min_app) | median %.3f ms/spawn; total %.4f s | - |" % (
+                bridge["median_per_spawn_ms"], bridge["total_seconds"]))
+        lines += [
+            "",
+            "## Notes",
+            "",
+            "- The zero-copy file benchmark reads a cached 8 MiB file repeatedly (2 GiB total per mode); it measures host-path overhead and copy avoidance, not disk bandwidth.",
+            "- The scheduler benchmark uses the public runtime task ABI with an empty child body; it measures scheduling/spawn/join overhead, not application work.",
+            "- Compiler stages run once; fast runtime workloads are the median of three samples on this host. The `BASELINE.json` file records the individual samples.",
+            "- `--jobs` on single-file stage0 tools is validated and reported but effective concurrency is one unit; workspace `--separate` uses up to `--jobs` workers, measured above.",
+            "",
+        ]
+        (HERE / "BASELINE.md").write_text("\n".join(lines))
+
+    def cleanup(self) -> None:
+        shutil.rmtree(self.work, ignore_errors=True)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Runtime/compiler performance baseline suite")
+    parser.add_argument("--write-results", action="store_true",
+                        help="rewrite deterministic RESULTS.json/RESULTS.md")
+    parser.add_argument("--write-baseline", action="store_true",
+                        help="rewrite non-normative measured BASELINE.json/BASELINE.md")
+    parser.add_argument("--no-build", action="store_true",
+                        help="use existing release stage0 binaries (still builds runtime-bench)")
+    args = parser.parse_args(argv)
+
+    suite = Suite(no_build=args.no_build)
+    print("building release stage0 tools and runtime-bench fixture ...", flush=True)
+    try:
+        suite.build_release_tools()
+        suite.build_bench()
+        suite.compiler_workloads()
+        suite.stage0_flags()
+        suite.app_allocator_workloads()
+        suite.runtime_bench_workloads()
+    finally:
+        if args.write_results:
+            suite.write_results()
+        if args.write_baseline:
+            suite.write_baseline()
+        total = len(suite.results)
+        passed = sum(1 for item in suite.results if item["ok"])
+        print()
+        if passed == total:
+            print("ALL %d CHECKS PASS" % total)
+        else:
+            print("%d OF %d CHECKS FAILED" % (total - passed, total))
+        suite.cleanup()
+    return 0 if all(item["ok"] for item in suite.results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

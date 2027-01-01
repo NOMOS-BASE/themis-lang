@@ -155,7 +155,14 @@ def check_default_policy_auto(h: Harness) -> tuple[str, str, list[str]]:
         threads = int(env["THEMIS_RESOURCE_MAX_THREADS"])
         memory = int(env["THEMIS_RESOURCE_MEMORY_LIMIT_BYTES"])
         rate = int(env["THEMIS_RESOURCE_CPU_RATE_PERCENT"])
-        budget = int(env["THEMIS_RESOURCE_CPU_BUDGET_US"])
+        budget_raw = env["THEMIS_RESOURCE_CPU_BUDGET_US"]
+        # Task-30 contract: an explicit 0 is rejected by the runtime; the
+        # wrapper writes `auto` when there is no absolute CPU budget.
+        if budget_raw == "auto":
+            budget = 0
+        else:
+            budget = int(budget_raw)
+            problems.append("CPU budget %r is not auto for the auto policy" % budget_raw)
         total = int(env["THEMIS_RESOURCE_TOTAL_CORES"])
         usable = int(env["THEMIS_RESOURCE_USABLE_CORES"])
     except ValueError as exc:
@@ -176,9 +183,9 @@ def check_default_policy_auto(h: Harness) -> tuple[str, str, list[str]]:
         problems.append("memory %d below 16 MiB" % memory)
     if not (1 <= usable <= total):
         problems.append("cores total=%d usable=%d invalid" % (total, usable))
-    observed = "jobs=%d tasks=%d threads=%d memory=%d rate=%d policy=%s" % (
-        jobs, tasks, threads, memory, rate, env["THEMIS_RESOURCE_POLICY"])
-    return "policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB", observed, problems
+    observed = "jobs=%d tasks=%d threads=%d memory=%d rate=%d budget=%s policy=%s" % (
+        jobs, tasks, threads, memory, rate, budget_raw, env["THEMIS_RESOURCE_POLICY"])
+    return "policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; CPU budget auto (0 is rejected by the runtime); memory>=16MiB", observed, problems
 
 
 def check_explicit_flags_env_contract(h: Harness) -> tuple[str, str, list[str]]:

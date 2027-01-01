@@ -43,14 +43,20 @@ host_runtime + 16 network + 14 network_closure + 1 resources + 1 scheduler_env
 themis-llvm --test host_bindings` is 13/13, including
 `host_runtime_archive_exports_exact_abi_names` with all 69 ABI 0.6.0 symbols.
 
-Scheduler slot `d30d838` wired the worker pool/queue to `resources::config()`;
-its task/thread admission evidence lives in `tests/runtime-tasks` and is not
-duplicated here. Zero-copy slot `ccd4054` landed the four direct-into reads,
-the stdlib read mappings of `-11` to `STD-E-MEM-01` and 9 read bindings
+R2 slot `363eb07` landed in-process CPU budget/rate enforcement and live
+task/thread admission in the host runtime (scheduler `d30d838` wired the worker
+pool/queue to `resources::config()`); `tests/runtime-tasks` runs six commands
+(including the CPU budget/rate and task/thread limit target) and the
+host-runtime suite is 136/136. That evidence lives in `tests/runtime-tasks`,
+`docs/design/runtime-resource-manager.md` and `tests/runtime-resources` does not
+duplicate it. Zero-copy slot `ccd4054` landed the four direct-into reads, the
+stdlib read mappings of `-11` to `STD-E-MEM-01` and 9 read bindings
 (`std/host-bindings.json` now 149 bindings), preserving the five R1 allocator
 rebindings and producer `-11` behavior; its evidence lives in
 `tests/stdlib`/`tests/zero-copy`.
 
-R2/R3 items not claimed by this record: CPU budget/rate enforcement at runtime
-checkpoints, low-cap and swap-exclusion stress, VM/post/dist quota, and the
-unaccounted-allocation residual.
+R2/R3 items not claimed by this record: low-cap and swap-exclusion stress, VM /
+`themis-post-run` / distributed quota enforcement, and the unaccounted-Rust-
+allocation residual. CPU budget/rate and task/thread admission are implemented
+in the native host runtime (R2, `363eb07`) and are covered by
+`tests/runtime-tasks` and the host-runtime tests.

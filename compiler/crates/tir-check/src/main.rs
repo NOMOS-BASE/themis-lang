@@ -2,9 +2,11 @@
 
 use std::collections::BTreeSet;
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
+use themis_runner::compiler_resource;
 use themis_tir::{
     canonical_json, check_bytes, is_negative_fixture_name, parse_json_strict,
     verify_expected_record, Value,
@@ -69,15 +71,47 @@ fn check_document(path: &str, json_mode: bool) -> i32 {
 }
 
 fn run() -> i32 {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let raw_args: Vec<OsString> = env::args_os().skip(1).collect();
+    let cli = match compiler_resource::parse_args(&raw_args) {
+        Ok(cli) => cli,
+        Err(error) => {
+            eprintln!("tir-check: {}", error.rendered());
+            eprintln!("usage: tir-check [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] <fixtures-dir> | tir-check [--jobs N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] --document <file> [--json]");
+            return error.exit_code;
+        }
+    };
+    let computed = match compiler_resource::detect_and_resolve(&cli.requested) {
+        Ok(computed) => computed,
+        Err(error) => {
+            eprintln!("tir-check: {}", error.rendered());
+            return error.exit_code;
+        }
+    };
+    let effective = &computed.effective;
+    if compiler_resource::reporting_requested(&cli.requested, cli.report.as_deref()) {
+        for warning in &computed.warnings {
+            eprintln!("tir-check: {}: {}", warning.code, warning.message);
+        }
+        eprintln!(
+            "{}",
+            compiler_resource::summary_line("tir-check", effective)
+        );
+    }
+    let args: Vec<String> = cli
+        .rest
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
     if args.len() == 2 && args[0] == "--document" {
-        return check_document(&args[1], false);
+        let status = check_document(&args[1], false);
+        return finish_tir_check(&cli, &computed, &args[1], status);
     }
     if args.len() == 3 && args[0] == "--document" && args[2] == "--json" {
-        return check_document(&args[1], true);
+        let status = check_document(&args[1], true);
+        return finish_tir_check(&cli, &computed, &args[1], status);
     }
     if args.len() != 1 {
-        eprintln!("usage: tir-check <fixtures-dir> | tir-check --document <file> [--json]");
+        eprintln!("usage: tir-check [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] <fixtures-dir> | tir-check [--jobs N|auto] [--memory-limit SIZE|auto] [--resource-report FILE] --document <file> [--json]");
         return 2;
     }
     let dir = Path::new(&args[0]);
@@ -223,9 +257,34 @@ fn run() -> i32 {
         "tir-check: {} fixtures verified, {} negative fixtures rejected, {} failures",
         verified, negative_rejected, failures
     );
-    if failures == 0 {
-        0
+    let status = if failures == 0 { 0 } else { 1 };
+    finish_tir_check(&cli, &computed, &args[0], status)
+}
+
+fn finish_tir_check(
+    cli: &compiler_resource::CompilerCli,
+    computed: &compiler_resource::CompilerComputed,
+    unit: &str,
+    status: i32,
+) -> i32 {
+    let primary_code = if status == 0 {
+        None
     } else {
-        1
+        Some("TIR-CHECK-FAILED")
+    };
+    if let Err(error) = compiler_resource::write_report_if_requested(
+        cli.report.as_deref(),
+        "tir-check",
+        env!("CARGO_PKG_VERSION"),
+        &cli.requested,
+        &computed.effective,
+        &computed.warnings,
+        unit,
+        status,
+        primary_code,
+    ) {
+        eprintln!("tir-check: {}", error.rendered());
+        return error.exit_code;
     }
+    status
 }

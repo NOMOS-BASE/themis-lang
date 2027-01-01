@@ -1,0 +1,10 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "perf_parallel",
+  "version": "0.1.0",
+  "modules": [
+    {"id": "perf.parallel.base", "path": "src/base.themis"},
+    {"id": "perf.parallel.middle", "path": "src/middle.themis"},
+    {"id": "perf.parallel.app", "path": "src/app.themis"}
+  ]
+}

@@ -121,14 +121,24 @@ pub fn parse_snapshot(vars: &[(String, String)]) -> Result<Requested, RunnerErro
                 RunnerError::usage(
                     "RES-E-CPU-BUDGET-FORMAT",
                     format!(
-                        "environment variable {} expects a non-negative integer number of microseconds or auto, found `{}`",
+                        "environment variable {} expects a positive integer number of microseconds or auto, found `{}`",
                         ENV_CPU_BUDGET_US, raw
                     ),
                 )
             })?;
-            if micros > 0 {
-                requested.cpu_budget_us = Some(micros);
+            if micros == 0 {
+                // Reviewer/task-30 contract: an explicit zero CPU budget is a
+                // configuration error, never a silent no-cap. The wrapper
+                // writes `auto` (not 0) when the effective budget is no-cap.
+                return Err(RunnerError::usage(
+                    "RES-E-CPU-BUDGET-FORMAT",
+                    format!(
+                        "environment variable {} expects a positive integer number of microseconds or auto, found `0`",
+                        ENV_CPU_BUDGET_US
+                    ),
+                ));
             }
+            requested.cpu_budget_us = Some(micros);
         }
     }
     if let Some(raw) = lookup(vars, ENV_CPU_RATE_PERCENT) {
@@ -186,7 +196,14 @@ pub fn effective_pairs(
         ),
         (
             ENV_CPU_BUDGET_US.to_string(),
-            effective.cpu_budget_us.to_string(),
+            if effective.cpu_budget_us == 0 {
+                // The runtime contract accepts absent/auto as no-cap and
+                // rejects an explicit 0 as RES-E-CPU-BUDGET-FORMAT; keep all
+                // nine variables present, using auto for no absolute cap.
+                "auto".to_string()
+            } else {
+                effective.cpu_budget_us.to_string()
+            },
         ),
         (
             ENV_CPU_RATE_PERCENT.to_string(),
@@ -282,7 +299,8 @@ mod tests {
         let vars = vec![
             (ENV_MEMORY_LIMIT_BYTES.to_string(), "auto".to_string()),
             (ENV_JOBS.to_string(), "auto".to_string()),
-            (ENV_CPU_BUDGET_US.to_string(), "0".to_string()),
+            (ENV_CPU_BUDGET_US.to_string(), "auto".to_string()),
+            (ENV_CPU_BUDGET_US.to_string(), "".to_string()),
         ];
         let requested = parse_snapshot(&vars).expect("snapshot");
         assert_eq!(requested, Requested::default());
@@ -296,6 +314,8 @@ mod tests {
             (ENV_MAX_THREADS, "-1", "RES-E-THREADS-RANGE"),
             (ENV_MEMORY_LIMIT_BYTES, "12XB", "RES-E-MEMORY-FORMAT"),
             (ENV_CPU_BUDGET_US, "soon", "RES-E-CPU-BUDGET-FORMAT"),
+            (ENV_CPU_BUDGET_US, "0", "RES-E-CPU-BUDGET-FORMAT"),
+            (ENV_CPU_BUDGET_US, "-1", "RES-E-CPU-BUDGET-FORMAT"),
             (ENV_CPU_RATE_PERCENT, "lots", "RES-E-CPU-RATE-RANGE"),
         ];
         for (name, value, code) in cases {
@@ -330,5 +350,20 @@ mod tests {
         assert_eq!(snapshot.max_threads, Some(6));
         assert_eq!(snapshot.cpu_budget_us, Some(5_000_000));
         assert_eq!(snapshot.cpu_rate_percent, Some(85));
+
+        // No absolute cap is rendered as `auto` (never 0): all nine contract
+        // variables stay present and the child runtime accepts auto as no-cap.
+        let no_cap = Effective {
+            cpu_budget_us: 0,
+            ..effective
+        };
+        let pairs = effective_pairs(&no_cap, &detected, "auto");
+        let budget = pairs
+            .iter()
+            .find(|(key, _)| key == ENV_CPU_BUDGET_US)
+            .map(|(_, value)| value.as_str());
+        assert_eq!(budget, Some("auto"));
+        let snapshot = parse_snapshot(&pairs).expect("no-cap snapshot");
+        assert_eq!(snapshot.cpu_budget_us, None);
     }
 }
