@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
 
-> **Release set 0.4.0.** The reference describes release set 0.4.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 consolidating the additive work after the 0.3.0 post-V1 expansion release. The command and output blocks below were refreshed with published TIR schema 0.0.9 (the implementation accepts additive 0.0.10; V1 no-import emission 0.0.9; import-using per-module TIR 0.0.10; schema republish pending), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, grammar artifact 0.0.40 (grammar v1.3) and ABI 0.6.0. Release 0.4.0 adds module imports stages 2a-3a, package manifest 1.1/module table (`themis-pkg module-table`), runtime resources R1/R2 plus the task-32 R3 slice, compiler resource flags and a non-normative performance baseline, selfhost 0.5.0 with R6 checker acceptance 40/40, and the R9 native backend subset with its audit toolkit. Release set 0.3.0 adds `themis-registry`, `themis-dist`, `themis-post-run` and LSP completion/navigation; the 0.1.0, 0.2.0, 0.2.1 and 0.3.0 recorded values remain history in the [CHANGELOG](../CHANGELOG.md). Release notes draft: [v0.4.0](releases/v0.4.0.md).
+> **Release set 0.4.0.** The reference describes release set 0.4.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 consolidating the additive work after the 0.3.0 post-V1 expansion release. The command and output blocks below were refreshed with published TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission 0.0.9; import-using per-module TIR 0.0.10), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, grammar artifact 0.0.40 (grammar v1.3) and ABI 0.6.0. Release 0.4.0 adds module imports stages 2a-3a, package manifest 1.1/module table (`themis-pkg module-table`), runtime resources R1/R2 plus the task-32 R3 slice, compiler resource flags and a non-normative performance baseline, selfhost 0.5.0 with R6 checker acceptance 40/40, and the R9 native backend subset with its audit toolkit. Release set 0.3.0 adds `themis-registry`, `themis-dist`, `themis-post-run` and LSP completion/navigation; the 0.1.0, 0.2.0, 0.2.1 and 0.3.0 recorded values remain history in the [CHANGELOG](../CHANGELOG.md). Release notes draft: [v0.4.0](releases/v0.4.0.md).
 
 ## 0. Purpose and scope
 
@@ -207,7 +207,7 @@ themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]
 | `--source-revision S` | Bind the lowered document to a non-empty source revision string. |
 | `FILE` or `-` | Input path, or standard input. |
 
-`--json` and `--hash` are mutually exclusive. Output: canonical TIR 0.0.9 JSON for V1 no-import modules (0.0.10 for import-using per-module TIR), or the digest record. Exit status: `0` on success, `1` when lowering reports a diagnostic (the line is printed and no document is written), `2` on usage or read errors.
+`--json` and `--hash` are mutually exclusive. Output: canonical TIR 0.0.9 JSON for V1 no-import modules (0.0.10 for import-using per-module TIR), or the digest record. The published schema artifact is 0.0.10 (schema and canonical form 0.0.10; 22 type kinds, 54 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds, 3 export kinds and 5 import-contract export kinds; 50 positive + 46 negative = 96 fixture files); validators accept 0.0.7-0.0.10, and `module.imports`, external `module_id` named types and `dispatch_external` require 0.0.10. Exit status: `0` on success, `1` when lowering reports a diagnostic (the line is printed and no document is written), `2` on usage or read errors.
 
 ```
 $ $B/themis-lower --hash examples/hello.themis
@@ -325,7 +325,7 @@ tir-verify --fuzz N --seed S [--fixtures DIR]
 | `--pair FILE_A FILE_B` | Compare two TIR documents and report the semantic change class (`change_class`, `changed_classes`, `documents[].tir_hash`). |
 | `--fuzz N --seed S [--fixtures DIR]` | Run `N` seeded mutations of the fixtures and report `cases`, `crashes`, `hangs`, `mutations`. |
 
-`tir-verify` does not implement `--help`; it prints `tir-verify: unknown option --help`. Exit status: `0` on `pass` or agreement, `1` on `fail` or disagreement, `2` on usage errors.
+`tir-verify` does not implement `--help`; it prints `tir-verify: unknown option --help`. Exit status: `0` on `pass` or agreement, `1` on `fail` or disagreement, `2` on usage errors. The tracked independent verifier suite records 39 of 39 cases and 352 checks (150 crate tests); the report tuple stays TIR 0.0.9 while TIR 0.0.10 external fixtures are structurally validated through the `themis-tir` bridge (case V39).
 
 ```
 $ $B/tir-verify --json hello.tir.json | head -c 120; echo

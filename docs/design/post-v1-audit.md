@@ -13,7 +13,7 @@ the [build plan](../plan/build-plan.md) 0.4.0 record and the
 [release notes draft](../releases/v0.4.0.md). This 0.3.0 audit does not cover
 those increments, and no separate independent 0.4.0 whole-repo audit or 0.4.0
 audit sign-off is claimed in the repository at this draft; final verification
-and the `v0.4.0` tag are pending.
+and the `v0.4.0` tag are pending. The recorded 0.3.0 snapshot in this file cites TIR 0.0.9/53 kinds and 38 verifier cases/346 checks; release set 0.4.0 publishes TIR 0.0.10 (54 instruction kinds; 96 fixture files; V1 no-import emission remains 0.0.9) and records 39 verifier cases/352 checks.
 
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic

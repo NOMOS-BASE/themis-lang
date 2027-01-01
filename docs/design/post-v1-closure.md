@@ -689,10 +689,12 @@ release set, version or tag is set, and none of these is a new gate re-record.
 - **Module imports.** Stage 2a interface hashes/pins, stage 2b additive TIR
   0.0.10 and per-module TIR, and stage 2c per-module objects, deterministic
   link, link verifier and `themis.build_plan.v1` are landed (stage 2c at
-  `e75659d`); `tests/imports` records 43 of 43 cases. Merged lowering remains
-  the default and `--separate` is an opt-in prototype; type checking still
-  uses the merged module, and per-module checking, full separate compilation,
-  a runtime loader and package integration are not claimed. ABI 0.6.0 direct-into
+  `e75659d`); stage 3a (`bff4c2a`) adds per-module checking against provider
+  interfaces and a broadened separate surface; `tests/imports` records 43 of
+  43 cases. Merged lowering remains the default and `--separate` is an opt-in
+  prototype; type checking still uses the merged module, and per-module
+  checking, full separate compilation, a runtime loader and package
+  integration are not claimed. ABI 0.6.0 direct-into
   reads and the zero-copy suite (12 of 12 fixtures, no host-buffer allocation
   or copy on the declared paths) are recorded separately; this is not a
   general zero-copy claim.
@@ -721,7 +723,9 @@ release set, version or tag is set, and none of these is a new gate re-record.
 - **Deferred pins.** GATE-16 remains at revision
   `5e0b7e6370dbee59295868286e095ae80abc1324`; `cargo test` totals (1995
   passing across 143 test binaries), the E14 mutation report SHA-256
-  `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`, the TIR
-  0.0.10 schema republish, the selfhost clean-tree refresh and the next release
-  version remain deferred to the freeze. No performance baseline is tracked at
-  HEAD.
+  `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`), the
+  selfhost clean-tree refresh, the final clean mutation campaign record and
+  the next release version remain deferred to the freeze. TIR 0.0.10 is
+  published (54 instruction kinds; 96 fixture files; V1 no-import emission
+  remains 0.0.9) and the verifier suite is 39 cases / 352 checks; the recorded
+  performance baseline is non-normative.
