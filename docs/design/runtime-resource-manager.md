@@ -489,14 +489,19 @@ Host-buffer producers take an allocator handle `heap` and allocate the
 receive/read `cap`. Their allocation is charged like any other allocation from
 that handle and is released by `_themis_rt_buf_release` or process finish. On
 quota refusal or allocator failure the producer does not create a handle; it
-returns its failure status. A new negative host status (working name
-`HOST-E-RESOURCE = -11`, declared in the ABI table row) distinguishes resource
-failure from an I/O error so the stdlib can map it to `STD-E-MEM-01` rather
-than a filesystem or network error. Existing producers return `-4` for a
-non-positive or oversized request; that code keeps its existing meaning.
-Coordinating the exact negative value and stdlib mapping with the zero-copy
-host-buffer work is an open decision (section 12); the allocation charge and
-release behaviour do not depend on it.
+returns **`-11` (`HOST-E-RESOURCE`)**, the host resource status published in
+ABI 0.6.0 and confirmed not to collide with any direct-into ordinal (direct-into
+rows use `-1`, `-3`, `-4`, `-5`, `-6`, `-10`). The standard-library read error
+mappings (`fs_error_code`, `net_error_code`, `tls_error_code`, `dns_error_code`,
+`proto_error_code` and the server mapping) map `-11` to `STD-E-MEM-01`; the
+zero-copy workstream implements those mappings and keeps the existing
+host-buffer producers and accessors as the allocation-backed fallback. The
+direct-into reads (`net_recv_into`, `net_udp_recv_into`, `fs_read_into`,
+`fs_dir_name_into`, `net_resolve_addr_into`) borrow the caller buffer, allocate
+nothing and call no allocator on the direct path; they return `-11` only on a
+provider or host resource failure. Existing producers keep their existing
+codes for non-positive or oversized requests; the allocation charge and
+release behaviour do not depend on which producer path is used.
 
 Arena handles do not enforce a capacity at runtime today: `arena_create`
 ignores `size_hint` and `std.mem.region.arena_allocate` performs the declared
@@ -583,9 +588,9 @@ already published with the four direct-into zero-copy read symbols
 the closed host symbol set from 61 to 65 symbols. `_themis_rt_alloc_checked` is
 the **fifth additive symbol in the same 0.6.0 batch**: with it the closed host
 runtime symbol set of THEMIS-ABI-001 section 3.4 has **66 symbols (61 -> 66)**.
-`spec/abi/themis-abi-arm64.md` is owned by the zero-copy/lead workstream and is
-not edited by this note; the 66-symbol row and count wording belongs in the
-same 0.6.0 revision history entry as the four direct-into symbols. The
+The ABI row was published by the zero-copy workstream (commits `ddff3fc` and
+`bb5210e`) with exactly that contract; `spec/abi/themis-abi-arm64.md` is owned
+by zero-copy/lead and is not edited by this note. The
 host-bindings artifact version is already 0.6.0; `std/host-bindings.json`,
 `compiler/crates/llvm/src/host_bindings.rs` and the stdlib binding table add
 the checked-row binding for `std.mem.allocator` and `std.mem.region` in the
@@ -966,20 +971,18 @@ output-sink work and lead go-ahead:
    checks to `task_checkpoint` and the task/blocking host paths; add a small
    monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
    pressure. CPU fail-fast exits 71.
-5. **ABI and stdlib:** ABI 0.6.0 is already published with the four
-   direct-into symbols (61 -> 65); this change adds `_themis_rt_alloc_checked`
-   as the fifth additive symbol in the same 0.6.0 batch, bringing the closed
-   host symbol set to 66 (section 5.2). `spec/abi` is owned by zero-copy/lead
-   and is not edited here; the 0.6.0 row/count belongs there with the
-   direct-into rows. `std/host-bindings.json` and
-   `compiler/crates/llvm/src/host_bindings.rs` are already at artifact 0.6.0
-   and gain the checked binding; rebind `std.mem.allocator` and
-   `std.mem.region` to `themis_rt_alloc_checked`; map the statuses as in
-   section 4.3; update THEMIS-STDLIB-001 section 3.3 wording if needed (the
-   codes themselves do not change); add the `-11` host resource status for
-   host-buffer producers and map it in `std.fs.*`/`std.net.*` (coordinate with
-   the zero-copy work, which owns the 0.6.0 direct-into symbols and stdlib
-   callers).
+5. **ABI and stdlib:** ABI 0.6.0 is published with the four direct-into
+   symbols plus `_themis_rt_alloc_checked` as the fifth additive symbol
+   (61 -> 66; section 5.2). The `spec/abi` row and count are already in place
+   (zero-copy/lead published them in `ddff3fc`/`bb5210e`) and are not edited
+   here. `std/host-bindings.json` and `compiler/crates/llvm/src/host_bindings.rs`
+   are already at artifact 0.6.0 and gain the checked binding; rebind
+   `std.mem.allocator` and `std.mem.region` to `themis_rt_alloc_checked` (same
+   three-`i64` signature, negative statuses); map the statuses as in section
+   4.3. Host status `-11` (`HOST-E-RESOURCE`) and the read error mappings to
+   `STD-E-MEM-01` are owned by the zero-copy workstream and applied to the
+   existing host-buffer producers and fallback path; this change only makes
+   the allocation-backed producers return `-11` on resource failure.
 6. **Emitter:** no change is required for the implicit path if
    `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
    calling it. A defensive null check could be added later, but the contract
@@ -1069,13 +1072,16 @@ The registry is not an application runtime and has no part in this design.
   interface. Removing the transitional aliases after the scheduler reads the
   canonical names is a cleanup decision, not a blocking open question.
 - **Zero-copy host buffers** ([zero-copy-host-buffers.md](zero-copy-host-buffers.md))
-  changes how host buffers are produced and consumed. This design charges the
-  capacity of whatever host buffer is allocated and credits it on release or
-  finish, and proposes a resource failure status for producers. The exact
-  negative status and the stdlib mapping must be agreed with that work; the
-  accounting rules (charge `cap` before allocation, credit on release) do not
-  change under a direct-into-buffer or borrowed-view design as long as the
-  runtime owns the allocation.
+  changes how host buffers are produced and consumed. The interface is agreed:
+  ABI 0.6.0 publishes the five symbols (61 -> 66), `-11` (`HOST-E-RESOURCE`) is
+  the resource failure status of the allocation-backed host-buffer producers,
+  and the stdlib read mappings map it to `STD-E-MEM-01`. Direct-into reads
+  borrow the caller buffer and allocate nothing on the direct path; they do not
+  consume the resource budget. The accounting rules (charge `cap` before
+  allocation for host-buffer producers, credit on release or finish) are
+  unchanged, and this runtime change leaves the zero-copy producer/accessor
+  logic to its owner (only the allocation-backed producer failure return
+  becomes `-11`).
 - **Compiler resource manager** shares the formulas, parsers and code family;
   the compiler's flags are not runtime flags and vice versa. The new runner
   crate is the natural home for shared detection/policy helpers that the host
@@ -1273,8 +1279,8 @@ errors and implicit fail-fast for memory are not in the host runtime.
 
 | Decision | Proposed default | Owner to confirm |
 |---|---|---|
-| ABI row/count for the checked allocation symbol in the already-published 0.6.0 batch: 66 symbols (61 -> 66), fifth additive symbol; `spec/abi` is owned by zero-copy/lead | decided: 0.6.0, 66 symbols, `_themis_rt_alloc_checked` fifth; zero-copy/lead add the row and count wording; this design does not edit spec/abi | zero-copy/lead |
-| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | agreed in principle (`-11`); confirm the exact ABI row and stdlib mapping with zero-copy work | zero-copy/stdlib owners |
+| ABI row/count for the checked allocation symbol in the published 0.6.0 batch | **resolved**: published in `ddff3fc`/`bb5210e`; 66 symbols (61 -> 66), `_themis_rt_alloc_checked` fifth, contract matches section 5.2 | zero-copy/lead (done); R1 implementation matches it |
+| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved**: `HOST-E-RESOURCE = -11` confirmed non-colliding; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; allocation-backed producers return it on quota/OS failure | zero-copy/stdlib (confirmed); R1 sets it in the allocation-backed producers |
 | Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | depend on the runner library (no new crate) or split later | lead and host-runtime owner |
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
 | Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | fail fast with `RES-E-ALLOCATION-FAILED` for generated-code misuse; checked callers get negative statuses (-1/-2/-3) | host-runtime and ABI owners |
