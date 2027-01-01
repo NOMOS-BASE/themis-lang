@@ -1,7 +1,7 @@
 {
-  "checks": 24,
+  "checks": 25,
   "failed": 0,
-  "passed": 24,
+  "passed": 25,
   "results": [
     {
       "detail": "5 release binaries present",
@@ -19,13 +19,18 @@
       "ok": true
     },
     {
-      "detail": "exit 0; tir_schema_version=0.0.9; output_bytes=22259585",
+      "detail": "exit 0; tir_schema_version=0.0.9; output_bytes=24100669",
       "name": "perf_stage0_lower_selfhost",
       "ok": true
     },
     {
-      "detail": "exit 0; object_bytes=13033744",
+      "detail": "exit 0; object_bytes=14105368",
       "name": "perf_stage0_build_stage1_object",
+      "ok": true
+    },
+    {
+      "detail": "stage1 object/IR/provenance/span_table/source_map byte-identical to v0.5.0 pre-optimization digests",
+      "name": "perf_stage0_build_output_identity",
       "ok": true
     },
     {
@@ -34,7 +39,7 @@
       "ok": true
     },
     {
-      "detail": "exit 0; bytes=22917571; sha256=adfd1b669eafcbb6",
+      "detail": "exit 0; bytes=24810615; sha256=af024902272ea581",
       "name": "perf_selfhost_stage1_compile",
       "ok": true
     },
@@ -114,7 +119,7 @@
       "ok": true
     },
     {
-      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663496 bytes, sha 9f078a2351eaaa6d); 69 ABI 0.6.0 symbols; differs from opt0",
+      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663488 bytes, sha e5f5869c26c23f94); 69 ABI 0.6.0 symbols; differs from opt0",
       "name": "perf_host_runtime_archive_optimized",
       "ok": true
     },

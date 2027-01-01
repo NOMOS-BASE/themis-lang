@@ -11,6 +11,7 @@ and
 | --- | --- | --- | --- |
 | Deterministic suite with JSON results and no unstable timing in the tracked record (or clearly separated) | `RESULTS.json` schema `themis.runtime_perf.result.v1`, checks only; `BASELINE.json` schema `themis.runtime_perf.baseline.v1` explicitly `non_normative: true`, with revision/dirty/host/date; README workflow | entire BASELINE.json | implemented: timings/RSS separated from deterministic RESULTS |
 | Compiler stage0 compile time + peak RSS | `perf_selfhost_source_current`, `perf_stage0_lower_selfhost`, `perf_stage0_build_stage1_object`, `perf_selfhost_stage1_launcher_linked` | `compiler.stage0_lower_selfhost`, `compiler.stage0_build_stage1_object` (wall seconds, peak RSS, output/object bytes + sha256) | implemented on settled revision |
+| Stage0 `themis-build --lib --tir` optimization (task-56): single validation/lowering with provenance patch and redundant clang probe pass elimination | `perf_stage0_build_output_identity` (stage1 object, IR, provenance, span-table and source map byte-identical to v0.5.0 pre-optimization digests); `themis-llvm` unit test `provenance_patch_is_equivalent_to_second_validated_lowering`; before snapshot `BASELINE-before-task56.json` | `compiler.stage0_build_stage1_object` before/after in `BASELINE.md`; plan/baseline section for profile and residual split | implemented: 36.485 s -> 19.759 s (1.85x) on clean worktrees, artifact digests unchanged; C9c TCB manifests refreshed; native 147/147 with identical stable hashes in the same worktree/archive environment |
 | Selfhost compile time + peak RSS | `perf_selfhost_stage1_compile` (stage1 launcher, `--memory-limit 3072 --jobs 2`, selfhost source -> TIR; non-empty output + digest) | `compiler.selfhost_stage1_compile` | implemented |
 | App runtime memory/allocator | `perf_app_allocator_build`, `perf_app_allocator_runs` (hold 64 MiB + 512x4 MiB churn, direct and `themis-run` wrapper) | `app_runtime.allocator_hold_64mib`, `allocator_churn_512x4mib`, `wrapper_themis_run_churn_512x4mib` | implemented |
 | Task scheduler throughput (explicit tasks) | `perf_scheduler_explicit_tasks` (262144 explicit spawn/join tasks, 8 workers, batch 64) | `scheduler.tasks_per_second`, wall seconds, peak RSS, samples | implemented via public task ABI |
@@ -39,14 +40,21 @@ and
   single-host kernel copy, not a physical network.
 - Async/non-blocking I/O, PGO/LTO profile adoption, SIMD target tuning and
   exec-bridge changes are investigated in the plan but not implemented; the
-  measured low-risk wins are the stage0 resource flags, bounded parallel
-  `--separate` object builds and the optimized host-runtime archive
-  (`-C opt-level=2 -C codegen-units=1`). `lto=fat` archive was measured
-  (smaller bytes, same runtime in this benchmark) but not adopted as default.
+  measured low-risk wins are the stage0 resource flags, the task-56 single-pass
+  stage0 build, bounded parallel `--separate` object builds and the optimized
+  host-runtime archive (`-C opt-level=2 -C codegen-units=1`). `lto=fat` archive
+  was measured (smaller bytes, same runtime in this benchmark) but not adopted
+  as default.
 - Changing archive bytes changes linked native executable hashes: refresh
   `tests/native/RESULTS.json` `stable_hashes` e2e/opt/wp27 exe hashes (outside
   this suite's write scope) and any release evidence citing them; selfhost
   TIR/stage1/stage2 object digests are unchanged. Test-harness archive builds
   left at opt0 (tests/selfhost runners, stdlib harness, runtime-resources,
-  run_macho_backend.py) are residual refresh sites.
+  run_macho_backend.py) are residual refresh sites. Task-56 preserves native
+  outputs in the same worktree/archive environment but changes the
+  `compiler/crates/llvm/src` C9c source digest; the four TCB manifests carrying
+  the LLVM entries are refreshed, and release/assurance documents citing the
+  previous digest or 24/24 count are owner refresh sites. `perf_stage0_build_output_identity`
+  pins the v0.5.0 selfhost digests and must be refreshed with
+  `BASELINE-before-task56.json` when the selfhost source or toolchain changes.
 - VM/post/dist performance is outside this suite.

@@ -1305,6 +1305,8 @@ class Suite:
             "",
             "**Non-normative measurement.** Timings and peak RSS below are environment-dependent run evidence, not reproducibility guarantees, and are excluded from `RESULTS.json`, artifact hashes and build provenance. `RESULTS.json` holds the deterministic checks (counters, artifact identity, policy arithmetic).",
             "",
+            "**Archive determinism scope (recorded environment only).** The archive sha256/size values in `BASELINE.json` and any archive results are recorded-environment evidence. Repeat builds inside the recorded environment were byte-identical for the fixed `libthemis_host_runtime.a` basename, but archive bytes and hashes can vary across build environments (for example, 19,663,504 bytes / sha256 `bdfa1334...` at `5da600a` versus 19,663,496 bytes / `9f078a23...` recorded at `a6963c1`). No absolute cross-environment archive byte-identity is claimed; cross-environment behavioral evidence is the 69-symbol export, archive-linked counters and same-environment selfhost TIR equivalence. Measured results remain non-normative.",
+            "",
             "- revision: `%s`" % (revision or "?"),
             "- working tree dirty at measurement: `%s` (%d changed paths)" % (bool(dirty_lines), len(dirty_lines)),
             "- date (UTC): %s" % payload["date_utc"],
@@ -1333,9 +1335,42 @@ class Suite:
             elif key == "stage0_lower_selfhost":
                 notes = "TIR %d bytes" % item.get("output_bytes", 0)
             elif key == "stage0_build_stage1_object":
-                notes = "object %d bytes" % item.get("object_bytes", 0)
+                notes = "object %d bytes; sha256 `%s`; byte-identical to v0.5.0 pre-optimization digests (perf_stage0_build_output_identity)" % (
+                    item.get("object_bytes", 0), item.get("object_sha256", "")[:16])
             lines.append("| `%s` | %.4f | %d | %s |" % (
                 key, item.get("seconds", 0.0), item.get("max_rss_bytes", 0), notes))
+        before_path = HERE / "BASELINE-before-task56.json"
+        before_build = {}
+        before_revision = ""
+        if before_path.exists():
+            try:
+                before_payload = json.loads(before_path.read_text())
+                before_revision = str(before_payload.get("revision", ""))
+                before_build = (before_payload.get("workloads", {}).get("compiler", {})
+                                .get("stage0_build_stage1_object", {}))
+            except (OSError, ValueError, TypeError, KeyError):
+                before_build = {}
+        after_build = compiler.get("stage0_build_stage1_object", {})
+        if before_build and after_build:
+            speedup = (before_build.get("seconds", 0.0) / after_build["seconds"]
+                       if after_build.get("seconds", 0.0) > 0 else 0.0)
+            lines += [
+                "",
+                "### Stage0 `themis-build --lib --tir` optimization (task-56, non-normative)",
+                "",
+                "| capture | seconds | peak RSS bytes | object bytes | object sha256 |",
+                "| --- | ---: | ---: | ---: | --- |",
+                "| v0.5.0 before (`%s`, clean) | %.4f | %d | %d | `%s` |" % (
+                    before_revision[:12], before_build.get("seconds", 0.0),
+                    before_build.get("max_rss_bytes", 0), before_build.get("object_bytes", 0),
+                    before_build.get("object_sha256", "")),
+                "| optimized (`%s`, clean) | %.4f | %d | %d | `%s` |" % (
+                    (revision or "")[:12], after_build.get("seconds", 0.0),
+                    after_build.get("max_rss_bytes", 0), after_build.get("object_bytes", 0),
+                    after_build.get("object_sha256", "")),
+                "",
+                "Measured speedup **%.2fx** on the same selfhost source; the stage1 object and sidecar digests are byte-identical to the pre-optimization capture, asserted deterministically by `perf_stage0_build_output_identity`. Timings are non-normative; profile breakdown and residual costs are in `docs/design/runtime-performance-baseline.md` and `runtime-performance-plan.md`." % speedup,
+            ]
         parallel = self.metrics.get("workspace_parallel")
         if parallel:
             lines += [

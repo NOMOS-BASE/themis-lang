@@ -16,7 +16,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py
 
 The runner builds the release stage0 tools
 (`themis-build`, `themis-lower`, `themis-check`, `tir-check`, `themis-run`) and
-the standalone Rust benchmark fixture, runs 24 deterministic checks, and prints
+the standalone Rust benchmark fixture, runs 25 deterministic checks, and prints
 one line per check. `--write-results` rewrites `RESULTS.json` / `RESULTS.md`;
 `--write-baseline` rewrites the non-normative `BASELINE.json` / `BASELINE.md`;
 `--no-build` reuses existing release stage0 binaries (the Rust fixture is still
@@ -37,14 +37,17 @@ host-runtime archive.
   RSS. These values are environment-dependent run evidence and are excluded
   from `RESULTS.json`, artifact hashes and build provenance. `.json` holds the
   individual samples, host/toolchain identities and the exact workload
-  parameters; `.md` is the readable summary.
+  parameters; `.md` is the readable summary. `BASELINE-before-task56.json`
+  preserves the clean v0.5.0 (`2cda6c5`) pre-optimization capture used for the
+  stage0 build before/after comparison; `BASELINE-before.json` preserves the
+  earlier task-24 snapshot.
 
 ## Workloads
 
 | Area | Workload | Deterministic checks | Measured in baseline |
 | --- | --- | --- | --- |
-| Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists | wall time, peak RSS, output/object bytes and SHA-256 |
-| Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`adfd1b66...` expected at this revision) |
+| Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists; `perf_stage0_build_output_identity` asserts stage1 object/IR/provenance/span-table/source-map byte-identical to the v0.5.0 pre-optimization digests | wall time, peak RSS, output/object bytes and SHA-256; before/after comparison in `BASELINE.md` |
+| Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`af024902...` in the current capture; digest recorded at runtime) |
 | Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
 | Stage0 watchdog | default auto policy report arms the 50 ms own-process RSS watchdog at effective 85% limit; `themis-lower`/`themis-build --lib`/`themis-check` on selfhost source under `--memory-limit 64MiB` | default report `watchdog` fields match effective budget; 64 MiB runs exit ordinary 70 with `RES-E-COMPILER-MEMORY` (no signal) | low-cap time-to-fail recorded in BASELINE.json `compiler.watchdog_low_cap` |
 | Host-runtime archive build | `compiler/crates/llvm/build.rs` and `scripts/selfhost-bootstrap.sh` use `-C opt-level=2 -C codegen-units=1`; archive rebuilt twice; `nm` symbol count | production archive repeat-build byte-identical in the recorded environment (archive bytes can vary across build environments), 69 `_themis_rt_*` symbols, differs from opt0 | archive build time/size in `BASELINE.json` `archive_runtime.archive` |
@@ -112,6 +115,16 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   intentionally separate debug/verification builds and are listed as residual
   refresh sites in `docs/design/runtime-performance-plan.md`;
   `tests/runtime-perf` uses the production flags for archive-linked checks.
+- Stage0 build optimization (task-56): `themis-build --lib --tir` validates and
+  lowers the TIR once (patching a same-length placeholder provenance global in
+  the emitted IR) and skips the redundant probe assembly pass when
+  `prepare_assembly` reports no `.loc` events and leaves the assembly text
+  unchanged. The output identity check pins the v0.5.0 selfhost digests; refresh
+  those constants together with `BASELINE-before-task56.json` if the selfhost
+  source or pinned toolchain changes. The measured before/after is
+  non-normative; the optimized build still spends about 77% of its time in the
+  required clang `-S` and single `-c` passes.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
-  document; only the low-risk parallel `--separate` and stage0 resource flags
-  are implemented here.
+  document; only the low-risk parallel `--separate`, stage0 resource flags,
+  task-43 archive flags, task-55 adaptive exec poll and task-56 stage0 build
+  optimization are implemented.

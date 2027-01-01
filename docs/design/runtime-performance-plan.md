@@ -1,6 +1,6 @@
 # Runtime and compiler performance: baseline, low-risk wins and optimization plan
 
-**Status:** Investigation and baseline plus implemented low-risk wins (task-24) and adaptive exec-bridge polling.
+**Status:** Investigation and baseline plus implemented low-risk wins (task-24, task-43 archive, task-56 stage0 build) and adaptive exec-bridge polling.
 **Date:** 2 January 2027
 **Scope:** Deterministic performance baseline and safe optimizations for the
 stage0 compiler, the native host runtime and the process-isolated executable
@@ -57,8 +57,9 @@ policy arithmetic and validation codes). No check fails on a timing value.
 The settled-revision measurements are recorded in
 [`runtime-performance-baseline.md`](runtime-performance-baseline.md) and
 `tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
-Highlights at the current clean capture `a6963c1` (reference Apple M4, 10
-CPUs, 16 GiB; production opt2+cgu1 archive):
+Highlights at the task-43 clean capture `a6963c1` (reference Apple M4, 10
+CPUs, 16 GiB; production opt2+cgu1 archive); the current clean capture is
+`801bc5a` (see the task-56 bullet and `BASELINE.json`):
 
 - stage0 `themis-lower --json selfhost/compiler.themis`: 2.61 s,
   1.67 GB peak RSS, 22.26 MB TIR.
@@ -98,12 +99,21 @@ CPUs, 16 GiB; production opt2+cgu1 archive):
   `min_app` executable (30 isolated spawns, 0.58 s total), before the
   distributed bridge's then-fixed 5 ms poll and HTTP dispatch (now adaptive;
   section 5.2).
+- task-56 stage0 build update at the clean `801bc5a` capture (same v0.5.0
+  selfhost source): `themis-build --lib --tir` stage1 object build fell from
+  36.49 s / 1.97 GB RSS to 19.76 s / 1.84 GB RSS (**1.85x**) with
+  byte-identical object, IR, provenance, span-table and source-map digests;
+  profile and residuals are in section 3.5. The selfhost stage1 self-compile at
+  this capture is 14.88 s (opt2 archive) versus 16.61 s (opt0 archive, 1.12x)
+  with identical TIR; the absolute time is higher than at `a6963c1` because the
+  selfhost compiler source grew with R6.6 features.
 
 Run-to-run timings vary with host load. The prior task-24 snapshot (opt0
 archive before the task-43 optimization and before the watchdog) is preserved as
-`tests/runtime-perf/BASELINE-before.json`; `BASELINE.json` and this plan reflect
-the current `a6963c1` capture, which is authoritative. Artifact/TIR digests are
-identical across the archive change.
+`tests/runtime-perf/BASELINE-before.json`; the clean v0.5.0 pre-task-56 snapshot
+is `tests/runtime-perf/BASELINE-before-task56.json`; `BASELINE.json` and this
+plan reflect the current `801bc5a` capture, which is authoritative. Artifact/TIR
+digests are unchanged by the archive and task-56 optimizations.
 
 These values are non-normative snapshots; rerun `--write-baseline` on the
 target host before comparing. The baseline suite also checks artifact identity
@@ -259,6 +269,83 @@ separate debug/verification builds; `tests/runtime-perf` now uses the production
 flags for archive-linked checks, while those harnesses remain refresh sites for
 a follow-up or can stay at opt0 if labelled as debug archives.
 
+### 3.5 Single-pass stage0 build and redundant clang pass elimination (task-56)
+
+The stage0 `themis-build --lib --tir` selfhost object build was profiled with
+temporary phase instrumentation on the clean v0.5.0 TIR (instrumentation removed
+before commit; a separate instrumented run totalled 35.84 s versus the clean
+suite baseline 36.485 s):
+
+| phase | seconds |
+| --- | ---: |
+| read TIR file + strict JSON parse | 0.008 + 0.149 |
+| clang version probe | 0.010 |
+| span table build (including validation) + parse | 1.255 + 0.028 |
+| TIR hash record | 0.230 |
+| first validated lowering (validation + span + emit) | 3.855 |
+| second validated lowering (validation + span + emit) | 3.723 |
+| write IR/provenance/span sidecars | 0.010 |
+| clang IR -> assembly (`-S`) | 4.288 |
+| source map build + debug-line prepare | 0.062 + 0.195 |
+| clang probe assembly -> probe object | 11.266 |
+| probe parse | 0.002 |
+| clang final assembly -> object | 11.014 |
+
+Three redundancies were identified and removed in
+`compiler/crates/llvm/src/build.rs`, `emit.rs` and `build_tests.rs`:
+
+1. **Three full validations.** `span_table_for` and both `lower_document_with`
+   calls each ran `themis_tir::validate_document`. `build_mode` now validates
+   once and reuses that result for span-table construction and the validated
+   lowering.
+2. **Two validated lowerings for provenance.** The first pass only existed to
+   derive the fixed provenance length; `module_meta` embeds only
+   `provenance_len`, not the provenance bytes. The build now lowers once with a
+   same-length placeholder record, patches the provenance global in the emitted
+   IR (shared `provenance_global_line` helper) and updates the transform-record
+   output hash. A unit test asserts the patched IR and module metadata are
+   byte-identical to a direct real-provenance lowering.
+3. **Redundant probe assembly pass.** For the selfhost TIR, `prepare_assembly`
+   produced zero `.loc` events and returned the clang `-S` listing unchanged;
+   the probe and final assembly files were byte-identical 131,771,711-byte
+   files, and compiling the original `-S` output directly produced the same
+   object. When `prepared.events.is_empty() && prepared.text == assembly_text`,
+   the build now compiles the original listing once with the final clang
+   arguments; the debug-line two-pass path is retained whenever events exist.
+
+Measured on clean worktrees (same selfhost source, Apple M4 reference host):
+
+| capture | stage0 build seconds | peak RSS bytes | object bytes | object sha256 |
+| --- | ---: | ---: | ---: | --- |
+| v0.5.0 before (`2cda6c5`, clean) | 36.485 | 1,965,178,880 | 14,105,368 | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
+| optimized (`801bc5a`, clean) | 19.759 | 1,836,122,112 | 14,105,368 | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
+
+Speedup **1.85x** (16.73 s saved, 129,056,768 bytes lower peak RSS) with
+byte-identical object, IR (`18cb4595...`), provenance (`3279ba3b...`),
+span-table (`27ee1996...`) and source-map (`d5aec33f...`) digests. The
+deterministic check `perf_stage0_build_output_identity` pins the v0.5.0 digests
+and is updated together with `BASELINE-before-task56.json` only when the
+selfhost source or toolchain changes. The suite is now 25 checks.
+
+Residuals: clang `-S` (4.3 s) plus the single `-c` assembly pass (11.0 s) are
+about 77% of the optimized build; one validation plus one lowering accounts for
+about 3.8 s, and JSON/span/source-map/debug-prepare/I/O for the rest. The build
+must emit the assembly sidecar and assemble it, so both clang invocations
+remain; removing them would need a different artifact pipeline. Output identity
+is asserted on the selfhost input; the native suite was also run with the
+pre-optimization and optimized `themis-build` in the same clean worktree/archive
+environment and produced identical 147/147 results with identical 152-entry
+stable hashes, so the optimization does not change native artifacts.
+
+TCB/ABI impact: the emitted artifact bytes and ABI are unchanged, but
+`compiler/crates/llvm/src` is rule C9c TCB source, so the themis-llvm source
+digest changes (`0eac7bc4...` -> `3a0b7118...`) and the four TCB manifests that
+carry `TCB-LLVM-LOWER`/`TCB-LLVM-PASSES` are refreshed in the task-56 commit
+(the three design manifests plus `spec/preservation/tcb-manifest.development.json`);
+the two seed manifests under `spec/preservation` that predate those entries
+(staging, production) are unchanged. Release/assurance documents citing the old
+digest or the 0.5.0 runtime-perf 24/24 count need their owners' refresh.
+
 ## 4. PGO, LTO, SIMD and backend pass tuning investigation
 
 ### 4.1 Toolchain capabilities
@@ -288,11 +375,12 @@ Not adopted by default in this task, for concrete reasons:
   generated on the selfhost source and carried as a build input, which is a
   release-policy change.
 - LTO (`thin`/`fat`) and `codegen-units=1` are reproducible for the same rustc
-  and inputs, but increase stage0 build time and memory; the observed stage0
-  build is already 36.2 s / 1.71 GB for the stage1 object, dominated by LLVM
-  emission rather than Rust call overhead. A small compiler-runtime win would
-  not change the selfhost compile bottleneck (the stage1 compiler process, not
-  the stage0 binary).
+  and inputs, but increase stage0 build time and memory. After task-56 the
+  stage0 build is 19.8 s / 1.84 GB, and about 77% of it is the two required
+  clang assembly passes; the Rust portion that LTO/PGO could influence is the
+  single validation+lowering (~3.8 s) plus JSON/span/metadata handling. The
+  attainable gain is therefore bounded and does not change the selfhost compile
+  bottleneck (the stage1 compiler process, not the stage0 binary).
 - `lto=fat` for the **host-runtime archive** was measured separately: it links
   with the pinned clang, exports the 69 symbols and shrinks the archive to about
   6.9 MB, but its archive-linked scheduler/benchmark runtime was the same as
@@ -309,7 +397,21 @@ Plan (opt-in experiment, not a default change): build `themis-build` and
 compare stage0 lower/build wall/RSS against the baseline with identical output
 hashes; only if the gain is material and TCB/reproducibility owners approve a
 pinned release profile should it become part of the release build. PGO is
-deferred until a reproducible profile-data policy and TCB entry exist.
+deferred until a reproducible profile-data policy and TCB entry exist. Task-56
+kept the release profile unchanged (no LTO/PGO in Cargo defaults) and ran a
+non-normative thin-LTO trial in a separate target directory:
+`CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1` built a
+25,411,216-byte `themis-build` versus 26,396,848 bytes for the default release
+profile (fresh isolated target-dir build about 20 s, not a controlled build-cost
+comparison). Three alternating stage0 builds of the same selfhost TIR gave
+median 19.72 s for the default profile and 19.78 s for thin LTO, with peak RSS
+1.79 GB versus 1.81 GB and identical object/IR digests. This is no measurable
+stage0 win, consistent with the clang-dominated profile, so LTO is not
+adopted. PGO was not run: its two-stage profile data is host/workload-specific
+and not bit-reproducible, and adopting it would be a release/TCB policy change.
+Note that any release-profile change also changes the stage0 compiler
+executable hash and therefore release evidence/TCB attestations even though
+Themis artifact bytes stay unchanged.
 
 ### 4.3 SIMD and backend pass tuning
 
@@ -446,8 +548,12 @@ change's write scope).
   executable bytes change, so `tests/native/RESULTS.json` executable
   `stable_hashes` (e2e/opt/wp27) and release evidence citing them need refresh
   by their owners. Test-harness archive builds listed in section 3.4 remain at
-  opt0 unless separately refreshed. Selfhost TIR/object pins and TCB manifest
-  C9c hashes are unchanged.
+  opt0 unless separately refreshed. Task-56 keeps selfhost TIR/object pins
+  unchanged and native outputs identical in the same worktree/archive
+  environment, but changes the `compiler/crates/llvm/src` C9c source digest
+  (`0eac7bc4...` -> `3a0b7118...`); the four TCB manifests carrying the LLVM
+  entries are refreshed, while release/assurance documents citing the old C9c
+  digest or 0.5.0 runtime-perf 24/24 count remain owner refresh sites.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
 - Async/non-blocking I/O remains investigated only; no host-runtime/std
@@ -457,8 +563,11 @@ change's write scope).
 - Baseline timings are single-host snapshots; a repeated/soak or cross-host
   matrix is future work.
 - Next measurable targets (in priority order): (a) stage0 `themis-build
-  --lib --tir` on the selfhost source (~36 s) - profile where time goes before
-  changing compiler build flags; (b) parallel `--separate` with larger module
-  graphs and memory admission; (c) TLS session reuse/connection pooling if
-  network-bound workloads become representative; (d) optional LTO experiment on
-  the stage0 binary with TCB approval.
+  --lib --tir` residual - clang `-S` plus one `-c` pass are ~77% of the 19.8 s
+  build; both are required for the assembly sidecar/object pipeline, so further
+  gains need a different artifact pipeline (or a compiler-binary LTO/PGO
+  decision under section 4.2, with limited upside); (b) parallel `--separate`
+  with larger module graphs and memory admission; (c) TLS session
+  reuse/connection pooling if network-bound workloads become representative;
+  (d) deterministic thin-LTO/PGO evaluation for the stage0 binary with
+  TCB/reproducibility approval (candidate, not adopted).
