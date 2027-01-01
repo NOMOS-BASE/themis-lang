@@ -100,7 +100,7 @@ fn run() -> i32 {
         expected_map
             .get("tir_schema_version")
             .and_then(Value::as_str),
-        Some("0.0.7" | "0.0.8" | "0.0.9")
+        Some("0.0.7" | "0.0.8" | "0.0.9" | "0.0.10")
     ) {
         return expected_failure("unsupported schema version");
     }

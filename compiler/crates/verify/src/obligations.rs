@@ -2275,7 +2275,7 @@ fn compute_fn_conc_summary(
             conc_event_accesses(&event, &bind_names, &shared_names),
             &mut summary,
         );
-        if matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect") {
+        if matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect" | "dispatch_external") {
             let (targets, unresolved) =
                 call_like_targets(model, module, models, &instr.kind, &instr.value);
             if unresolved && instr.kind == "call_indirect" {
@@ -2424,7 +2424,7 @@ fn event_callee_accesses(
     bind_names: &BTreeMap<String, String>,
     shared_names: &BTreeSet<String>,
 ) -> Vec<ConcAccess> {
-    if event.is_terminator || !matches!(event.kind.as_str(), "call" | "dispatch" | "call_indirect")
+    if event.is_terminator || !matches!(event.kind.as_str(), "call" | "dispatch" | "call_indirect" | "dispatch_external")
     {
         return Vec::new();
     }
@@ -2696,7 +2696,7 @@ fn eval_conc(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &m
             .any(|instr| instr.kind == "task_spawn");
     let mut structural_failure = false;
     for instr in &model.instructions {
-        if !matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect") {
+        if !matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect" | "dispatch_external") {
             continue;
         }
         let (targets, unresolved) =
@@ -3047,6 +3047,7 @@ fn call_like_targets(
                 None => (Vec::new(), true),
             }
         }
+        "dispatch_external" => (Vec::new(), false),
         "call_indirect" => {
             let callee_value = str_field(value, "callee").unwrap_or("");
             match fn_ref_target(model, callee_value) {
@@ -3446,7 +3447,7 @@ fn composite_extraction_note(model: &FnModel, value_id: &str) -> Option<String> 
                             DefKind::Instruction { kind: source_kind }
                                 if matches!(
                                     source_kind.as_str(),
-                                    "call" | "dispatch" | "call_indirect"
+                                    "call" | "dispatch" | "call_indirect" | "dispatch_external"
                                 ) =>
                             {
                                 let composite_return = model
@@ -4516,7 +4517,7 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
         }
     }
     for instr in &model.instructions {
-        if !matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect") {
+        if !matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect" | "dispatch_external") {
             continue;
         }
         let (targets, unresolved) =

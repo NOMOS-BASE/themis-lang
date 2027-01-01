@@ -205,6 +205,17 @@ impl ModuleInterface {
             .map(|entry| entry.variants.as_slice())
     }
 
+    /// All value-namespace exports (functions, constants, capabilities) in
+    /// deterministic export-name order.
+    pub fn value_exports(&self) -> impl Iterator<Item = &ValueExport> {
+        self.value_exports.values()
+    }
+
+    /// All exported record/enum types in deterministic export-name order.
+    pub fn type_exports(&self) -> impl Iterator<Item = &TypeExport> {
+        self.type_exports.values()
+    }
+
     pub fn import_hash(&self, module_id: &str) -> Option<&InterfaceHash> {
         self.imports
             .iter()

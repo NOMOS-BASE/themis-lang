@@ -7,7 +7,7 @@ use themis_llvm::build::{
     verify_opt_level, BuildRequest,
 };
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-build-plan <txt>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -78,12 +78,19 @@ fn run_workspace(
     lib: bool,
     level: &str,
     emit_tir: Option<&Path>,
+    emit_merged_source: Option<&Path>,
+    emit_module_tir: Option<&Path>,
     emit_plan: Option<&Path>,
     host_bindings: Vec<themis_llvm::HostBinding>,
     diagnostics_json: bool,
 ) -> i32 {
     // `--check` without artifact emission uses the cheaper non-typed check.
-    if check && emit_tir.is_none() && emit_plan.is_none() {
+    if check
+        && emit_tir.is_none()
+        && emit_merged_source.is_none()
+        && emit_module_tir.is_none()
+        && emit_plan.is_none()
+    {
         let result = themis_modules::check_workspace(workspace, entry);
         if !result.ok {
             report_diagnostics(&result.diagnostics);
@@ -136,6 +143,59 @@ fn run_workspace(
         if let Err(error) = write_output(path, &text) {
             eprintln!("themis-build: {}", error);
             return 1;
+        }
+    }
+    if let Some(dir) = emit_module_tir {
+        let Some(linked) = &result.linked else {
+            eprintln!("themis-build: workspace lowering has no linked module graph");
+            return 1;
+        };
+        let Some(merged) = &result.tir else {
+            eprintln!("themis-build: workspace lowering has no merged TIR document");
+            return 1;
+        };
+        match themis_modules::split_per_module_tir(linked, merged) {
+            Ok(set) => {
+                if let Err(error) = std::fs::create_dir_all(dir) {
+                    eprintln!("themis-build: cannot create {}: {}", dir.display(), error);
+                    return 1;
+                }
+                for module_id in &set.order {
+                    if let Some(json) = set.json.get(module_id) {
+                        let path = dir.join(format!("{}.tir.json", module_id));
+                        // Per-module TIR files are canonical JCS bytes without
+                        // a trailing newline so `tir-check --document` accepts
+                        // them directly.
+                        if let Err(error) = write_output(&path, json) {
+                            eprintln!("themis-build: {}", error);
+                            return 1;
+                        }
+                    }
+                }
+            }
+            Err(diags) => {
+                report_diagnostics(&diags);
+                if diagnostics_json {
+                    emit_json_result(
+                        false,
+                        result.entry_id.as_deref().unwrap_or(""),
+                        &result.module_ids,
+                        &diags,
+                    );
+                }
+                eprintln!("error");
+                return 1;
+            }
+        }
+    }
+    if let Some(path) = emit_merged_source {
+        if let Some(linked) = &result.linked {
+            let mut text = themis_modules::merged_source(linked);
+            text.push('\n');
+            if let Err(error) = write_output(path, &text) {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
         }
     }
     if let Some(path) = emit_plan {
@@ -218,6 +278,8 @@ fn run() -> i32 {
     let mut workspace: Option<PathBuf> = None;
     let mut entry: Option<String> = None;
     let mut emit_tir: Option<PathBuf> = None;
+    let mut emit_merged_source: Option<PathBuf> = None;
+    let mut emit_module_tir: Option<PathBuf> = None;
     let mut emit_plan: Option<PathBuf> = None;
     let mut check = false;
     let mut diagnostics_json = false;
@@ -254,6 +316,14 @@ fn run() -> i32 {
             },
             "--emit-tir" => match args.next() {
                 Some(value) => emit_tir = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--emit-merged-source" => match args.next() {
+                Some(value) => emit_merged_source = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--emit-module-tir" => match args.next() {
+                Some(value) => emit_module_tir = Some(PathBuf::from(value)),
                 None => return usage(),
             },
             "--emit-build-plan" => match args.next() {
@@ -301,8 +371,13 @@ fn run() -> i32 {
             eprintln!("themis-build: --entry requires --workspace");
             return 2;
         }
-        if check || emit_tir.is_some() || emit_plan.is_some() {
-            eprintln!("themis-build: --check, --emit-tir and --emit-build-plan require --workspace");
+        if check
+            || emit_tir.is_some()
+            || emit_merged_source.is_some()
+            || emit_module_tir.is_some()
+            || emit_plan.is_some()
+        {
+            eprintln!("themis-build: --check, --emit-tir, --emit-merged-source, --emit-module-tir and --emit-build-plan require --workspace");
             return 2;
         }
     }
@@ -349,6 +424,8 @@ fn run() -> i32 {
             lib,
             &level,
             emit_tir.as_deref(),
+            emit_merged_source.as_deref(),
+            emit_module_tir.as_deref(),
             emit_plan.as_deref(),
             host_bindings,
             diagnostics_json,

@@ -27,7 +27,7 @@ pub const CANONICAL_FORM_VERSION: &str = "0.0.9";
 // out-of-scope producer/consumer crates (themis-llvm, tir-opt, native and
 // diagnostics fixtures) that still emit and consume an older tuple. The
 // current emitted and hashed version is 0.0.9.
-const ACCEPTED_SCHEMA_VERSIONS: [&str; 3] = ["0.0.7", "0.0.8", "0.0.9"];
+const ACCEPTED_SCHEMA_VERSIONS: [&str; 4] = ["0.0.7", "0.0.8", "0.0.9", "0.0.10"];
 
 /// Compatibility window shared with the obligation rules that re-check the
 /// export table schema pin from canonical TIR.
@@ -1957,6 +1957,21 @@ fn check_edge(
 }
 
 pub fn validate_document(document: &Value) -> Vec<SchemaError> {
+    // The independent schema checker covers the 0.0.7-0.0.9 tuple. The
+    // additive 0.0.10 external-reference surface (module.imports, external
+    // named types, dispatch_external) is validated through themis-tir until
+    // the independent copy grows those rules; this bridge keeps the verifier
+    // usable on 0.0.10 documents without changing 0.0.7-0.0.9 behavior.
+    if document.get("tir_schema_version").and_then(Value::as_str) == Some("0.0.10") {
+        return themis_tir::validate_document(document)
+            .into_iter()
+            .map(|error| SchemaError {
+                code: error.code.as_str(),
+                path: error.path,
+                message: error.message,
+            })
+            .collect();
+    }
     let mut errors = Vec::new();
     if !check_keys(
         document,

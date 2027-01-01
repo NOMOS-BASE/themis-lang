@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "roundtrip": false,
+  "unsupported": false,
+  "document": "document.json",
+  "codes": [
+    "TIR-21"
+  ]
+}

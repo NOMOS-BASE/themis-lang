@@ -165,6 +165,47 @@ def run_case(category, name, case_dir, expected, bins, work_root):
             problems.append(f"run exit {run_code} != {expected['exit']}")
         evidence.append(f"exit={run_code}")
         evidence.append("tir=" + sha256_file(tir)[:16])
+        if expected.get("module_tir"):
+            module_dirs = []
+            for suffix in ("modules1", "modules2"):
+                module_dir = os.path.join(workdir, suffix)
+                code, module_out, module_err = run_command(
+                    [
+                        bins["build"],
+                        "--workspace",
+                        case_dir,
+                        "--check",
+                        "--emit-module-tir",
+                        module_dir,
+                    ]
+                    + entry_extra
+                )
+                if code != 0:
+                    return [
+                        f"per-module TIR emission failed exit {code}: {module_err.strip()[:600]}"
+                    ], evidence
+                module_dirs.append(module_dir)
+            module_files = sorted(os.listdir(module_dirs[0]))
+            want_modules = expected.get("modules", [])
+            expected_files = [module_id + ".tir.json" for module_id in want_modules]
+            if module_files != sorted(expected_files):
+                problems.append(f"per-module TIR files {module_files} != {sorted(expected_files)}")
+            for name in module_files:
+                first = os.path.join(module_dirs[0], name)
+                second = os.path.join(module_dirs[1], name)
+                if not os.path.isfile(second) or sha256_file(first) != sha256_file(second):
+                    problems.append(f"per-module TIR {name} differs across two runs")
+                tir_check = bins.get("tir_check")
+                if tir_check and os.path.isfile(tir_check):
+                    check_code, check_out, check_err = run_command(
+                        [tir_check, "--document", first]
+                    )
+                    if check_code != 0:
+                        problems.append(
+                            f"tir-check rejected per-module TIR {name}: "
+                            f"{(check_out + check_err).strip()[:300]}"
+                        )
+            evidence.append("module-tir=" + ",".join(want_modules))
         if expected.get("deterministic"):
             second = os.path.join(workdir, "rebuild")
             os.makedirs(second, exist_ok=True)
@@ -310,7 +351,11 @@ def main():
     if args.build:
         cargo = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
         profile_args = [] if args.debug else ["--release"]
-        for package, binary in (("themis-llvm", "themis-build"), ("themis-typeck", "themis-check")):
+        for package, binary in (
+            ("themis-llvm", "themis-build"),
+            ("themis-typeck", "themis-check"),
+            ("themis-tir-check", "tir-check"),
+        ):
             proc = subprocess.run(
                 [cargo, "build", "-p", package, "--bin", binary] + profile_args,
                 cwd=os.path.join(ROOT, "compiler"),
@@ -326,7 +371,10 @@ def main():
                 file=sys.stderr,
             )
             return 2
+    tir_check_bin = os.path.join(bin_dir, "tir-check")
     bins = {"build": build_bin, "check": check_bin}
+    if os.path.isfile(tir_check_bin):
+        bins["tir_check"] = tir_check_bin
 
     cases = discover()
     if args.filter:

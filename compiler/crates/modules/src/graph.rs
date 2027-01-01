@@ -377,6 +377,9 @@ pub struct LinkedWorkspace {
     pub displays: BTreeMap<String, String>,
     /// Canonical exported interfaces, one per reachable module.
     pub interfaces: BTreeMap<String, crate::interface::ModuleInterface>,
+    /// Deterministic linked-name prefix per module (empty for the entry
+    /// module). Used by the per-module TIR splitter.
+    pub prefixes: BTreeMap<String, String>,
     pub merged: Module,
 }
 
@@ -1117,7 +1120,7 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
     // Link: the visibility surface is the extracted interface, not ad-hoc
     // export name sets.
     let mut merge_diags: Vec<Diagnostic> = Vec::new();
-    let merged = crate::merge::merge_modules(
+    let (merged, prefixes) = crate::merge::merge_modules(
         &order,
         &modules,
         &facts,
@@ -1139,6 +1142,7 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
         facts,
         displays,
         interfaces,
+        prefixes,
         merged,
     })
 }

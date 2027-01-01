@@ -5,5 +5,6 @@
   "modules": [
     "imports.manifest.tool",
     "imports.manifest.app"
-  ]
+  ],
+  "module_tir": true
 }

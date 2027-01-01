@@ -66,7 +66,7 @@ pub fn merge_modules(
     interfaces: &BTreeMap<String, ModuleInterface>,
     entry_id: &str,
     diags: &mut Vec<Diagnostic>,
-) -> Module {
+) -> (Module, BTreeMap<String, String>) {
     let entry_index = order
         .iter()
         .position(|id| id == entry_id)
@@ -79,6 +79,7 @@ pub fn merge_modules(
     let token = &digest[..10];
 
     let mut slots: Vec<Slot> = Vec::new();
+    let mut prefixes: BTreeMap<String, String> = BTreeMap::new();
     let mut aliases: Vec<BTreeMap<String, usize>> = Vec::new();
     let mut fact_vec: Vec<ModuleFacts> = Vec::new();
     let mut interface_vec: Vec<ModuleInterface> = Vec::new();
@@ -89,6 +90,7 @@ pub fn merge_modules(
         let mut type_map = BTreeMap::new();
         if !is_entry {
             let prefix = format!("__themis_lk{}_m{}_", token, index);
+            prefixes.insert(id.clone(), prefix.clone());
             let module_facts = &facts[id];
             for name in module_facts.values.iter() {
                 value_map.insert(name.clone(), format!("{}{}", prefix, name));
@@ -133,15 +135,19 @@ pub fn merge_modules(
     diags.append(&mut linker.diags);
 
     let entry_module = &modules[entry_id];
-    Module {
-        name: entry_module.name.clone(),
-        id: entry_module.id.clone(),
-        generation: entry_module.generation.clone(),
-        termination: entry_module.termination,
-        imports: Vec::new(),
-        items: merged_items,
-        span: entry_module.span.clone(),
-    }
+    prefixes.insert(entry_id.to_string(), String::new());
+    (
+        Module {
+            name: entry_module.name.clone(),
+            id: entry_module.id.clone(),
+            generation: entry_module.generation.clone(),
+            termination: entry_module.termination,
+            imports: Vec::new(),
+            items: merged_items,
+            span: entry_module.span.clone(),
+        },
+        prefixes,
+    )
 }
 
 impl Linker {

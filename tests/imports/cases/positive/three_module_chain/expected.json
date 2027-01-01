@@ -6,5 +6,6 @@
     "imports.chain.base",
     "imports.chain.middle",
     "imports.chain.app"
-  ]
+  ],
+  "module_tir": true
 }

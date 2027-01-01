@@ -2,9 +2,9 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `de8638a`
+- Base commit: `c2818d6`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T15:29:42Z
+- Recorded (UTC): 2027-01-01T15:57:07Z
 - Cases: 42/42 passed
 
 | Case | Kind | Result | Evidence |
@@ -15,9 +15,9 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `positive/import_types` | run | PASS | modules=imports.types.core,imports.types.app; exit=32; tir=07414d0cb0dad511; deterministic=yes |
 | `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; deterministic=yes |
 | `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; deterministic=yes |
-| `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; deterministic=yes |
-| `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; deterministic=yes |
-| `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; deterministic=yes |
+| `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; module-tir=imports.manifest.tool,imports.manifest.app; deterministic=yes |
+| `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; module-tir=imports.chain.base,imports.chain.middle,imports.chain.app; deterministic=yes |
+| `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; module-tir=imports.pos.math,imports.pos.app; deterministic=yes |
 | `negative/alias_collision_decl` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
 | `negative/alias_collision_import` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
 | `negative/alias_collision_local` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |

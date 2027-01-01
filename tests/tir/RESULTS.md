@@ -2,9 +2,10 @@
 
 ## Recorded run
 
-- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.9
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.9 plus
+  the stage 2b external-reference fixtures (TIR 0.0.10)
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
-- Fixture count: 46 (`find tests/tir -name expected.json | wc -l` = 46)
+- Fixture count: 61 (`find tests/tir -name expected.json | wc -l` = 61)
 - Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
   run time (`schema=0.0.9 canonical=0.0.9` on this run). A missing or
   unreadable schema artifact or missing header line aborts the run with a
@@ -17,10 +18,27 @@
 | roundtrip | 28 | 28 | 0 |
 | unsupported | 2 | 2 | 0 |
 | negative | 16 | 16 | 0 |
-| total | 46 | 46 | 0 |
+| external | 15 | 15 | 0 |
+| total | 61 | 61 | 0 |
 
-The runner exits 0 and prints `ALL 46 FIXTURES PASS`. Two consecutive runs
+The runner exits 0 and prints `ALL 61 FIXTURES PASS`. Two consecutive runs
 produced the same result.
+
+## Stage 2b external fixtures (TIR 0.0.10)
+
+The `external` group adds 15 committed canonical TIR 0.0.10 documents for the
+additive external-reference surface (`module.imports`, external named-type
+`module_id`, `dispatch_external`): one positive fixture (`external_call_types`)
+and 14 negatives covering unknown imported module, missing export, wrong
+export version, result/contract signature mismatch, external type unknown
+module/missing export, external reference without imports, version-gated
+0.0.7-0.0.9 rejection of imports/external types/dispatch_external, unsorted
+imports/exports and an unsupported interface-hash algorithm. The runner
+validates each with `tir-check --document` twice (exit code, byte-identical
+output), checks the digest record and `--json` digest equality on the positive
+fixture and the exact TIR code set on negatives. V1 fixtures remain on the
+0.0.9 tuple read from `spec/tir/themis-tir-schema.md`; the spec artifact itself
+still publishes 0.0.9 and is a release-doc pin to sweep for 0.0.10.
 
 ## TIR 0.0.9 re-baseline
 

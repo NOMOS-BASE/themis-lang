@@ -13,7 +13,12 @@ use crate::json::Value;
 // primitives, bytes equality, function references and indirect calls).
 pub const TIR_SCHEMA_VERSION: &str = "0.0.9";
 pub const CANONICAL_FORM_VERSION: &str = "0.0.9";
-const ACCEPTED_SCHEMA_VERSIONS: [&str; 3] = ["0.0.7", "0.0.8", "0.0.9"];
+/// Additive TIR schema version for documents that carry `module.imports`,
+/// external named type identity and `dispatch_external` (stage 2b prototype).
+/// V1 documents without imports keep emitting the 0.0.9 tuple unchanged.
+pub const EXTERNAL_TIR_SCHEMA_VERSION: &str = "0.0.10";
+pub const EXTERNAL_CANONICAL_FORM_VERSION: &str = "0.0.10";
+const ACCEPTED_SCHEMA_VERSIONS: [&str; 4] = ["0.0.7", "0.0.8", "0.0.9", "0.0.10"];
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -57,7 +62,7 @@ const TYPE_KINDS: [&str; 22] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 53] = [
+const INSTRUCTION_KINDS: [&str; 54] = [
     "const",
     "let",
     "binop",
@@ -111,6 +116,7 @@ const INSTRUCTION_KINDS: [&str; 53] = [
     "fn_ref",
     "call_indirect",
     "byte_text",
+    "dispatch_external",
 ];
 const INT_BITWISE_OPS: [&str; 6] = ["xor", "and", "or", "not", "shl", "shr"];
 const TERMINATOR_KINDS: [&str; 5] = ["return", "br", "cond_br", "switch", "unreachable"];
@@ -328,6 +334,450 @@ fn is_ident(value: &str) -> bool {
     bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+fn is_module_id(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    match bytes.next() {
+        Some(b) if b.is_ascii_alphanumeric() => {}
+        _ => return false,
+    }
+    bytes.all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+}
+
+const IMPORT_EXPORT_KINDS: [&str; 5] = ["fn", "const", "capability", "record", "enum"];
+const INTERFACE_CANONICALIZATION_VERSION: &str = "jcs-rfc8785-1";
+const INTERFACE_HASH_ALGORITHM: &str = "sha-256";
+
+#[derive(Debug, Clone, Default)]
+struct ImportExport {
+    kind: String,
+    export_name: String,
+    export_version: i64,
+    /// `(params, result)` for `kind == "fn"`.
+    signature: Option<(Vec<Value>, Value)>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ImportModule {
+    #[allow(dead_code)]
+    abi_profile_version: String,
+    exports: Vec<ImportExport>,
+}
+
+type ImportTable = BTreeMap<String, ImportModule>;
+
+fn validate_interface_hash(value: &Value, path: &str, errors: &mut Vec<ValidationError>) -> bool {
+    if !check_keys(
+        value,
+        &["canonicalization_version", "hash_algorithm", "digest"],
+        path,
+        errors,
+    ) {
+        return false;
+    }
+    let canonical = value.get("canonicalization_version").and_then(Value::as_str);
+    if canonical != Some(INTERFACE_CANONICALIZATION_VERSION) {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            &format!("{}.canonicalization_version", path),
+            format!("expected {}", INTERFACE_CANONICALIZATION_VERSION),
+        );
+    }
+    let algorithm = value.get("hash_algorithm").and_then(Value::as_str);
+    if algorithm != Some(INTERFACE_HASH_ALGORITHM) {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            &format!("{}.hash_algorithm", path),
+            format!("expected {}", INTERFACE_HASH_ALGORITHM),
+        );
+    }
+    match value.get("digest").and_then(Value::as_str) {
+        Some(digest)
+            if digest.len() == 64
+                && digest
+                    .chars()
+                    .all(|ch| ch.is_ascii_digit() || ('a'..='f').contains(&ch)) => {}
+        _ => issue(
+            errors,
+            DiagnosticCode::Tir21,
+            &format!("{}.digest", path),
+            "expected 64 lowercase hexadecimal characters",
+        ),
+    }
+    canonical == Some(INTERFACE_CANONICALIZATION_VERSION)
+        && algorithm == Some(INTERFACE_HASH_ALGORITHM)
+}
+
+fn validate_imports(
+    module: &Value,
+    allow_external: bool,
+    errors: &mut Vec<ValidationError>,
+) -> ImportTable {
+    let mut table: ImportTable = BTreeMap::new();
+    let Some(value) = module.get("imports") else {
+        return table;
+    };
+    if !allow_external {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            "document.module.imports",
+            "module.imports requires tir_schema_version 0.0.10",
+        );
+    }
+    let Some(entries) = value.as_array() else {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            "document.module.imports",
+            "expected array",
+        );
+        return table;
+    };
+    let empty_records: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut previous_module: Option<String> = None;
+    for (index, entry) in entries.iter().enumerate() {
+        let path = format!("document.module.imports[{}]", index);
+        if !check_keys(
+            entry,
+            &["module_id", "interface_hash", "abi_profile_version", "exports"],
+            &path,
+            errors,
+        ) {
+            continue;
+        }
+        let module_id = entry.get("module_id").and_then(Value::as_str);
+        let Some(module_id) = module_id.filter(|id| is_module_id(id)) else {
+            issue(
+                errors,
+                DiagnosticCode::Tir21,
+                &format!("{}.module_id", path),
+                "expected module ID",
+            );
+            continue;
+        };
+        if let Some(previous) = &previous_module {
+            if module_id <= previous.as_str() {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.module_id", path),
+                    "module.imports must be sorted by module_id without duplicates",
+                );
+            }
+        }
+        previous_module = Some(module_id.to_string());
+        validate_interface_hash(
+            entry.get("interface_hash").unwrap_or(&Value::Null),
+            &format!("{}.interface_hash", path),
+            errors,
+        );
+        match entry.get("abi_profile_version").and_then(Value::as_str) {
+            Some(value) if !value.is_empty() => {}
+            _ => issue(
+                errors,
+                DiagnosticCode::Tir21,
+                &format!("{}.abi_profile_version", path),
+                "expected non-empty string",
+            ),
+        }
+        let Some(exports) = entry.get("exports").and_then(Value::as_array) else {
+            issue(
+                errors,
+                DiagnosticCode::Tir21,
+                &format!("{}.exports", path),
+                "expected array",
+            );
+            continue;
+        };
+        let mut import_module = ImportModule {
+            abi_profile_version: entry
+                .get("abi_profile_version")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            exports: Vec::new(),
+        };
+        let mut previous_export: Option<(String, String)> = None;
+        for (export_index, export) in exports.iter().enumerate() {
+            let epath = format!("{}.exports[{}]", path, export_index);
+            let kind = export.get("kind").and_then(Value::as_str);
+            let Some(kind) = kind.filter(|kind| IMPORT_EXPORT_KINDS.contains(kind)) else {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.kind", epath),
+                    "value is not in the closed set",
+                );
+                continue;
+            };
+            let keys_ok = match kind {
+                "fn" => check_optional_keys(
+                    export,
+                    &["kind", "export_name", "export_version", "signature"],
+                    &["effects"],
+                    &epath,
+                    errors,
+                ),
+                "const" => check_keys(
+                    export,
+                    &["kind", "export_name", "export_version", "type"],
+                    &epath,
+                    errors,
+                ),
+                "capability" => check_optional_keys(
+                    export,
+                    &["kind", "export_name", "export_version"],
+                    &["class"],
+                    &epath,
+                    errors,
+                ),
+                _ => check_keys(
+                    export,
+                    &["kind", "export_name", "export_version"],
+                    &epath,
+                    errors,
+                ),
+            };
+            if !keys_ok {
+                continue;
+            }
+            let export_name = export.get("export_name").and_then(Value::as_str);
+            let Some(export_name) = export_name.filter(|name| is_ident(name)) else {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.export_name", epath),
+                    "expected identifier",
+                );
+                continue;
+            };
+            let export_version = export.get("export_version").and_then(Value::as_i64);
+            let Some(export_version) = export_version.filter(|version| *version >= 1) else {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.export_version", epath),
+                    "expected integer >= 1",
+                );
+                continue;
+            };
+            if let Some(previous) = &previous_export {
+                if (export_name, kind) <= (previous.0.as_str(), previous.1.as_str()) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.export_name", epath),
+                        "exports must be sorted by export_name and kind without duplicates",
+                    );
+                }
+            }
+            previous_export = Some((export_name.to_string(), kind.to_string()));
+            let mut signature = None;
+            match kind {
+                "fn" => {
+                    let sig = export.get("signature").unwrap_or(&Value::Null);
+                    if check_keys(
+                        sig,
+                        &["params", "result"],
+                        &format!("{}.signature", epath),
+                        errors,
+                    ) {
+                        let params: Option<Vec<Value>> = sig
+                            .get("params")
+                            .and_then(Value::as_array)
+                            .map(|items| {
+                                for (param_index, param) in items.iter().enumerate() {
+                                    validate_type(
+                                        Some(param),
+                                        &format!("{}.signature.params[{}]", epath, param_index),
+                                        errors,
+                                        &empty_records,
+                                    );
+                                }
+                                items.clone()
+                            });
+                        if params.is_none() {
+                            issue(
+                                errors,
+                                DiagnosticCode::Tir21,
+                                &format!("{}.signature.params", epath),
+                                "expected array",
+                            );
+                        }
+                        let result = validate_type(
+                            sig.get("result"),
+                            &format!("{}.signature.result", epath),
+                            errors,
+                            &empty_records,
+                        );
+                        if let (Some(params), Some(result)) = (params, result) {
+                            signature = Some((params, result));
+                        }
+                    }
+                    if let Some(effects_value) = export.get("effects") {
+                        effects(effects_value, &format!("{}.effects", epath), errors);
+                    }
+                }
+                "const" => {
+                    validate_type(
+                        export.get("type"),
+                        &format!("{}.type", epath),
+                        errors,
+                        &empty_records,
+                    );
+                }
+                "capability" => {
+                    if let Some(class) = export.get("class") {
+                        match class.as_str() {
+                            Some(value) if CAPABILITY_CLASSES.contains(&value) => {}
+                            _ => issue(
+                                errors,
+                                DiagnosticCode::Tir21,
+                                &format!("{}.class", epath),
+                                "value is not in the closed set",
+                            ),
+                        }
+                    }
+                }
+                _ => {}
+            }
+            import_module.exports.push(ImportExport {
+                kind: kind.to_string(),
+                export_name: export_name.to_string(),
+                export_version,
+                signature,
+            });
+        }
+        table.entry(module_id.to_string()).or_insert(import_module);
+    }
+    table
+}
+
+fn check_external_type_reference(
+    value: &Value,
+    path: &str,
+    current_module_id: &str,
+    allow_external: bool,
+    imports: &ImportTable,
+    errors: &mut Vec<ValidationError>,
+) {
+    if let Some(items) = value.as_array() {
+        for (index, item) in items.iter().enumerate() {
+            let child_path = format!("{}[{}]", path, index);
+            check_external_type_reference(
+                item,
+                &child_path,
+                current_module_id,
+                allow_external,
+                imports,
+                errors,
+            );
+        }
+        return;
+    }
+    let Some(map) = value.as_object() else {
+        return;
+    };
+    let kind = map.get("kind").and_then(Value::as_str);
+    if let Some(kind) = kind {
+        if matches!(kind, "enum" | "record" | "capability") {
+            if let Some(module_id) = map.get("module_id") {
+                if !allow_external {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        path,
+                        "external type module_id requires tir_schema_version 0.0.10",
+                    );
+                }
+                let module_text = module_id.as_str();
+                let name = map.get("name").and_then(Value::as_str);
+                let Some(module_text) = module_text.filter(|id| is_module_id(id)) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.module_id", path),
+                        "expected module ID",
+                    );
+                    return;
+                };
+                if module_text == current_module_id {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.module_id", path),
+                        "external type must name an imported module, not the current module",
+                    );
+                    return;
+                }
+                let Some(import_module) = imports.get(module_text) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.module_id", path),
+                        format!("external type names undeclared import {}", module_text),
+                    );
+                    return;
+                };
+                let Some(name) = name else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", path),
+                        "external named type requires name",
+                    );
+                    return;
+                };
+                if !import_module
+                    .exports
+                    .iter()
+                    .any(|entry| entry.kind == kind && entry.export_name == name)
+                {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.name", path),
+                        format!(
+                            "external {} {} is not in the export contract of import {}",
+                            kind, name, module_text
+                        ),
+                    );
+                }
+            }
+        }
+    }
+    for (key, child) in map {
+        let child_path = format!("{}.{}", path, key);
+        check_external_type_reference(
+            child,
+            &child_path,
+            current_module_id,
+            allow_external,
+            imports,
+            errors,
+        );
+    }
+}
+
+fn validate_external_references(
+    module: &Value,
+    current_module_id: &str,
+    allow_external: bool,
+    imports: &ImportTable,
+    errors: &mut Vec<ValidationError>,
+) {
+    check_external_type_reference(
+        module,
+        "document.module",
+        current_module_id,
+        allow_external,
+        imports,
+        errors,
+    );
+}
+
 fn is_f64_text(value: &str) -> bool {
     let bytes = value.as_bytes();
     let mut index = 0;
@@ -539,8 +989,25 @@ fn validate_type(
     }
     match kind {
         "record" => {
-            if !check_optional_keys(value, &["kind", "fields"], &["name", "args"], path, errors) {
+            if !check_optional_keys(
+                value,
+                &["kind", "fields"],
+                &["name", "args", "module_id"],
+                path,
+                errors,
+            ) {
                 return Some(value.clone());
+            }
+            if let Some(module_id) = map.get("module_id") {
+                match module_id.as_str() {
+                    Some(value) if is_module_id(value) => {}
+                    _ => issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.module_id", path),
+                        "expected module ID",
+                    ),
+                }
             }
             let has_name = map.contains_key("name");
             let has_args = map.contains_key("args");
@@ -646,6 +1113,12 @@ fn validate_type(
                 );
             }
             if let (Some(alias_name), Some(alias_args)) = (&alias_name, &alias_args) {
+                if map.contains_key("module_id") {
+                    // External named record: identity and existence are checked
+                    // against module.imports after the document is validated;
+                    // the local record declaration table does not apply.
+                    return Some(value.clone());
+                }
                 match records.get(alias_name.as_str()) {
                     None => issue(
                         errors,
@@ -715,8 +1188,19 @@ fn validate_type(
             Some(value.clone())
         }
         "enum" => {
-            if !check_keys(value, &["kind", "name", "args"], path, errors) {
+            if !check_optional_keys(value, &["kind", "name", "args"], &["module_id"], path, errors) {
                 return Some(value.clone());
+            }
+            if let Some(module_id) = map.get("module_id") {
+                match module_id.as_str() {
+                    Some(value) if is_module_id(value) => {}
+                    _ => issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.module_id", path),
+                        "expected module ID",
+                    ),
+                }
             }
             match map.get("name").and_then(Value::as_str) {
                 Some(name) if is_ident(name) => {}
@@ -886,8 +1370,19 @@ fn validate_type(
             Some(value.clone())
         }
         "capability" => {
-            if !check_keys(value, &["kind", "name"], path, errors) {
+            if !check_optional_keys(value, &["kind", "name"], &["module_id"], path, errors) {
                 return Some(value.clone());
+            }
+            if let Some(module_id) = map.get("module_id") {
+                match module_id.as_str() {
+                    Some(value) if is_module_id(value) => {}
+                    _ => issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.module_id", path),
+                        "expected module ID",
+                    ),
+                }
             }
             match map.get("name").and_then(Value::as_str) {
                 Some(name) if is_ident(name) => {}
@@ -1047,6 +1542,9 @@ fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
                     .unwrap_or_default();
                 out.insert("args".to_string(), Value::Array(args));
             }
+            if let Some(module_id) = map.get("module_id") {
+                out.insert("module_id".to_string(), module_id.clone());
+            }
             Value::Object(out)
         }
         Some("enum") => {
@@ -1065,6 +1563,9 @@ fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
                 out.insert("name".to_string(), name.clone());
             }
             out.insert("args".to_string(), Value::Array(args));
+            if let Some(module_id) = map.get("module_id") {
+                out.insert("module_id".to_string(), module_id.clone());
+            }
             Value::Object(out)
         }
         Some("tuple") => {
@@ -1347,7 +1848,9 @@ fn check_lifetimes(
 fn collect_capability_type_names(value: &Value, out: &mut BTreeSet<String>) {
     match value {
         Value::Object(map) => {
-            if map.get("kind").and_then(Value::as_str) == Some("capability") {
+            if map.get("kind").and_then(Value::as_str) == Some("capability")
+                && !map.contains_key("module_id")
+            {
                 if let Some(name) = map.get("name").and_then(Value::as_str) {
                     out.insert(name.to_string());
                 }
@@ -1813,6 +2316,10 @@ struct Context<'a> {
     runtime_checks: BTreeMap<String, &'a Value>,
     termination: String,
     module_low_level: bool,
+    /// Parsed `module.imports` contract table keyed by provider module ID.
+    imports: ImportTable,
+    /// True only for the additive 0.0.10 external-reference schema.
+    allow_external: bool,
 }
 
 fn check_relation<'a>(
@@ -2050,6 +2557,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
             "low_level",
             "runtime_checks",
             "conversion_relations",
+            "imports",
         ],
         "document.module",
         &mut errors,
@@ -2067,6 +2575,17 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
             ),
         }
     }
+
+    let module_id_text = module
+        .get("module_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let allow_external = document
+        .get("tir_schema_version")
+        .and_then(Value::as_str)
+        == Some(EXTERNAL_TIR_SCHEMA_VERSION);
+    let import_table = validate_imports(module, allow_external, &mut errors);
 
     let termination = match module.get("termination") {
         None => "abort".to_string(),
@@ -3578,6 +4097,8 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
         runtime_checks,
         termination,
         module_low_level: module.get("low_level").and_then(Value::as_bool) == Some(true),
+        imports: import_table,
+        allow_external,
     };
     for function in functions {
         if function.as_object().is_none() {
@@ -3601,6 +4122,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
             "true requires at least one function with low_level true",
         );
     }
+    validate_external_references(module, &module_id_text, allow_external, &context.imports, &mut errors);
     errors
 }
 
@@ -5690,6 +6212,144 @@ fn validate_function(
                             DiagnosticCode::Tir22,
                             &format!("{}.type", instr_path),
                             "dispatch type does not match export result",
+                        );
+                    }
+                }
+            }
+            "dispatch_external" => {
+                if !context.allow_external {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.kind", instr_path),
+                        "dispatch_external requires tir_schema_version 0.0.10",
+                    );
+                    continue;
+                }
+                if !check_keys(
+                    instruction,
+                    &[
+                        "kind",
+                        "id",
+                        "module_id",
+                        "export_name",
+                        "export_version",
+                        "arguments",
+                        "type",
+                    ],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let module_id = instruction.get("module_id").and_then(Value::as_str);
+                let export_name = instruction.get("export_name").and_then(Value::as_str);
+                let export_version = instruction.get("export_version").and_then(Value::as_i64);
+                let Some(args) = instruction.get("arguments").and_then(Value::as_array) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.arguments", instr_path),
+                        "expected array",
+                    );
+                    continue;
+                };
+                let Some(module_id) = module_id.filter(|id| is_module_id(id)) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.module_id", instr_path),
+                        "expected module ID",
+                    );
+                    continue;
+                };
+                let Some(export_name) = export_name.filter(|name| is_ident(name)) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.export_name", instr_path),
+                        "expected identifier",
+                    );
+                    continue;
+                };
+                let Some(export_version) = export_version.filter(|version| *version >= 1) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.export_version", instr_path),
+                        "expected integer >= 1",
+                    );
+                    continue;
+                };
+                let t = validate_type(
+                    instruction.get("type"),
+                    &format!("{}.type", instr_path),
+                    errors,
+                    &context.records_by_name,
+                );
+                let Some(import_module) = context.imports.get(module_id) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.module_id", instr_path),
+                        format!("unresolved imported module {}", module_id),
+                    );
+                    continue;
+                };
+                let Some(entry) = import_module
+                    .exports
+                    .iter()
+                    .find(|entry| entry.kind == "fn" && entry.export_name == export_name)
+                else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.export_name", instr_path),
+                        format!(
+                            "unresolved imported fn export {}.{}",
+                            module_id, export_name
+                        ),
+                    );
+                    continue;
+                };
+                if entry.export_version != export_version {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.export_version", instr_path),
+                        format!(
+                            "imported export version {} does not match contract version {}",
+                            export_version, entry.export_version
+                        ),
+                    );
+                }
+                let Some((params, result)) = entry.signature.as_ref() else {
+                    continue;
+                };
+                if args.len() != params.len() {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.arguments", instr_path),
+                        "arity does not match imported export signature",
+                    );
+                }
+                for (index, arg) in args.iter().enumerate() {
+                    get_value(
+                        Some(arg),
+                        &format!("{}.arguments[{}]", instr_path, index),
+                        params.get(index),
+                        &value_types,
+                        errors,
+                    );
+                }
+                if let Some(t) = t {
+                    if !types_equal(&t, result) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "dispatch_external type does not match imported export result",
                         );
                     }
                 }

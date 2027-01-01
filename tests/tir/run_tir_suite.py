@@ -27,7 +27,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-GROUPS = ("roundtrip", "unsupported", "negative")
+GROUPS = ("roundtrip", "unsupported", "negative", "external")
 PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser")
 BINARIES = ("themis-lower", "themis-print", "themis-parse")
 EXPECTED_KEYS = ("ok", "roundtrip", "unsupported")
@@ -417,6 +417,66 @@ def apply_mutation(document: dict, mutation: str) -> None:
     raise ValueError("unknown mutation %r" % mutation)
 
 
+def check_external_document(tir_check: Path, group: str, case: Path, expected: dict) -> list[str]:
+    """Validate a tracked TIR 0.0.10 external-reference fixture.
+
+    The fixture is a committed canonical document (not derived from source
+    lowering): `tir-check --document` must accept it when `ok` is true and
+    reject it with exactly the expected TIR code set otherwise. The digest
+    record and exit code must be stable across two runs and across the plain
+    and `--json` output forms.
+    """
+    failures: list[str] = []
+    document_name = expected.get("document")
+    if not isinstance(document_name, str):
+        return ["external fixture has no `document` file name"]
+    document = case / document_name
+    if not document.exists():
+        return ["missing external document %s" % document_name]
+    first = run([str(tir_check), "--document", str(document)])
+    second = run([str(tir_check), "--document", str(document)])
+    rc1, out1, err1 = first
+    rc2, out2, err2 = second
+    want_rc = 0 if expected.get("ok") else 1
+    if rc1 != want_rc or rc2 != want_rc:
+        failures.append("tir-check --document expected exit %d, got %d/%d; out=%s" % (
+            want_rc, rc1, rc2, text(out1).strip()[:200]))
+    if out1 != out2 or err1 != err2:
+        failures.append("tir-check --document output differs between run 1 and run 2")
+    if expected.get("ok"):
+        try:
+            digest = json.loads(out1.decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            return failures + ["positive external document output is not JSON: %s" % exc]
+        if digest.get("hash_algorithm") != "sha-256":
+            failures.append("digest hash_algorithm is not sha-256")
+        if digest.get("canonicalization_version") != "0.0.10":
+            failures.append("digest canonicalization_version is not the TIR canonical form 0.0.10")
+        hexdigest = digest.get("digest")
+        if not (isinstance(hexdigest, str) and len(hexdigest) == 64
+                and all(ch in "0123456789abcdef" for ch in hexdigest)):
+            failures.append("digest is not 64 lowercase hex characters")
+        third = run([str(tir_check), "--document", str(document), "--json"])
+        try:
+            js = json.loads(third[1].decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            return failures + ["positive external document --json output is not JSON: %s" % exc]
+        if js.get("ok") is not True:
+            failures.append("positive external --json document reports ok != true")
+        if js.get("digest") != digest:
+            failures.append("--json digest differs from the plain digest record")
+    else:
+        codes = sorted({
+            match.group(1)
+            for match in (TIR_CODE_RE.match(line) for line in text(out1).splitlines())
+            if match
+        })
+        want = sorted(expected.get("codes", []))
+        if codes != want:
+            failures.append("expected TIR codes %s, got %s" % (want, codes))
+    return failures
+
+
 def check_negative_document(binaries: dict[str, Path], group: str, case: Path, expected: dict) -> list[str]:
     failures: list[str] = []
     revision = "tir-suite:%s/%s" % (group, case.name)
@@ -513,7 +573,9 @@ def main() -> int:
         if missing:
             failed.append((group, case.name, ["expected.json missing keys: %s" % missing]))
             continue
-        if expected.get("ok"):
+        if group == "external":
+            problems = check_external_document(binaries["tir-check"], group, case, expected)
+        elif expected.get("ok"):
             problems = check_positive(binaries, group, case, expected, versions)
         elif "document" in expected:
             problems = check_negative_document(binaries, group, case, expected)

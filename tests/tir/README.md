@@ -6,7 +6,8 @@ unsupported-construct marker and check-fail no-TIR behaviour.
 
 The suite reads the release binaries only (`themis-lower`, `themis-print`,
 `themis-parse` and the TIR validator `tir-check`); it never modifies compiler
-sources.
+sources. The `external` group exercises TIR 0.0.10 documents directly; all
+other groups stay on the 0.0.9 tuple published by the TIR schema artifact.
 
 ## Layout
 
@@ -31,6 +32,13 @@ Groups:
 - `negative/`: ANS programs that fail the type checker or budget checks (exit
   1, no TIR on stdout, expected diagnostic codes) plus hand-written invalid TIR
   documents rejected by `tir-check --document` with the expected TIR code.
+- `external/`: committed canonical TIR 0.0.10 documents for the additive
+  external-reference surface (`module.imports`, external named-type `module_id`,
+  `dispatch_external`). Each case has `document.json` and `expected.json` with
+  `ok` and `codes`; the runner validates the document with `tir-check
+  --document` twice, checks digest determinism on the positive case and the
+  exact TIR code set on negatives. These fixtures do not originate from
+  `themis-lower`; the default lowerer stays on TIR 0.0.9.
 
 ## expected.json
 

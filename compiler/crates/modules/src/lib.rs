@@ -29,6 +29,7 @@ pub mod graph;
 pub mod interface;
 mod diag;
 mod merge;
+mod split;
 
 use std::path::Path;
 
@@ -40,6 +41,7 @@ pub use interface::{
     VerifiedInterface, ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION,
     INTERFACE_HASH_ALGORITHM, MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
 };
+pub use split::{split_per_module_tir, ModuleTirSet};
 use themis_parser::Diagnostic;
 use themis_tir::Value;
 
@@ -78,6 +80,14 @@ pub fn extract_workspace_interfaces(
 ) -> Result<std::collections::BTreeMap<String, ModuleInterface>, Vec<Diagnostic>> {
     let linked = link_workspace(input, entry)?;
     Ok(linked.interfaces)
+}
+
+/// Canonical text of the linked synthetic single module. This is the
+/// selfhost-bridge projection: a single ordinary module that a consumer which
+/// only parses single-module sources can compile. It is not a source-level
+/// import implementation.
+pub fn merged_source(linked: &LinkedWorkspace) -> String {
+    themis_parser::canonical_text(&linked.merged)
 }
 
 /// Parse, resolve and link a workspace, then run the existing type checker on

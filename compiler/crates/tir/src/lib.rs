@@ -24,7 +24,8 @@ pub use pipeline::{
 };
 pub use sha256::{sha256, sha256_hex};
 pub use validate::{
-    validate_document, ScalarKind, CANONICAL_FORM_VERSION, I64_MAX, I64_MIN, TIR_SCHEMA_VERSION,
+    validate_document, ScalarKind, CANONICAL_FORM_VERSION, EXTERNAL_CANONICAL_FORM_VERSION,
+    EXTERNAL_TIR_SCHEMA_VERSION, I64_MAX, I64_MIN, TIR_SCHEMA_VERSION,
 };
 
 #[cfg(test)]
