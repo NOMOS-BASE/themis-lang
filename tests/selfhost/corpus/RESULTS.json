@@ -1455,9 +1455,9 @@
     }
   ],
   "passed_count": 156,
-  "repository_revision": "f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1",
+  "repository_revision": "eb688c745bc1b2e98f20b610c0fa198e910485c8",
   "schema": "themis.selfhost_full_corpus_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/corpus/run_full_corpus.py",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
