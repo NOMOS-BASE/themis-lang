@@ -63,6 +63,17 @@ pub fn execute_container(
             code: ValidationCode::PayloadForm,
         })
         .map_err(ExecError::Validation)?;
+    let image_estimate = 1024u64
+        + container
+            .sections
+            .iter()
+            .map(|section| {
+                (section.payload.len() as u64)
+                    .saturating_mul(2)
+                    .saturating_add(64)
+            })
+            .sum::<u64>();
+    let _module_guard = crate::resource::ModuleGuard::from_estimate(image_estimate);
     if function_id.is_empty() {
         return Err(ExecError::Vm(vm_err(
             VmErrorCode::InvalidModule,
@@ -288,7 +299,15 @@ fn execute_function(
         env.insert(param.0.clone(), arg.clone());
     }
 
-    match exec_body(module, function, &function.body, &mut env, depth)? {
+    let mut frame = crate::resource::FrameGuard::new(crate::resource::frame_bytes_for_args(args));
+    match exec_body(
+        module,
+        function,
+        &function.body,
+        &mut env,
+        depth,
+        &mut frame,
+    )? {
         Flow::Return(value) => Ok(value),
         Flow::Fallthrough => Err(vm_err(
             VmErrorCode::InvalidModule,
@@ -361,6 +380,7 @@ fn exec_body(
     body: &Body,
     env: &mut BTreeMap<String, Value>,
     depth: usize,
+    frame: &mut crate::resource::FrameGuard,
 ) -> Result<Flow, VmError> {
     for item in &body.items {
         crate::resource::tick();
@@ -442,17 +462,19 @@ fn exec_body(
                 let result = execute_function(module, &target, &values, depth + 1)?;
                 env.insert(id.clone(), result);
             }
-            Item::Block { label, body } => match exec_body(module, function, body, env, depth)? {
-                Flow::Return(value) => return Ok(Flow::Return(value)),
-                Flow::Fallthrough => {}
-                Flow::Branch(target) => {
-                    if target != *label {
-                        return Ok(Flow::Branch(target));
+            Item::Block { label, body } => {
+                match exec_body(module, function, body, env, depth, frame)? {
+                    Flow::Return(value) => return Ok(Flow::Return(value)),
+                    Flow::Fallthrough => {}
+                    Flow::Branch(target) => {
+                        if target != *label {
+                            return Ok(Flow::Branch(target));
+                        }
                     }
                 }
-            },
+            }
             Item::Loop { label, body } => loop {
-                match exec_body(module, function, body, env, depth)? {
+                match exec_body(module, function, body, env, depth, frame)? {
                     Flow::Return(value) => return Ok(Flow::Return(value)),
                     Flow::Fallthrough => break,
                     Flow::Branch(target) => {
@@ -470,7 +492,7 @@ fn exec_body(
             } => {
                 let flag = lookup_bool(env, cond)?;
                 let arm = if flag { then_body } else { else_body };
-                match exec_body(module, function, arm, env, depth)? {
+                match exec_body(module, function, arm, env, depth, frame)? {
                     Flow::Return(value) => return Ok(Flow::Return(value)),
                     Flow::Fallthrough => {}
                     Flow::Branch(target) => {
@@ -481,6 +503,7 @@ fn exec_body(
                 }
             }
         }
+        frame.track_env(env);
     }
 
     match &body.term {

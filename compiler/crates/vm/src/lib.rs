@@ -244,6 +244,7 @@ impl std::error::Error for VmError {}
 /// Evaluate one function call on the module with the given arguments.
 pub fn eval(module: &Module, function_id: &str, args: &[Value]) -> Result<Value, VmError> {
     resource::init();
+    let _module_guard = resource::ModuleGuard::new(module);
     validate_module(module)?;
     if function_id.is_empty() {
         return Err(VmError::new(
@@ -553,6 +554,7 @@ fn eval_function(
         }
         env.insert(param.id.clone(), arg.clone());
     }
+    let mut frame = resource::FrameGuard::new(resource::frame_bytes_for_args(args));
 
     let mut block_id: &str = function.entry_block.as_str();
     loop {
@@ -573,6 +575,7 @@ fn eval_function(
                 let result = eval_function(module, &callee, &values, depth + 1)?;
                 env.insert(id, result);
             }
+            frame.track_env(&env);
         }
 
         match &block.terminator {

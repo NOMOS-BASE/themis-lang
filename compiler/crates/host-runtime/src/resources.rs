@@ -703,6 +703,196 @@ pub fn fail_fast_invalid(cause: &'static str) -> ! {
 }
 
 // ---------------------------------------------------------------------------
+// Memory pressure and swap-growth checks (R3, best effort)
+// ---------------------------------------------------------------------------
+
+/// Emergency available-memory floor: `max(32 MiB, 5 percent of total)`.
+pub fn emergency_memory_floor(total_bytes: u64) -> u64 {
+    (total_bytes / 20).max(32 * 1024 * 1024)
+}
+
+/// Pure memory-pressure decision. `Some(reason)` when the process is near its
+/// accounted capacity (>= 75 percent) and available physical memory is below
+/// the emergency floor, or swap usage has grown by more than
+/// `max(1 MiB, 1 percent of total)` since the baseline sample. `None` when
+/// pressure is not near the budget or capacity is not enforced (0).
+pub fn memory_pressure_reason(
+    available_bytes: u64,
+    total_bytes: u64,
+    accounted_bytes: u64,
+    capacity_bytes: u64,
+    swap_used_bytes: Option<u64>,
+    swap_baseline_bytes: Option<u64>,
+) -> Option<&'static str> {
+    if capacity_bytes == 0 || accounted_bytes < capacity_bytes.saturating_mul(3) / 4 {
+        return None;
+    }
+    if available_bytes < emergency_memory_floor(total_bytes) {
+        return Some("available memory below emergency floor");
+    }
+    if let (Some(used), Some(baseline)) = (swap_used_bytes, swap_baseline_bytes) {
+        let growth_threshold = (total_bytes / 100).max(1024 * 1024);
+        if used > baseline.saturating_add(growth_threshold) {
+            return Some("swap usage growing while near memory budget");
+        }
+    }
+    None
+}
+
+static PRESSURE_SAMPLE_BASE: OnceLock<Instant> = OnceLock::new();
+static PRESSURE_LAST_SAMPLE_US: AtomicU64 = AtomicU64::new(u64::MAX);
+static PRESSURE_SWAP_BASELINE: OnceLock<Mutex<Option<u64>>> = OnceLock::new();
+static PRESSURE_ENABLED: OnceLock<bool> = OnceLock::new();
+const PRESSURE_SAMPLE_INTERVAL_US: u64 = 250_000;
+
+fn memory_pressure_enabled() -> bool {
+    *PRESSURE_ENABLED
+        .get_or_init(|| std::env::var_os("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES").is_some())
+}
+
+/// Sample available memory and swap usage at most every 250 ms from the task
+/// CPU checkpoint path while an explicit memory budget is configured and the
+/// process is near its accounted capacity. A breach fails fast with
+/// `RES-E-MEMORY-QUOTA` and exit 70. Best effort: macOS swap is sampled
+/// through `vm.swapusage`, Linux through `/proc/meminfo`; no sample is taken
+/// on other platforms and allocation-only loops without task checkpoints are
+/// covered by the wrapper watchdog instead.
+pub fn maybe_check_memory_pressure() {
+    if !memory_pressure_enabled() {
+        return;
+    }
+    let base = PRESSURE_SAMPLE_BASE.get_or_init(Instant::now);
+    let now_us = base.elapsed().as_micros().min(u64::MAX as u128) as u64;
+    let last = PRESSURE_LAST_SAMPLE_US.load(Ordering::Relaxed);
+    if last != u64::MAX && now_us.saturating_sub(last) < PRESSURE_SAMPLE_INTERVAL_US {
+        return;
+    }
+    if PRESSURE_LAST_SAMPLE_US
+        .compare_exchange(last, now_us, Ordering::Relaxed, Ordering::Relaxed)
+        .is_err()
+    {
+        return;
+    }
+    let snap = snapshot();
+    if snap.capacity_bytes == 0 || snap.accounted_bytes < snap.capacity_bytes.saturating_mul(3) / 4
+    {
+        return;
+    }
+    let Some((total, available)) = detect_memory() else {
+        return;
+    };
+    let swap = swap_used_bytes();
+    let baseline = if let Some(used) = swap {
+        let slot = PRESSURE_SWAP_BASELINE.get_or_init(|| Mutex::new(None));
+        let mut guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if guard.is_none() {
+            *guard = Some(used);
+        }
+        *guard
+    } else {
+        None
+    };
+    if let Some(reason) = memory_pressure_reason(
+        available,
+        total,
+        snap.accounted_bytes,
+        snap.capacity_bytes,
+        swap,
+        baseline,
+    ) {
+        fail_fast_memory_pressure(reason, available, total, &snap);
+    }
+}
+
+fn fail_fast_memory_pressure(
+    reason: &'static str,
+    available: u64,
+    total: u64,
+    snap: &Snapshot,
+) -> ! {
+    let _ = FAILING.swap(true, Ordering::SeqCst);
+    let mut err = std::io::stderr().lock();
+    let _ = std::io::Write::write_fmt(
+        &mut err,
+        format_args!(
+            "themis-runtime: RES-E-MEMORY-QUOTA: memory pressure ({}): available {} bytes, total {} bytes, accounted {} of capacity {} (limit {} bytes)\n",
+            reason,
+            available,
+            total,
+            snap.accounted_bytes,
+            snap.capacity_bytes,
+            snap.limit_bytes
+        ),
+    );
+    let _ = std::io::Write::flush(&mut err);
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    std::process::exit(EXIT_MEMORY_QUOTA);
+}
+
+/// Swap used bytes where the platform exposes it without external commands.
+#[cfg(target_os = "macos")]
+fn swap_used_bytes() -> Option<u64> {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_void};
+    #[repr(C)]
+    struct XswUsage {
+        xsu_total: u64,
+        xsu_avail: u64,
+        xsu_used: u64,
+        xsu_pagesize: u32,
+        xsu_encrypted: i32,
+    }
+    extern "C" {
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *mut c_void,
+            newlen: usize,
+        ) -> c_int;
+    }
+    let name = CString::new("vm.swapusage").ok()?;
+    let mut usage: XswUsage = unsafe { std::mem::zeroed() };
+    let mut len = std::mem::size_of::<XswUsage>();
+    let rc = unsafe {
+        sysctlbyname(
+            name.as_ptr(),
+            &mut usage as *mut XswUsage as *mut c_void,
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if rc == 0 && len == std::mem::size_of::<XswUsage>() {
+        Some(usage.xsu_used)
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn swap_used_bytes() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let mut total = None;
+    let mut free = None;
+    for line in text.lines() {
+        let (name, rest) = line.split_once(':')?;
+        let value = rest.split_whitespace().next()?.parse::<u64>().ok()?;
+        match name.trim() {
+            "SwapTotal" => total = Some(value.saturating_mul(1024)),
+            "SwapFree" => free = Some(value.saturating_mul(1024)),
+            _ => {}
+        }
+    }
+    Some(total?.saturating_sub(free.unwrap_or(0)))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn swap_used_bytes() -> Option<u64> {
+    None
+}
+
+// ---------------------------------------------------------------------------
 // CPU budget and cooperative CPU-rate ceiling (R2)
 // ---------------------------------------------------------------------------
 
@@ -800,6 +990,7 @@ fn read_process_cpu() -> (Option<u64>, &'static str) {
 /// Checks the absolute CPU budget and then applies the cooperative rate
 /// ceiling. Called at task checkpoints and task spawn/join/cancel/deadline.
 pub fn cpu_checkpoint() {
+    maybe_check_memory_pressure();
     let config = config_inner();
     if config.cpu_budget_us == 0 && config.cpu_rate_percent >= 100 {
         return;
@@ -1470,6 +1661,66 @@ mod tests {
         assert_eq!(config.cpu_budget_us, 7);
         assert_eq!(config.policy, "explicit");
         let _ = take_warnings();
+    }
+
+    #[test]
+    fn memory_pressure_decision_is_bounded() {
+        let gib = 1024 * 1024 * 1024u64;
+        let total = 16 * gib;
+        let capacity = 14 * 1024 * 1024u64;
+        let near = 13 * 1024 * 1024u64;
+        let far = 4 * 1024 * 1024u64;
+        // Far below the accounted budget: pressure never fires.
+        assert_eq!(
+            memory_pressure_reason(0, total, far, capacity, Some(2 * gib), Some(0)),
+            None
+        );
+        // Near budget and below the emergency floor: breach.
+        let floor = emergency_memory_floor(total);
+        assert_eq!(
+            memory_pressure_reason(floor - 1, total, near, capacity, None, None),
+            Some("available memory below emergency floor")
+        );
+        assert_eq!(
+            memory_pressure_reason(floor, total, near, capacity, None, None),
+            None
+        );
+        // Swap growth above max(1 MiB, 1 percent total) while near budget.
+        let small_total = 1 * gib;
+        let small_cap = 14 * 1024 * 1024u64;
+        let small_near = 13 * 1024 * 1024u64;
+        let enough_available = emergency_memory_floor(small_total) + 1;
+        let threshold = (small_total / 100).max(1024 * 1024);
+        assert_eq!(
+            memory_pressure_reason(
+                enough_available,
+                small_total,
+                small_near,
+                small_cap,
+                Some(threshold + 2),
+                Some(1)
+            ),
+            Some("swap usage growing while near memory budget")
+        );
+        assert_eq!(
+            memory_pressure_reason(
+                enough_available,
+                small_total,
+                small_near,
+                small_cap,
+                Some(threshold),
+                Some(1)
+            ),
+            None
+        );
+        // No accounting capacity: never fires.
+        assert_eq!(
+            memory_pressure_reason(0, total, near, 0, Some(2 * gib), Some(0)),
+            None
+        );
+        // The probe exposes swap usage on the reference macOS host.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert!(swap_used_bytes().is_some());
     }
 
     #[test]

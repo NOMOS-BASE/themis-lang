@@ -31,22 +31,37 @@ pub struct Binding {
     pub mutable: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Env {
     parent: Option<Arc<Env>>,
     vars: HashMap<String, Binding>,
+    /// Estimated bytes charged to the runtime memory budget for this binding
+    /// frame (released when the frame drops).
+    accounted_bytes: u64,
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        crate::resource::release_env(self.accounted_bytes);
+    }
 }
 
 impl Env {
     pub fn root() -> Arc<Env> {
+        let accounted_bytes = crate::resource::charge_env(crate::resource::root_bytes());
         Arc::new(Env {
             parent: None,
             vars: HashMap::new(),
+            accounted_bytes,
         })
     }
 
-    /// Extend `parent` with one fresh binding.
+    /// Extend `parent` with one fresh binding. The frame/entry/value estimate
+    /// is charged against the explicit `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`
+    /// budget; exceeding it fails fast with `RES-E-MEMORY-QUOTA` (exit 70).
     pub fn with_binding(parent: &Arc<Env>, name: &str, value: Value, mutable: bool) -> Arc<Env> {
+        let accounted_bytes =
+            crate::resource::charge_env(crate::resource::binding_bytes(name, &value));
         let mut vars = HashMap::new();
         vars.insert(
             name.to_string(),
@@ -58,6 +73,7 @@ impl Env {
         Arc::new(Env {
             parent: Some(parent.clone()),
             vars,
+            accounted_bytes,
         })
     }
 

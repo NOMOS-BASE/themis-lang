@@ -285,6 +285,21 @@ fn handle_dispatch(state: &ServerState, value: Value) -> Result<(u16, Value)> {
     check_policy(grant, export)?;
     let bindings = export.bind(&request.args)?;
     let effective_timeout = request.timeout_ms.min(state.max_timeout_ms);
+    // Charge the request payload against the explicit memory budget before
+    // admitting the invocation; the guard releases on every return path.
+    let mut invocation_memory = crate::resource::InvocationMemory::new();
+    let request_bytes = crate::resource::value_bytes(&Value::Array(request.args.clone()))
+        .saturating_add("themis.dist_dispatch_request.v1".len() as u64)
+        .saturating_add(request.request_id.len() as u64)
+        .saturating_add(request.caller.len() as u64)
+        .saturating_add(request.capability.len() as u64)
+        .saturating_add(request.export.len() as u64);
+    if let Err(limit) = invocation_memory.charge(request_bytes) {
+        return Err(DistError::new(
+            DIST_ERR_RESOURCE,
+            limit.dispatch_message(&request.request_id),
+        ));
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut active = lock_active(state)?;
@@ -327,10 +342,23 @@ fn handle_dispatch(state: &ServerState, value: Value) -> Result<(u16, Value)> {
         active.remove(&request.request_id);
     }
     match outcome {
-        Ok(result) => Ok((
-            200,
-            dispatch_response_record(&state.config.node_id, &request, result, effective_timeout),
-        )),
+        Ok(result) => {
+            if let Err(limit) = invocation_memory.charge(crate::resource::value_bytes(&result)) {
+                return Err(DistError::new(
+                    DIST_ERR_RESOURCE,
+                    limit.dispatch_message(&request.request_id),
+                ));
+            }
+            Ok((
+                200,
+                dispatch_response_record(
+                    &state.config.node_id,
+                    &request,
+                    result,
+                    effective_timeout,
+                ),
+            ))
+        }
         Err(DispatchFailure::Cancelled) => Err(DistError::new(
             DIST_ERR_CANCELLED,
             format!(

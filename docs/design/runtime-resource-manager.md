@@ -14,8 +14,14 @@ and CPU-budget/rate checkpoints in the VM and post-V1 runtimes (fail-fast exit
 71), post detached-task caps from `MAX_TASKS`/`MAX_THREADS`, and distributed
 node startup contract validation plus CPU-budget overrun mapping to
 `DIST-ERR-RESOURCE` without killing the node. Full value/heap accounting for
-VM/post/dist and distributed per-invocation overrides remain open gaps listed in
-section 11.1.
+VM/post/dist and distributed per-invocation overrides remained open after
+task-32. Task-42 then added budget-aware memory accounting for VM module/frame/
+environment/value estimates, post environment/frame/value estimates and dist
+request/result payloads (explicit `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` only,
+fail-fast exit 70 for VM/post and `DIST-ERR-RESOURCE` for dist), host-runtime
+memory-pressure/swap sampling at task checkpoints, and safe `try_reserve` for
+host-runtime argument/environment copies and handle-table growth. Remaining
+residuals are listed in sections 10.2.1, 11 and 12.
 **Date:** 1 January 2027
 **Scope:** Resource management for **executed Themis programs**, as distinct from
 the compiler resource manager in
@@ -916,9 +922,19 @@ The manager cannot control the kernel's swap policy and does not claim to. It
 keeps the process family within `min(available, 85 percent of total)` and
 reserves headroom so the kernel is not driven to swap the application's working
 set. Swap is never counted as available; the wrapper records `swap_used_bytes`
-when the OS exposes it; the runtime monitor (R2) treats growing swap activity
-while near the budget as memory pressure and fail-fasts at the budget rather
-than continuing to thrash. A sufficient budget set by the user above available
+when the OS exposes it. Task-42 implements a best-effort runtime pressure
+check in `host-runtime/src/resources.rs`: from the task CPU checkpoint path,
+at most every 250 ms while an explicit memory budget is configured and
+accounted bytes are at least 75 percent of capacity, it samples available
+memory (`detect_memory`) and swap used (macOS `sysctl vm.swapusage`, Linux
+`/proc/meminfo` `SwapTotal - SwapFree`); available below
+`max(32 MiB, 5 percent of total)` or swap growth above
+`max(1 MiB, 1 percent of total)` since the first sample fails fast with
+`RES-E-MEMORY-QUOTA` and exit 70 before continuing to thrash. The decision is
+unit-tested (`memory_pressure_decision_is_bounded`); it is not exercised by a
+real low-system-memory test (which would destabilize the test host) and is
+best effort: allocation-only loops without task checkpoints and other runtimes
+(VM/post/dist) do not sample system pressure. A sufficient budget set by the user above available
 memory is clamped to `H`, so the user cannot ask the manager to rely on swap.
 External processes can still consume swap independently; that is outside the
 process family's control.
@@ -1189,12 +1205,34 @@ audited `runner::sys::process_cpu_us`). An overrun writes
 `themis-runtime: RES-E-CPU-BUDGET: ... (detected at vm instruction)` and exits
 71. Rate throttling is applied only when `THEMIS_RESOURCE_CPU_RATE_PERCENT` is
 explicitly present. Evidence: `tests/resource_contract.rs` in `themis-vm`
-(5 tests: budget exit 71, zero-budget and malformed contract exit 2, generous
-budget/rate normal evaluation). **Gaps:** VM `Text`/`Bytes`/collection/module
-heap is still Rust-allocated and unaccounted (no memory quota enforcement); the
-VM has no task/thread implementation, so `jobs`/`max_tasks`/`max_threads` have
-no VM target; no monitor thread (loops that never reach an instruction are
-outside checkpoints).
+(9 tests: budget exit 71, zero-budget and malformed contract exit 2, generous
+budget/rate normal evaluation, plus task-42 low-cap memory tests).
+
+**R3 memory accounting (task-42):** when
+`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is explicitly present,
+`vm/src/resource.rs` enforces the usable capacity `B - clamp(B/10, 2 MiB,
+32 MiB)` with a conservative estimate: the decoded module image (instruction
+metadata, identifiers and `Text`/`Bytes` constant payloads) is charged for the
+duration of `eval`/`execute_container`; every function activation charges a
+4 KiB frame base plus argument payloads; and after each instruction/block item
+the current environment size (4 KiB base + per-binding `HashMap`/key estimate
++ value payloads for `Text`/`Bytes`/`Fn`) is tracked, charging growth and
+crediting shrinks. Frame and module guards release on every return path, so
+the ledger returns to zero (asserted in `child_small_module_under_memory_limit`).
+An overrun writes the native-form `themis-runtime: RES-E-MEMORY-QUOTA:
+implicit allocation of <n> bytes refused: accounted <used> of capacity <cap>
+(limit <limit> bytes)` diagnostic, flushes stdout/stderr and exits 70; a
+15 MiB module under a 16 MiB contract fails cleanly with preserved stdout
+(`low_cap_memory_fail_fast_exits_70_and_preserves_stdout`). **Gaps:** the
+accounting is an estimate, not exact allocator accounting: `BTreeMap` node
+overhead, Rust allocator slack and transient temporaries inside a single
+instruction are covered by the frame base/reserve, and value-growth inside the
+instruction that creates it is observed at the following track point. The VM
+has no task/thread implementation, so `jobs`/`max_tasks`/`max_threads` have no
+VM target; no monitor thread (loops that never reach an instruction are
+outside checkpoints); memory accounting is inactive without an explicit
+memory-limit contract (direct launches keep existing behavior plus the wrapper
+watchdog).
 
 The VM is an in-process Rust interpreter. It should read the same environment
 contract and apply the same budget to values it owns (`Text`/`Bytes` vectors,
@@ -1225,12 +1263,28 @@ the contract binds. Existing `--max-tasks`/`--max-steps`/trace/resume limits
 are unchanged and remain authoritative for their own counts; with no ambient
 `THEMIS_RESOURCE_*` variables, effective behavior of the detached/effect-handler
 suites is unchanged (28/28 and 42/42-style defaults). Evidence:
-`compiler/crates/post/tests/resource_contract.rs` (6 tests: CPU budget exit 71,
-zero/malformed contract exit 2, MAX_TASKS=2 and MAX_THREADS=3 task caps,
-generous explicit budget/rate success). **Gaps:** interpreter value/store/replay
-trace heap is not charged to the memory budget; no implicit memory fail-fast
-for post; `jobs` is not enforced as a concurrent-detached-task cap; no monitor
-thread; heap/accounting residual stands.
+`compiler/crates/post/tests/resource_contract.rs` (10 tests: CPU budget exit
+71, zero/malformed contract exit 2, MAX_TASKS=2 and MAX_THREADS=3 task caps,
+generous explicit budget/rate success, plus task-42 low-cap memory tests).
+
+**R3 memory accounting (task-42):** when
+`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is explicitly present,
+`post/src/resource.rs` enforces `B - reserve`. Every `Env` binding frame
+(`Env::with_binding`, covering `let`, parameters, match/pattern bindings,
+handler bindings and task-body environments) charges a 4 KiB frame base plus
+key length and the bound value estimate (`Text` length, recursive tuple
+payloads, `Fn` name, fixed scalar/tag overhead); `Env::drop` credits the
+charge. Root frames are charged too. A 15 MiB text binding under a 16 MiB
+contract therefore fails fast with `themis-runtime: RES-E-MEMORY-QUOTA: ...`
+and exit 70 while preserving prior stdout
+(`low_cap_memory_fail_fast_exits_70_and_preserves_stdout`); a small program
+repeated 100 times under the same contract returns the ledger to zero
+(`small_program_fits_16mib_contract_and_releases_charges`). **Gaps:** replay
+traces, task records, AST/parser/source and report JSON allocations and value
+growth from re-assignment after a binding was created remain unaccounted
+(charged at binding creation); `jobs` is not enforced as a concurrent-detached-
+task cap; no monitor thread; accounting is inactive without an explicit
+memory-limit contract.
 
 `themis-post-run` already has its own limits (steps, tasks, traces, resumes)
 and a real-thread detached-task model. Integration:
@@ -1272,10 +1326,24 @@ Exec bridge children inherit the node's environment through the existing
 inherited contract). Evidence: `tests/resource_contract.rs` in `themis-dist`
 (invalid ambient startup exit 2; CPU-budget overrun -> `DIST-ERR-RESOURCE`;
 health and a second dispatch succeed afterwards and shutdown works) plus unit
-tests in `src/resource.rs`/`src/eval.rs`. **Gaps and spec drift:** value/JSON
-heap memory accounting and implicit exit 70 are not implemented; cooperative
-rate throttling is limited to `cpu_check_values`' explicit-rate checkpoint
-sleep; per-invocation override in the dispatch envelope is not implemented;
+tests in `src/resource.rs`/`src/eval.rs`. **R3 memory accounting (task-42):** when
+`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is explicitly configured, dist enforces
+`B - reserve` (`resource::InvocationMemory`): each dispatch charges the
+request payload estimate (all argument values recursively plus fixed fields)
+before admission and the result value estimate after evaluation; charges are
+released on every return path (including errors) so the shared node does not
+leak budget. Overruns map to closed `DIST-ERR-RESOURCE` with deterministic
+message `dispatch '<id>' exceeded the memory budget of <N> bytes while
+evaluating the invocation`; the node stays alive and the failed invocation's
+charge is released (test `tests/resource_memory.rs`: a 15 MiB text argument
+under a 16 MiB contract is refused, health and a following small dispatch
+succeed, shutdown reports a zero ledger). **Gaps and spec drift:** only
+request/result payloads are accounted; temporary expression values and parsed
+JSON/HTTP buffers are bounded by `max_body_bytes`/transport limits rather than
+this budget, and implicit process exit 70 is not used (all overruns map to
+`DIST-ERR-RESOURCE`); cooperative rate throttling is limited to
+`cpu_check_values`' explicit-rate checkpoint sleep; per-invocation override in
+the dispatch envelope is not implemented;
 `themis-dist` now depends on `themis-runner` (for the safe contract/CPU
 reader), and `THEMIS-DIST-001` section 4 rule 2 / its error table and
 `docs/design/distributed-runtime.md` still describe `DIST-ERR-RESOURCE` as the
@@ -1444,11 +1512,11 @@ because an `Allocator` value can only be a function parameter while
 themis-host-runtime --test resources --test host_runtime --test network --test
 network_closure --lib`) add direct evidence for checked statuses, ledger
 credit/refusal, host-buffer `-11`, arena/output-sink accounting and env parsing.
-After task-32 the host-runtime crate records **151 passing tests**: 27 lib unit
-tests (11 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
-`network_closure`, 17 `resource_limits`, 8 `resource_stress` (new low-cap/soak
-target), 1 `resources`, 1 `scheduler_env`, 1 `scheduler_flags`, 3
-`scheduler_global` and 10 `zero_copy`. The `resource_stress` target runs
+After task-42 the host-runtime crate records **152 passing tests**: 28 lib unit
+tests (12 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
+`network_closure`, 17 `resource_limits`, 8 `resource_stress`, 1 `resources`, 1
+`scheduler_env`, 1 `scheduler_flags`, 3 `scheduler_global` and 10
+`zero_copy`. The `resource_stress` target runs
 low-cap matrices at 16/17/64 MiB, below-minimum rejection (15 MiB -> exit 2
 `RES-E-MEMORY-RANGE`), implicit allocation fail-fast at 16 MiB (exit 70 with
 `RES-E-MEMORY-QUOTA` and preserved stdout, no signal/abort), and a 400-iteration
@@ -1469,18 +1537,22 @@ stress and swap-exclusion stress remain R3.
 ### 10.2.1 Unaccounted Rust-side allocation inventory (task-32 audit)
 
 The memory quota in `host-runtime` accounts only explicit allocations through
-`rt_alloc`/`rt_alloc_checked` and the runtime's charged buffers. The following
-Rust allocations remain outside the quota and are bounded only by the wrapper
-watchdog (`B + max(32 MiB, B/10)`) and the OS. No new `try_reserve` conversions
-landed in task-32; the list is the precise residual for future work.
+`rt_alloc`/`rt_alloc_checked` and the runtime's charged buffers. Task-42 adds
+conservative accounting in the VM, post and dist runtimes (explicit memory
+contract only) and two `try_reserve` conversions in `host-runtime`
+(`process_init` argument/environment copies and `Runtime::alloc_handle` handle-
+table growth). The following Rust allocations remain outside exact quota
+accounting and are bounded by the estimates below, the wrapper watchdog
+(`B + max(32 MiB, B/10)`) and the OS. This is the precise residual for future
+work.
 
 | Component | Unaccounted allocations | Why not charged today | Feasible mitigation |
 |---|---|---|---|
-| host-runtime | handle `HashMap` growth, scope map, module metadata records, capability tables, process arg/env snapshot, task scheduler `Vec`/deque bookkeeping and completion cells (fixed estimates cover stacks/queue slots/task count only) | small runtime tables covered by `overhead_reserve`; dynamic growth is not charged | bounded `try_reserve`/capacity limits per table; charge reservation for scope/task metadata |
+| host-runtime | scope map growth, module metadata records, capability grant table, task scheduler `Vec`/deque bookkeeping and completion cells, `finish_runtime` handle-release list, diagnostics formatting | small runtime tables covered by `overhead_reserve`; dynamic growth is not charged | `process_init` arg/env copies and `Runtime::alloc_handle` handle-table growth now use `try_reserve` and clean exit 70 on failure; add `try_reserve` to scope/capability/grant tables and `finish_runtime` list |
 | host-runtime output sink | `BufWriter` 64 KiB is charged; `File`/OS buffers and `format!`/diagnostic strings are not | charged capacity covers the declared buffer only | diagnostic writes already use `format_args!` on fail-fast; spill large diagnostics |
-| themis-vm | `Value::Text`/`Bytes` `Vec<u8>`, BTreeMap environments/instances, decoded module image, bytecode container buffers | VM is safe Rust; values use the default global allocator | budget-aware `Vec` growth via `try_reserve` + charge/release on value drop, or a tracked allocator hook |
-| themis-post | AST/env/value `Vec`/`Rc`/`String`, replay traces, task records, detached thread stacks | interpreter is safe Rust; no value-store ledger | same as VM, plus per-task stack/reservation accounting |
-| themis-dist | parsed JSON/config, HTTP request/response buffers (bounded by `max_body_bytes`), expression values, exec bridge child memory (separate process) | node owns bounded HTTP buffers; JSON/value allocations uncharged; child is a separate process family | charge parsed request/value bytes and bounded `try_reserve`; document child separation (already in section 6/9.4) |
+| themis-vm | `Value::Text`/`Bytes` `Vec<u8>`, BTreeMap env/frames, decoded module image, container buffers | task-42 charges estimated module image + frame base + environment/value payloads (explicit memory contract; fail-fast 70); `BTreeMap` node overhead, allocator slack and intra-instruction temporaries are estimated by the frame base/reserve, not exact | full per-allocation tracking via tracked allocator/`try_reserve` on each `Vec`/map growth |
+| themis-post | AST/env/value `Vec`/`Rc`/`String`, replay traces, task records, detached thread stacks | task-42 charges a 4 KiB frame base + key + value estimate per `Env` binding (explicit memory contract; fail-fast 70) and credits on `Env::drop`; replay traces, task records, parser/source/report and reassignment growth are unaccounted | charge trace/task/report allocations; per-task stack reservation; tracked value growth |
+| themis-dist | parsed JSON/config, HTTP request/response buffers (bounded by `max_body_bytes`), expression temporaries, exec bridge child memory (separate process) | task-42 charges request payload and result value estimates per invocation (explicit memory contract; mapped `DIST-ERR-RESOURCE`, node alive); parsed JSON/HTTP buffers are bounded by `max_body_bytes`/transport limits and temporary expression values are unaccounted; child is a separate process family | charge parsed JSON/body bytes and temporary values; bounded `try_reserve`; child separation already documented |
 | runners/wrapper | wrapper's own process memory and policy structures | wrapper is outside the child quota by design | parent-side bounded by design; no change |
 
 The native fail-fast path covers accounted implicit allocations (`rt_alloc`), so
@@ -1572,14 +1644,26 @@ host-runtime slot after GO).**
   151/151; detached suite 28/28; `tests/runtime-resources` runner left at 26
   checks by agreement with lang-runtime-dev (who will cite this evidence in
   its docs/runner follow-up).
-- Remaining for R3: VM/post/dist value/heap memory accounting and implicit
-  memory fail-fast (with `try_reserve` where feasible); distributed
+- Task-42 delivered: VM module/frame/environment/value memory accounting
+  (exit 70 `RES-E-MEMORY-QUOTA`); post environment/frame/value memory
+  accounting (exit 70); dist request/result payload memory accounting mapped to
+  `DIST-ERR-RESOURCE` with node alive; host-runtime memory-pressure/swap
+  sampling at task checkpoints (macOS `vm.swapusage`, Linux `/proc/meminfo`,
+  250 ms cache, emergency floor/swap-growth decision unit-tested); safe
+  `try_reserve` for host-runtime argument/environment copies and handle-table
+  growth; low-cap memory tests for VM/post/dist with stdout preservation and
+  zero-drift ledger assertions (VM 9, post 10, dist 3 resource tests;
+  host-runtime 152/152).
+- Remaining for R3: exact per-allocation tracking / `try_reserve` for VM/post
+  values and maps, replay traces/task records/report JSON in post, parsed
+  JSON/HTTP buffers and temporary expression values in dist; distributed
   per-invocation overrides and invocation record fields; distributed spec/design
-  wording for `DIST-ERR-RESOURCE` CPU mapping and the `themis-runner`
-  dependency; runtime-side memory pressure/swap checks; low-cap/soak matrix
-  extensions across VM/post/dist; optional budget-aware allocator study or
-  process isolation; self-contained runtime path and open decisions of section
-  12 closed.
+  wording for `DIST-ERR-RESOURCE` CPU/memory mapping and the `themis-runner`
+  dependency (dist docs updated separately); real system-memory-pressure tests
+  (the pressure decision is unit-tested; no host-destabilizing test); low-cap
+  soak across VM/post/dist; optional budget-aware allocator study or process
+  isolation; self-contained runtime path and open decisions of section 12
+  closed.
 
 ## 12. Honest non-claims and open decisions
 
@@ -1596,10 +1680,14 @@ host-runtime slot after GO).**
   caps; evidence in `tests/resource_limits` and `tests/runtime-tasks`).
   VM/post/dist startup validation and CPU-budget checks (post also
   MAX_TASKS/MAX_THREADS caps), native low-cap/soak stress and the dist
-  CPU-budget -> `DIST-ERR-RESOURCE` mapping landed in task-32; VM/post/dist
-  heap memory accounting and implicit memory fail-fast, distributed
-  per-invocation overrides, runtime-side memory pressure/swap checks and
-  cross-runtime soak are **not** implemented in this slice.
+  CPU-budget -> `DIST-ERR-RESOURCE` mapping landed in task-32; task-42 added
+  conservative explicit-contract memory accounting in VM, post and dist,
+  host-runtime memory-pressure/swap sampling at task checkpoints and
+  `try_reserve` for host-runtime argument/env copies and handle-table growth.
+  Exact per-allocation accounting, post replay traces/task records/report,
+  dist parsed JSON/HTTP buffers and temporary expressions, distributed
+  per-invocation overrides, real low-system-memory tests and cross-runtime
+  soak remain **not** implemented.
 - The default budget and worker cap are policy upper bounds and starting
   points, not a guarantee of 85 percent utilisation, and not a guarantee
   against every swap or OOM event. Swap is excluded from detection, not

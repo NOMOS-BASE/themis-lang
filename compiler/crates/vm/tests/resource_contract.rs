@@ -59,6 +59,57 @@ fn child_runs_module() {
 }
 
 #[test]
+fn child_large_module_memory() {
+    if !is_child() {
+        return;
+    }
+    // A 15 MiB module text payload exceeds the 14 MiB usable capacity of a
+    // 16 MiB contract (reserve = 2 MiB).
+    let big = vec![b'x'; 15 * 1024 * 1024];
+    let module = Module {
+        module_id: "vm.resource.big".to_string(),
+        functions: vec![Function {
+            id: "main".to_string(),
+            name: "main".to_string(),
+            params: Vec::new(),
+            result: ValueType::Text,
+            entry_block: "b0".to_string(),
+            blocks: vec![Block {
+                id: "b0".to_string(),
+                instructions: vec![Instr::Const {
+                    id: "c".to_string(),
+                    value: Value::Text(big),
+                }],
+                terminator: Terminator::Return("c".to_string()),
+            }],
+        }],
+    };
+    println!("before-vm-memory-fail");
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    let _ = themis_vm::eval(&module, "main", &[]);
+    println!("unexpectedly succeeded");
+}
+
+#[test]
+fn child_small_module_under_memory_limit() {
+    if !is_child() {
+        return;
+    }
+    // Repeated evaluation charges and releases the module/frame estimates; the
+    // ledger must return to zero and never exceed the 16 MiB contract.
+    for _ in 0..200 {
+        let result = themis_vm::eval(&module(), "main", &[]).expect("evaluate");
+        assert_eq!(result, Value::I64(7));
+    }
+    let (used, peak, capacity, limit) = themis_vm::resource::memory_snapshot();
+    assert_eq!(used, 0, "VM memory ledger leaked");
+    assert!(capacity > 0 && capacity < limit);
+    assert!(peak <= capacity, "peak {peak} > capacity {capacity}");
+    println!("VM_SMALL_OK peak={peak} capacity={capacity}");
+}
+
+#[test]
 fn cpu_budget_fail_fast_exits_71() {
     let output = run_child(
         "child_runs_module",
@@ -74,6 +125,60 @@ fn cpu_budget_fail_fast_exits_71() {
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     assert!(stderr.contains("themis-runtime: RES-E-CPU-BUDGET:"));
     assert!(stderr.contains("detected at vm instruction"));
+}
+
+#[test]
+fn low_cap_memory_fail_fast_exits_70_and_preserves_stdout() {
+    let output = run_child(
+        "child_large_module_memory",
+        &[
+            ("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", "16777216"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(70),
+        "expected clean exit 70 (not a signal/abort)\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    assert!(
+        stderr.contains("themis-runtime: RES-E-MEMORY-QUOTA:"),
+        "stderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("implicit allocation of"),
+        "stderr:\n{stderr}"
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("before-vm-memory-fail"),
+        "stdout before fail-fast not preserved:\n{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+#[test]
+fn small_module_fits_16mib_contract_and_releases_charges() {
+    let output = run_child(
+        "child_small_module_under_memory_limit",
+        &[
+            ("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", "16777216"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "child failed: status {:?}\nstdout:\n{}\nstderr:\n{}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("VM_SMALL_OK"));
+    assert!(String::from_utf8_lossy(&output.stderr).is_empty());
 }
 
 #[test]

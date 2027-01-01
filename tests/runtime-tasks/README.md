@@ -104,11 +104,11 @@ integration landed, the host-runtime crate targets recorded:
 | `--test scheduler_env` | 1 passed, 0 failed |
 | `--test scheduler_flags` | 1 passed, 0 failed |
 | `--test resource_limits` | 17 passed, 0 failed (parent checks over child processes) |
-| `--lib` (11 resources + 16 scheduler unit tests) | 27 passed, 0 failed |
+| `--lib` (12 resources + 16 scheduler unit tests) | 28 passed, 0 failed |
 | `--test resource_stress` (R3) | 8 passed, 0 failed |
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
 | `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 10 passed, 0 failed |
-| Full `cargo test -p themis-host-runtime` | 151 passed, 0 failed |
+| Full `cargo test -p themis-host-runtime` | 152 passed, 0 failed |
 
 The stdlib, effect, detached, runtime-evolution and native suites remain
 required gates and are recorded in their own `RESULTS.*` artifacts when run;
@@ -122,10 +122,19 @@ invalidation and the `fs_read` 1 MiB capacity bound; `tests/runtime-resources`
 records 26/26 checks against the wrapper's `auto` contract and its runner/docs
 are owned by lang-runtime-dev (left at 26 checks for its R3 evidence follow-up).
 VM/post/dist evidence: `cargo test -p themis-vm -p themis-post -p themis-dist`
-(VM 31, post 19, dist 47); detached suite 28/28. Full VM/post/dist heap
-accounting, distributed per-invocation overrides and the `DIST-ERR-RESOURCE`
-spec wording follow-up remain documented gaps in
-`docs/design/runtime-resource-manager.md` section 11.1/12.
+(VM 35, post 23, dist 49); detached suite 28/28. Task-42 added conservative
+explicit-contract memory accounting: VM module/frame/environment/value
+estimates (15 MiB module under 16 MiB contract -> clean exit 70 with preserved
+stdout; 200 evals -> ledger zero), post Env frame/value estimates (15 MiB text
+binding -> exit 70 with preserved stdout; 100 runs -> ledger zero), dist
+request/result payload accounting (15 MiB argument under 16 MiB contract ->
+`DIST-ERR-RESOURCE`, node alive, ledger zero), host-runtime memory-pressure/
+swap sampling at task checkpoints (decision unit-tested) and `try_reserve` for
+`process_init` copies and handle-table growth. Exact per-allocation accounting
+for VM/post maps/values, post replay traces/task records/report, dist parsed
+JSON/HTTP buffers/temporary values, distributed per-invocation overrides and
+the `DIST-ERR-RESOURCE` spec wording follow-up remain documented gaps in
+`docs/design/runtime-resource-manager.md` sections 10.2.1, 11 and 12.
 A stdlib run at `d30d838` passed 309 of 363, including all 11 `std.sync.task`
 rows; the 54 failures were `launcher_link` failures for the four direct-into
 symbols (`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,

@@ -338,6 +338,13 @@ impl Runtime {
     }
 
     fn alloc_handle(&mut self) -> i64 {
+        // Runtime handle-table growth is a known runtime allocation: reserve
+        // fallibly and fail fast cleanly (exit 70) rather than aborting on an
+        // allocator failure. The small table itself is covered by the
+        // overhead reserve; this is a safety net for extreme exhaustion.
+        if self.handles.try_reserve(1).is_err() {
+            resources::fail_fast_invalid("runtime handle table allocation failed");
+        }
         let handle = self.next_handle;
         self.next_handle = self.next_handle.saturating_add(1);
         handle

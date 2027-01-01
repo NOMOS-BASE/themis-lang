@@ -424,7 +424,13 @@ pub fn process_init(argc: i64, argv: i64) -> i32 {
         Ok(count) if count <= MAX_ARGS => count,
         _ => return 1,
     };
-    let mut args: Vec<Vec<u8>> = Vec::with_capacity(argc_usize);
+    // Bounded argc (<= MAX_ARGS) and per-argument NUL scan (<= MAX_ARG_BYTES)
+    // are followed by fallible growth, so a host allocation failure returns 1
+    // instead of aborting the process.
+    let mut args: Vec<Vec<u8>> = Vec::new();
+    if args.try_reserve_exact(argc_usize).is_err() {
+        return 1;
+    }
     if argc_usize > 0 {
         let table = argv as usize as *const *const u8;
         for index in 0..argc_usize {
@@ -443,19 +449,36 @@ pub fn process_init(argc: i64, argv: i64) -> i32 {
                 if len >= MAX_ARG_BYTES && *ptr.add(len) != 0 {
                     return 1;
                 }
-                args.push(std::slice::from_raw_parts(ptr, len).to_vec());
+                let bytes = std::slice::from_raw_parts(ptr, len);
+                let mut value = Vec::new();
+                if value.try_reserve_exact(bytes.len()).is_err() {
+                    return 1;
+                }
+                value.extend_from_slice(bytes);
+                args.push(value);
             }
         }
     }
     let args = crate::scheduler::record_argv_flags(&args);
-    let env: Vec<(Vec<u8>, Vec<u8>)> = std::env::vars_os()
-        .map(|(name, value)| {
-            (
-                name.as_os_str().as_bytes().to_vec(),
-                value.as_os_str().as_bytes().to_vec(),
-            )
-        })
-        .collect();
+    let mut env: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+    for (name, value) in std::env::vars_os() {
+        if env.try_reserve(1).is_err() {
+            return 1;
+        }
+        let name_bytes = name.as_os_str().as_bytes();
+        let value_bytes = value.as_os_str().as_bytes();
+        let mut name_copy = Vec::new();
+        if name_copy.try_reserve_exact(name_bytes.len()).is_err() {
+            return 1;
+        }
+        name_copy.extend_from_slice(name_bytes);
+        let mut value_copy = Vec::new();
+        if value_copy.try_reserve_exact(value_bytes.len()).is_err() {
+            return 1;
+        }
+        value_copy.extend_from_slice(value_bytes);
+        env.push((name_copy, value_copy));
+    }
     let mut rt = state();
     rt.process = Some(ProcessSnapshot { args, env });
     rt.terminate_requested = false;

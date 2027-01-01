@@ -4,8 +4,11 @@
 //! exits (2), CPU-budget fail-fast exits (71) and POST-RUN-* task-limit reports
 //! are observed exactly as an application would see them.
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output};
+
+use themis_post::{run_source, Options};
 
 const BIN: &str = env!("CARGO_BIN_EXE_themis-post-run");
 
@@ -44,6 +47,100 @@ fn stdout(output: &Output) -> String {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).to_string()
+}
+
+#[test]
+fn child_post_large_text_memory() {
+    if std::env::var("THEMIS_POST_RESOURCE_CHILD").ok().as_deref() != Some("1") {
+        return;
+    }
+    let big = "x".repeat(15 * 1024 * 1024);
+    let source = format!(
+        "module m id \"themis.post.res.big\" generation 1 aliasing tree_borrows do\n  fn main() -> Int effects none do\n    let big: Text = \"{}\"\n    ret 0\n  end\nend\n",
+        big
+    );
+    println!("before-post-memory-fail");
+    let _ = std::io::stdout().flush();
+    let report = run_source(&source, &Options::default(), "post-memory-big");
+    println!("unexpected ok={}", report.ok);
+}
+
+#[test]
+fn child_post_small_under_memory_limit() {
+    if std::env::var("THEMIS_POST_RESOURCE_CHILD").ok().as_deref() != Some("1") {
+        return;
+    }
+    for _ in 0..100 {
+        let report = run_source(SIMPLE, &Options::default(), "post-memory-small");
+        assert!(report.ok, "small run failed: {:?}", report.error);
+    }
+    let (used, peak, capacity, limit) = themis_post::resource::memory_snapshot();
+    assert_eq!(used, 0, "post memory ledger leaked");
+    assert!(capacity > 0 && capacity < limit);
+    assert!(peak <= capacity, "peak {peak} > capacity {capacity}");
+    println!("POST_SMALL_OK peak={peak} capacity={capacity}");
+}
+
+fn run_post_resource_child(test_name: &str, envs: &[(&str, &str)]) -> Output {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .arg("--exact")
+        .arg(test_name)
+        .arg("--nocapture")
+        .arg("--test-threads=1");
+    command.env_clear();
+    command.env("THEMIS_POST_RESOURCE_CHILD", "1");
+    for (key, value) in envs {
+        command.env(key, value);
+    }
+    command.output().expect("spawn child test process")
+}
+
+#[test]
+fn low_cap_memory_fail_fast_exits_70_and_preserves_stdout() {
+    let output = run_post_resource_child(
+        "child_post_large_text_memory",
+        &[
+            ("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", "16777216"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(70),
+        "expected clean exit 70 (not a signal/abort)\nstdout:\n{}\nstderr:\n{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    assert!(stderr(&output).contains("themis-runtime: RES-E-MEMORY-QUOTA:"));
+    assert!(
+        stdout(&output).contains("before-post-memory-fail"),
+        "stdout before fail-fast not preserved:\n{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn small_program_fits_16mib_contract_and_releases_charges() {
+    let output = run_post_resource_child(
+        "child_post_small_under_memory_limit",
+        &[
+            ("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", "16777216"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+        ],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "child failed: stdout:\n{}\nstderr:\n{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    assert!(stdout(&output).contains("POST_SMALL_OK"));
+    assert!(stderr(&output).is_empty());
 }
 
 #[test]
