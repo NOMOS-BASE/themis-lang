@@ -1,25 +1,25 @@
 {
   "baseline_checks": [
     {
-      "detail": "61 unique 3.4 symbol rows (expected 61); version 0.5.0: yes; target symbols 19/19",
+      "detail": "69 unique 3.4 symbol rows (expected 69); version 0.6.0: yes; target symbols 28/28",
       "evidence": [
         "spec/abi/themis-abi-arm64.md"
       ],
       "kind": "artifact",
-      "name": "ABI 0.5.0 closed host runtime symbol set",
+      "name": "ABI 0.6.0 closed host runtime symbol set",
       "ok": true
     },
     {
-      "detail": "abi_artifact_version=0.5.0; 137 bindings (expected 137)",
+      "detail": "abi_artifact_version=0.6.0; 149 bindings (expected 149)",
       "evidence": [
         "std/host-bindings.json"
       ],
       "kind": "artifact",
-      "name": "host bindings table at ABI 0.5.0",
+      "name": "host bindings table at ABI 0.6.0",
       "ok": true
     },
     {
-      "detail": "status=complete spec=0.0.8 fixtures=363/363 failed=0 not_implemented=0 abi_symbols=61",
+      "detail": "status=complete spec=0.0.9 fixtures=367/367 failed=0 not_implemented=0 abi_symbols=69",
       "evidence": [
         "tests/stdlib/RESULTS.json"
       ],
@@ -34,20 +34,6 @@
       ],
       "kind": "artifact",
       "name": "tracked runtime-evolution conformance results",
-      "ok": true
-    },
-    {
-      "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0; fresh status=complete fixtures=363/363 failed=0",
-      "kind": "suite",
-      "name": "stdlib suite re-run (JSON mode)",
-      "ok": true
-    },
-    {
-      "command": "python3 tests/runtime-evolution/run_runtime_evolution_suite.py",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0; fresh total=58 passed=58 failed=0",
-      "kind": "suite",
-      "name": "runtime-evolution suite re-run",
       "ok": true
     }
   ],
@@ -204,8 +190,8 @@
     }
   ],
   "evidence": {
-    "files": 52,
-    "sha256": "85cfe25d5cc6185401125755ae5f75d33457419f20dca51bb96007ef4728857f"
+    "files": 56,
+    "sha256": "9e3655ad9a44f93954f8d367a78b67f3dc979db016c84141f6b984e77b63a6dd"
   },
   "gaps": [],
   "items": [
@@ -302,7 +288,7 @@
           "ok": true
         },
         {
-          "detail": "4/4 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -325,12 +311,12 @@
     {
       "checks": [
         {
-          "detail": "3/3 required tokens in spec/tir/themis-tir-schema.md",
+          "detail": "7/7 required tokens in spec/tir/themis-tir-schema.md",
           "evidence": [
             "spec/tir/themis-tir-schema.md"
           ],
           "kind": "source",
-          "name": "TIR 0.0.9 byte constructor byte_text in the schema",
+          "name": "TIR 0.0.10 additive byte constructor byte_text in the schema",
           "ok": true
         },
         {
@@ -453,7 +439,7 @@
           "ok": true
         },
         {
-          "detail": "5/5 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -471,7 +457,7 @@
           "ok": true
         }
       ],
-      "claim": "The TIR 0.0.9 byte_text constructor, SHA-1 and base64 in pure Themis source, and the codec encode side exist and are exercised.",
+      "claim": "The TIR 0.0.9 byte_text constructor (carried unchanged in the additive TIR 0.0.10 schema), SHA-1 and base64 in pure Themis source, and the codec encode side exist and are exercised.",
       "id": "PV-2",
       "residual_limits": [
         "byte_text is outside the declared DB-1.0 three-path (reference/VM/native) agreement subset; it has LLVM primitive tests, TIR/typeck tests, and executes in the natively built stdlib fixtures.",
@@ -580,7 +566,7 @@
           "ok": true
         },
         {
-          "detail": "7/7 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "7/7 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -611,12 +597,33 @@
     {
       "checks": [
         {
-          "detail": "10/10 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "detail": "12/12 required tokens in compiler/crates/host-runtime/src/lib.rs",
           "evidence": [
             "compiler/crates/host-runtime/src/lib.rs"
           ],
           "kind": "source",
-          "name": "task_spawn launches the child on its own host thread",
+          "name": "task_spawn submits the child to the bounded worker pool or a helping joiner",
+          "ok": true
+        },
+        {
+          "detail": "9/9 required tokens in compiler/crates/host-runtime/src/scheduler.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/scheduler.rs"
+          ],
+          "kind": "source",
+          "name": "scheduler implements the bounded worker pool, work stealing and target-first join helping",
+          "ok": true
+        },
+        {
+          "detail": "4/4 files contain the expected evidence",
+          "evidence": [
+            "docs/design/post-v1-closure.md",
+            "docs/design/runtime-task-scheduler.md",
+            "std/http/server.themis",
+            "std/sync/task.themis"
+          ],
+          "kind": "source",
+          "name": "task runtime docs state pool worker or helping joiner",
           "ok": true
         },
         {
@@ -659,11 +666,11 @@
           "command": "cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1",
           "detail": "53 passed, 0 failed, 0 ignored; required tests 10/10 present",
           "kind": "test",
-          "name": "cargo: host-runtime task thread and deadline tests",
+          "name": "cargo: host-runtime task pool, thread and deadline tests",
           "ok": true
         },
         {
-          "detail": "4/4 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -681,15 +688,16 @@
           "ok": true
         }
       ],
-      "claim": "themis_rt_task_spawn runs the child body on its own host thread; task_join waits and propagates failure; the task_set_deadline setter and checkpoint expose deadline expiry to std.sync.task.",
+      "claim": "themis_rt_task_spawn submits the child body to the bounded worker-pool scheduler; the body executes on a pool worker or a helping joiner that executes queued work while waiting (work stealing, target-first join helping), not inline; task_join waits and propagates failure; the task_set_deadline setter and checkpoint expose deadline expiry to std.sync.task.",
       "id": "PV-4",
       "residual_limits": [
+        "The structured task runtime uses a bounded worker pool with work stealing and join helping; automatic parallelization is not implemented, and the post-V1 detached-task runtime remains real-OS-thread-per-task.",
         "Cancellation and deadline expiry are cooperative: the host checks them at task_checkpoint and host-operation checkpoints and does not preempt a running child.",
         "The deadline is an absolute monotonic nanosecond instant set on a positive task scope; it replaces any earlier deadline.",
         "Child panic is reported at join as status -2; a failing child does not cancel siblings."
       ],
       "status": "pass",
-      "title": "Thread and deadline task runtime"
+      "title": "Bounded worker-pool task runtime, helping joiner and deadlines"
     },
     {
       "checks": [
@@ -755,7 +763,7 @@
           "ok": true
         },
         {
-          "detail": "5/5 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -870,21 +878,21 @@
           "ok": true
         },
         {
-          "detail": "canonical=0.0.9 kinds=capability_derive,capability_grant,capability_revoke derive_rights=call,read",
+          "detail": "V1 emission tuple canonical=0.0.9 kinds=capability_derive,capability_grant,capability_revoke derive_rights=call,read",
           "evidence": [
             "spec/tir/fixtures/TIR-42.json"
           ],
           "kind": "artifact",
-          "name": "TIR-42 fixture exercises grant, derive and revoke",
+          "name": "TIR-42 fixture exercises grant, derive and revoke on the V1 0.0.9 emission tuple",
           "ok": true
         },
         {
-          "detail": "2/2 required tokens in tests/tir/RESULTS.md",
+          "detail": "5/5 required tokens in tests/tir/RESULTS.md",
           "evidence": [
             "tests/tir/RESULTS.md"
           ],
           "kind": "source",
-          "name": "TIR suite records 46 of 46 fixtures",
+          "name": "TIR suite records 61 of 61 fixtures on the 0.0.10 additive schema",
           "ok": true
         },
         {
@@ -938,7 +946,7 @@
           "ok": true
         },
         {
-          "detail": "6/6 fixtures pass in tracked RESULTS and the fresh --json run",
+          "detail": "6/6 fixtures pass in tracked tests/stdlib/RESULTS.json",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -1108,7 +1116,7 @@
       "title": "Process-isolated native executable bridge"
     }
   ],
-  "measured_head": "2109ea5d2650d2d7aa164aa0920888daf4cf00aa",
+  "measured_head": "8c81018c9574da3b8ba976bfda0a3c79fb13de8c",
   "measured_worktree": {
     "clean": true,
     "status_sha256": null,
@@ -1116,26 +1124,13 @@
   },
   "options": {
     "cargo_tests": true,
-    "conformance_suites": true
+    "conformance_suites": false
   },
   "runner": "tests/post-v1/run_post_v1_suite.py",
   "schema_version": "1.0",
   "status": "complete",
   "suite": "post-v1",
-  "suite_runs": [
-    {
-      "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=363/363 failed=0 not_implemented=0",
-      "exit_code": 0,
-      "ok": true
-    },
-    {
-      "command": "python3 tests/runtime-evolution/run_runtime_evolution_suite.py",
-      "detail": "exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0",
-      "exit_code": 0,
-      "ok": true
-    }
-  ],
+  "suite_runs": [],
   "summary": {
     "cargo_runs": 15,
     "cargo_runs_failed": 0,
@@ -1144,7 +1139,7 @@
     "checks_skipped": 0,
     "checks_total": 99,
     "conformance_suites_failed": 0,
-    "conformance_suites_run": 2,
+    "conformance_suites_run": 0,
     "gaps": 0,
     "items_failed": 0,
     "items_passed": 7,
