@@ -1,7 +1,7 @@
 {
-  "checks": 21,
+  "checks": 24,
   "failed": 0,
-  "passed": 21,
+  "passed": 24,
   "results": [
     {
       "detail": "5 release binaries present",
@@ -29,13 +29,18 @@
       "ok": true
     },
     {
-      "detail": "stage1 executable built",
+      "detail": "stage1 executables built (opt0 and opt2 archives)",
       "name": "perf_selfhost_stage1_launcher_linked",
       "ok": true
     },
     {
       "detail": "exit 0; bytes=22917571; sha256=adfd1b669eafcbb6",
       "name": "perf_selfhost_stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "same stage1 object linked with opt0 vs opt2+cgu1 archives produces byte-identical selfhost TIR",
+      "name": "perf_selfhost_archive_equivalence",
       "ok": true
     },
     {
@@ -106,6 +111,16 @@
     {
       "detail": "1 GiB loopback TCP transfer sent/received",
       "name": "perf_network_tcp_loopback",
+      "ok": true
+    },
+    {
+      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663496 bytes, sha 9f078a2351eaaa6d); 69 ABI 0.6.0 symbols; differs from opt0",
+      "name": "perf_host_runtime_archive_optimized",
+      "ok": true
+    },
+    {
+      "detail": "opt0 and opt2 archives: scheduler/alloc/fs direct+fallback/TLS/TCP counters verified",
+      "name": "perf_archive_bench",
       "ok": true
     }
   ],

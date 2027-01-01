@@ -9,7 +9,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-bas
 ## Result
 
 ```
-ALL 21 CHECKS PASS
+ALL 24 CHECKS PASS
 ```
 
 This file and `RESULTS.json` contain only deterministic checks (schema, counters, artifact identity, policy arithmetic and validation). Timings and peak RSS are deliberately excluded; they live in the clearly labelled non-normative `BASELINE.json` / `BASELINE.md`. The baseline is environment-dependent run evidence and is not part of any artifact or provenance hash.
@@ -21,8 +21,9 @@ This file and `RESULTS.json` contain only deterministic checks (schema, counters
 | `perf_selfhost_source_current` | pass | selfhost aggregate matches fragments |
 | `perf_stage0_lower_selfhost` | pass | exit 0; tir_schema_version=0.0.9; output_bytes=22259585 |
 | `perf_stage0_build_stage1_object` | pass | exit 0; object_bytes=13033744 |
-| `perf_selfhost_stage1_launcher_linked` | pass | stage1 executable built |
+| `perf_selfhost_stage1_launcher_linked` | pass | stage1 executables built (opt0 and opt2 archives) |
 | `perf_selfhost_stage1_compile` | pass | exit 0; bytes=22917571; sha256=adfd1b669eafcbb6 |
+| `perf_selfhost_archive_equivalence` | pass | same stage1 object linked with opt0 vs opt2+cgu1 archives produces byte-identical selfhost TIR |
 | `perf_stage0_build_flags_and_report` | pass | default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical |
 | `perf_stage0_default_watchdog_report` | pass | default auto policy arms the self-process RSS watchdog at the effective 85% limit (interval 50 ms) |
 | `perf_stage0_watchdog_low_cap` | pass | themis-lower/themis-build/themis-check under --memory-limit 64MiB exit 70 with RES-E-COMPILER-MEMORY (no signal) |
@@ -37,3 +38,5 @@ This file and `RESULTS.json` contain only deterministic checks (schema, counters
 | `perf_zero_copy_large_read` | pass | 2 GiB direct (1 MiB chunks) and 2 GiB host-buffer fallback (64 KiB chunks) counters verified |
 | `perf_tls_loopback_handshakes` | pass | 512 TLS loopback handshakes completed |
 | `perf_network_tcp_loopback` | pass | 1 GiB loopback TCP transfer sent/received |
+| `perf_host_runtime_archive_optimized` | pass | opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663496 bytes, sha 9f078a2351eaaa6d); 69 ABI 0.6.0 symbols; differs from opt0 |
+| `perf_archive_bench` | pass | opt0 and opt2 archives: scheduler/alloc/fs direct+fallback/TLS/TCP counters verified |

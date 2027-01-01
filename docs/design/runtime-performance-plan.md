@@ -56,43 +56,52 @@ policy arithmetic and validation codes). No check fails on a timing value.
 The settled-revision measurements are recorded in
 [`runtime-performance-baseline.md`](runtime-performance-baseline.md) and
 `tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
-Highlights at that record (reference Apple M4, 10 CPUs, 16 GiB):
+Highlights at the current clean capture `a6963c1` (reference Apple M4, 10
+CPUs, 16 GiB; production opt2+cgu1 archive):
 
-- stage0 `themis-lower --json selfhost/compiler.themis`: 3.03 s,
+- stage0 `themis-lower --json selfhost/compiler.themis`: 2.61 s,
   1.67 GB peak RSS, 22.26 MB TIR.
-- stage0 `themis-build --lib --tir` building the stage1 object: 36.24 s,
-  1.71 GB peak RSS, 13.0 MB object. This is the dominant stage0 cost in the
+- stage0 `themis-build --lib --tir` building the stage1 object: 32.86 s,
+  1.87 GB peak RSS, 13.0 MB object. This is the dominant stage0 cost in the
   selfhost bootstrap path; the stage1 object hash
   `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169` matches the
   recorded bootstrap digest.
-- selfhost stage1 self-compile (`--memory-limit 3072 --jobs 2`): 17.17 s,
-  1.63 GB peak RSS, 22.92 MB TIR with the recorded
-  `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` digest.
+- selfhost stage1 self-compile (`--memory-limit 3072 --jobs 2`, opt2 archive):
+  11.85 s / 2.03 GB RSS / 22.92 MB TIR (`adfd1b669eafcbb6...`); the same stage1
+  object linked with the opt0 archive takes 13.23 s on the same source
+  (**1.12x** archive speedup) with byte-identical TIR.
 - low-cap watchdog: 64 MiB explicit budget on the selfhost source terminates
-  `themis-lower` in 0.067 s, `themis-build --lib` in 0.064 s and `themis-check`
-  in 0.129 s, each with ordinary exit 70 and `RES-E-COMPILER-MEMORY`.
-- app allocator hold/churn: 7.1 ms / 6.7 ms; churn ~153k allocation ops/s;
-  `themis-run` wrapper adds 26.7 ms of process/wrapper overhead to the 6.7 ms
+  `themis-lower` in 0.068 s, `themis-build --lib` in 0.064 s and `themis-check`
+  in 0.474 s, each with ordinary exit 70 and `RES-E-COMPILER-MEMORY`.
+- app allocator hold/churn: 14.6 ms / 7.6 ms; churn ~135k allocation ops/s;
+  `themis-run` wrapper adds 28.7 ms of process/wrapper overhead to the 7.6 ms
   churn run (dominated by spawning the wrapper, not runtime calls).
-- scheduler: ~224k explicit tasks/s (262,144 spawn+join tasks in 1.168 s,
-  ~131 MB peak RSS); each task child was empty.
-- zero-copy direct fs reads: 26.1 GiB/s versus 10.9 GiB/s for the 64 KiB
-  host-buffer fallback (2.39x) on cached data, with the fallback allocating a
-  host buffer and copying.
-- TLS: 438 loopback handshakes/s (512 handshakes in 1.17 s); TCP loopback:
-  9.6 GiB/s (1 GiB in 0.10 s).
-- parallel `--separate` workspace (3 tiny modules): median 0.572 s at
-  `--jobs 1` versus 0.243 s at `--jobs 3` (2.35x), with identical objects and
+- Rust `runtime-bench` scheduler (release rlib): ~265k explicit tasks/s
+  (262,144 spawn+join tasks in 0.99 s, ~130 MB peak RSS); each task child was
+  empty. Archive-linked C ABI scheduler: 1.30 s -> 1.04 s (**1.26x**).
+- zero-copy direct fs reads (rlib): 33.7 GiB/s versus 14.1 GiB/s for the 64 KiB
+  host-buffer fallback (2.39x) on cached data. Archive-linked C ABI: direct
+  0.036 s vs 0.034 s (~parity, syscall/memcpy bound); fallback 0.119 s -> 0.076 s
+  (**1.56x**).
+- TLS: 555 loopback handshakes/s (rlib); archive-linked 1.05x (near parity;
+  SecureTransport/handshake bound). TCP loopback: 8.6 GiB/s (rlib); archive-linked
+  0.114 s -> 0.097 s (**1.17x**).
+- archive-linked allocator churn (4,096 x 4 MiB): 0.015 s -> 0.0075 s (2.0x on a
+  very small absolute time; direct-into or rlib allocator benchmarks are at
+  parity/noise).
+- parallel `--separate` workspace (3 tiny modules): median 0.271 s at
+  `--jobs 1` versus 0.144 s at `--jobs 3` (1.88x), with identical objects and
   executable. The fixture is tiny, so clang process startup dominates; larger
   module graphs should benefit more.
-- process-isolated executable spawn floor: 7.49 ms per spawn for the tiny
-  `min_app` executable (30 isolated spawns, 0.48 s total), before the
+- process-isolated executable spawn floor: 7.54 ms per spawn for the tiny
+  `min_app` executable (30 isolated spawns, 0.58 s total), before the
   distributed bridge's 5 ms poll and HTTP dispatch.
 
-Run-to-run timings vary with host load: the previous clean capture at `8bf17c5`
-measured 2.52 s / 35.63 s / 14.73 s for the compiler stages, 1.85x parallel,
-243,764 scheduler tasks/s and 2.56x zero-copy; the current `1e569b0` capture is
-the authoritative tracked baseline. Both produce the same artifact digests.
+Run-to-run timings vary with host load. The prior task-24 snapshot (opt0
+archive before the task-43 optimization and before the watchdog) is preserved as
+`tests/runtime-perf/BASELINE-before.json`; `BASELINE.json` and this plan reflect
+the current `a6963c1` capture, which is authoritative. Artifact/TIR digests are
+identical across the archive change.
 
 These values are non-normative snapshots; rerun `--write-baseline` on the
 target host before comparing. The baseline suite also checks artifact identity
@@ -183,11 +192,12 @@ Measured properties (`tests/runtime-perf` `perf_host_runtime_archive_optimized`)
   fixed OUT_DIR name and the bootstrap script uses the fixed basename.)
 - It exports the same **69** ABI 0.6.0 `_themis_rt_*` text symbols, and differs
   from the opt0 archive.
-- Archive size fell from about 21.5 MB (opt0) to about 19.7 MB; build-script
-  cost rose from about 0.3 s to about 2.1 s per archive build. `lto=fat` was
-  also measured: about 6.9 MB archive, same runtime as opt2 in the C ABI
-  benchmark, about 4 s build; it is documented as an investigated candidate, not
-  the production default (extra toolchain/LTO verification and TCB review).
+- Archive size fell from 21,457,168 bytes (opt0) to 19,663,496 bytes (opt2);
+  build-script cost rose from 0.37 s to 2.15 s (peak RSS 222 MB -> 251 MB).
+  `lto=fat` was also measured: about 6.9 MB archive, same runtime as opt2 in the
+  C ABI benchmark, about 4 s build; it is documented as an investigated
+  candidate, not the production default (extra toolchain/LTO verification and
+  TCB review).
 - `opt-level=3` with `codegen-units=1` measured essentially the same runtime as
   opt2 on the scheduler benchmark; opt2 is chosen for slightly lower build cost
   and archive size.
@@ -196,23 +206,26 @@ Archive-linked before/after (`fixtures/archive_bench.c`, C ABI linked directly
 against `libthemis_host_runtime.a`, opt0 before vs opt2+cgu1 after; non-normative
 medians in `BASELINE.json` `archive_runtime`):
 
-- scheduler 262,144 explicit tasks: ~1.59 s -> ~1.22 s (~1.3x);
-- host-buffer fallback fs read (1 GiB cached, 64 KiB chunks): ~0.120 s -> ~0.073 s
-  (~1.7x);
-- TCP loopback 1 GiB: ~0.119 s -> ~0.090 s (~1.3x);
-- TLS loopback handshakes: ~0.497 s -> ~0.484 s (~1.03x, near parity; dominated
-  by SecureTransport/handshake);
-- direct-into fs read (1 GiB): ~0.032 s -> ~0.033 s (parity; syscall/memcpy);
-- allocator churn 4,096 x 4 MiB: near parity in this benchmark.
+- scheduler 262,144 explicit tasks: 1.304 s -> 1.038 s (**1.26x**);
+- host-buffer fallback fs read (1 GiB cached, 64 KiB chunks): 0.119 s -> 0.076 s
+  (**1.56x**);
+- TCP loopback 1 GiB: 0.114 s -> 0.097 s (**1.17x**);
+- TLS loopback handshakes (256): 0.488 s -> 0.466 s (**1.05x**, near parity;
+  dominated by SecureTransport/handshake);
+- direct-into fs read (1 GiB): 0.036 s -> 0.034 s (**1.07x**, effectively
+  parity; syscall/memcpy bound);
+- allocator churn 4,096 x 4 MiB: 0.015 s -> 0.0075 s (2.0x on small absolute
+  time).
 
 Selfhost compile effect is isolated by linking the same stage1 object with an
 opt0 archive and the production archive and running both self-compiles on the
 same `selfhost/compiler.themis`: both exit 0 and produce byte-identical TIR
-(`perf_selfhost_archive_equivalence`); the median archive speedup is recorded in
-`BASELINE.json` `compiler.selfhost_archive_speedup`. The Rust `runtime-bench`
-workloads (scheduler, zero-copy, TLS, TCP) link the host-runtime crate as a
-release rlib (already opt-level 3) and are unaffected by the static-archive
-flags; the C ABI archive benchmark is the direct archive comparison.
+(`perf_selfhost_archive_equivalence`); the measured archive speedup is 1.12x
+(13.23 s -> 11.85 s), recorded in `BASELINE.json`
+`compiler.selfhost_archive_speedup`. The Rust `runtime-bench` workloads
+(scheduler, zero-copy, TLS, TCP) link the host-runtime crate as a release rlib
+(already opt-level 3) and are unaffected by the static-archive flags; the C ABI
+archive benchmark is the direct archive comparison.
 
 Reproducibility/TCB impact: `llvm/build.rs` is outside `compiler/crates/llvm/src`,
 so the TCB manifest C9c source-files digest and manifest hashes are unchanged
