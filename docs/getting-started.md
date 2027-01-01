@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.2.0.** This guide describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The pipeline, benchmark and verifier outputs below were refreshed at the release revision `cefbaa1` with TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.2.0.** This guide describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The pipeline, benchmark and verifier outputs below were refreshed at the release revision `4632291` with TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 

@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
 
-> **Release set 0.2.0.** The reference describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The command and output blocks below were refreshed at the release revision `cefbaa1` (TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, report schema 2.0 model-runner protocol); the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.2.0.** The reference describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The command and output blocks below were refreshed at the release revision `4632291` (TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, report schema 2.0 model-runner protocol); the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -762,7 +762,7 @@ Usage: themis-lsp [--version | --help]
 Runs the Themis language server over stdio.
 ```
 
-The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The server is public work package WP-26 under gate GATE-14, which is `Passed` at revision `cefbaa1`; the conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 24 of 24 cases.
+The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The server is public work package WP-26 under gate GATE-14, which is `Passed` at revision `4632291`; the conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 24 of 24 cases.
 
 ```
 $ printf '' | $B/themis-lsp; echo "exit=$?"
