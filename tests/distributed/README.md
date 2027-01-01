@@ -33,6 +33,7 @@ tests/distributed/run_distributed_suite.py    runner (Python 3 standard library)
 tests/distributed/RESULTS.md                  recorded run results
 tests/distributed/RESULTS.json                machine-readable recorded results
 tests/distributed/FEATURE-MAP.md              requirement to case map
+tests/distributed/measure_exec_bridge.py      exec-bridge spawn-floor/poll measurement (not a conformance case)
 tests/distributed/README.md                   this file
 ```
 
@@ -57,6 +58,32 @@ program and reported 49/49 pass with 0 skipped.
 Temporary node configurations, probe scripts, the built Themis program and
 server processes live in a scratch directory removed at exit; the runner stops
 temporary processes even on failure.
+
+## Exec-bridge measurement
+
+`measure_exec_bridge.py` is a measurement helper, not a conformance case. It
+starts one real node with a single `exec` export pointing at a tiny Themis-built
+executable (`themis_main` returns 0; a tiny shell probe is the fallback) and
+records the direct OS spawn floor and the round-trip latency of
+`POST /v1/dispatch` for that immediate-exit export, with warmups and repeated
+samples. Passing different `--binary` values and one shared `--tiny-exe`
+compares a baseline and candidate on the same host:
+
+```text
+python3 tests/distributed/measure_exec_bridge.py \
+    --binary compiler/target/release/themis-dist \
+    --tiny-exe /path/to/tiny-app --label adaptive --repeats 60 --warmup 8
+```
+
+Recorded on 2 January 2027 (Apple M4 arm64; 60 repeats, 8 warmups, three
+alternating runs per binary; baseline commit `2cda6c5` vs the adaptive-poll
+candidate): direct spawn floor median 3.84 ms baseline / 3.83 ms adaptive;
+immediate-exit dispatch median **9.01 ms -> 6.02 ms** (**-3.0 ms, 1.50x**),
+p95 10.8 ms -> 7.5 ms, dispatch minus spawn floor 5.12 ms -> 2.18 ms. These are
+single-host snapshots with host load uncontrolled; the spawn floor is unchanged
+and the delta is poll-detection overhead on the same HTTP/client/harness path.
+Full metrics and limitations are in `RESULTS.md` and
+`docs/design/runtime-performance-plan.md` section 5.2.
 
 ## What it checks
 
@@ -122,6 +149,17 @@ temporary processes even on failure.
   rejected 503 while only the two handler slots are admitted; the node recovers
   when the slots are released; `--max-connections` 0, 4097 and non-integer
   values are usage errors and a limit of 1 starts, serves health and shuts down.
+- **Exec-bridge overhead and path validation (Rust tests and measurement):**
+  the child-exit poll is 1 ms for the first four checks and then the steady
+  5 ms bound (clamped to the deadline), preserving cancellation/deadline
+  kill-and-reap and outcome order; `tests/exec_bridge.rs` covers the poll
+  schedule, immediate exit, timeout/cancel kill, absolute and symlink path
+  acceptance, relative/missing/directory/non-executable path rejection at load,
+  and symlink repoint/chmod/removal observed at spawn with the node staying
+  healthy and a restored executable succeeding again. The Python spawn-failure
+  case checks health after the failure and recovery after restoring the file.
+  The adaptive poll measured 6.02 ms median immediate-exit dispatch vs 9.01 ms
+  baseline (section above).
 - **Runtime resource contract (Rust tests, not Python cases):** at node startup
   an invalid ambient `THEMIS_RESOURCE_*` contract (for example
   `THEMIS_RESOURCE_CPU_BUDGET_US=0`) makes `themis-dist serve` exit 2 with
@@ -130,15 +168,21 @@ temporary processes even on failure.
   in-process dispatch returns 422 `DIST-ERR-RESOURCE` with the deterministic
   CPU-budget message (the 100000-step `DIST-ERR-RESOURCE` error remains
   independently), while health, a second dispatch and shutdown still succeed.
-  Memory quota and value/heap accounting, jobs/task/thread caps and
-  per-invocation overrides are not enforced; exec bridge children inherit the
-  node environment including `THEMIS_RESOURCE_*`. The Python suite adds no
-  case for this slice; the evidence is `tests/resource_contract.rs` and the
+  With an explicit memory limit, request-payload/result-value estimates are
+  charged and a low cap refuses the invocation with `DIST-ERR-RESOURCE`; the
+  charge is released on failure and the node stays alive. Temporary expression
+  values and parsed JSON/HTTP buffers, jobs/task/thread caps and per-invocation
+  overrides remain unenforced or bounded by transport limits; exec bridge
+  children inherit the node environment including `THEMIS_RESOURCE_*`. The
+  Python suite adds no case for this slice; the evidence is
+  `tests/resource_contract.rs`, `tests/resource_memory.rs` and the
   `resource`/`eval` unit tests.
 - **Rust crate tests:** `cargo test --manifest-path compiler/Cargo.toml -p
-  themis-dist` runs 41 unit tests and 6 integration tests (two in-process
-  loopback tests in `tests/engine.rs`, two runtime-resource contract tests in
-  `tests/resource_contract.rs`, a response-write deadline test in
+  themis-dist` runs 44 unit tests and 10 integration tests (two in-process
+  loopback tests in `tests/engine.rs`, three deterministic executable-bridge
+  tests in `tests/exec_bridge.rs`, two runtime-resource contract tests in
+  `tests/resource_contract.rs`, one runtime-resource memory test in
+  `tests/resource_memory.rs`, a response-write deadline test in
   `tests/write_timeout.rs` and a prompt-return cancel test in
   `tests/cancel_helper.rs`).
 

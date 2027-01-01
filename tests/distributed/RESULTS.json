@@ -176,7 +176,7 @@
       "result": "PASS"
     },
     {
-      "evidence": "missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found)",
+      "evidence": "missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found); node stays healthy, a restored executable dispatches 42 again, shutdown exits 0",
       "group": "exec",
       "name": "dist_exec_spawn_failure",
       "result": "PASS"

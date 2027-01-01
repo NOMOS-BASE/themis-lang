@@ -1,7 +1,7 @@
 # Runtime and compiler performance: baseline, low-risk wins and optimization plan
 
-**Status:** Investigation and baseline plus implemented low-risk wins (task-24).
-**Date:** 1 January 2027
+**Status:** Investigation and baseline plus implemented low-risk wins (task-24) and adaptive exec-bridge polling.
+**Date:** 2 January 2027
 **Scope:** Deterministic performance baseline and safe optimizations for the
 stage0 compiler, the native host runtime and the process-isolated executable
 bridge. The measured record is
@@ -41,7 +41,8 @@ against the public `themis-host-runtime` crate), then measures five areas:
    loopback transfer in 64 KiB chunks using `net_send` + `net_recv_into`.
 6. **Exec-bridge floor** (context for section 5): 30 isolated spawns of a tiny
    Themis-built executable, the OS spawn lower bound before the distributed
-   bridge's 5 ms child poll and HTTP dispatch.
+   bridge's then-fixed 5 ms child poll and HTTP dispatch (the poll is now
+   adaptive; section 5.2).
 
 Timings and peak RSS are measured with `os.wait4` per child (wall clock,
 `ru_maxrss`) so values are per-process, not a running maximum; fast runtime
@@ -95,7 +96,8 @@ CPUs, 16 GiB; production opt2+cgu1 archive):
   module graphs should benefit more.
 - process-isolated executable spawn floor: 7.54 ms per spawn for the tiny
   `min_app` executable (30 isolated spawns, 0.58 s total), before the
-  distributed bridge's 5 ms poll and HTTP dispatch.
+  distributed bridge's then-fixed 5 ms poll and HTTP dispatch (now adaptive;
+  section 5.2).
 
 Run-to-run timings vary with host load. The prior task-24 snapshot (opt0
 archive before the task-43 optimization and before the watchdog) is preserved as
@@ -360,25 +362,77 @@ Plan:
 ### 5.2 Process-isolated executable bridge
 
 `themis-dist` executable exports spawn a child with `Command::new`, null stdio,
-a 5 ms `try_wait` poll loop, cancellation/deadline kill and reap, and map the
-exit status to an integer result. The overhead has two components:
+an adaptive `try_wait` poll loop, cancellation/deadline kill and reap, and map
+the exit status to an integer result. The overhead has two components:
 
-1. OS process spawn and startup: the benchmark measures 30 isolated spawns of
+1. OS process spawn and startup: the baseline measures 30 isolated spawns of
    the tiny `min_app` executable (see baseline `exec_bridge`), which is the
-   lower bound before HTTP dispatch and the poll loop.
-2. Poll bounds: a child that exits immediately can take up to the 5 ms poll
-   interval to be observed; a short-lived export is therefore dominated by
-   spawn + poll latency, while compute or I/O in the child amortizes it.
+   lower bound before HTTP dispatch and the poll loop. The distributed
+   measurement helper (`tests/distributed/measure_exec_bridge.py`, added with
+   the adaptive poll) measures a comparable direct spawn floor of **3.84 ms
+   median** for a tiny Themis-built executable on the Apple M4 arm64 host
+   (60 repeats after 8 warmups, three alternating runs; the Python harness is
+   included in both the floor and the dispatch measurement).
+2. Poll bounds: a child that exits immediately used to wait up to the fixed
+   5 ms poll interval, so a short-lived export was dominated by spawn + poll
+   latency; compute or I/O in the child amortizes it. The bridge now polls with
+   an adaptive interval: **1 ms for the first four checks** after spawn
+   (`EXEC_POLL_FAST_MS = 1`, `EXEC_POLL_FAST_CHECKS = 4`), then the **steady
+   5 ms bound** (`EXEC_POLL_MS = 5`), with every sleep clamped to the remaining
+   deadline. The observation order is unchanged (cancellation flag, child exit,
+   deadline), a terminated child still reports its status first, and
+   cancellation/deadline detection still occurs at most about 5 ms after the
+   event because the steady interval and its bound are unchanged. Kill and reap
+   before `DIST-ERR-TIMEOUT` / `DIST-ERR-CANCELLED` are unchanged.
 
-This is a deliberate process-isolation boundary, not an in-process call: the
-node is `#![forbid(unsafe_code)]`, does not load native code, and treats the
-executable as the trust boundary. For sub-millisecond expressions, the
-in-process `expr` export kind remains the correct choice. Planned low-risk
-follow-up (owned by the distributed workstream, not changed here): make the
-poll interval adaptive (for example 1 ms for the first few checks, backing off)
-and cache the executable metadata/path validation; do not replace process
-isolation with FFI/dlopen. The measured spawn floor and poll cost should be
-added to the distributed suite record before changing defaults.
+**Measured result.** On 2 January 2027, Apple M4 arm64, against baseline commit
+`2cda6c5` and the adaptive candidate, using
+`tests/distributed/measure_exec_bridge.py --tiny-exe <tiny-app> --repeats 60
+--warmup 8`, three alternating runs per binary:
+
+| Metric (median of runs) | Baseline fixed 5 ms | Adaptive | Change |
+|---|---|---|---|
+| Direct spawn floor | 3.84 ms | 3.83 ms | same harness lower bound |
+| Immediate-exit `POST /v1/dispatch` | 9.01 ms | 6.02 ms | **-3.0 ms (1.50x)** |
+| Dispatch p95 | 10.8 ms | 7.5 ms | -3.3 ms |
+| Dispatch minus spawn floor | 5.12 ms | 2.18 ms | -2.9 ms |
+
+The delta is the poll-detection saving on the same HTTP/client/harness path;
+the spawn floor is unchanged, as expected. These are single-host snapshots
+with host load uncontrolled (first 40-repeat runs measured 8.70 ms baseline
+versus 5.96 ms adaptive dispatch median), so absolute values will vary and the
+relative saving is the relevant result. The Python runtime-perf baseline
+(`exec_bridge`, 7.54 ms/spawn) was captured on a different host and method and
+is retained as context; `tests/distributed/RESULTS.md` records the distributed
+measurement.
+
+**Executable metadata/path validation.** Validation (absolute ASCII path,
+existing regular file, Unix execute bit) happens once at node-configuration
+load and the validated `PathBuf` is retained in `NodeConfig`; there is no
+per-dispatch metadata validation in the bridge. No resolved symlink target or
+metadata is therefore cached for dispatch: the path is not canonicalized, and
+each spawn resolves it afresh through the OS. Replacing a symlink target,
+chmodding the file or removing it after load is observed at spawn as the new
+result or a deterministic 422 `DIST-ERR-EXEC`; a restored executable succeeds
+again while the node stays alive. This is the safe "revalidate on use" choice:
+a dispatch-time metadata cache would add complexity and could introduce a
+stale-path/TOCTOU regression without removing the need for fresh OS
+resolution. `tests/exec_bridge.rs` covers relative/missing/directory/
+non-executable path rejection at load, absolute and symlink acceptance, symlink
+repointing, chmod/removal at spawn, immediate exit, timeout/cancel kill/reap
+and node survival; `tests/resource_contract.rs` and `tests/resource_memory.rs`
+remain the resource-contract tests.
+
+**Safety boundary unchanged.** The executable remains a separate child process;
+the node is `#![forbid(unsafe_code)]`, does not load native code, and uses no
+FFI or `dlopen`. For sub-millisecond expressions, the in-process `expr` export
+kind remains the correct choice. No protocol record, error code, timeout or
+cancellation contract changed; the 5 ms maximum poll interval and the "at most
+about 5 ms" cancellation bound are unchanged. THEMIS-DIST-001 sections 5.1
+and 6.5 still describe a fixed "every 5 ms" poll; that wording is the
+steady-state bound, and a spec wording update to "adaptive, at most 5 ms" is
+left to the spec owner as a follow-up (spec/distributed is outside this
+change's write scope).
 
 ## 6. Not implemented / limits and next steps
 
@@ -396,8 +450,10 @@ added to the distributed suite record before changing defaults.
   C9c hashes are unchanged.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
-- Async/non-blocking I/O and exec-bridge polling changes are investigated only;
-  no host-runtime/std/dist source changed in task-24.
+- Async/non-blocking I/O remains investigated only; no host-runtime/std
+  source changed in task-24. The exec-bridge adaptive poll and executable-path
+  validation review landed separately (section 5.2) with no host-runtime or
+  standard-library change.
 - Baseline timings are single-host snapshots; a repeated/soak or cross-host
   matrix is future work.
 - Next measurable targets (in priority order): (a) stage0 `themis-build

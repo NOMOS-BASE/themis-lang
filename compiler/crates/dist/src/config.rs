@@ -698,6 +698,14 @@ fn parse_export(value: &Value, index: usize) -> Result<Export> {
     })
 }
 
+/// Validate an executable path at configuration load.
+///
+/// The load-time check is the only metadata validation; the validated path is
+/// retained exactly as configured (it is not canonicalized and no metadata or
+/// resolved symlink target is cached). Each dispatch spawn resolves the path
+/// afresh through the OS, so removing, chmodding or repointing the file after
+/// load is observed at spawn as `DIST-ERR-EXEC`, with no stale-cache TOCTOU
+/// window introduced here.
 fn validate_executable(path_text: &str, ctx: &str) -> Result<PathBuf> {
     if path_text.is_empty() || !path_text.is_ascii() {
         return Err(config_error(format!(

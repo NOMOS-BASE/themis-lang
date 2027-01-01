@@ -14,10 +14,20 @@
 //! the crate is `#![forbid(unsafe_code)]` and std-only and never loads native
 //! code into its own address space. The child is a separate failure domain.
 //! The invocation deadline and the cancellation flag are applied by polling
-//! `try_wait`; on cancellation or deadline expiry the runtime kills and reaps
-//! the child before returning `DIST-ERR-CANCELLED` or `DIST-ERR-TIMEOUT`.
-//! The runtime does not verify that the executable was produced by the Themis
-//! toolchain; the node operator's configuration owns that trust decision.
+//! `try_wait` with an adaptive interval: 1 ms for the first few checks after
+//! spawn, then the steady 5 ms bound. On cancellation or deadline expiry the
+//! runtime kills and reaps the child before returning `DIST-ERR-CANCELLED` or
+//! `DIST-ERR-TIMEOUT`. The runtime does not verify that the executable was
+//! produced by the Themis toolchain; the node operator's configuration owns
+//! that trust decision.
+//!
+//! Executable path validation (absolute, regular file, executable bit) happens
+//! once at node configuration load, and the validated path is retained in the
+//! config. The path is not canonicalized and no resolved symlink target or
+//! metadata is cached for dispatch: every spawn resolves the current path
+//! through the OS, so replacing a symlink target or removing/chmodding the file
+//! after load is observed at spawn (and reported as `DIST-ERR-EXEC`). This
+//! keeps the load-time cache bounded and avoids a stale-path/TOCTOU regression.
 
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -28,8 +38,21 @@ use std::time::{Duration, Instant};
 
 use themis_tir::Value;
 
-/// Poll interval of the child-exit check.
+/// Steady-state poll interval of the child-exit check.
 pub const EXEC_POLL_MS: u64 = 5;
+/// Fast poll interval used for the first checks after spawn.
+pub const EXEC_POLL_FAST_MS: u64 = 1;
+/// Number of initial child-exit checks (performed at the fast interval).
+pub const EXEC_POLL_FAST_CHECKS: u32 = 4;
+
+/// Interval to sleep after the child-exit check at `poll_index`.
+fn poll_interval_ms(poll_index: u32) -> u64 {
+    if poll_index < EXEC_POLL_FAST_CHECKS {
+        EXEC_POLL_FAST_MS
+    } else {
+        EXEC_POLL_MS
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecError {
@@ -57,8 +80,9 @@ fn stop_child(child: &mut Child) {
 /// The child is observed in this order at each poll: cancellation flag, child
 /// exit, invocation deadline. A child that has already terminated reports its
 /// exit status; a still-running child is killed on cancellation or at the
-/// deadline. A process terminated by a signal has no exit status and is
-/// `ExecError::Failed`.
+/// deadline. The sleep between polls is 1 ms for the first few checks and the
+/// steady 5 ms bound afterwards, clamped to the remaining deadline. A process
+/// terminated by a signal has no exit status and is `ExecError::Failed`.
 pub fn run_executable(
     path: &Path,
     deadline: Instant,
@@ -70,6 +94,7 @@ pub fn run_executable(
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| ExecError::Failed(format!("spawn failed: {}", io_reason(&error))))?;
+    let mut poll_index: u32 = 0;
     loop {
         if cancel.load(Ordering::SeqCst) {
             stop_child(&mut child);
@@ -98,9 +123,9 @@ pub fn run_executable(
             return Err(ExecError::TimedOut);
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
-        let wait = remaining
-            .min(Duration::from_millis(EXEC_POLL_MS))
-            .max(Duration::from_millis(1));
+        let interval = Duration::from_millis(poll_interval_ms(poll_index));
+        poll_index = poll_index.saturating_add(1);
+        let wait = remaining.min(interval).max(Duration::from_millis(1));
         thread::sleep(wait);
     }
 }
@@ -136,6 +161,35 @@ mod tests {
         let result =
             run_executable(&path, Instant::now() + Duration::from_secs(5), &cancel).unwrap();
         assert_eq!(result, Value::Int(7));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn poll_schedule_starts_fast_then_backs_off_to_the_bound() {
+        for index in 0..EXEC_POLL_FAST_CHECKS {
+            assert_eq!(
+                poll_interval_ms(index),
+                EXEC_POLL_FAST_MS,
+                "index {}",
+                index
+            );
+        }
+        assert_eq!(poll_interval_ms(EXEC_POLL_FAST_CHECKS), EXEC_POLL_MS);
+        assert_eq!(poll_interval_ms(EXEC_POLL_FAST_CHECKS + 1), EXEC_POLL_MS);
+        assert_eq!(poll_interval_ms(u32::MAX), EXEC_POLL_MS);
+    }
+
+    #[test]
+    fn immediate_exit_returns_its_status() {
+        // The poll schedule itself is asserted deterministically by
+        // `poll_schedule_starts_fast_then_backs_off_to_the_bound`; timing is
+        // measured by tests/distributed/measure_exec_bridge.py, not asserted
+        // with a wall-clock threshold in unit tests.
+        let path = script("immediate", "exit 9");
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result =
+            run_executable(&path, Instant::now() + Duration::from_secs(5), &cancel).unwrap();
+        assert_eq!(result, Value::Int(9));
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 

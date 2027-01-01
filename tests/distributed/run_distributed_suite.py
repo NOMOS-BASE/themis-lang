@@ -1160,11 +1160,22 @@ def main() -> int:
             check(rc == 1, "spawn failure rc=%d" % rc)
             check("error[DIST-ERR-EXEC]" in text(err), "spawn failure stderr %r" % text(err)[:240])
             check("spawn failed: executable not found" in text(err), "spawn failure message %r" % text(err)[:240])
+            health, _ = dist_json(["health", "--node", node_url])
+            check(health["status"] == "ok" and health["node_id"] == "node-a",
+                  "node unhealthy after exec spawn failure: %r" % health)
+            # Path resolution is fresh at every spawn: restoring the executable
+            # (no metadata cache) lets the same export succeed again.
+            shutil.copyfile(state["themis_exe"], missing)
+            missing.chmod(0o755)
+            record, _ = dist_json(["call", "--node", node_url, "--export", "exec.themis",
+                                   "--args", "[]", "--capability", "cap-root-proc",
+                                   "--request-id", "r-vanish-recovered"])
+            check(record["result"] == 42, "recovered exec result %r" % record["result"])
             dist_json(["shutdown", "--node", node_url, "--admin-token", "admin-token"])
             check(wait_for_exit(node.proc) == 0, "vanish node exit code")
         finally:
             node.stop()
-        return "missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found)"
+        return "missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found); node stays healthy, a restored executable dispatches 42 again, shutdown exits 0"
 
     # ------------------------------------------------------------------
     # Group E: deterministic multi-node routing, transport and shutdown
