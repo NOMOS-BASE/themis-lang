@@ -1,0 +1,104 @@
+{
+  "checks": 19,
+  "failed": 0,
+  "passed": 19,
+  "results": [
+    {
+      "detail": "5 release binaries present",
+      "name": "perf_release_tools_built",
+      "ok": true
+    },
+    {
+      "detail": "runtime-bench release fixture",
+      "name": "perf_runtime_bench_fixture_built",
+      "ok": true
+    },
+    {
+      "detail": "selfhost aggregate matches fragments",
+      "name": "perf_selfhost_source_current",
+      "ok": true
+    },
+    {
+      "detail": "exit 0; tir_schema_version=0.0.9; output_bytes=22259585",
+      "name": "perf_stage0_lower_selfhost",
+      "ok": true
+    },
+    {
+      "detail": "exit 0; object_bytes=13033744",
+      "name": "perf_stage0_build_stage1_object",
+      "ok": true
+    },
+    {
+      "detail": "stage1 executable built",
+      "name": "perf_selfhost_stage1_launcher_linked",
+      "ok": true
+    },
+    {
+      "detail": "exit 0; bytes=22917571; sha256=adfd1b669eafcbb6",
+      "name": "perf_selfhost_stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical",
+      "name": "perf_stage0_build_flags_and_report",
+      "ok": true
+    },
+    {
+      "detail": "30 isolated spawns of the tiny Themis executable exited 0",
+      "name": "perf_exec_bridge_spawn_floor",
+      "ok": true
+    },
+    {
+      "detail": "themis-lower/themis-check/tir-check flags and reports verified",
+      "name": "perf_stage0_lower_check_tir_flags",
+      "ok": true
+    },
+    {
+      "detail": "12/12 usage errors exit 2 with their RES-E code",
+      "name": "perf_stage0_flags_validation",
+      "ok": true
+    },
+    {
+      "detail": "themis-build/themis-lower/themis-check help lists --jobs/--memory-limit/--resource-report",
+      "name": "perf_stage0_flags_help",
+      "ok": true
+    },
+    {
+      "detail": "3 module objects and executable byte-identical for --jobs 1 vs 3",
+      "name": "perf_parallel_separate_build",
+      "ok": true
+    },
+    {
+      "detail": "2 native Themis allocator fixtures built against std.mem.allocator",
+      "name": "perf_app_allocator_build",
+      "ok": true
+    },
+    {
+      "detail": "hold 64MiB, churn 512x4MiB and wrapper-wrapped churn exit 0",
+      "name": "perf_app_allocator_runs",
+      "ok": true
+    },
+    {
+      "detail": "262144 explicit tasks joined in 64-task batches; refused=0 bad_join=0",
+      "name": "perf_scheduler_explicit_tasks",
+      "ok": true
+    },
+    {
+      "detail": "2 GiB direct (1 MiB chunks) and 2 GiB host-buffer fallback (64 KiB chunks) counters verified",
+      "name": "perf_zero_copy_large_read",
+      "ok": true
+    },
+    {
+      "detail": "512 TLS loopback handshakes completed",
+      "name": "perf_tls_loopback_handshakes",
+      "ok": true
+    },
+    {
+      "detail": "1 GiB loopback TCP transfer sent/received",
+      "name": "perf_network_tcp_loopback",
+      "ok": true
+    }
+  ],
+  "schema": "themis.runtime_perf.result.v1",
+  "suite": "tests/runtime-perf"
+}

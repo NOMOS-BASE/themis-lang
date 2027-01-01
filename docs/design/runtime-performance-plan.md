@@ -58,29 +58,33 @@ The settled-revision measurements are recorded in
 `tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
 Highlights at that record (reference Apple M4, 10 CPUs, 16 GiB):
 
-- stage0 `themis-lower --json selfhost/compiler.themis`: about 2.4 s,
-  ~1.66 GB peak RSS, 22.26 MB TIR.
-- stage0 `themis-build --lib --tir` building the stage1 object: about 36 s,
-  ~1.79 GB peak RSS, 13.0 MB object. This is the dominant stage0 cost in the
-  selfhost bootstrap path; the stage1 object hash matched the recorded
-  `5edb7c4e...` digest in the last full bootstrap record.
-- selfhost stage1 self-compile (`--memory-limit 3072 --jobs 2`): about 13.5 s,
-  ~2.03 GB peak RSS, 22.92 MB TIR with the recorded
+- stage0 `themis-lower --json selfhost/compiler.themis`: 2.52 s,
+  1.65 GB peak RSS, 22.26 MB TIR.
+- stage0 `themis-build --lib --tir` building the stage1 object: 35.63 s,
+  1.65 GB peak RSS, 13.0 MB object. This is the dominant stage0 cost in the
+  selfhost bootstrap path; the stage1 object hash
+  `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169` matches the
+  recorded bootstrap digest.
+- selfhost stage1 self-compile (`--memory-limit 3072 --jobs 2`): 14.73 s,
+  2.04 GB peak RSS, 22.92 MB TIR with the recorded
   `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` digest.
-- app allocator hold/churn: a few milliseconds each; churn ~67k allocation
-  ops/s; `themis-run` wrapper adds about 20 ms of process/wrapper overhead to
-  the 15 ms churn run (dominated by spawning the wrapper, not runtime calls).
-- scheduler: ~255k explicit tasks/s (262,144 spawn+join tasks in ~1.03 s,
+- app allocator hold/churn: 7.5 ms each; churn ~136k allocation ops/s;
+  `themis-run` wrapper adds 26.4 ms of process/wrapper overhead to the 7.5 ms
+  churn run (dominated by spawning the wrapper, not runtime calls).
+- scheduler: ~244k explicit tasks/s (262,144 spawn+join tasks in 1.075 s,
   ~130 MB peak RSS); each task child was empty.
-- zero-copy direct fs reads: ~31.9 GiB/s versus ~12.6 GiB/s for the 64 KiB
-  host-buffer fallback (2.54x) on cached data, with the fallback allocating a
+- zero-copy direct fs reads: 32.5 GiB/s versus 12.7 GiB/s for the 64 KiB
+  host-buffer fallback (2.56x) on cached data, with the fallback allocating a
   host buffer and copying.
-- TLS: ~476 loopback handshakes/s (512 handshakes in ~1.08 s); TCP loopback:
-  ~10.1 GiB/s (1 GiB in ~0.10 s).
-- parallel `--separate` workspace (3 tiny modules): median 0.30 s at
-  `--jobs 1` versus 0.16 s at `--jobs 3` (~1.9x), with identical objects and
+- TLS: 491 loopback handshakes/s (512 handshakes in 1.04 s); TCP loopback:
+  8.4 GiB/s (1 GiB in 0.12 s).
+- parallel `--separate` workspace (3 tiny modules): median 0.324 s at
+  `--jobs 1` versus 0.175 s at `--jobs 3` (1.85x), with identical objects and
   executable. The fixture is tiny, so clang process startup dominates; larger
   module graphs should benefit more.
+- process-isolated executable spawn floor: 7.5 ms per spawn for the tiny
+  `min_app` executable (30 isolated spawns, 0.60 s total), before the
+  distributed bridge's 5 ms poll and HTTP dispatch.
 
 These values are non-normative snapshots; rerun `--write-baseline` on the
 target host before comparing. The baseline suite also checks artifact identity
@@ -128,7 +132,7 @@ around the existing `themis_llvm::build::build_module_object_with_opt` calls:
   diagnostic; link order remains `set.order`;
 - the deterministic check compares the three module objects and the linked
   executable byte-for-byte between `--jobs 1` and `--jobs 3`;
-- measured speedup on the tiny fixture is about 1.9x. Memory admission across
+- measured speedup on the tiny fixture is 1.85x. Memory admission across
   concurrent clang children is not implemented yet, so large modules should use
   a lower `--jobs`; this is a declared limit, not a promise of linear scaling.
 
@@ -171,7 +175,7 @@ Not adopted by default in this task, for concrete reasons:
   release-policy change.
 - LTO (`thin`/`fat`) and `codegen-units=1` are reproducible for the same rustc
   and inputs, but increase stage0 build time and memory; the observed stage0
-  build is already ~36 s / 1.79 GB for the stage1 object, dominated by LLVM
+  build is already 35.6 s / 1.65 GB for the stage1 object, dominated by LLVM
   emission rather than Rust call overhead. A small compiler-runtime win would
   not change the selfhost compile bottleneck (the stage1 compiler process, not
   the stage0 binary).
@@ -199,7 +203,7 @@ deferred until a reproducible profile-data policy and TCB entry exist.
   `cpu: generic`, `features: []` in `themis.build_provenance.v1`. NEON is
   already part of the arm64 baseline; no explicit SIMD intrinsic or target
   feature is added.
-- The runtime baselines (zero-copy 2.54x fallback, TLS/network throughput) are
+- The runtime baselines (zero-copy 2.56x fallback, TLS/network throughput) are
   dominated by syscall/memory-copy and handshake costs, not by scalar loop
   vectorization. No evidence in this baseline justifies changing codegen passes
   at the cost of artifact compatibility.
@@ -215,8 +219,8 @@ deferred until a reproducible profile-data policy and TCB entry exist.
 Current host-runtime network and TLS calls are blocking syscalls with explicit
 timeouts and a bounded task scheduler; zero-copy direct-into reads eliminate
 host-buffer allocation and copies on the receive/read path. The measured
-baseline shows host-loopback TCP at ~10 GiB/s and TLS handshakes at ~476/s, with
-zero-copy file reads about 2.54x the fallback path.
+baseline shows host-loopback TCP at ~8.4 GiB/s and TLS handshakes at ~491/s, with
+zero-copy file reads about 2.56x the fallback path.
 
 A non-blocking event-loop rewrite would touch host-runtime/standard-library I/O
 APIs (out of task-24 scope; host-runtime is under task-30 review changes) and
