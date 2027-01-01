@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validation for THEMIS-PKG-001 seed records (manifest, lock, provenance, reports, module table).
+"""Validation for THEMIS-PKG-001 seed records (manifest, lock, provenance, reports, module table, build record).
 
 Run from the repository root:
 
@@ -7,8 +7,9 @@ Run from the repository root:
 
 Checks:
   1. The publication metadata matches: the Markdown header and JSON Schema
-     title/description name artifact version 0.1.1; the record schemas remain
-     manifest 1.0/1.1 and module table `themis.package_module_table.v1`.
+     title/description name artifact version 0.2.0; the record schemas remain
+     manifest 1.0/1.1, module table `themis.package_module_table.v1` and
+     package build record `themis.package_build_record.v1`.
   2. Every seed record validates against the closed-world JSON Schema.
   3. The package content hash of section 2.3 is recomputed over the content tree
      and equals the manifest content_hash, the provenance output content hash and
@@ -25,7 +26,11 @@ Checks:
      covered by the content tree, module IDs are sorted and unique, the table
      root/lock bindings match the manifest and canonical lock bytes, and
      `table_hash` follows the canonical projection rule.
-  8. Negative probes are rejected: schema probes (bare digest, unknown field,
+  8. The `themis.package_build_record.v1` seed sidecar is checked: canonical
+     bytes, `record_hash` over the canonical record minus `record_hash`,
+     root/lock/module-table bindings, sorted module package/table bindings,
+     merged/separate and executable/object shape rules, and digest records.
+  9. Negative probes are rejected: schema probes (bare digest, unknown field,
      wrong schema_version, range requirement, wrong resolver policy, non-exact
      pin, floating LLVM pin, absolute path, yanked false, one-build report,
      unknown tie-break, incomplete digest record, schema 1.0 manifest with
@@ -54,6 +59,9 @@ EV_DIR = os.path.join(ROOT, "spec", "packaging", "example-evidence")
 MODULE_PKG_DIR = os.path.join(ROOT, "spec", "packaging", "example-module-package")
 MODULE_TABLE_PATH = os.path.join(
     ROOT, "spec", "packaging", "example-module-evidence", "module-table.json"
+)
+BUILD_RECORD_PATH = os.path.join(
+    ROOT, "spec", "packaging", "example-module-evidence", "build-record.json"
 )
 SCHEMA_PATH = os.path.join(ROOT, "spec", "packaging", "themis-package-manifest.schema.json")
 SPEC_MD_PATH = os.path.join(ROOT, "spec", "packaging", "themis-package-manifest.md")
@@ -137,6 +145,13 @@ def module_table_hash(record: dict) -> dict:
     return digest_record(canonical_bytes(projection))
 
 
+def build_record_hash(record: dict) -> dict:
+    """Digest record over the canonical record minus its record_hash member."""
+    projection = copy.deepcopy(record)
+    projection.pop("record_hash", None)
+    return digest_record(canonical_bytes(projection))
+
+
 def load(name: str, base: str = PKG_DIR):
     with open(os.path.join(base, name), encoding="utf-8") as fh:
         return json.load(fh)
@@ -153,20 +168,20 @@ def main() -> int:
 
     # 0. Publication metadata: keep the artifact version in lockstep with the
     # Markdown header and JSON Schema title/description. Record schemas stay
-    # manifest 1.0/1.1 and the module table record; a PATCH publication does
-    # not change any record shape.
+    # manifest 1.0/1.1 and the module table record; this MINOR publication adds
+    # the package build record.
     spec_text = open(SPEC_MD_PATH, encoding="utf-8").read()
     require(
-        "**Version:** 0.1.1" in spec_text,
-        "themis-package-manifest.md header does not record artifact version 0.1.1",
+        "**Version:** 0.2.0" in spec_text,
+        "themis-package-manifest.md header does not record artifact version 0.2.0",
     )
     require(
-        "version 0.1.1" in schema.get("title", ""),
-        f"schema title does not record version 0.1.1: {schema.get('title', '')!r}",
+        "version 0.2.0" in schema.get("title", ""),
+        f"schema title does not record version 0.2.0: {schema.get('title', '')!r}",
     )
     require(
-        "artifact version 0.1.1" in schema.get("description", ""),
-        "schema description does not record artifact version 0.1.1",
+        "artifact version 0.2.0" in schema.get("description", ""),
+        "schema description does not record artifact version 0.2.0",
     )
     require(
         schema["$defs"]["manifest_schema_version"]["enum"] == ["1.0", "1.1"],
@@ -176,6 +191,11 @@ def main() -> int:
         schema["$defs"]["package_module_table"]["properties"]["schema_version"]["const"]
         == "themis.package_module_table.v1",
         "module table record schema_version must remain themis.package_module_table.v1",
+    )
+    require(
+        schema["$defs"]["package_build_record"]["properties"]["schema_version"]["const"]
+        == "themis.package_build_record.v1",
+        "build record schema_version must be themis.package_build_record.v1",
     )
 
     manifest = load("themis.manifest.json")
@@ -191,6 +211,9 @@ def main() -> int:
     with open(MODULE_TABLE_PATH, "rb") as fh:
         module_table_bytes = fh.read()
     module_table = json.loads(module_table_bytes.decode("utf-8"))
+    with open(BUILD_RECORD_PATH, "rb") as fh:
+        build_record_bytes = fh.read()
+    build_record = json.loads(build_record_bytes.decode("utf-8"))
 
     records = {
         "themis.manifest.json": manifest,
@@ -204,6 +227,7 @@ def main() -> int:
         "example-module-package/themis.manifest.json": module_manifest,
         "example-module-package/themis.lock.json": module_lock,
         "example-module-evidence/module-table.json": module_table,
+        "example-module-evidence/build-record.json": build_record,
     }
     for name, record in records.items():
         errors = list(validator.iter_errors(record))
@@ -444,6 +468,113 @@ def main() -> int:
         "module manifest body hash ignores the modules listing",
     )
 
+    # 5c. themis.package_build_record.v1 seed sidecar.
+    require(
+        build_record_bytes == canonical_bytes(build_record),
+        "example-module-evidence/build-record.json bytes are not the canonical JSON bytes of the record",
+    )
+    require(
+        build_record["schema_version"] == "themis.package_build_record.v1",
+        "build record schema_version is not themis.package_build_record.v1",
+    )
+    require(
+        build_record["record_kind"] == "package_build_record",
+        "build record record_kind is wrong",
+    )
+    require(
+        build_record["build_profile"] == module_table["build_profile"],
+        "build record build_profile != module table build_profile",
+    )
+    require(build_record["build_mode"] == "separate", "build record build_mode is not separate")
+    require(build_record["artifact_kind"] == "executable", "build record artifact_kind is not executable")
+    require(build_record["entry_module"] == "demo_mod.main", "build record entry_module is wrong")
+    require(build_record["root"] == module_table["root"], "build record root != module table root")
+    require(build_record["lock_hash"] == module_lhash, "build record lock_hash != recomputed lock hash")
+    require(
+        build_record["module_table_hash"] == module_table["table_hash"],
+        "build record module_table_hash != module table table_hash",
+    )
+    compiler = build_record["compiler"]
+    require(
+        set(compiler) == {
+            "identity", "version", "opt_level", "abi_profile_version",
+            "target_triple", "tir_schema_version",
+        },
+        f"build record compiler keys: {sorted(compiler)}",
+    )
+    require(compiler["identity"] == "themis-build", "build record compiler identity is not themis-build")
+    require(compiler["version"] == "0.0.1", "build record compiler version is not 0.0.1")
+    require(compiler["opt_level"] == "O0", "build record opt_level is not O0")
+    require(compiler["abi_profile_version"] == "0.0.1", "build record ABI profile is not 0.0.1")
+    require(
+        compiler["target_triple"] == "arm64-apple-macosx14.0.0",
+        "build record target triple is not the V1 arm64 target",
+    )
+    require(compiler["tir_schema_version"] == "0.0.10", "build record TIR schema version is not 0.0.10")
+    record_modules = build_record["modules"]
+    record_ids = [entry["module_id"] for entry in record_modules]
+    require(record_ids == sorted(record_ids), "build record modules not sorted by module_id")
+    require(record_ids == table_ids, "build record module IDs do not equal the module table IDs")
+    require(build_record["link_order"] == table_ids, "build record link_order does not equal the module order")
+    table_by_id = {entry["module_id"]: entry for entry in module_table["modules"]}
+    for entry in record_modules:
+        binding = table_by_id[entry["module_id"]]
+        require(entry["package"] == binding["package"], f"build record {entry['module_id']} package mismatch")
+        require(
+            entry["package_version"] == binding["version"],
+            f"build record {entry['module_id']} package_version mismatch",
+        )
+        require(
+            entry["content_hash"] == binding["content_hash"],
+            f"build record {entry['module_id']} content_hash mismatch",
+        )
+        require(
+            entry["source_kind"] == binding["source_kind"],
+            f"build record {entry['module_id']} source_kind mismatch",
+        )
+        require(
+            entry["source_locator"] == binding["source_locator"],
+            f"build record {entry['module_id']} source_locator mismatch",
+        )
+        require(
+            entry["package_path"] == binding["path"],
+            f"build record {entry['module_id']} package_path mismatch",
+        )
+        require(
+            entry["source"] == binding["package"] + ":" + binding["path"],
+            f"build record {entry['module_id']} source is not <package>:<path>",
+        )
+        for key in ("interface_hash", "tir_hash", "object_hash"):
+            digest = entry[key]
+            require(
+                isinstance(digest, dict)
+                and set(digest) == {"canonicalization_version", "hash_algorithm", "digest"}
+                and digest["hash_algorithm"] == "sha-256",
+                f"build record {entry['module_id']} {key} is not a digest record",
+            )
+    outputs = build_record["outputs"]
+    require(
+        isinstance(outputs["executable_hash"], dict),
+        "build record outputs.executable_hash is not a digest record",
+    )
+    require(outputs["object_hash"] is None, "build record separate outputs.object_hash is not null")
+    require(
+        outputs["merged_tir_hash"] is None,
+        "build record separate outputs.merged_tir_hash is not null",
+    )
+    require(
+        build_record["record_hash"] == build_record_hash(build_record),
+        "build record record_hash != recomputed digest",
+    )
+    # The example build-record seed is a shape demonstration: its plan,
+    # interface, TIR, object and executable digests are illustrative, while
+    # the root, lock and module-table bindings above are the real module seed.
+    build_record_text = build_record_bytes.decode("utf-8")
+    require(
+        "Users/" not in build_record_text and "tmp/" not in build_record_text,
+        "build record seed leaks an absolute host path",
+    )
+
     # 6. Schema negative probes.
     schema_negative = []
 
@@ -558,6 +689,55 @@ def main() -> int:
     p = copy.deepcopy(module_table)
     p["modules"][0]["source_kind"] = "registry"
     schema_negative.append(("module table entry with an unknown source_kind", p))
+
+    p = copy.deepcopy(build_record)
+    p["unexpected_field"] = True
+    schema_negative.append(("build record with an unknown field", p))
+
+    p = copy.deepcopy(build_record)
+    p["schema_version"] = "1.0"
+    schema_negative.append(("build record with a family schema_version value", p))
+
+    p = copy.deepcopy(build_record)
+    del p["record_hash"]
+    schema_negative.append(("build record without record_hash", p))
+
+    p = copy.deepcopy(build_record)
+    del p["compiler"]["identity"]
+    schema_negative.append(("build record compiler without identity", p))
+
+    p = copy.deepcopy(build_record)
+    p["build_mode"] = "hybrid"
+    schema_negative.append(("build record with an unknown build_mode", p))
+
+    p = copy.deepcopy(build_record)
+    p["artifact_kind"] = "library"
+    schema_negative.append(("build record with an unknown artifact_kind", p))
+
+    p = copy.deepcopy(build_record)
+    del p["modules"][0]["object_hash"]
+    schema_negative.append(("build record module without object_hash", p))
+
+    p = copy.deepcopy(build_record)
+    p["outputs"]["executable_hash"] = "a" * 64
+    schema_negative.append(("build record executable_hash as a bare digest string", p))
+
+    p = copy.deepcopy(build_record)
+    p["build_mode"] = "merged"
+    p["outputs"]["merged_tir_hash"] = p["outputs"]["executable_hash"]
+    schema_negative.append(("merged build record with per-module TIR/object hashes", p))
+
+    p = copy.deepcopy(build_record)
+    p["outputs"]["merged_tir_hash"] = p["outputs"]["executable_hash"]
+    schema_negative.append(("separate build record with a merged_tir_hash", p))
+
+    p = copy.deepcopy(build_record)
+    p["outputs"]["object_hash"] = p["outputs"]["executable_hash"]
+    schema_negative.append(("executable build record with an object_hash", p))
+
+    p = copy.deepcopy(build_record)
+    p["compiler"]["opt_level"] = "O3"
+    schema_negative.append(("build record with an unsupported opt_level", p))
 
     for label, value in schema_negative:
         if not list(validator.iter_errors(value)):
@@ -727,6 +907,82 @@ def main() -> int:
         )
     )
 
+    bad_record_hash = copy.deepcopy(build_record)
+    bad_record_hash["record_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "build record record_hash mismatch",
+            bad_record_hash["record_hash"] == build_record_hash(bad_record_hash),
+        )
+    )
+
+    bad_record_root = copy.deepcopy(build_record)
+    bad_record_root["root"]["manifest_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "build record root binding mismatch",
+            bad_record_root["root"] == module_table["root"],
+        )
+    )
+
+    bad_record_lock = copy.deepcopy(build_record)
+    bad_record_lock["lock_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "build record lock_hash binding mismatch",
+            bad_record_lock["lock_hash"] == module_lhash,
+        )
+    )
+
+    bad_record_table = copy.deepcopy(build_record)
+    bad_record_table["module_table_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "build record module_table_hash binding mismatch",
+            bad_record_table["module_table_hash"] == module_table["table_hash"],
+        )
+    )
+
+    bad_record_package = copy.deepcopy(build_record)
+    bad_record_package["modules"][0]["package"] = "other_package"
+    semantic_negative.append(
+        (
+            "build record module package binding mismatch",
+            all(
+                entry["package"] == table_by_id[entry["module_id"]]["package"]
+                for entry in bad_record_package["modules"]
+            ),
+        )
+    )
+
+    unsorted_record = copy.deepcopy(build_record)
+    unsorted_record["modules"] = list(reversed(unsorted_record["modules"]))
+    semantic_negative.append(
+        (
+            "build record modules unsorted by module_id",
+            [entry["module_id"] for entry in unsorted_record["modules"]]
+            == sorted(entry["module_id"] for entry in unsorted_record["modules"]),
+        )
+    )
+
+    unlisted_record = copy.deepcopy(build_record)
+    unlisted_record["modules"][0]["module_id"] = "demo_mod.unlisted"
+    semantic_negative.append(
+        (
+            "build record lists a module absent from the module table",
+            {entry["module_id"] for entry in unlisted_record["modules"]} == set(table_ids),
+        )
+    )
+
+    changed_plan = copy.deepcopy(build_record)
+    changed_plan["plan_hash"]["digest"] = "1" * 64
+    semantic_negative.append(
+        (
+            "build record record_hash does not cover plan_hash",
+            changed_plan["record_hash"] == build_record_hash(changed_plan),
+        )
+    )
+
     for label, condition in semantic_negative:
         if condition:
             failures.append(f"semantic negative probe was accepted: {label}")
@@ -738,8 +994,9 @@ def main() -> int:
         return 1
     print(
         f"PASS: {len(records)} seed records schema-valid; content hash, manifest body hash, "
-        "lock hash, provenance hash, requirement graph hash, yank index hash and module "
-        "table hash recomputed and equal; release pin, determinism and module table rules "
+        "lock hash, provenance hash, requirement graph hash, yank index hash, module "
+        "table hash and build record hash recomputed and equal; release pin, determinism, "
+        "module table and build record rules "
         f"checked; {total_negative} negative probes rejected"
     )
     return 0

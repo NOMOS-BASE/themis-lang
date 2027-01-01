@@ -2,8 +2,9 @@
 
 Tracked conformance suite for the package tool `themis-pkg`, the record
 formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001,
-artifact version 0.1.1; manifest record schema 1.0 and 1.1; module table
-`themis.package_module_table.v1`), package-aware workspace builds through
+artifact version 0.2.0; manifest record schema 1.0 and 1.1; module table
+`themis.package_module_table.v1`; build record `themis.package_build_record.v1`),
+package-aware workspace builds through
 `themis-build --workspace` using the verified module table and
 `themis.build_plan.v2`, and the opt-in `themis.package_build_record.v1`
 build-record sidecar.
@@ -53,12 +54,15 @@ negative, data-only and stale-lock cases.
 The published seed records under `spec/packaging/` are covered by the same
 runner: `example-module-package/` is a schema 1.1 package (`demo_mod_app`
 0.1.0, modules `demo_mod.alpha` and `demo_mod.main`, one unlisted source) with
-its canonical empty-pin release lock, and
-`example-module-evidence/module-table.json` is the canonical module table.
+its canonical empty-pin release lock,
+`example-module-evidence/module-table.json` is the canonical module table and
+`example-module-evidence/build-record.json` is the illustrative build-record
+seed bound to that table's root, lock and table hashes.
 `pkg_spec_module_seed_records` regenerates the lock and table with the current
 `themis-pkg` binary and requires byte equality with the tracked records;
 `pkg_spec_packaging_check_tool` runs `spec/packaging/check-package.py` and
-requires 11 schema-valid seed records and 47 rejected negative probes.
+requires 12 schema-valid seed records (including the build-record seed) and
+67 rejected negative probes.
 
 ## Runner
 
@@ -145,10 +149,13 @@ Checks:
   `spec/packaging/example-module-evidence/`; the table root, lock, content and
   `table_hash` bindings are recomputed independently in Python; unlisted
   `src/unlisted.themis` is not a module; `check-package.py` validates the
-  schema 1.0 and 1.1 seed records, rejects its negative probes and checks that
-  the Markdown header and JSON Schema title/description name THEMIS-PKG-001
-  artifact version 0.1.1 while the record schemas remain manifest 1.0/1.1 and
-  `themis.package_module_table.v1`.
+  schema 1.0 and 1.1 seed records, the module table and the build-record seed
+  (root/lock/module-table bindings, `record_hash`, mode/artifact shape),
+  rejects its negative probes and checks that the Markdown header and JSON
+  Schema title/description name THEMIS-PKG-001 artifact version 0.2.0 while
+  the record schemas remain manifest 1.0/1.1, module table
+  `themis.package_module_table.v1` and build record
+  `themis.package_build_record.v1`.
 - Package build record: `--emit-build-record <file>` (alone or with
   `--emit-build-plan-json`) writes canonical `themis.package_build_record.v1`
   bytes without a trailing newline. Cases check the record against an

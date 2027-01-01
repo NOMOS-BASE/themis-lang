@@ -86,7 +86,7 @@
 | `pkg_module_stale_lock_fail` | PASS | manifest changed without lock regeneration -> PKG-ERR-LOCK-STALE |
 | `pkg_module_cli_out_and_human` | PASS | --out canonical bytes without newline; stdout JSON equals file; human projection includes table_hash |
 | `pkg_spec_module_seed_records` | PASS | spec example-module-package lock and example-module-evidence/module-table.json reproduce byte-for-byte; table_hash 1db36022722576b7 |
-| `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected |
+| `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 12 seed records valid, 67 negative probes rejected |
 | `pkg_build_store_separate_plan` | PASS | package separate build exit 17; plan v2 root/lock/table/packages/module bindings; modules pkg.mod.lib,build.app |
 | `pkg_build_store_deterministic_portable` | PASS | plan/executable/object bytes deterministic and portable across checkout and store roots |
 | `pkg_build_local_path_separate_merged` | PASS | local_path development package builds via --separate and merged default; check ok; mod_core store pin transitive |
@@ -132,10 +132,16 @@
   `c7f439145b4e195505a222eab1a98c6033c0c25f44039a9c1ed2b7d60d9a0f77`
   and module `table_hash`
   `1db36022722576b7811577c98d6fbd3c53f02abdf34ae3828e8b02e7f6b213de`.
-  `spec/packaging/check-package.py` reports 11 schema-valid seed records,
-  47 rejected negative probes and matching THEMIS-PKG-001 0.1.1 artifact
+  `spec/packaging/check-package.py` reports 12 schema-valid seed records,
+  67 rejected negative probes and matching THEMIS-PKG-001 0.2.0 artifact
   metadata in the Markdown header and JSON Schema title/description; record
-  schemas remain manifest 1.0/1.1 and `themis.package_module_table.v1`.
+  schemas remain manifest 1.0/1.1, `themis.package_module_table.v1` and
+  `themis.package_build_record.v1`.
+- Published module build-record seed
+  `spec/packaging/example-module-evidence/build-record.json`: `record_hash`
+  `c46960b7dccf8e5b48c2af27d8e7c2e5ce200af166c65273d32f1ab0a110fcc1`,
+  bound to the module-table seed root, lock and table hashes; its plan,
+  interface, TIR, object and executable digests are illustrative shape values.
 - Package-aware driver run: `pkg_build_store_separate_plan` verifies the canonical
   `themis.build_plan.v2` against an independent `themis-pkg module-table` run
   (root manifest/content hashes, lock hash, `module_table_hash`, package

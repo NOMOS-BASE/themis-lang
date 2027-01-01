@@ -1498,9 +1498,9 @@ def main() -> int:
             assert_true(proc.returncode == 0, "check-package exit %d: %s" % (
                 proc.returncode, (proc.stdout + proc.stderr)[:300]
             ))
-            assert_true("PASS: 11 seed records schema-valid" in proc.stdout, "stdout %r" % proc.stdout[:300])
-            assert_true("47 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
-            return "spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected"
+            assert_true("PASS: 12 seed records schema-valid" in proc.stdout, "stdout %r" % proc.stdout[:300])
+            assert_true("67 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
+            return "spec/packaging/check-package.py: 12 seed records valid, 67 negative probes rejected"
 
         def compiler_build(args):
             return run([str(build_bin), *args], cwd=ROOT)

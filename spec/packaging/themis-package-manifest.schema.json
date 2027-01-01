@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/packaging/themis-package-manifest.schema.json",
-  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.1.1",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.1.1: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input and package module table. Every object is closed (additionalProperties false). TIR schema range (informational): published 0.0.10, accepted window 0.0.7-0.0.10, V1 no-import emission 0.0.9, import-using emission 0.0.10; package records do not bind a TIR tuple. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
+  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.2.0",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.2.0: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input, package module table and package build record. Every object is closed (additionalProperties false). TIR schema range (informational): published 0.0.10, accepted window 0.0.7-0.0.10, V1 no-import emission 0.0.9, import-using emission 0.0.10; package records do not bind a TIR tuple. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
   "oneOf": [
     { "$ref": "#/$defs/package_manifest" },
     { "$ref": "#/$defs/package_lock" },
@@ -12,7 +12,8 @@
     { "$ref": "#/$defs/yank_record" },
     { "$ref": "#/$defs/yank_index" },
     { "$ref": "#/$defs/resolver_input" },
-    { "$ref": "#/$defs/package_module_table" }
+    { "$ref": "#/$defs/package_module_table" },
+    { "$ref": "#/$defs/package_build_record" }
   ],
   "$defs": {
     "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -555,6 +556,168 @@
           "description": "Digest record over the canonical bytes of the record with table_hash and every resolved_path removed. It binds module identity, package identity, content hashes, source kind, source locator and package-relative paths, not the checkout or store location."
         }
       }
+    },
+    "build_record_module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_id", "source", "package", "package_version", "content_hash",
+        "source_kind", "source_locator", "package_path", "interface_hash",
+        "tir_hash", "object_hash"
+      ],
+      "properties": {
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "source": { "type": "string", "minLength": 1, "pattern": "^[ -~]+$" },
+        "package": { "$ref": "#/$defs/package_name" },
+        "package_version": { "$ref": "#/$defs/semver" },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "source_kind": { "type": "string", "enum": ["store", "local_path"] },
+        "source_locator": { "type": "string", "minLength": 1, "pattern": "^[ -~]+$" },
+        "package_path": { "$ref": "#/$defs/module_path" },
+        "interface_hash": { "$ref": "#/$defs/digest_record" },
+        "tir_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ],
+          "description": "TIR hash record of the per-module TIR document in separate mode; null in merged mode."
+        },
+        "object_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ],
+          "description": "SHA-256 digest record of the per-module object in separate mode; null in merged mode."
+        }
+      }
+    },
+    "build_record_compiler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity", "version", "opt_level", "abi_profile_version",
+        "target_triple", "tir_schema_version"
+      ],
+      "properties": {
+        "identity": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "opt_level": { "type": "string", "enum": ["O0", "O1", "O2"] },
+        "abi_profile_version": { "type": "string", "minLength": 1 },
+        "target_triple": { "type": "string", "minLength": 1 },
+        "tir_schema_version": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "build_record_outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["executable_hash", "object_hash", "merged_tir_hash"],
+      "properties": {
+        "executable_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
+        },
+        "object_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
+        },
+        "merged_tir_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
+        }
+      }
+    },
+    "package_build_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "build_profile", "build_mode",
+        "artifact_kind", "entry_module", "link_order", "root", "lock_hash",
+        "module_table_hash", "plan_hash", "compiler", "modules", "outputs",
+        "record_hash"
+      ],
+      "properties": {
+        "schema_version": { "const": "themis.package_build_record.v1" },
+        "record_kind": { "const": "package_build_record" },
+        "build_profile": { "type": "string", "enum": ["release", "development"] },
+        "build_mode": { "type": "string", "enum": ["merged", "separate"] },
+        "artifact_kind": { "type": "string", "enum": ["executable", "object"] },
+        "entry_module": { "$ref": "#/$defs/module_id" },
+        "link_order": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/module_id" }
+        },
+        "root": { "$ref": "#/$defs/module_table_root" },
+        "lock_hash": { "$ref": "#/$defs/digest_record" },
+        "module_table_hash": { "$ref": "#/$defs/digest_record" },
+        "plan_hash": { "$ref": "#/$defs/digest_record" },
+        "compiler": { "$ref": "#/$defs/build_record_compiler" },
+        "modules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/build_record_module" },
+          "description": "Compiled module records sorted strictly ascending by module_id; no duplicate module_id (checked by the check tool)."
+        },
+        "outputs": { "$ref": "#/$defs/build_record_outputs" },
+        "record_hash": {
+          "$ref": "#/$defs/digest_record",
+          "description": "Digest record over the canonical JCS bytes of the record with top-level record_hash removed before canonicalization."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "build_mode": { "const": "merged" } }, "required": ["build_mode"] },
+          "then": {
+            "properties": {
+              "modules": {
+                "items": {
+                  "properties": {
+                    "tir_hash": { "type": "null" },
+                    "object_hash": { "type": "null" }
+                  }
+                }
+              },
+              "outputs": {
+                "properties": { "merged_tir_hash": { "$ref": "#/$defs/digest_record" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "build_mode": { "const": "separate" } }, "required": ["build_mode"] },
+          "then": {
+            "properties": {
+              "modules": {
+                "items": {
+                  "properties": {
+                    "tir_hash": { "$ref": "#/$defs/digest_record" },
+                    "object_hash": { "$ref": "#/$defs/digest_record" }
+                  }
+                }
+              },
+              "outputs": {
+                "properties": { "merged_tir_hash": { "type": "null" } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "artifact_kind": { "const": "executable" } }, "required": ["artifact_kind"] },
+          "then": {
+            "properties": {
+              "outputs": {
+                "properties": {
+                  "executable_hash": { "$ref": "#/$defs/digest_record" },
+                  "object_hash": { "type": "null" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "artifact_kind": { "const": "object" } }, "required": ["artifact_kind"] },
+          "then": {
+            "properties": {
+              "outputs": {
+                "properties": {
+                  "object_hash": { "$ref": "#/$defs/digest_record" },
+                  "executable_hash": { "type": "null" }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

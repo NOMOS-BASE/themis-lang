@@ -1,23 +1,23 @@
-# Themis Package Manifest, Lock Record, Store and Build Provenance Companion Artifact, version 0.1.1
+# Themis Package Manifest, Lock Record, Store and Build Provenance Companion Artifact, version 0.2.0
 
 ## Companion artifact: on-disk manifest and lock record, deterministic MVS resolver, content-addressed store, SLSA-style build provenance and reproducible build rules
 
 **Document ID:** THEMIS-PKG-001  
-**Version:** 0.1.1  
+**Version:** 0.2.0  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §13; §23.1  
 **Date:** 2 January 2027  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §13](../architecture/themis-architecture-spec.md))  
 **Decision records:** [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md), [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md), [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md), [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)  
 **Schema file:** [`spec/packaging/themis-package-manifest.schema.json`](themis-package-manifest.schema.json)  
-**Record kinds:** `themis.package_manifest.v1`, `themis.package_lock.v1`, `themis.package_provenance.v1`, `themis.reproducibility_report.v1`, `themis.resolver_determinism_report.v1`, `themis.package_yank.v1`, `themis.package_yank_index.v1`, `themis.package_module_table.v1`  
-**Record schema versions:** manifest `1.0` and `1.1`; lock, provenance, reproducibility report, resolver determinism report and yank records `1.0`; the module table carries `schema_version` `themis.package_module_table.v1`  
+**Record kinds:** `themis.package_manifest.v1`, `themis.package_lock.v1`, `themis.package_provenance.v1`, `themis.reproducibility_report.v1`, `themis.resolver_determinism_report.v1`, `themis.package_yank.v1`, `themis.package_yank_index.v1`, `themis.package_module_table.v1`, `themis.package_build_record.v1`  
+**Record schema versions:** manifest `1.0` and `1.1`; lock, provenance, reproducibility report, resolver determinism report and yank records `1.0`; the module table carries `schema_version` `themis.package_module_table.v1`; the build record carries `schema_version` `themis.package_build_record.v1`  
 **Seed example package:** [`example-package/themis.manifest.json`](example-package/themis.manifest.json), [`example-package/themis.lock.json`](example-package/themis.lock.json), [`example-package/themis.provenance.json`](example-package/themis.provenance.json); schema 1.1 module package [`example-module-package/themis.manifest.json`](example-module-package/themis.manifest.json), [`example-module-package/themis.lock.json`](example-module-package/themis.lock.json)  
-**Seed evidence records:** [`example-evidence/yanks.json`](example-evidence/yanks.json), [`example-evidence/demo-lib.manifest.json`](example-evidence/demo-lib.manifest.json), [`example-evidence/resolver-input.json`](example-evidence/resolver-input.json), [`example-evidence/reproducibility-report.json`](example-evidence/reproducibility-report.json), [`example-evidence/resolver-determinism-report.json`](example-evidence/resolver-determinism-report.json); module table [`example-module-evidence/module-table.json`](example-module-evidence/module-table.json)  
+**Seed evidence records:** [`example-evidence/yanks.json`](example-evidence/yanks.json), [`example-evidence/demo-lib.manifest.json`](example-evidence/demo-lib.manifest.json), [`example-evidence/resolver-input.json`](example-evidence/resolver-input.json), [`example-evidence/reproducibility-report.json`](example-evidence/reproducibility-report.json), [`example-evidence/resolver-determinism-report.json`](example-evidence/resolver-determinism-report.json); module table [`example-module-evidence/module-table.json`](example-module-evidence/module-table.json); build record [`example-module-evidence/build-record.json`](example-module-evidence/build-record.json)  
 **Check tool:** [`spec/packaging/check-package.py`](check-package.py)
 
 ## 0. Authority and scope
 
-This document is the versioned normative companion artifact required by WP-20 of the [build plan](../../docs/plan/build-plan.md) ("Packages, manifest, lock record and reproducible builds") and by GATE-05 and GATE-11 of the same plan. It publishes the concrete on-disk record formats that [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md) (D-09) fixes: a versioned package manifest, a committed machine-maintained lock record, deterministic minimal version selection (MVS), a content-addressed immutable store, yank handling, a SLSA-style build provenance record, the reproducible build rule and, since artifact version 0.1.0, the manifest `modules` listing of record schema 1.1 and the derived package module table `themis.package_module_table.v1`. It implements [THEMIS-ARCH-LANG-001 §13](../architecture/themis-architecture-spec.md) and reuses the versioned hash record of [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) (D-01), the canonical JSON profile of [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) (D-19) and the pinned toolchain of [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (D-11).
+This document is the versioned normative companion artifact required by WP-20 of the [build plan](../../docs/plan/build-plan.md) ("Packages, manifest, lock record and reproducible builds") and by GATE-05 and GATE-11 of the same plan. It publishes the concrete on-disk record formats that [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md) (D-09) fixes: a versioned package manifest, a committed machine-maintained lock record, deterministic minimal version selection (MVS), a content-addressed immutable store, yank handling, a SLSA-style build provenance record, the reproducible build rule, the manifest `modules` listing of record schema 1.1 and the derived package module table `themis.package_module_table.v1` (artifact version 0.1.0) and, since artifact version 0.2.0, the derived package build record `themis.package_build_record.v1` that binds the verified table, build plan, interface/TIR/object digests and build artifacts. It implements [THEMIS-ARCH-LANG-001 §13](../architecture/themis-architecture-spec.md) and reuses the versioned hash record of [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) (D-01), the canonical JSON profile of [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) (D-19) and the pinned toolchain of [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (D-11).
 
 The owning specifications remain the single normative definition of the package and dependency architecture ([THEMIS-ARCH-LANG-001 §13](../architecture/themis-architecture-spec.md)), the system components and compiler pipeline ([THEMIS-ARCH-LANG-001 §6](../architecture/themis-architecture-spec.md)), the TIR model, the canonical serialization and the shared source-revision identifier ([THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md)), and the native build provenance record of a native artifact ([THEMIS-ABI-001 §6](../abi/themis-abi-arm64.md)). If this artifact and an owning specification differ, the owning specification wins.
 
@@ -30,11 +30,11 @@ Authority boundaries:
 - [THEMIS-ABI-001 §6](../abi/themis-abi-arm64.md) owns `themis.build_provenance.v1` of a native artifact (embedded in the object file). Section 8 of this artifact defines the package-level provenance record `themis.package_provenance.v1` that names the pinned toolchain values of that profile and adds the package build recipe, input artifacts, lock hash and reproducibility fields. The two records are linked by the shared `lock` hash pair and `source_revision`; neither redefines the other.
 - [THEMIS-TIR-SCHEMA-001 §3.3](../tir/themis-tir-schema.md) owns the `source_revision` identifier carried by TIR. This artifact consumes the same identifier in the manifest, the lock record and the package provenance record and does not define a second format.
 
-Scope limits of version 0.1.1 are stated in section 11.3.
+Scope limits of version 0.2.0 are stated in section 12.3.
 
 ## 1. On-disk artifacts and the format decision
 
-This section records the on-disk name and encoding decision left open by the WP-20 card ("po decides the on-disk name and format"). The decision is normative for artifact version 0.1.1 and a change is a schema-version change under section 11.2.
+This section records the on-disk name and encoding decision left open by the WP-20 card ("po decides the on-disk name and format"). The decision is normative for artifact version 0.2.0 and a change is a schema-version change under section 12.2.
 
 | Artifact | On-disk file name | Authored or machine-generated | Encoding |
 |---|---|---|---|
@@ -45,12 +45,13 @@ This section records the on-disk name and encoding decision left open by the WP-
 | Reproducibility report | `reproducibility-report.json` | Machine-generated build evidence | UTF-8 JSON, ASCII-only text, closed record `themis.reproducibility_report.v1` |
 | Resolver determinism report | `resolver-determinism-report.json` | Machine-generated resolver evidence | UTF-8 JSON, ASCII-only text, closed record `themis.resolver_determinism_report.v1` |
 | Package module table | `module-table.json` when written (the `--out FILE` path) | Machine-generated derived evidence; not a committed authority | UTF-8 JSON, canonical bytes of the closed record `themis.package_module_table.v1` |
+| Package build record | `build-record.json` when written (the `--emit-build-record <file>` path) | Machine-generated per-build evidence sidecar; not a committed authority | UTF-8 JSON, canonical bytes of the closed record `themis.package_build_record.v1`, no trailing newline |
 
 Decision and rationale:
 
 - **Both records are JSON, not TOML.** The manifest is `themis.manifest.json` and the lock is `themis.lock.json`. Every hash in this artifact is computed over canonical JSON under `jcs-rfc8785-1` (D-19), the same profile the published ABI and preservation record schemas already consume. A TOML manifest would add a second parser and a second canonical byte form with no canonicalization defined by the house; JSON removes that divergence. The `.json` extension is self-describing so that tooling and review dispatch on the encoding without guessing.
 - **The two files stay separate.** The manifest is authored and reviewed; the lock record is machine-generated, regenerated by the resolver, and committed so that a release build reads the committed lock (D-09 alternative A1 rejected). A single merged file would make review and regeneration collide.
-- **ASCII and closed-world.** Every tracked record is ASCII-only English text (the repository rule for all tracked text). Each record object is closed: an unknown member is rejected (section 11.1).
+- **ASCII and closed-world.** Every tracked record is ASCII-only English text (the repository rule for all tracked text). Each record object is closed: an unknown member is rejected (section 12.1).
 - **The module table is derived evidence, not a second lock.** The manifest `modules` listing, the package lock and the verified package set are the authority for which modules exist and where their sources are. The module table in section 10 is a deterministic view of that authority for a module-aware build; it is not committed as a lock, and it does not add a module-level resolver or module-level pins.
 - **A bare `themis.lock` or `themis.toml` file is not recognised.** A file without an exact name and encoding in this table is a schema error (`PKG-ERR-SCHEMA`), never a best-effort parse.
 
@@ -105,11 +106,12 @@ The package content hash is the digest record recorded as `content_hash` of the 
 
 - **Manifest body hash.** `manifest_hash` is the digest record over the JCS canonical UTF-8 bytes (RFC 8785, D-19) of the manifest record with its top-level `provenance` member removed (section 3). Removing the member before canonicalization is the same exclusion rule the preservation manifest hash uses. The member is removed, never zeroed.
 - **Module table hash.** `table_hash` is the digest record over the JCS canonical UTF-8 bytes of the module table record (section 10) after removing the top-level `table_hash` member and each module's `resolved_path` member. The projection binds the root name, version, manifest hash and content hash, the lock hash, the build profile, and each module's ID, owning package, version, content hash, source kind, source locator and package-relative path. `resolved_path` is a derived filesystem path that can be absolute; excluding it keeps every host path out of the hash input and makes `table_hash` portable across checkouts and stores.
+- **Build record hash.** `record_hash` is the digest record over the JCS canonical UTF-8 bytes of the package build record (section 11) with its top-level `record_hash` member removed before canonicalization (removed, never zeroed). The projection binds every other member: the build profile and mode, artifact kind, entry and link order, root/lock/module-table/plan hashes, compiler identity, every module's package/table, interface, TIR and object bindings, and the output hashes. No checkout, store or output path is present, so `record_hash` is portable across locations.
 - **Lock hash.** `lock_hash` is the digest record over the JCS canonical UTF-8 bytes of the whole lock record (section 4).
 - **Provenance hash.** `provenance_hash` is the digest record over the JCS canonical UTF-8 bytes of the whole provenance record (section 8).
 - **Requirement graph hash.** `requirement_graph_hash` is the digest record over the JCS canonical UTF-8 bytes of the resolver input record of section 5.5.
 
-`spec/packaging/check-package.py` recomputes the content hash of the seed package, the manifest body hash, the lock hash, the provenance hash, the requirement graph hash and the module table hash, and rejects a mismatch.
+`spec/packaging/check-package.py` recomputes the content hash of the seed package, the manifest body hash, the lock hash, the provenance hash, the requirement graph hash, the module table hash and the build record hash, and rejects a mismatch.
 
 ## 3. Package manifest record (`themis.package_manifest.v1`)
 
@@ -202,7 +204,7 @@ The seed schema 1.1 package [`example-module-package/themis.manifest.json`](exam
 
 ### 3.5 Manifest example
 
-The seed package [`example-package/themis.manifest.json`](example-package/themis.manifest.json) is a valid manifest record at schema version `1.0` for the package `demo_app` version `0.1.0` with one dependency (`demo_lib`, exact pin, `store` source), one `arm64-apple-macosx14.0.0` target and one declared capability requirement. `check-package.py` validates it and recomputes its content hash. The companion seed records live under `example-evidence/` (section 11.4) and are validated by the same check tool. The schema 1.1 module package [`example-module-package/themis.manifest.json`](example-module-package/themis.manifest.json) is a second authored example: package `demo_mod_app` version `0.1.0` with no dependencies, two modules and one unlisted source file.
+The seed package [`example-package/themis.manifest.json`](example-package/themis.manifest.json) is a valid manifest record at schema version `1.0` for the package `demo_app` version `0.1.0` with one dependency (`demo_lib`, exact pin, `store` source), one `arm64-apple-macosx14.0.0` target and one declared capability requirement. `check-package.py` validates it and recomputes its content hash. The companion seed records live under `example-evidence/` (section 12.4) and are validated by the same check tool. The schema 1.1 module package [`example-module-package/themis.manifest.json`](example-module-package/themis.manifest.json) is a second authored example: package `demo_mod_app` version `0.1.0` with no dependencies, two modules and one unlisted source file.
 
 ## 4. Lock record (`themis.package_lock.v1`)
 
@@ -388,7 +390,7 @@ Every release build writes one package provenance record beside the artifact as 
 1. `toolchain.llvm_pin` MUST be an exact `major.minor.patch` release. A floating `latest`, a minor-only pin, a range or an unpinned environment lookup is rejected (`PKG-ERR-UNPINNED-TOOLCHAIN`) and the build fails.
 2. `toolchain.seed_compiler.identity` and `version` record the seed compiler identity and exact version; `minimum_version` records the minimum seed compiler version accepted for the release.
 3. A pin update is a reviewed change with a rebuild-and-compare test; the new provenance record names the new pin. No release build input (target triple, pinned toolchain, seed version, SDK version) may be mutable between the two reproducible builds.
-4. The pinned values in force for artifact version 0.1.1 are the values recorded in [THEMIS-ABI-001 §6.2](../abi/themis-abi-arm64.md): LLVM/clang `21.0.0` (`clang-2100.5.3.3`), seed `rustc 1.101.0 (4fe83d837 2026-12-22)` with minimum `1.101.0`, target `arm64-apple-macosx14.0.0`, host OS `27.3.1 (26C91)`, architecture `arm64`. The seed package's provenance record uses these values as a shape demonstration, not as a claim that such a build occurred.
+4. The pinned values in force for artifact version 0.2.0 are the values recorded in [THEMIS-ABI-001 §6.2](../abi/themis-abi-arm64.md): LLVM/clang `21.0.0` (`clang-2100.5.3.3`), seed `rustc 1.101.0 (4fe83d837 2026-12-22)` with minimum `1.101.0`, target `arm64-apple-macosx14.0.0`, host OS `27.3.1 (26C91)`, architecture `arm64`. The seed package's provenance record uses these values as a shape demonstration, not as a claim that such a build occurred.
 
 ### 8.3 Provenance binding
 
@@ -447,7 +449,7 @@ WP-20 evidence: the resolver determinism report. Closed record:
 
 ### 9.4 WP-20 evidence set
 
-The evidence artifacts WP-20 requires at exit are, and remain, the manifest and lock record schema path [`spec/packaging/themis-package-manifest.schema.json`](themis-package-manifest.schema.json), a reproducibility report (`themis.reproducibility_report.v1`) and a resolver determinism report (`themis.resolver_determinism_report.v1`). This publication fixes the record formats and provides shape-demonstration seed records. The package tool `themis-pkg` implements the resolver, store, provenance, reproducibility checks and the derived module table; the recorded suite evidence is in [`tests/packages/RESULTS.md`](../../tests/packages/RESULTS.md) (section 11.4). For a module-aware build, the derived module table of section 10 is additional build evidence that the driver consumes; it is not a committed lock authority.
+The evidence artifacts WP-20 requires at exit are, and remain, the manifest and lock record schema path [`spec/packaging/themis-package-manifest.schema.json`](themis-package-manifest.schema.json), a reproducibility report (`themis.reproducibility_report.v1`) and a resolver determinism report (`themis.resolver_determinism_report.v1`). This publication fixes the record formats and provides shape-demonstration seed records. The package tool `themis-pkg` implements the resolver, store, provenance, reproducibility checks and the derived module table; the recorded suite evidence is in [`tests/packages/RESULTS.md`](../../tests/packages/RESULTS.md) (section 12.4). For a module-aware build, the derived module table of section 10 is additional build evidence that the driver consumes; it is not a committed lock authority. The package build record of section 11 is the sidecar that binds the table, plan, interface/TIR/object digests and artifact hashes for one build.
 
 ## 10. Package module table (`themis.package_module_table.v1`)
 
@@ -594,12 +596,127 @@ The package tool and API do not compile modules or read module headers. Since ar
 1. `themis-build --workspace` detects a canonical package manifest (`schema_version` `"1.0"` or `"1.1"`) and calls `resolve_from_files` after lock/MVS with `--lock` (default `<manifest dir>/themis.lock.json`), `--store` (default `<root-dir>/.themis/store`) and `--root-dir` (default workspace directory). A `development` lock resolves `local_path` pins relative to `--root-dir` and may carry verified store pins for transitive dependencies; a `release` lock reads verified content-addressed store entries. A missing lock or a `PKG-ERR-*` failure is reported as `MOD-ERR-MANIFEST` with the package code and `themis-pkg resolve` guidance in the actual text.
 2. The driver maps each table module to its `resolved_path`, uses `<package>:<path>` (for example `mod_lib:src/lib.themis`) as the deterministic display and source name, parses only those files, checks duplicate IDs and each module header `id` against the manifest entry (`MOD-ERR-ID-MISMATCH`), and applies the shared graph rules for reachability, visibility, interface extraction and ordering. The absolute `resolved_path` is not written into diagnostics or the plan.
 3. The package-aware path supports `--check`, merged builds, `--emit-tir`, `--emit-module-tir`, `--separate`, per-module object emission and linking. A canonical schema 1.0 workspace fails closed through the module table because schema 1.0 has no `modules` listing; prototype `themis.package_manifest.v1.1` manifests and directory scans keep the legacy loader.
-4. For a canonical package workspace, `--emit-build-plan-json` writes canonical `themis.build_plan.v2` with `schema_version: "themis.build_plan.v2"`, `entry_module`, `abi_profile_version`, `target_triple`, `tir_schema_version` (`"0.0.10"`), `build_profile`, `root {name, version, manifest_hash, content_hash}`, `lock_hash`, `module_table_hash` (the table `table_hash`), `link_order`, sorted `packages` (the root plus each package owning at least one module, with source kind and locator) and sorted `modules` (reachable compiled modules with `source`, `package`, `package_version`, `content_hash`, `source_kind`, `source_locator`, `package_path`, extracted `interface_hash`, `imports` and `direct_imports`). `themis.build_plan.v1` is unchanged for prototype-manifest and directory-scan workspaces; `--emit-build-plan` keeps its deterministic text projection. The v2 record shape and driver details are described in [module imports](../../docs/module-imports.md) section 5.
-5. Limits: build provenance does not bind the plan, module table, interface hashes or object digests; per-module TIR/object metadata and the link verifier carry no package fields; data-only packages are omitted from plan `packages`; canonical schema 1.1 module entries carry no interface pins; `themis-interface workspace` does not consume the table; the default build remains merged and there is no runtime loader; `--separate` keeps its export subset and `--lib --separate` remains unsupported. Section 11.4 records these limits.
+4. For a canonical package workspace, `--emit-build-plan-json` writes canonical `themis.build_plan.v2` with `schema_version: "themis.build_plan.v2"`, `entry_module`, `abi_profile_version`, `target_triple`, `tir_schema_version` (`"0.0.10"`), `build_profile`, `root {name, version, manifest_hash, content_hash}`, `lock_hash`, `module_table_hash` (the table `table_hash`), `link_order`, sorted `packages` (the root plus each package owning at least one module, with source kind and locator) and sorted `modules` (reachable compiled modules with `source`, `package`, `package_version`, `content_hash`, `source_kind`, `source_locator`, `package_path`, extracted `interface_hash`, `imports` and `direct_imports`). `themis.build_plan.v1` is unchanged for prototype-manifest and directory-scan workspaces; `--emit-build-plan` keeps its deterministic text projection. The v2 record shape and driver details are described in [module imports](../../docs/module-imports.md) section 5.2.
+5. `--emit-build-record <file>` writes the package build record of section 11 for a canonical package workspace, in merged or separate mode, alone or with `--emit-build-plan-json`. The sidecar binds `plan_hash`, the root/lock/module-table hashes, compiler identity, per-module package/table/interface bindings, per-module TIR/object hashes in separate mode or the merged TIR hash in merged mode, and the executable/object hash. It is opt-in and does not change plan v2 or artifact bytes; section 11.4 records its failure rules.
+6. Limits: the existing `themis.provenance.json` and ABI-closed `themis.build_provenance.v1` do not embed the build record; per-module TIR/object metadata and the link verifier carry no package fields; data-only packages are omitted from plan `packages`; canonical schema 1.1 module entries carry no interface pins; `themis-interface workspace` does not consume the table; the default build remains merged and there is no runtime loader; `--separate` keeps its export subset and `--lib --separate` remains unsupported. Section 12.4 records these limits.
 
-## 11. Error codes, conformance IDs and version rules
+## 11. Package build record (`themis.package_build_record.v1`)
 
-### 11.1 Closed error and warning codes
+### 11.1 Role and emission
+
+The package build record is the opt-in sidecar that binds one package-aware build to the verified package module table, the resolved build plan, the module interface and artifact digests and the compiler identity. It is derived build evidence for a canonical package workspace; it is not a lock record, not a committed authority and not embedded in `themis.provenance.json` or the ABI-closed `themis.build_provenance.v1`.
+
+Emission rules:
+
+1. **Opt-in command.** `themis-build --workspace ... --emit-build-record <file>` writes the record. The flag is workspace-only and requires a canonical package manifest (`schema_version` `"1.0"` or `"1.1"`) with a verified module table. Prototype manifests (`themis.package_manifest.v1.1`), directory scans and single-file builds reject the flag with exit code 2 and write no record.
+2. **Artifact required.** `--check` produces no artifact and rejects `--emit-build-record` with exit code 2. The flag is accepted only for a build that emits an executable or object.
+3. **Modes.** The record is emitted for the merged default build and for `--separate`. It may be requested alone or together with `--emit-build-plan-json`; adding it does not change the default outputs, the `themis.build_plan.v2` bytes or the executable/object bytes.
+4. **Canonical bytes.** The file is the canonical JCS UTF-8 bytes of the closed record with no trailing newline. The bytes written are exactly the record whose `record_hash` is computed.
+5. **Artifact hashing at emission.** The driver reads the artifact it just wrote and hashes its bytes. A missing or unreadable artifact fails emission with exit code 1 and no record is written; a record write failure also fails with exit code 1. A failed build writes no record.
+6. **No paths.** No checkout path, store root, output path, object directory or timestamp is recorded. All location-dependent identities are represented by hashes.
+
+### 11.2 Record fields
+
+The record is a closed object:
+
+| Field | Type | Rule |
+|---|---|---|
+| `schema_version` | string | Always `themis.package_build_record.v1`. |
+| `record_kind` | string | `package_build_record`. |
+| `build_profile` | string | `release` or `development`, from the verified module table. |
+| `build_mode` | string | `merged` or `separate`. |
+| `artifact_kind` | string | `executable` or `object`. |
+| `entry_module` | string | Compiled entry module ID. |
+| `link_order` | array | Reachable module IDs in deterministic link order; unique. |
+| `root` | object | `{name, version, manifest_hash, content_hash}` copied from the verified module table root. |
+| `lock_hash` | object | Digest record over the canonical lock bytes, copied from the verified module table. |
+| `module_table_hash` | object | The verified module table `table_hash`, which excludes `resolved_path`. |
+| `plan_hash` | object | Digest record over the canonical JCS bytes of `themis.build_plan.v2` (without the trailing newline the plan file appends). |
+| `compiler` | object | Closed `{identity, version, opt_level, abi_profile_version, target_triple, tir_schema_version}`. |
+| `modules` | array | Compiled module records, sorted in strict ascending bytewise order of `module_id`; no duplicate `module_id`. |
+| `outputs` | object | Closed `{executable_hash, object_hash, merged_tir_hash}`; each is a digest record or `null`. |
+| `record_hash` | object | Digest record over the canonical bytes of the record with `record_hash` removed (section 2.4). |
+
+The closed `compiler` object:
+
+| Field | Rule |
+|---|---|
+| `identity` | Builder identity, `themis-build` for this driver. |
+| `version` | Builder crate version, `0.0.1` at this publication. |
+| `opt_level` | Closed set `O0`, `O1`, `O2`; the requested `-O` level. |
+| `abi_profile_version` | ABI profile from the build plan (`0.0.1` at this publication). |
+| `target_triple` | Target triple from the build plan (`arm64-apple-macosx14.0.0` for V1). |
+| `tir_schema_version` | TIR schema version from the build plan (`0.0.10`). |
+
+Each compiled module record is closed:
+
+| Field | Rule |
+|---|---|
+| `module_id` | Stable module ID; unique in the record and present in the verified module table. |
+| `source` | Deterministic `<package>:<path>` display, equal to the plan `source` and never an absolute path. |
+| `package` | Owning package name. |
+| `package_version` | Owning package version. |
+| `content_hash` | Owning package content hash digest record. |
+| `source_kind` | `store` or `local_path`. |
+| `source_locator` | Pin source locator; `.` for the root package. |
+| `package_path` | Package-relative module path from the table. |
+| `interface_hash` | Extracted `themis.module_interface.v1` hash digest record. |
+| `tir_hash` | Separate mode: the `themis-tir-hash-v0` digest record of that module's per-module TIR document (TIR 0.0.10; its `canonicalization_version` is the TIR canonical form version). Merged mode: `null`. |
+| `object_hash` | Separate mode: SHA-256 digest record of that module's `.o` object, including objects built in a temporary directory and removed after linking. Merged mode: `null`. |
+
+`outputs` shape rules:
+
+- `artifact_kind: "executable"`: `outputs.executable_hash` is the SHA-256 digest record of the executable bytes; `outputs.object_hash` is `null`.
+- `artifact_kind: "object"`: `outputs.object_hash` is the SHA-256 digest record of the object bytes; `outputs.executable_hash` is `null`.
+- `build_mode: "merged"`: `outputs.merged_tir_hash` is the TIR hash of the merged TIR document (the V1 no-import emission is TIR 0.0.9) and every module `tir_hash`/`object_hash` is `null`.
+- `build_mode: "separate"`: `outputs.merged_tir_hash` is `null` and every module carries `tir_hash` and `object_hash` digest records.
+
+The seed sidecar [`example-module-evidence/build-record.json`](example-module-evidence/build-record.json) is a shape demonstration bound to the real root, lock and module-table seed hashes; its plan, interface, TIR, object and executable digests are illustrative values computed by `check-package.py` over labelled inputs, not evidence that the example package was built. The `record_hash` is real and recomputable.
+
+`record_hash` is computed over the canonical JCS bytes of the record with top-level `record_hash` removed before canonicalization (removed, never zeroed). It covers every other member, including the merged/separate module hash fields and `outputs`.
+
+### 11.3 Determinism and portability
+
+Two builds of the same package graph with the same compiler identity, opt level and output content produce the same record bytes. Because no path is recorded:
+
+- building the same workspace from a copied checkout and a copied store root produces byte-identical plan, executable/object, per-module object and build-record bytes;
+- a repeated build into different output paths produces identical record bytes;
+- `plan_hash` and `module_table_hash` are location-independent, and `record_hash` binds only the record's own canonical bytes.
+
+The record is tamper-evident. A consumer recomputes the SHA-256 digest record of the executable or object it holds (and of each per-module object in separate mode) and compares it with `outputs`/`modules[].object_hash`, then recomputes `record_hash`. A modified or missing executable/object no longer matches the record. The driver hashes the artifact at emission but does not verify artifacts again after the build; verification is the consumer's responsibility.
+
+### 11.4 Failure rules
+
+| Situation | Behaviour |
+|---|---|
+| `--emit-build-record` with `--check`, a prototype/scan workspace or a single-file build | Driver rejects with exit code 2 and writes no record. |
+| Missing lock, unverified package table, or any `PKG-ERR-*` resolution failure | The package table fails before the build; no record is written (exit code 1 with `MOD-ERR-MANIFEST` and the package code). |
+| Compile/link failure | Build fails; no record is written. |
+| Missing or unreadable output artifact at emission; record write failure | Driver reports the error and exits 1; no complete record is written. |
+| Missing table binding for a compiled module or an inconsistent per-module TIR/object set | Record emission fails closed with an error; no partial record is written. |
+| Tampered or missing executable/object when a consumer verifies a record | Artifact digest mismatch (or missing artifact); the record does not match the artifact. |
+| Malformed record: unknown member, wrong `schema_version` or `record_kind`, missing required field, invalid `build_mode`/`artifact_kind`, wrong merged/separate or executable/object shape, bare digest string, or malformed module/output hash | Record is invalid; the closed schema (section 11.2) and the section 2.4 hash rule reject it. |
+
+The driver's rejections are command errors (exit code 2 for usage/unsupported combinations; exit code 1 for build or emission failures), not new `PKG-*` codes.
+
+### 11.5 Implementation API, CLI and limits
+
+The builder lives in `themis_modules::plan` and is re-exported from the `themis-modules` crate: `PackageBuildRecordInputs`, `package_build_record_value`, `package_build_record_json` and `package_build_record_hash_value`. The driver's `--emit-build-record <file>` path supplies the merged TIR document or the per-module TIR set and object hashes, hashes the executable/object it wrote, and calls the builder. The builder also supports `artifact_kind: "object"` for an object output and is covered by a unit test; the package-aware workspace runs in the recorded suites emit executables, because workspace `--lib` remains constrained by the existing entry/`--lib` rule and `--lib --separate` remains unsupported.
+
+Limits of this record and publication:
+
+- **Unsigned sidecar.** The record is not signed or attested; `record_hash` is an integrity digest, not an authenticity proof.
+- **Not embedded in existing provenance.** `themis.provenance.json` (`themis.package_provenance.v1`) and the ABI-closed `themis.build_provenance.v1` are unchanged and do not embed the build record. Binding the sidecar into provenance, signing it or re-verifying artifacts automatically is future work.
+- **No post-build re-verification.** The driver hashes artifacts at emission; it does not re-read or re-verify them later, and it writes no lock/commitment after the build.
+- **Toolchain and host bindings not separately bound.** The record binds compiler identity/version, opt level, ABI profile, target triple, TIR schema version and the resulting artifact hashes; it does not record the pinned LLVM/clang identity, the `--host-bindings` input file or the host environment separately.
+- **Package fields are not in per-module artifacts.** Build-record module bindings do not add package fields to TIR documents, object metadata or linker verification; those key on module, content and interface hashes.
+- **Existing module limits remain.** Data-only packages omitted from plan `packages` and build-record modules, canonical schema 1.1 module entries without interface pins, `themis-interface workspace` not consuming the table, the default merged build and the absence of a runtime loader remain as stated in section 12.
+
+The record's conformance evidence is `PKG-BUILD-01` and `PKG-RECORD-01` in section 12.5.
+
+## 12. Error codes, conformance IDs and version rules
+
+### 12.1 Closed error and warning codes
 
 | Code | Class | Condition |
 |---|---|---|
@@ -620,20 +737,22 @@ The package tool and API do not compile modules or read module headers. Since ar
 | `PKG-ERR-PACKAGE-MISSING` | error | A selected `local_path` pin has no package directory during module table resolution. |
 | `PKG-WARN-YANKED-PIN` | warning | An existing lock pin names a yanked version; the pin resolves from the content-addressed store and the build proceeds. |
 
-### 11.2 Bump rules
+### 12.2 Bump rules
 
 - Adding, removing or changing a member of any record kind, or changing the on-disk file names or the canonical encoding, bumps the schema version of that record; the records are closed-world, so an optional additive member is not exempt. Manifest schema 1.1 adds the optional `modules` member to schema 1.0; a schema 1.0 reader MUST reject 1.1, and a schema 1.1 reader accepts both 1.0 and 1.1.
-- A new derived record kind is published as its own closed record with a `schema_version` naming the record, as `themis.package_module_table.v1` does; it does not change the lock record or the MVS rule. The lock, provenance, reproducibility report, resolver determinism report and yank records remain at schema `1.0` in this publication.
+- A new derived record kind is published as its own closed record with a `schema_version` naming the record, as `themis.package_module_table.v1` and `themis.package_build_record.v1` do; it does not change the lock record or the MVS rule. The lock, provenance, reproducibility report, resolver determinism report and yank records remain at schema `1.0` in this publication. Artifact version 0.2.0 is a MINOR publication that adds the package build record; the manifest record schema 1.0/1.1 and the module table record are unchanged.
 - Changing the package content hash rule, a hash input formula or the `canonicalization_version` bumps the schema version and the `canonicalization_version` when the canonical JSON profile changes.
 - Changing the resolver policy, the tie-break rule or the MVS selection rule bumps the schema version and the resolver `version`; a lock record records the resolver that produced it.
 - Adding a source kind or a requirement form is a MINOR schema change under the house versioning rule.
 - The record `schema_version` moves separately from every package SemVer: a package release never changes the record schema and a record schema change never renames a package version.
 
-### 11.3 Out of scope for artifact version 0.1.1
+### 12.3 Out of scope for artifact version 0.2.0
 
 - A remote package registry or any network resolution; V1 and this artifact resolve local packages and the local content-addressed store only. The registry is a separate companion artifact.
 - A module-level resolver, module-level lock pins or a second MVS over modules; MVS and the lock stay package-level, and the module table of section 10 is derived.
-- Build-provenance binding of the build plan, module table, per-module interface hashes or per-module object digests; the existing package provenance remains single-module and does not bind those records.
+- Embedding or signing the package build record in `themis.provenance.json`, the ABI-closed `themis.build_provenance.v1` or a trust root; the existing package provenance remains single-module and does not embed the sidecar, and the sidecar is unsigned and not automatically re-verified after the build.
+- Binding the pinned LLVM/clang toolchain, the `--host-bindings` input file or the host environment separately inside the build record; the record binds compiler identity/version, opt level, ABI/target/TIR identity and the resulting artifact hashes instead.
+- Package-aware workspace `--lib` output for the build record: `artifact_kind: "object"` is defined and unit-tested, while workspace `--lib` remains constrained by the existing entry/`--lib` rule and `--lib --separate` remains unsupported; the recorded end-to-end build-record cases emit executables.
 - Package identity fields inside per-module TIR or object metadata, or package-identity checks in the link verifier or ABI; per-module artifacts key on module, content and interface hashes. A module table record does not assert that a module compiles or that two modules' interfaces agree.
 - `themis-interface workspace` consuming the package module table; that tool still reads a prototype manifest or a directory scan.
 - Data-only package records in `themis.build_plan.v2` `packages`: the package tool verifies data-only packages, but the plan lists only the root and packages owning at least one module.
@@ -644,15 +763,15 @@ The package tool and API do not compile modules or read module headers. Since ar
 - The native artifact provenance `themis.build_provenance.v1` and module metadata, owned by [THEMIS-ABI-001 §6, §7](../abi/themis-abi-arm64.md).
 - `themis.transform_record.v1`, preservation contracts and TCB manifests, owned by [THEMIS-ABI-001 §7.3](../abi/themis-abi-arm64.md) and [THEMIS-PRES-001](../preservation/themis-preservation-and-tcb.md).
 
-### 11.4 Recorded limitations of this publication
+### 12.4 Recorded limitations of this publication
 
-- The package tool `themis-pkg` 0.1.0 implements the manifest schema 1.0 and 1.1 parser, deterministic MVS resolver, lock record, content-addressed store, yank handling, build provenance, reproducibility checks and the derived module table. `tests/packages/run_packages_suite.py` records 66/66 package cases in [`tests/packages/RESULTS.md`](../../tests/packages/RESULTS.md), including 13 module manifest/table cases, 2 published module seed/check-tool cases and 10 package-aware build driver cases; `cargo test -p themis-pkg` records 55 crate tests. `tests/imports` records 50/50 cases (11 positive, 37 negative and 2 legacy, including 2 positive and 5 negative package cases). The seed records remain shape demonstrations; their `source_revision` and digests are illustrative values computed by `check-package.py` over the seed files, not evidence about a real source revision.
-- The seed package `example-package/` and `example-evidence/` remain at manifest schema `1.0`. `example-module-package/` and `example-module-evidence/module-table.json` are the schema `1.1` and module table seed records; `check-package.py` validates 11 seed records and 47 negative probes.
-- The workspace driver `themis-build --workspace` consumes the verified module table for canonical package manifests (schema `1.0`/`1.1`), maps module IDs to resolved sources with `<package>:<path>` display, checks module header `id`s (`MOD-ERR-ID-MISMATCH`) and emits `themis.build_plan.v2` with root manifest/content hashes, lock hash, `module_table_hash`, package records, module package/table bindings and extracted interface/import hashes. `themis.build_plan.v1` remains unchanged for prototype-manifest and directory-scan workspaces. Remaining limits: the plan is not build provenance and the existing single-module provenance does not bind the plan, module table, interface hashes or object digests; object digests are not recorded in the plan, and package fields are not carried in per-module TIR/object metadata or checked by the link verifier; data-only packages are omitted from plan `packages`; canonical schema 1.1 module entries carry no interface pins; `themis-interface workspace` does not consume the table; the default build remains merged and there is no runtime loader; `--separate` keeps its export subset and `--lib --separate`, generic exports, traits/impls, cross-module function values and third-module provider types remain outside the separate path.
+- The package tool `themis-pkg` 0.1.0 implements the manifest schema 1.0 and 1.1 parser, deterministic MVS resolver, lock record, content-addressed store, yank handling, build provenance, reproducibility checks and the derived module table; `themis-modules::plan` implements the build-plan v2 and build-record builder. `tests/packages/run_packages_suite.py` records 73/73 package cases in [`tests/packages/RESULTS.md`](../../tests/packages/RESULTS.md), including 13 module manifest/table cases, 2 published module seed/check-tool cases, 10 package-aware build driver cases and 7 package build-record cases; `cargo test -p themis-pkg` records 55 crate tests and `cargo test -p themis-modules` records 31 tests (3 build-record unit tests). `tests/imports` records 50/50 cases (11 positive, 37 negative and 2 legacy, including 2 positive and 5 negative package cases; both package positives emit and validate build records). The seed records remain shape demonstrations; their `source_revision` and digests are illustrative values computed by `check-package.py` over the seed files, not evidence about a real source revision.
+- The seed package `example-package/` and `example-evidence/` remain at manifest schema `1.0`. `example-module-package/` and `example-module-evidence/module-table.json` are the schema `1.1` and module table seed records; `example-module-evidence/build-record.json` is the build-record seed sidecar. Its root, lock and module-table hashes bind the real module table seed; its plan, interface, TIR, object and executable digests are illustrative, while `record_hash` is recomputed. `check-package.py` validates 12 seed records and 67 negative probes.
+- The workspace driver `themis-build --workspace` consumes the verified module table for canonical package manifests (schema `1.0`/`1.1`), maps module IDs to resolved sources with `<package>:<path>` display, checks module header `id`s (`MOD-ERR-ID-MISMATCH`) and emits `themis.build_plan.v2` with root manifest/content hashes, lock hash, `module_table_hash`, package records, module package/table bindings and extracted interface/import hashes. The opt-in `--emit-build-record` sidecar of section 11 binds `plan_hash`, the root/lock/module-table hashes, compiler/ABI/TIR identity, per-module package/table/interface/TIR/object hashes and the executable/object hash, with `record_hash` over canonical bytes minus `record_hash` and no paths; it works in merged and separate modes, is byte-identical across copied checkout/store roots and repeated builds, and rejects `--check`, prototype/scan workspaces and single-file builds with exit 2. `themis.build_plan.v1` remains unchanged for prototype-manifest and directory-scan workspaces. Remaining limits: the existing single-module `themis.provenance.json` and ABI-closed `themis.build_provenance.v1` do not embed the build record; the sidecar is unsigned and the driver does not re-verify artifacts after emission; `--host-bindings` and the LLVM toolchain are not separately bound; `artifact_kind: object` is unit-tested only and package-aware workspace `--lib` keeps its entry/`--lib` constraint; package fields are not carried in per-module TIR/object metadata or checked by the link verifier; data-only packages are omitted from plan `packages` and build-record modules; canonical schema 1.1 module entries carry no interface pins; `themis-interface workspace` does not consume the table; the default build remains merged and there is no runtime loader; `--separate` keeps its export subset and `--lib --separate`, generic exports, traits/impls, cross-module function values and third-module provider types remain outside the separate path.
 - The `yanks.json` seed demonstrates the yank index record; it does not claim that any real package version is yanked.
 - The pinned toolchain values in the seed provenance record repeat the values fixed by [THEMIS-ABI-001 §6.2](../abi/themis-abi-arm64.md) as a shape demonstration.
 
-### 11.5 Conformance test IDs
+### 12.5 Conformance test IDs
 
 This artifact owns these package conformance test IDs (the `PKG-*` IDs named in [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md) and additions consistent with it):
 
@@ -662,6 +781,7 @@ This artifact owns these package conformance test IDs (the `PKG-*` IDs named in 
 | `PKG-MODULE-01` | Manifest schema 1.1 `modules` entries are closed `{id, path}` objects, sorted by ID, unique within the manifest, with `lower_snake_case` IDs and content-tree-covered paths; a module-aware build requires the listing on the root and each selected package and rejects duplicate IDs across packages, missing or non-regular module files, path escapes and symbolic-link traversal. |
 | `PKG-TABLE-01` | `themis.package_module_table.v1` records the root name, version, manifest hash and content hash, the lock hash and the build profile; modules are sorted by `module_id` with owning package, version, content hash, source kind, source locator, package-relative path and derived `resolved_path`; the root, lock and package content hashes verify before module records are emitted; `table_hash` follows the section 2.4 projection and excludes `resolved_path`. |
 | `PKG-BUILD-01` | A canonical package workspace is resolved through `themis_pkg::module_table` after lock/MVS (`local_path` development or verified store entries); module IDs map to table sources with `<package>:<path>` display and header `id` checks (`MOD-ERR-ID-MISMATCH`); `themis.build_plan.v2` binds the root manifest/content hashes, lock hash, `module_table_hash`, package records, module package/table bindings and extracted interface/import hashes; `themis.build_plan.v1` is unchanged for prototype-manifest and directory-scan workspaces; `PKG-ERR-*` driver failures surface as `MOD-ERR-MANIFEST`. |
+| `PKG-RECORD-01` | The opt-in `themis.package_build_record.v1` sidecar exists only for a canonical package workspace with a built artifact (merged or separate; `local_path` or verified store); it is canonical JCS bytes without a trailing newline and binds `plan_hash`, root/lock/module-table hashes, build profile/mode, entry/link order, compiler/ABI/TIR identity, per-module package/table/interface bindings, per-module TIR/object hashes in separate mode or the merged TIR hash in merged mode, the executable/object hash and a `record_hash` over the canonical record minus `record_hash`; no path is recorded and the record/plan/artifacts are byte-identical across copied checkout/store roots and repeated builds; `--check`, prototype/scan workspaces and single-file builds reject the flag with exit 2 and no record; a tampered or missing executable/object fails consumer digest verification; existing `themis.provenance.json` and ABI-closed `themis.build_provenance.v1` are unchanged and do not embed the sidecar. |
 | `PKG-LOCK-01` | Lock record pins the resolved build list, the resolver identity and version, the resolver policy `mvs` and the fixed tie-break, and the versioned hash records; lock bytes are canonical. |
 | `PKG-MVS-01` | MVS over the complete requirement graph yields one stable build list; two conforming resolver implementations produce the same `pins` and lock hash (report `themis.resolver_determinism_report.v1`). |
 | `PKG-STORE-01` | Content-addressed immutable store keyed by the digest record at the settled path; an overwrite attempt is rejected; a read digest mismatch is a hard error. |
@@ -675,29 +795,31 @@ This artifact owns these package conformance test IDs (the `PKG-*` IDs named in 
 
 `CMP-PROV-01` and `TIR-HASH-01` are owned by [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) and [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md); they are reused here, not redefined. Suite evidence for these IDs is recorded in [`tests/packages/RESULTS.md`](../../tests/packages/RESULTS.md); `spec/packaging/check-package.py` is the shape, seed hash and negative-probe check of this publication.
 
-## 12. Version fields, revision history and record kinds
+## 13. Version fields, revision history and record kinds
 
-### 12.1 Version fields of this artifact
+### 13.1 Version fields of this artifact
 
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-PKG-001` |
-| Artifact version | `0.1.1` |
+| Artifact version | `0.2.0` |
 | Manifest record schema versions | `1.0` (no modules) and `1.1` (optional sorted `modules`) |
 | Other record schema version of the family | `1.0` for lock, provenance, reproducibility report, resolver determinism report, yank record, yank index and resolver input |
 | Module table record | `themis.package_module_table.v1` (`schema_version` and record identity; `record_kind` `package_module_table`) |
+| Build record | `themis.package_build_record.v1` (`schema_version` and record identity; `record_kind` `package_build_record`) |
 | Canonical JSON profile consumed | `jcs-rfc8785-1` (D-19) |
 | Hash algorithms | `sha-256` (default), `blake3` (allowed) (D-01) |
 | TIR schema range (informational) | Published `0.0.10`; accepted window `0.0.7`-`0.0.10`; V1 no-import emission `0.0.9`; import-using emission `0.0.10`. Package records do not bind a TIR tuple; this row records the TIR schema surface this publication was reviewed against. |
 | ABI profile consumed | `0.0.1` |
 | Decision records implemented | DR-ARCH-D09 (D-09), DR-ARCH-D01 (D-01), DR-ARCH-D11 (D-11), DR-TRL-D19 (D-19) |
 
-The package manifest, lock record, provenance record, reproducibility and resolver determinism reports and module table carry no `tir_schema_version` member. A package build may consume TIR documents in the published `0.0.10` schema or in the accepted `0.0.7`-`0.0.10` window; V1 no-import documents keep emitting `0.0.9` bytes and hashes, and import-using modules emit `0.0.10`. This artifact does not bind package records to one TIR tuple.
+The package manifest, lock record, provenance record, reproducibility and resolver determinism reports and module table carry no `tir_schema_version` member. The build record carries its compiler/ABI/TIR identity in the closed `compiler` object (`tir_schema_version` is the plan's `0.0.10` surface) and records per-module TIR hashes in separate mode (TIR 0.0.10) or the merged TIR hash in merged mode (V1 no-import emission 0.0.9). A package build may consume TIR documents in the published `0.0.10` schema or in the accepted `0.0.7`-`0.0.10` window; V1 no-import documents keep emitting `0.0.9` bytes and hashes, and import-using modules emit `0.0.10`. This artifact does not bind package records to one TIR tuple.
 
-### 12.2 Revision history
+### 13.2 Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | Initial publication of THEMIS-PKG-001: on-disk manifest `themis.manifest.json` and lock record `themis.lock.json` in ASCII canonical JSON; record kinds `themis.package_manifest.v1`, `themis.package_lock.v1`, `themis.package_provenance.v1`, `themis.reproducibility_report.v1`, `themis.resolver_determinism_report.v1`, `themis.package_yank.v1` and `themis.package_yank_index.v1`; digest record and package content hash rule; dependency requirement grammar and source kinds; deterministic MVS resolver with resolver identity, version, policy and tie-break; yank rules; content-addressed immutable store layout; SLSA-style package build provenance with the pinned LLVM and seed toolchain; reproducibility rule and evidence reports; closed error and warning code table; JSON Schema `themis-package-manifest.schema.json`, seed package records and `check-package.py`. | THEMIS-PKG-001 |
 | 0.1.0 | 2 January 2027 | MINOR publication adding manifest record schema 1.1 and the derived package module table. Manifest schema 1.1 adds the optional sorted closed `modules` array of `{id, path}` entries: ID and path grammar, content-tree coverage, source-revision/body-hash binding, 1.0/1.1 compatibility (a schema 1.0 reader rejects 1.1 and a 1.0 manifest with `modules`; a 1.1 reader accepts both), and `PKG-ERR-MODULE-DUPLICATE`, `PKG-ERR-MODULE-MISSING` and `PKG-ERR-PACKAGE-MISSING`. Adds `themis.package_module_table.v1` with root/lock/profile fields, sorted module records (module ID, package, version, content hash, source kind, source locator, package-relative path, derived `resolved_path`), `table_hash` over the canonical projection excluding `table_hash` and `resolved_path`, and resolution over verified `local_path` and content-addressed store packages. Updates the JSON Schema, `check-package.py`, schema 1.1 seed package `example-module-package/`, seed table `example-module-evidence/module-table.json` and conformance IDs `PKG-MODULE-01` and `PKG-TABLE-01`; records the driver-wiring limit (module table consumption, module header checks, interface hashes and build-plan binding remain pending). Lock, MVS, provenance, reproducibility and yank records stay at schema 1.0. | THEMIS-PKG-001 |
 | 0.1.1 | 2 January 2027 | PATCH (descriptive integration update; no record or schema change). Records that `themis-build --workspace` consumes `themis_pkg::module_table` for canonical package manifests after lock/MVS (`local_path` development and verified store entries), maps module IDs to resolved sources with `<package>:<path>` display, checks module header IDs (`MOD-ERR-ID-MISMATCH`), and emits `themis.build_plan.v2` with root manifest/content hashes, lock hash, `module_table_hash`, package records, module package/table bindings and extracted interface/import hashes; `themis.build_plan.v1` is unchanged for prototype-manifest and directory-scan workspaces. Updates section 10.5 driver integration, section 11.3 out-of-scope items, section 11.4 recorded limits and counts (`tests/packages` 66/66 including 10 driver cases; `tests/imports` 50/50 including 2 positive and 5 negative package cases), adds `PKG-BUILD-01`, and updates the artifact/schema version metadata. Real limits retained: no build-provenance binding of plan/table/interface/object digests, no package fields in TIR/object metadata or link-verifier checks, data-only packages omitted from plan `packages`, canonical schema 1.1 entries carry no interface pins, `themis-interface workspace` does not consume the table, the default build remains merged, no runtime loader, and `--separate` keeps its export subset. Manifest schema 1.0/1.1, the module table record and all other record schemas are unchanged; the 0.1.0 row is history. | THEMIS-PKG-001 |
+| 0.2.0 | 2 January 2027 | MINOR publication adding the derived `themis.package_build_record.v1` sidecar. Defines the closed build record with `build_profile`, `build_mode` (`merged`/`separate`), `artifact_kind` (`executable`/`object`), entry/link order, root/lock/module-table/plan hashes, compiler/ABI/TIR identity, per-module package/table/interface/TIR/object bindings and executable/object hashes, plus `record_hash` over canonical bytes with `record_hash` removed. Canonical JCS bytes have no trailing newline and no checkout/store/output path; records, plans and artifacts are byte-identical across copied roots and repeated builds; a tampered or missing artifact fails consumer verification. Adds the `--emit-build-record <file>` CLI rules (workspace-only, canonical package workspace, artifact required, merged or separate, rejected for `--check`/prototype scans/single-file with exit 2, missing artifact exit 1), failure rules and limits (unsigned sidecar, not embedded in existing provenance, no later re-verification, toolchain/host bindings not separately bound, object artifact unit-tested only). Adds the JSON Schema record definition and mode/artifact shape rules, `example-module-evidence/build-record.json` seed, `check-package.py` build-record checks and probes, `PKG-RECORD-01`, the section 11 record text and count updates (packages 73/73 including 7 build-record cases; imports 50/50; 12 seed records and 67 probes). Manifest record schema 1.0/1.1 and the module table record are unchanged; lock, MVS, provenance, reproducibility and yank records remain schema 1.0. | THEMIS-PKG-001 |
