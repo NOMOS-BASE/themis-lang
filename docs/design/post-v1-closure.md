@@ -720,6 +720,31 @@ release set, version or tag is set, and none of these is a new gate re-record.
   fixed-point evidence does not exist; R9.0-R9.7 are not implemented and the
   released compiler still depends on stage0, LLVM/clang, the C launcher and the
   Rust host runtime. No self-contained compiler or self-hosting claim is made.
+- **Post-V1 closure suite (0.4.0 refresh).** The `tests/post-v1` evidence
+  pins and source/artifact checks were refreshed for release set 0.4.0. The
+  baseline now asserts THEMIS-ABI-001 0.6.0 with 69 closed host runtime
+  symbols (28 named target symbols including the 0.6.0 direct-into, checked
+  allocation and output-sink additions), 149 host bindings,
+  THEMIS-STDLIB-001 0.0.9 with 367 of 367 fixtures and 69 ABI symbols, and
+  runtime-evolution 58 of 58. PV-4 now asserts the bounded worker pool,
+  per-worker deques, work stealing and target-first join helping in
+  `scheduler.rs`, the `scheduler::submit`/`scheduler::join` path in `lib.rs`,
+  and the "pool worker or helping joiner" wording in `std.sync.task`,
+  `std.http.server`, this record and the scheduler design; it keeps the
+  deadline, cancel, cooperative-checkpoint and panic-to-status assertions.
+  PV-2/PV-6 assert the published TIR 0.0.10 schema (54 instruction kinds) as
+  the additive MINOR extension of 0.0.9: `byte_text` remains in the schema,
+  the compatibility window accepts 0.0.7 to 0.0.10, the TIR suite records 61
+  of 61 fixtures (`ALL 61 FIXTURES PASS`) with V1 no-import emission kept at
+  0.0.9 and import-using TIR on 0.0.10, and TIR-42 remains a 0.0.9 V1
+  emission-tuple fixture. The refreshed run records 7 of 7 items and 99 of 99
+  checks (4 baseline, 11 PV-1, 17 PV-2, 13 PV-3, 10 PV-4, 9 PV-5, 21 PV-6 and
+  14 PV-7 checks), 15 targeted cargo runs with 164 passing tests, 0 gaps and 0
+  failed checks; `tests/post-v1/RESULTS.json` and `RESULTS.md` hold the
+  measured revision, working-tree state and evidence digest. The measured
+  artifact and check-count statements in sections 1 to 10 remain the 0.3.0
+  measured audit (ABI 0.5.0 / 61 symbols / 137 bindings, stdlib 0.0.8 / 363
+  fixtures, TIR 0.0.9 and the 0.3.0 measured revision).
 - **Deferred pins.** GATE-16 remains at revision
   `5e0b7e6370dbee59295868286e095ae80abc1324`; `cargo test` totals (1995
   passing across 143 test binaries), the E14 mutation report SHA-256
@@ -727,5 +752,6 @@ release set, version or tag is set, and none of these is a new gate re-record.
   selfhost clean-tree refresh, the final clean mutation campaign record and
   the next release version remain deferred to the freeze. TIR 0.0.10 is
   published (54 instruction kinds; 96 fixture files; V1 no-import emission
-  remains 0.0.9) and the verifier suite is 39 cases / 352 checks; the recorded
-  performance baseline is non-normative.
+  remains 0.0.9), the refreshed post-V1 closure suite is recorded in
+  `tests/post-v1/RESULTS.*`, and the verifier suite is 39 cases / 352 checks;
+  the recorded performance baseline is non-normative.

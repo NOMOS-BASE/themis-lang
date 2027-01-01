@@ -6,10 +6,10 @@ Re-checks the seven post-V1 closure items tracked in
 `docs/design/post-v1-closure.md`:
 
 1. real TLS provider;
-2. byte constructor (`byte_text`) plus SHA-1/base64 in pure source plus codec
-   encode;
+2. byte constructor (`byte_text`, TIR 0.0.9 under the additive 0.0.10
+   schema) plus SHA-1/base64 in pure source plus codec encode;
 3. host read-back bytes through the host-buffer convention;
-4. thread and deadline task runtime;
+4. bounded worker-pool / helping-joiner task runtime and deadlines;
 5. capability class query;
 6. `capability_derive` lowering;
 7. process-isolated native executable bridge and the explicit absence of
@@ -61,9 +61,11 @@ STDLIB_RESULTS_MD = ROOT / "tests" / "stdlib" / "RESULTS.md"
 REVO_RESULTS_JSON = ROOT / "tests" / "runtime-evolution" / "RESULTS.json"
 REVO_RESULTS_MD = ROOT / "tests" / "runtime-evolution" / "RESULTS.md"
 
-EXPECTED_ABI_SYMBOLS = 61
-EXPECTED_BINDINGS = 137
-EXPECTED_STDLIB_FIXTURES = 358
+EXPECTED_ABI_VERSION = "0.6.0"
+EXPECTED_ABI_SYMBOLS = 69
+EXPECTED_BINDINGS = 149
+EXPECTED_STDLIB_SPEC_VERSION = "0.0.9"
+EXPECTED_STDLIB_FIXTURES = 367
 EXPECTED_REVO_CASES = 58
 
 ABI_TARGET_SYMBOLS = [
@@ -86,6 +88,17 @@ ABI_TARGET_SYMBOLS = [
     "_themis_rt_capability_class",
     "_themis_rt_capability_derive",
     "_themis_rt_capability_revoke",
+    # ABI 0.6.0 additive symbols: checked runtime allocation, the direct-into
+    # read family and the bootstrap output sink.
+    "_themis_rt_alloc_checked",
+    "_themis_rt_fs_read",
+    "_themis_rt_net_recv_into",
+    "_themis_rt_net_udp_recv_into",
+    "_themis_rt_net_resolve_addr_into",
+    "_themis_rt_fs_dir_name_into",
+    "_themis_rt_output_open_path",
+    "_themis_rt_output_append",
+    "_themis_rt_output_close",
 ]
 
 TEST_RESULT_RE = re.compile(
@@ -584,12 +597,13 @@ def baseline_checks(audit: Audit) -> list[dict]:
     ok = (
         len(unique_rows) == EXPECTED_ABI_SYMBOLS
         and not missing
-        and "**Version:** 0.5.0" in abi_text
+        and ("**Version:** %s" % EXPECTED_ABI_VERSION) in abi_text
     )
-    detail = "%d unique 3.4 symbol rows (expected %d); version 0.5.0: %s; target symbols %d/%d" % (
+    detail = "%d unique 3.4 symbol rows (expected %d); version %s: %s; target symbols %d/%d" % (
         len(unique_rows),
         EXPECTED_ABI_SYMBOLS,
-        "yes" if "**Version:** 0.5.0" in abi_text else "no",
+        EXPECTED_ABI_VERSION,
+        "yes" if ("**Version:** %s" % EXPECTED_ABI_VERSION) in abi_text else "no",
         len(ABI_TARGET_SYMBOLS) - len(missing),
         len(ABI_TARGET_SYMBOLS),
     )
@@ -597,7 +611,7 @@ def baseline_checks(audit: Audit) -> list[dict]:
         detail += "; missing: " + ", ".join(missing)
     checks.append(
         make_check(
-            "ABI 0.5.0 closed host runtime symbol set",
+            "ABI %s closed host runtime symbol set" % EXPECTED_ABI_VERSION,
             "artifact",
             ok,
             detail,
@@ -617,7 +631,7 @@ def baseline_checks(audit: Audit) -> list[dict]:
     ok = (
         bindings_doc.get("schema") == "themis.host_bindings"
         and bindings_doc.get("schema_version") == "0.0.2"
-        and bindings_doc.get("abi_artifact_version") == "0.5.0"
+        and bindings_doc.get("abi_artifact_version") == EXPECTED_ABI_VERSION
         and len(bindings) == EXPECTED_BINDINGS
         and not bad_bindings
     )
@@ -630,7 +644,7 @@ def baseline_checks(audit: Audit) -> list[dict]:
         detail += "; issues: " + ", ".join(sorted(set(bad_bindings))[:8])
     checks.append(
         make_check(
-            "host bindings table at ABI 0.5.0",
+            "host bindings table at ABI %s" % EXPECTED_ABI_VERSION,
             "artifact",
             ok,
             detail,
@@ -641,7 +655,7 @@ def baseline_checks(audit: Audit) -> list[dict]:
     stdlib = audit.stdlib_tracked
     ok = (
         stdlib.get("status") == "complete"
-        and stdlib.get("spec_version") == "0.0.8"
+        and stdlib.get("spec_version") == EXPECTED_STDLIB_SPEC_VERSION
         and stdlib.get("harness_built") is True
         and stdlib.get("fixtures_total", 0) >= EXPECTED_STDLIB_FIXTURES
         and stdlib.get("fixtures_total") == stdlib.get("fixtures_passed")
@@ -700,10 +714,13 @@ def baseline_checks(audit: Audit) -> list[dict]:
             ok = (
                 stdlib_run["ok"]
                 and fresh.get("status") == "complete"
+                and fresh.get("spec_version") == EXPECTED_STDLIB_SPEC_VERSION
                 and fresh.get("fixtures_total", 0) >= EXPECTED_STDLIB_FIXTURES
                 and fresh.get("fixtures_total") == fresh.get("fixtures_passed")
                 and fresh.get("fixtures_failed") == 0
                 and fresh.get("fixtures_not_implemented") == 0
+                and fresh.get("abi_profile_symbol_count") == EXPECTED_ABI_SYMBOLS
+                and len(fresh.get("abi_symbols", [])) == EXPECTED_ABI_SYMBOLS
             )
             detail = "%s; fresh status=%s fixtures=%s/%s failed=%s" % (
                 stdlib_run["detail"],
@@ -919,12 +936,16 @@ def item_byte_codec(audit: Audit) -> dict:
     checks: list[dict] = []
     checks.append(
         source_check(
-            "TIR 0.0.9 byte constructor byte_text in the schema",
+            "TIR 0.0.10 additive byte constructor byte_text in the schema",
             "spec/tir/themis-tir-schema.md",
             [
+                "**Version:** 0.0.10",
+                "Scope of v0.0.10. This version is the additive MINOR extension of v0.0.9",
                 "| `byte_text` |",
                 "allocating one-byte constructor `byte_text`",
-                "53 instruction kinds",
+                "validators accept the additive window",
+                "`\"0.0.9\"` and `\"0.0.10\"`",
+                "54 instruction kinds",
             ],
         )
     )
@@ -1163,7 +1184,7 @@ def item_byte_codec(audit: Audit) -> dict:
     return {
         "id": "PV-2",
         "title": "Byte constructor, SHA-1/base64 and codec encode",
-        "claim": "The TIR 0.0.9 byte_text constructor, SHA-1 and base64 in pure Themis source, and the codec encode side exist and are exercised.",
+        "claim": "The TIR 0.0.9 byte_text constructor (carried unchanged in the additive TIR 0.0.10 schema), SHA-1 and base64 in pure Themis source, and the codec encode side exist and are exercised.",
         "status": item_status(checks),
         "checks": checks,
         "residual_limits": [
@@ -1390,19 +1411,55 @@ def item_task_runtime(audit: Audit) -> dict:
     checks: list[dict] = []
     checks.append(
         source_check(
-            "task_spawn launches the child on its own host thread",
+            "task_spawn submits the child to the bounded worker pool or a helping joiner",
             "compiler/crates/host-runtime/src/lib.rs",
             [
                 "pub fn task_spawn",
-                "std::thread::Builder::new()",
-                'name(format!("themis-task-{handle}"))',
-                "std::panic::catch_unwind",
+                "scheduler::submit(handle, entry, env_ptr, Arc::clone(&completion))",
+                "submits one child task body to the bounded worker",
+                "pool worker or on a joining thread that helps while waiting",
+                "is not executed inline by `task_spawn`",
                 "pub fn task_join",
-                "thread.join()",
+                "scheduler::join(handle, &completion)",
                 "pub fn task_cancel",
                 "pub fn task_set_deadline",
                 "pub fn task_checkpoint",
                 "deadline_ns",
+                "child panic be caught and reported as a failure status",
+            ],
+        )
+    )
+    checks.append(
+        source_check(
+            "scheduler implements the bounded worker pool, work stealing and target-first join helping",
+            "compiler/crates/host-runtime/src/scheduler.rs",
+            [
+                "Bounded worker-pool task scheduler for the structured task ABI.",
+                "replaces the old one-OS-thread-per-task implementation for",
+                "with a fixed pool of `N` worker threads, per-worker deques,",
+                "work stealing and target-first join helping.",
+                "fn pop_for_worker(&self, me: usize)",
+                "fn pop_for_helper(&self, target: i64, me: Option<usize>)",
+                "rotating steal for a non-worker",
+                "fn worker_main(shared: Arc<Shared>, index: usize)",
+                "pub(crate) fn join(handle: i64, completion: &TaskCompletion) -> i64",
+            ],
+        )
+    )
+    checks.append(
+        files_check(
+            "task runtime docs state pool worker or helping joiner",
+            [
+                ("std/sync/task.themis", "pool worker or helping joiner"),
+                ("std/http/server.themis", "pool worker or helping joiner"),
+                (
+                    "docs/design/post-v1-closure.md",
+                    "bounded worker pool or helping joiner",
+                ),
+                (
+                    "docs/design/runtime-task-scheduler.md",
+                    "pool with work stealing and join helping",
+                ),
             ],
         )
     )
@@ -1470,7 +1527,7 @@ def item_task_runtime(audit: Audit) -> dict:
     )
     checks.append(
         audit.cargo_check(
-            "cargo: host-runtime task thread and deadline tests",
+            "cargo: host-runtime task pool, thread and deadline tests",
             "themis-host-runtime",
             ["--test", "host_runtime", "--", "--test-threads=1"],
             [
@@ -1510,11 +1567,12 @@ def item_task_runtime(audit: Audit) -> dict:
     )
     return {
         "id": "PV-4",
-        "title": "Thread and deadline task runtime",
-        "claim": "themis_rt_task_spawn runs the child body on its own host thread; task_join waits and propagates failure; the task_set_deadline setter and checkpoint expose deadline expiry to std.sync.task.",
+        "title": "Bounded worker-pool task runtime, helping joiner and deadlines",
+        "claim": "themis_rt_task_spawn submits the child body to the bounded worker-pool scheduler; the body executes on a pool worker or a helping joiner that executes queued work while waiting (work stealing, target-first join helping), not inline; task_join waits and propagates failure; the task_set_deadline setter and checkpoint expose deadline expiry to std.sync.task.",
         "status": item_status(checks),
         "checks": checks,
         "residual_limits": [
+            "The structured task runtime uses a bounded worker pool with work stealing and join helping; automatic parallelization is not implemented, and the post-V1 detached-task runtime remains real-OS-thread-per-task.",
             "Cancellation and deadline expiry are cooperative: the host checks them at task_checkpoint and host-operation checkpoints and does not preempt a running child.",
             "The deadline is an absolute monotonic nanosecond instant set on a positive task scope; it replaces any earlier deadline.",
             "Child panic is reported at join as status -2; a failing child does not cancel siblings.",
@@ -1765,11 +1823,11 @@ def item_capability_derive(audit: Audit) -> dict:
         rel_path = "spec/tir/fixtures/TIR-42.json"
         path = ROOT / rel_path
         if not path.is_file():
-            return make_check("TIR-42 fixture exercises grant, derive and revoke", "artifact", False, "missing file", evidence=[rel_path])
+            return make_check("TIR-42 fixture exercises grant, derive and revoke on the V1 0.0.9 emission tuple", "artifact", False, "missing file", evidence=[rel_path])
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except ValueError as error:
-            return make_check("TIR-42 fixture exercises grant, derive and revoke", "artifact", False, "unreadable JSON: %s" % error, evidence=[rel_path])
+            return make_check("TIR-42 fixture exercises grant, derive and revoke on the V1 0.0.9 emission tuple", "artifact", False, "unreadable JSON: %s" % error, evidence=[rel_path])
         kinds: set[str] = set()
         derive_rights: list[str] = []
 
@@ -1792,13 +1850,13 @@ def item_capability_derive(audit: Audit) -> dict:
             and {"capability_grant", "capability_derive", "capability_revoke"} <= kinds
             and sorted(derive_rights) == ["call", "read"]
         )
-        detail = "canonical=%s kinds=%s derive_rights=%s" % (
+        detail = "V1 emission tuple canonical=%s kinds=%s derive_rights=%s" % (
             data.get("canonical_form_version"),
             ",".join(sorted(kinds)),
             ",".join(sorted(derive_rights)),
         )
         return make_check(
-            "TIR-42 fixture exercises grant, derive and revoke",
+            "TIR-42 fixture exercises grant, derive and revoke on the V1 0.0.9 emission tuple",
             "artifact",
             ok,
             detail,
@@ -1808,9 +1866,15 @@ def item_capability_derive(audit: Audit) -> dict:
     checks.append(tir42_check())
     checks.append(
         source_check(
-            "TIR suite records 46 of 46 fixtures",
+            "TIR suite records 61 of 61 fixtures on the 0.0.10 additive schema",
             "tests/tir/RESULTS.md",
-            ["ALL 46 FIXTURES PASS", "| total | 46 | 46 | 0 |"],
+            [
+                "ALL 61 FIXTURES PASS",
+                "| total | 61 | 61 | 0 |",
+                "published TIR schema artifact 0.0.10",
+                "kept at 0.0.9",
+                "fixtures must carry the `0.0.10` tuple",
+            ],
         )
     )
     checks.append(
