@@ -1,0 +1,42 @@
+# Runtime-resources suite feature map
+
+Maps the owner requirement for runtime resource management, as designed in
+[`docs/design/runtime-resource-manager.md`](../../docs/design/runtime-resource-manager.md),
+to the wrapper checks in `run_runtime_resources_suite.py`, the crate tests of
+`compiler/crates/runner`, and the planned native host-runtime cases (R1). The
+runner checks that every check name below appears in this file.
+
+| Requirement | Design section | Suite checks / crate tests | Status |
+|---|---|---|---|
+| Default use of free resources up to 85 percent of total capacity: jobs = min(usable cores, floor(0.85 * total online cores)), memory = min(available RAM, floor(0.85 * total RAM)), swap excluded | 2 | `res_default_policy_auto`; crate tests `policy::tests::default_jobs_table_matches_the_owner_formula`, `default_memory_is_min_of_available_and_85_percent_total`, `fallback_detection_uses_conservative_values`, `detect::tests::*` | wrapper implemented; runtime enforcement R1 |
+| Detection on macOS Apple Silicon (sysctl, host_statistics64, getloadavg, vm.swapusage) and portable Linux/cgroup path | 2.1 | `res_default_policy_auto`; crate tests `detect::tests::*` and `live_detection_is_bounded_and_sane` | implemented in the wrapper crate |
+| Flags `--jobs`/`-j`, `--tasks`, `--threads`, `--memory-limit`, `--cpu-budget`, `--cpu-rate`, `--resource-config`, `--resource-report`, `--verbose`, help/version | 3.1 | `res_explicit_flags_env_contract`, `res_flag_validation`, `res_pass_through_and_exit`, `res_help_and_version`; crate tests `flags::tests::*` | wrapper implemented |
+| Environment contract `THEMIS_RESOURCE_*`, effective value translation, stale value removal, preservation of unrelated environment | 3.2 | `res_explicit_flags_env_contract`, `res_env_sanitization`; crate tests `env::tests::*` | wrapper implemented |
+| Precedence flags > environment > config > policy; explicit auto; bad config/environment exit 2 before spawn | 3.3, 3.4 | `res_precedence`; crate tests `config::tests::*`, `run::tests::merge_prefers_flags_then_environment_then_config` | wrapper implemented |
+| Scheduler-design aliases `THEMIS_RUNTIME_WORKERS`, `THEMIS_RUNTIME_TASK_QUEUE`, `THEMIS_RUNTIME_TASK_MEMORY` | 3.2, 9.5 | `res_scheduler_aliases`; crate tests `env::tests::effective_pairs_cover_the_contract` | wrapper implemented; scheduler consumption after GO |
+| Memory limit clamps: explicit above hard ceiling clamped with `RES-W-MEMORY-CLAMPED`; minimum 16 MiB; low budget refused | 2.3, 2.4, 3.5 | `res_memory_clamp_warning`, `res_flag_validation`; crate tests `policy::tests::explicit_below_the_minimum_is_a_usage_error`, `derived_below_the_minimum_is_a_resource_refusal`, `explicit_flags_override_but_never_exceed_the_hard_ceiling` | wrapper implemented |
+| Non-zero application exit status and runtime fail-fast statuses 70/71/72 pass through unchanged | 3.5, 5.3 | `res_pass_through_and_exit`, `res_runtime_fail_fast_statuses` | wrapper implemented |
+| Run record `themis.runtime_resources.v1` on success and failure; unwritable report is `RES-E-IO` | 8.1 | `res_report_schema`; crate tests `record::tests::renders_stable_fields_and_escapes_strings` | wrapper implemented |
+| Signal handling: application signal reported as 128 + signal with `RES-E-APP-SIGNAL`; SIGINT forwarded and wrapper exits 130 | 3.5, 6.3, 7 | `res_app_signal_mapping`, `res_sigint_forwarding`; crate test `child_killed_by_signal_is_reported`, `sigint_is_forwarded_to_the_application_process_group` | wrapper implemented |
+| Wrapper memory watchdog on the direct child; clean status 70 and `RES-E-MEMORY-QUOTA` | 6.1, 7 | `res_watchdog_memory`; crate test `watchdog_terminates_a_memory_hog_with_clean_status` | wrapper implemented |
+| CPU budget backstop: `RLIMIT_CPU`/SIGXCPU maps to exit 71 and `RES-E-CPU-BUDGET` | 5.4, 6.1, 7 | `res_cpu_backstop`; crate test `watchdog_terminates_a_cpu_hog_with_clean_status` | wrapper implemented (runtime checkpoints R2) |
+| Spawn errors: missing program exit 127 with `RES-E-SPAWN` | 3.5 | `res_spawn_error`; crate test `missing_program_is_a_spawn_error` | wrapper implemented |
+| Memory quota accounting for default heap, arenas and host buffers (charge before allocate, credit on free/arena destroy/buffer release/finish) | 4.1, 4.2, 4.4 | R1 native cases: `res_native_explicit_allocate_error`, `res_native_arena_credit`, `res_native_host_buffer_credit`, `res_native_host_buffer_quota_error` | planned after GO |
+| Explicit allocator APIs return `STD-E-MEM-01`/`-02`/`-03`/`-04` instead of terminating | 4.3, 5.1, 5.2 | R1 native cases: `res_native_explicit_allocate_error`, `res_native_region_codes`; crate tests `policy::tests::*` | planned after GO |
+| Implicit allocations fail fast with clean diagnostic and exit 70/71, no abort/segfault, output before failure preserved | 5.3, 6.4 | R1 native cases: `res_native_implicit_text_fail_fast`, `res_native_implicit_alloc_fail_fast`, `res_native_cpu_budget_fail_fast`; wrapper `res_runtime_fail_fast_statuses` exercises the status pass-through with the probe | status pass-through now; runtime fail-fast planned after GO |
+| Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | R1/R2 native cases: `res_native_task_admission` | planned after GO and scheduler work |
+| Safe no-crash and no-swap layers; declared residual unaccounted allocations | 6, 6.4 | wrapper status checks plus R1/R2 stress cases `res_native_low_cap_stress`, `res_native_swap_excluded` | wrapper now; runtime planned |
+| Native/VM/post/dist integration with the same environment contract | 9 | wrapper checks above; R2/R3 cases `res_vm_quota`, `res_post_quota`, `res_dist_invocation_quota` | planned |
+| Help and version | 3.1 | `res_help_and_version` | wrapper implemented |
+
+## Not covered by this suite at this record
+
+- Native host-runtime memory accounting, explicit allocator error paths and
+  implicit fail-fast are R1 of the design and are not implemented; the wrapper
+  tests use the probe fixture, not a compiled Themis application.
+- VM, `themis-post-run` and distributed evaluator quota enforcement are R2/R3.
+- The wrapper watchdog samples only the direct child; descendants are not
+  covered.
+- The declared residuals of design section 6.4 (unaccounted Rust allocation
+  abort, OS OOM SIGKILL, stack overflow, non-preemptive CPU budget) are not
+  clean-exit claims and have no pass/fail assertion here.

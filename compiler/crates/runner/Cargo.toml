@@ -1,0 +1,19 @@
+[package]
+name = "themis-runner"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_runner"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-run"
+path = "src/bin/themis_run.rs"
+
+[[bin]]
+name = "themis-run-probe"
+path = "src/bin/themis_run_probe.rs"
+
+[dependencies]

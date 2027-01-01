@@ -1,0 +1,1283 @@
+# Runtime resource manager: memory quota, OOM fail-fast and CPU/task limits for executed programs
+
+**Status:** Design proposal plus the first implemented slice (the `themis-run`
+wrapper and its policy/detection/environment crate). Host-runtime memory
+accounting, explicit allocator ABI changes and VM/post/dist enforcement are
+specified but not implemented; they require the host-runtime changes that are
+gated on the selfhost output-sink work landing.
+**Date:** 1 January 2027
+**Scope:** Resource management for **executed Themis programs**, as distinct from
+the compiler resource manager in
+[compiler-resource-manager.md](compiler-resource-manager.md). Covers flags,
+environment and configuration for memory, worker/task/thread counts and CPU
+budget; the default policy of using available free resources up to 85 percent of
+total hardware; memory quota accounting for the default heap, arenas and host
+buffers; explicit allocator error results versus implicit-allocation fail-fast;
+safe no-crash and no-swap behaviour; macOS arm64 and portable detection;
+interaction with native, VM, `themis-post-run` and distributed execution; and
+the test plan.
+
+Related records: [compiler resource manager](compiler-resource-manager.md),
+[runtime task scheduler](runtime-task-scheduler.md), [zero-copy host
+buffers](zero-copy-host-buffers.md), [post-V1 runtime
+semantics](post-v1-runtime-semantics.md), [distributed runtime
+design](distributed-runtime.md), [THEMIS-STDLIB-001](../../spec/stdlib/themis-stdlib.md),
+[THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md),
+[THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md),
+[THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md),
+[THEMIS-PKG-001](../../spec/packaging/themis-package-manifest.md) and the
+[operator manual](../manual.md).
+
+## 0. Purpose, requirement and status in one place
+
+Owner requirement: the runtime of an executed Themis program should use free
+hardware safely, with user flags for memory, jobs/tasks/threads and a CPU
+budget; by default it should use available free resources up to 85 percent of
+total hardware capacity; explicit allocator APIs should return errors
+(`STD-E-MEM-01` and the other `STD-E-MEM-*` codes); implicit allocations should
+fail fast with a clean diagnostic and exit instead of aborting or swapping.
+
+This note defines:
+
+1. the exact default policy and its detection (section 2);
+2. the command line, environment and configuration surface (section 3);
+3. memory quota accounting for default heap, arena/region and host buffers
+   (section 4);
+4. the explicit-error versus implicit-fail-fast split, error codes and exit
+   statuses (section 5);
+5. safe no-crash and no-swap behaviour (section 6);
+6. the implemented `themis-run` wrapper and the `themis.runtime_resources.v1`
+   run record (sections 7 and 8);
+7. integration with native, VM, post and dist execution (section 9);
+8. the test plan and staged deliverables (sections 10 and 11).
+
+**What exists on this tree at the date of this note:**
+
+- The `themis-run` wrapper crate (`compiler/crates/runner`, package
+  `themis-runner`, binaries `themis-run` and the test fixture
+  `themis-run-probe`) implements sections 2 and 3, the environment contract,
+  spawning, pass-through arguments, process-group signal forwarding, the run
+  record and a best-effort wrapper watchdog. Its policy, detection and
+  configuration parser are unit-tested; the wrapper is tested black-box
+  against the probe.
+- The native host runtime (`compiler/crates/host-runtime`) still allocates the
+  default heap and arenas with `std::alloc::alloc` and does **not** account
+  memory; `rt_alloc` returns 0 on allocation failure; generated text/bytes
+  operations call `themis_rt_alloc` without checking for 0. `std.mem.allocator`
+  maps a host 0 to `err("STD-E-MEM-01")`; `std.mem.region` maps an arena host 0
+  to `err("STD-E-MEM-03")` because the current ABI does not distinguish a dead
+  handle from exhaustion. The host runtime does not read any resource
+  environment variable.
+- `themis-vm`, `themis-post-run` and the distributed evaluator have their own
+  in-process Rust memory and no resource quota; `themis-post` has its own
+  task/step limits, not this policy.
+- Existing stdlib and runtime tests are written against the current
+  "unlimited unless the OS fails" behaviour and must stay green when the
+  defaults below are introduced; section 10 states the regression rule.
+
+Everything in sections 4, 5 and the host-runtime parts of 6 and 9 is a design
+proposal. This note does not change `compiler/crates/host-runtime/**`,
+`compiler/crates/llvm/**`, `std/host-bindings.json` or `std/**`; those changes
+are staged after the selfhost output-sink work is committed and the lead gives
+the go-ahead.
+
+## 1. Terms and tiers
+
+| Term | Meaning |
+|---|---|
+| Runtime resource manager | The policy, accounting and enforcement layer of the process that executes a Themis program (native host runtime, VM, post runtime or distributed evaluator), plus its optional `themis-run` wrapper. |
+| Process family | The application process (main thread and runtime-created threads) and any direct child processes it starts through the runtime. Accounting covers the application process; the wrapper watchdog samples the direct child. |
+| Default heap | Allocator handle 0 (`_themis_rt_alloc(0, size, align)`), used by explicit `std.mem.allocator` calls and by generated allocations that resolve to handle 0. |
+| Arena / region | A positive allocator handle from `arena_create`; its allocations are released wholesale by `arena_destroy` or at process finish. |
+| Host buffer | A host-owned byte buffer addressed by a positive handle created by a producer such as `fs_read_bytes`, `fs_dir_name_bytes`, `net_recv_bytes` or `net_udp_recv_bytes` (THEMIS-ABI-001 0.5.0 host-buffer convention). |
+| Explicit allocation | An allocation requested through a language-visible API that returns a `Result` (`std.mem.allocator.allocate`, `std.mem.region.arena_allocate`) or a host call with an error channel (host-buffer producers). |
+| Implicit allocation | An allocation made on behalf of a language operation that has no error channel: generated `text_slice`, `text_concat`, `bytes_from_text`, `text_from_bytes`, generated `alloc`/region allocation, and runtime-internal growth. |
+| Effective budget (`B`) | The memory limit in bytes selected for this run by the policy or an explicit flag. |
+| Hard ceiling (`H`) | `min(available RAM at detection, total RAM)`. An explicit memory limit above it is clamped with a warning. |
+| Accounted bytes | Bytes currently charged against the quota: live default-heap and arena allocations, live host buffers, output-sink buffers and explicitly charged runtime bulk buffers. |
+| Allocation capacity | `B - overhead_reserve`; the maximum accounted bytes. |
+| Implicit fail-fast | A controlled runtime termination (not an abort, not a signal) with a diagnostic on stderr and a dedicated exit status (70 memory, 71 CPU). |
+| Wrapper watchdog | The `themis-run` parent process sampling the application's footprint/CPU and terminating it as a backstop when the runtime does not fail fast itself. |
+
+Tiers:
+
+| Tier | Process | Policy from | Accounting owner | Status in this note |
+|---|---|---|---|---|
+| Native | Statically linked host runtime + compiled module | `THEMIS_RESOURCE_*` environment, or runtime-side detection when absent | Host runtime `host-runtime` | Wrapper implemented; runtime accounting proposed |
+| VM | `themis-vm` interpreter / runtime harness | Same environment contract | VM interpreter and its host-call layer | Proposed (section 9.2) |
+| Post-V1 runtime | `themis-post-run` | Same environment contract plus its step/resume limits | `themis-post` value store and task list | Proposed (section 9.3) |
+| Distributed evaluator | `themis-dist` node invocation | Per-invocation override or node configuration mapped to the same contract | `themis-dist` evaluator | Proposed (section 9.4) |
+| Wrapper | `themis-run` parent | Wrapper flags, ambient environment, config file, detection | Policy and watchdog in `themis-run` | Implemented (section 7) |
+
+`themis-registry` and other build or package tools are not application
+runtimes and are out of scope; their own limits stay with their owners.
+
+## 2. Default policy (exact)
+
+The formulas mirror the compiler resource manager with runtime minimums, an
+extra CPU-time dimension and task/thread counts.
+
+### 2.1 Detection
+
+| Input | macOS Apple Silicon | Linux and portable path | Fallback |
+|---|---|---|---|
+| `C_total`, online logical CPUs | `sysctl hw.logicalcpu` (fallback `hw.ncpu`); `hw.perflevel*` and `hw.physicalcpu` recorded for information only; Apple Silicon has no SMT | count of CPUs in `/sys/devices/system/cpu/online`, or `std::thread::available_parallelism()` | `1` |
+| `C_usable`, usable CPUs | equal to `C_total`; ordinary macOS processes have no affinity mask, so there is nothing to reduce it | `min(C_total, available_parallelism, cpuset count, floor(cgroup cpu quota))`; cgroup v2 `cpu.max`, cpuset `cpuset.cpus.effective`; cgroup v1 `cpu.cfs_quota_us` / `cpu.cfs_period_us`, `cpuset.cpus`; `cpu.weight` is not a limit and is ignored | `C_total` |
+| `T_total`, total RAM | `sysctl hw.memsize` (unified memory) | `/proc/meminfo` `MemTotal`; bounded by a finite cgroup memory limit (`memory.max`, or cgroup v1 `memory.limit_in_bytes`; the huge v1 sentinel is ignored) | falls back to `FALLBACK_MEMORY = 128 MiB` |
+| `A_avail`, available RAM without swap | `host_statistics64(HOST_VM_INFO64)`: `(free_count + inactive_count + speculative_count + purgeable_count) * page_size`; page size from `hw.pagesize`; excludes wired, active, compressor and swapped pages | `/proc/meminfo` `MemAvailable` (fallback `MemFree + Buffers + Cached + SReclaimable - Shmem`); bounded by cgroup `limit - current` when a finite limit exists | 128 MiB fallback |
+| `page_size` | `sysctl hw.pagesize` (16384 on Apple Silicon) | `<PAGE_SIZE>` assumed 4096; cgroup values are already bytes | 4096 |
+| `load_avg` | `getloadavg` | `getloadavg` or `/proc/loadavg` | absent |
+| `S_used` | `sysctl vm.swapusage` `xsu_used` | `/proc/meminfo` `SwapTotal - SwapFree` | absent |
+
+Rules:
+
+- Swap is **never** available memory and never part of a budget. `S_used` is a
+  health signal only, recorded in the run record.
+- Detection is a startup snapshot. The wrapper computes the policy before
+  spawning; the runtime receives the concrete effective values in its
+  environment, so the child and the wrapper cannot disagree. A runtime launched
+  directly without the environment variables computes the same policy itself
+  with the same formulas and probe (sharing the code is a later dependency, see
+  section 9.5).
+- On macOS the probes are `extern "C"` declarations inside one audited module
+  of the wrapper crate (no third-party `libc` crate); the `vm_statistics64`
+  buffer is read through fixed offsets (`free_count` 0, `inactive_count` 8,
+  `purgeable_count` 88, `speculative_count` 92) in a 416-byte aligned buffer,
+  matching the field offsets of the current SDK. Linux probes read `/proc` and
+  `/sys/fs/cgroup` with `std::fs`; the pure parsing functions are unit-tested
+  with fixture text.
+- Detection failure is conservative and visible: cores fall back to 1, memory
+  to the 128 MiB fallback, and `RES-W-DETECTION-FALLBACK` is warned and recorded.
+- Load average is recorded but not part of the default formula; it is host-wide
+  (noisy in containers) and would make the default depend on unrelated load.
+  The worker cap is the primary CPU control. An optional load-aware lower-only
+  guard is a future extension, not part of this design's flags.
+
+### 2.2 Formulas and constants
+
+Integer arithmetic is used so no floating-point rounding changes a boundary.
+`PERCENT = 85` is a fixed numerator, not a tunable percentage.
+
+```
+C_policy      = floor(85 * C_total / 100)
+jobs          = clamp(min(C_usable, C_policy), 1, 256)              (auto)
+max_threads   = jobs + FIXED_THREADS                                 (auto, FIXED_THREADS = 2)
+max_tasks     = min(jobs + max(64, 4 * jobs), 4096)                  (auto)
+H             = min(A_avail, T_total)                                (hard ceiling at detection)
+memory_policy = min(A_avail, floor(85 * T_total / 100))
+B             = memory_policy                                        (auto)
+overhead_reserve  = clamp(B / 10, 2 MiB, 32 MiB)
+allocation_capacity = B - overhead_reserve
+cpu_rate_percent  = 85                                               (auto; 1..=100)
+cpu_budget_us     = 0 (no absolute cap)                              (auto)
+```
+
+| Knob | Constant / minimum | Maximum | Fallback when detection fails |
+|---|---|---|---|
+| `jobs` (worker slots) | 1 (overrides `floor(0.85 * 1) = 0`) | 256 | 1 |
+| `max_tasks` (live task handles, running + queued) | 1; default is `jobs + max(64, 4*jobs)` | 4096 | 65 (jobs 1 + queue 64) |
+| `max_threads` (runtime-created OS threads) | `jobs + 2` by default; explicit minimum 3 | 4096 | `jobs` fallback 1 -> 3 |
+| `B` (memory) | 16 MiB effective minimum | `H`; explicit above `H` clamped with warning | 128 MiB |
+| `cpu_rate_percent` | 1 | 100 | 85 |
+| `cpu_budget_us` | no cap (`0`); explicit must be positive | 64-bit microseconds | no cap |
+
+Notes:
+
+- `FIXED_THREADS = 2` accounts for the process main thread plus one runtime
+  monitor/helper thread. Worker threads are in addition. The scheduler design's
+  worker pool maps its worker count to `jobs`; its task queue capacity maps to
+  `max_tasks - jobs` (the default queue is therefore `max(64, 4 * jobs)`).
+- Jobs table with no usable-core reduction: 1 -> 1, 2 -> 1, 3 -> 2, 4 -> 3,
+  5 -> 4, 6 -> 5, 7 -> 5, 8 -> 6, 10 -> 8, 12 -> 10, 16 -> 13, 20 -> 17,
+  24 -> 20, 32 -> 27, 48 -> 40, 64 -> 54. Usable or cgroup quota binds below the
+  percentage (16 total with quota 2 -> 2; 8 with affinity 3 -> 3); a total
+  above the hard cap clamps to 256.
+- `memory_policy` leaves at least 15 percent of total memory unused (when
+  available allows) and never claims more than available. `H` is the hard
+  ceiling; an explicit memory value above `H` is clamped to `H` with
+  `RES-W-MEMORY-CLAMPED`, because asserting more memory than the machine
+  reports free and total is not safe.
+- A default `memory_policy` below 16 MiB is refused before the application
+  starts (`RES-E-MEMORY-TOO-LOW`, exit 70); a derived value is never raised to
+  the minimum. An explicit value below 16 MiB is a usage error
+  (`RES-E-MEMORY-RANGE`, exit 2). An explicit value at or above 16 MiB that
+  clamps to `H < 16 MiB` is refused with `RES-E-MEMORY-TOO-LOW`.
+- `cpu_rate_percent` is the cooperative CPU-time rate ceiling as a percentage
+  of total online cores (not of usable cores): 85 means at most 0.85 *
+  `C_total` CPU-seconds per wall second on average. It is a secondary control;
+  the worker/task cap is the primary one. It is best-effort: the runtime
+  throttles at checkpoints and cannot preempt a loop that never reaches one
+  (section 5.4).
+- `cpu_budget_us` is an absolute total CPU-time budget across all threads
+  (user + system). `0` means no absolute cap. An explicit value is a duration
+  such as `30s`, `500ms`, `2m` or `1h`; a bare integer is milliseconds.
+
+### 2.3 Default use of hardware and what the default does not promise
+
+- The default uses at most 85 percent of total online cores as worker slots and
+  at most 85 percent of total RAM (and at most currently available RAM) as the
+  memory budget. The 15 percent headroom plus the overhead reserve and the
+  wrapper's watchdog grace keep the process family away from the machine's
+  limits.
+- 85 percent is an upper bound, not a reservation and not a guarantee of 85
+  percent utilisation. The OS schedules, other processes compete, and a
+  program may be single-threaded or idle.
+- Swap is excluded. The policy does not add swap to `A_avail`, does not count
+  swapped pages as free, and does not promise the kernel will never swap; it
+  keeps a budget and headroom so the application does not drive the machine
+  into thrash, and fails fast when the budget is exhausted.
+- With detection failure the fallback (1 worker, 128 MiB) is used; it is never
+  treated as unlimited.
+
+## 3. Flags, environment and configuration
+
+### 3.1 `themis-run` command line
+
+```
+themis-run [OPTIONS] [--] <program> [args...]
+```
+
+Options are parsed only before `<program>`. The first non-option argument is
+the program; everything after it is passed to the program unchanged, even if it
+looks like a runner option (`--jobs 9` after the program reaches the
+application, not the wrapper). `--` ends runner options explicitly.
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `-j N`, `--jobs N`, `--jobs=N` | 1..=256 or `auto` | Worker slots: concurrently running task bodies / scheduler workers |
+| `--tasks N`, `--tasks=N` | 1..=4096 or `auto` | Maximum live task handles (running + waiting). Default `jobs + max(64, 4 * jobs)`; the task scheduler's queue capacity is `max_tasks - jobs` |
+| `--threads N`, `--threads=N` | 3..=4096 or `auto` | Maximum runtime-created OS threads including workers and `FIXED_THREADS`; must be at least `jobs + 2` when both are explicit. Default `jobs + 2` |
+| `--memory-limit SIZE`, `--memory-limit=SIZE` | size or `auto` | Memory budget `B`: bare integer = MiB; suffixes `MB` (10^6), `MiB` (2^20), `GB` (10^9), `GiB` (2^30), case-insensitive; digits only, no sign, fraction, underscore, exponent or internal space; checked overflow |
+| `--cpu-budget TIME`, `--cpu-budget=TIME` | duration or `auto` | Absolute total CPU-time budget: integer with `ms`, `s`, `m` or `h`; bare integer = milliseconds; `auto` or omitted = no absolute cap |
+| `--cpu-rate PERCENT`, `--cpu-rate=PERCENT` | 1..=100 or `auto` | Cooperative CPU-time rate ceiling as percent of total online cores; default 85 |
+| `--resource-config FILE` | path | Flat JSON config with lower precedence than flags and environment |
+| `--resource-report FILE` | path, or `-` for stderr | Write the `themis.runtime_resources.v1` run record on success and failure |
+| `--verbose` | flag | Print the effective resource summary to stderr before starting the program |
+| `-h`, `--help` | flag | Print usage, defaults and exit statuses; exit 0 |
+| `--version` | flag | Print `themis-run 0.0.1`; exit 0 |
+
+Rules:
+
+- `--jobs`, `--tasks`, `--threads`, `--memory-limit`, `--cpu-budget` and
+  `--cpu-rate` may each appear once; duplicates are `RES-E-USAGE-DUPLICATE`
+  (exit 2), including `=auto` followed by a number. `-j` and `--jobs` count as
+  the same knob.
+- `auto` on the command line overrides lower-precedence sources with the
+  automatic policy. An explicit `auto` therefore suppresses an ambient
+  environment value or config value for that knob.
+- Values are decimal digits only for counts; `+` signs, hexadecimal, decimal
+  fractions and empty strings are rejected. Leading zeros are accepted. An
+  explicit count outside its range, an explicit memory limit below 16 MiB, a
+  malformed size or duration, an unknown option, a missing value and a missing
+  program all exit 2 before any application code runs.
+- The wrapper exports effective values; it never passes the resource options to
+  the application as arguments and never parses arguments after the program.
+- `themis-run` does not build programs. It runs a native executable, the VM
+  binary, `themis-post-run`, the distributed client or any other program that
+  reads the environment contract or is supervised by the wrapper.
+
+### 3.2 Environment contract (`THEMIS_RESOURCE_*`)
+
+The wrapper removes every inherited `THEMIS_RESOURCE_*` variable (including
+names outside the current contract, so a stale value cannot be misread) and
+writes all nine variables below with concrete effective values. A runtime
+launched directly without the wrapper reads the same variables; `auto` or an
+empty value means unset for that knob, and an invalid value is a startup
+configuration error (exit 2, `RES-E-CONFIG` family) before the program's entry
+runs.
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` | decimal bytes | Effective memory budget `B` |
+| `THEMIS_RESOURCE_JOBS` | decimal | Effective worker slots |
+| `THEMIS_RESOURCE_MAX_TASKS` | decimal | Effective maximum live task handles |
+| `THEMIS_RESOURCE_MAX_THREADS` | decimal | Effective maximum runtime-created threads |
+| `THEMIS_RESOURCE_CPU_BUDGET_US` | decimal microseconds; `0` = no absolute cap | Effective CPU-time budget |
+| `THEMIS_RESOURCE_CPU_RATE_PERCENT` | decimal 1..=100 | Effective CPU-time rate ceiling |
+| `THEMIS_RESOURCE_TOTAL_CORES` | decimal | `C_total` used for the rate calculation |
+| `THEMIS_RESOURCE_USABLE_CORES` | decimal | `C_usable`, recorded |
+| `THEMIS_RESOURCE_POLICY` | `auto` or `explicit` | Whether any limit came from a flag, environment value or config |
+
+Memory in the environment is an exact byte count (decimal digits), not a
+unit-suffixed command-line size; this avoids the bare-integer-means-MiB
+ambiguity for a value the wrapper already computed.
+
+Example (10 logical CPUs, 12 GiB available of 16 GiB, no flags):
+
+```
+THEMIS_RESOURCE_CPU_BUDGET_US=0
+THEMIS_RESOURCE_CPU_RATE_PERCENT=85
+THEMIS_RESOURCE_JOBS=8
+THEMIS_RESOURCE_MAX_TASKS=72
+THEMIS_RESOURCE_MAX_THREADS=10
+THEMIS_RESOURCE_MEMORY_LIMIT_BYTES=12884901888
+THEMIS_RESOURCE_POLICY=auto
+THEMIS_RESOURCE_TOTAL_CORES=10
+THEMIS_RESOURCE_USABLE_CORES=10
+```
+
+For the knobs shared with the task scheduler design
+([runtime-task-scheduler.md](runtime-task-scheduler.md), section 4.5), the
+wrapper also writes its three `THEMIS_RUNTIME_*` aliases after removing stale
+values: `THEMIS_RUNTIME_WORKERS = jobs`, `THEMIS_RUNTIME_TASK_QUEUE =
+max(1, max_tasks - jobs)`, and `THEMIS_RUNTIME_TASK_MEMORY = '<floor(B / MiB)>MiB'`.
+The last is a scheduler-owned sub-budget (worker stacks, queue slots, task
+estimates); it is the whole runtime budget rounded down and is not a second
+independent pool. The canonical `THEMIS_RESOURCE_*` values stay authoritative
+for the runtime-wide limit and for CPU and thread counts. Reconciling the two
+name families into one before the host-runtime change lands is an open decision
+in section 12; writing both now keeps the wrapper compatible with either.
+
+### 3.3 Configuration file (`--resource-config`)
+
+A flat JSON object; unknown keys, floats, booleans, arrays, nested objects and
+trailing content are `RES-E-CONFIG` (exit 2). Keys are optional:
+
+| Key | Value | Equivalent to |
+|---|---|---|
+| `jobs` | integer 1..=256 or `"auto"` | `--jobs` |
+| `max_tasks` | integer 1..=4096 or `"auto"` | `--tasks` |
+| `max_threads` | integer 3..=4096 or `"auto"` | `--threads` |
+| `memory_limit` | string size (`"2GiB"`, `"512MB"`) or integer MiB, or `"auto"` | `--memory-limit` |
+| `cpu_budget` | duration string (`"30s"`, `"500ms"`, `"2m"`) or `"auto"` | `--cpu-budget` |
+| `cpu_rate_percent` | integer 1..=100 or `"auto"` | `--cpu-rate` |
+
+A JSON integer for `memory_limit` is MiB, matching the command-line bare
+integer; an explicit byte count belongs in a string size or in the environment
+variable. A `null` value means unset (falls through). The config file is read
+only when `--resource-config` is given; there is no implicit discovery of a
+config file in the current directory or next to the executable. Runtime
+programs read only the environment, never a config file.
+
+### 3.4 Precedence and validation
+
+Precedence, highest first:
+
+1. the wrapper's command-line flag; an explicit `auto` also counts as present;
+2. the ambient `THEMIS_RESOURCE_*` variables read by the wrapper;
+3. the config file passed with `--resource-config`;
+4. the automatic policy of section 2.
+
+The wrapper computes the effective values and writes the complete contract to
+the child, so the runtime never has to re-merge lower layers. Validation is the
+same at every layer: range and format errors are usage errors (exit 2); a
+derived budget below 16 MiB, or an explicit budget that clamps to `H` below
+16 MiB, is `RES-E-MEMORY-TOO-LOW` (exit 70); explicit memory above `H` clamps
+with `RES-W-MEMORY-CLAMPED`; auto jobs clamped to fit an explicit thread count
+is `RES-W-JOBS-CLAMPED`; explicit jobs above the usable core count are allowed
+up to 256 and recorded, not warned.
+
+### 3.5 Usage errors and exit statuses
+
+| Status | Meaning |
+|---|---|
+| 0 | Application exited 0 (or the wrapper printed help/version) |
+| 1 | Wrapper I/O failure (for example the requested `--resource-report` path cannot be written while the application exited 0) |
+| 2 | Usage or configuration error: unknown option, missing value, duplicate limit flag, malformed or out-of-range value, invalid config file, invalid ambient environment; nothing is spawned |
+| 70 | Memory resource failure: runtime implicit memory quota fail-fast passed through, or the wrapper watchdog terminated the application for memory, or `RES-E-MEMORY-TOO-LOW` |
+| 71 | CPU budget failure: runtime CPU budget fail-fast passed through, or `SIGXCPU` from the wrapper's `RLIMIT_CPU` backstop with a configured budget, or the wrapper CPU watchdog |
+| 72 | Reserved for a hard task/thread admission failure; the runtime currently refuses `task_spawn` with status 0 instead of exiting, so 72 is only preserved if an application returns it |
+| 126, 127 | The program could not be executed (`RES-E-SPAWN`); 127 not found, 126 permission or other spawn error |
+| 128 + signal | The application terminated by a signal that the wrapper did not map to a resource status (for example SIGABRT -> 134, SIGKILL -> 137); `RES-E-APP-SIGNAL` is printed with a hint |
+| 130, 143, 129 | The wrapper received SIGINT, SIGTERM or SIGHUP and completed forwarding/cleanup before exiting with 128 + signal |
+
+An application's own exit status in 0..=254 is passed through unchanged,
+including an application that returns 70 or 71 for its own reasons; the
+runtime's diagnostic distinguishes resource fail-fast from an application
+choice.
+
+## 4. Memory quota accounting
+
+### 4.1 What is charged
+
+All charges are against `allocation_capacity = B - overhead_reserve`.
+
+| Class | Charged bytes | Released by | Error channel |
+|---|---|---|---|
+| Default heap allocation (`_themis_rt_alloc` with allocator 0) | Requested size, charged before the raw allocation | `_themis_rt_free(0, ptr, size, align)`; process finish | Implicit path fail-fast; explicit path `Result` |
+| Arena/region allocation (allocator handle > 0) | Requested size | `_themis_rt_arena_destroy` credits every recorded allocation; process finish | Explicit via `std.mem.region.arena_allocate` |
+| Host buffer | `cap` bytes allocated from `heap` (the request size; `len <= cap` is live bytes) | `_themis_rt_buf_release`; process finish | Producer return code mapped by stdlib |
+| Output sink buffer (selfhost emitter) | 64 KiB `BufWriter` capacity per open sink | `_themis_rt_output_close`; process finish | `-1`/1 from the sink API |
+| Runtime bulk buffers with an explicit size (for example a large host-side receive copy, a path/name conversion buffer, a resolver result copy) | The allocated capacity, charged before the copy | Freed at the end of the call or when the handle is released | Host call return code where one exists; otherwise fail-fast |
+| Live task/thread overhead | Not charged as heap; covered by `overhead_reserve` (resident stack pages and bookkeeping), with worker stack reserve accounted by the scheduler sub-budget | Task/thread exit | Task admission (status 0) or thread cap |
+| Small runtime bookkeeping (handle table, scopes, module metadata, process-args snapshot, capability tables) | Covered by `overhead_reserve`; large growth uses checked allocation | Process finish | None needed under the reserve; checked growth fails as implicit if it exceeds |
+
+`overhead_reserve = clamp(B / 10, 2 MiB, 32 MiB)` covers the binary's static
+data and code (not heap allocations at all), the runtime's small tables,
+allocator metadata, thread-stack resident pages and allocator slack. It is
+held back from the accounted capacity so that reaching `allocation_capacity`
+does not itself drive the process to the OS limit.
+
+`finish_runtime` releases all remaining arena allocations, host buffers and
+output sinks and credits their bytes; it is idempotent, so a second call or a
+process that ends through fail-fast has no accounting obligation left.
+
+### 4.2 The tracker
+
+The tracker is process-wide runtime state, alongside the existing runtime
+tables. It holds:
+
+- `limit_bytes` (effective `B`), `overhead_reserve_bytes`,
+  `allocation_capacity_bytes`;
+- `accounted_bytes` (live accounted bytes) and `peak_accounted_bytes` (the
+  maximum seen, for the run record and tests);
+- `reservations`: the live default-heap and arena allocations keyed by pointer,
+  recording size and allocator handle, so a free credits exactly the recorded
+  size, double free is a no-op and arena destruction credits each block once;
+- `refusals`: counts of refused explicit allocations, implicit fail-fast
+  attempts and host-buffer allocation failures;
+- a `ledger` for live default-heap allocations, bounded by a declared maximum
+  live allocation count (for example 1,000,000). Reaching the bound is treated
+  as quota failure for explicit allocation and implicit fail-fast for implicit
+  allocation, never as an unbounded table.
+
+Charging happens **before** the raw allocation:
+
+```
+try_charge(size, explicit) ->
+    if size > 0 and accounted_bytes + size <= allocation_capacity:
+        accounted_bytes += size; return ok
+    if explicit: refusals += 1; return refused
+    else: implicit fail-fast (RES-E-MEMORY-QUOTA)
+```
+
+The charge is released if the raw allocation fails (for example the OS denies
+the memory despite the budget) and the call takes the failure path for its
+class. `rt_free` looks up the pointer in the reservation ledger; a valid entry
+credits the recorded size and removes it; an unknown pointer remains a safe
+no-op, preserving the current ABI contract. `arena_destroy` removes the arena
+and credits every recorded allocation. `buf_release` credits `cap` and frees
+the block. `finish_runtime` credits everything still listed.
+
+Accounting is approximate in one direction only: the reserve is sized to cover
+the unaccounted categories, and over-estimation leaves memory unused rather
+than oversubscribing. The wrapper watchdog gives a second, footprint-based
+bound on the whole process family.
+
+### 4.3 Explicit allocator APIs return errors
+
+The explicit language surface already returns `Result<_, Text>`:
+
+- `std.mem.allocator.allocate(heap, size, align)`:
+  `STD-E-MEM-02` for an invalid alignment (unchanged, checked before the host);
+  `STD-E-MEM-01` for a non-positive size, an unknown allocator handle, quota
+  refusal or OS allocation failure;
+  `ok(ptr)` on success. `release` remains `ok(unit)` for a valid alignment and
+  `err("STD-E-MEM-02")` otherwise; freeing an unknown pointer is a no-op.
+- `std.mem.region.arena_allocate(handle, size, align, capacity)`:
+  `STD-E-MEM-03` for handle 0 or a dead handle (the host status distinguishes
+  this from exhaustion);
+  `STD-E-MEM-02` for an unsupported alignment;
+  `STD-E-MEM-01` for a non-positive size, quota refusal or OS failure on a live
+  arena;
+  `STD-E-MEM-04` when the declared capacity is exceeded (the existing stdlib
+  check, before the host call);
+  `arena_create` returns `STD-E-MEM-01` for an invalid scope or a host refusal;
+  `arena_destroy` returns `STD-E-MEM-03` for handle 0.
+
+A quota refusal on an explicit call does not terminate the process. It is
+`err("STD-E-MEM-01")` and the program decides what to do; the charge is not
+kept. A program may allocate, handle `STD-E-MEM-01`, release other blocks or
+arenas, and continue. This is the difference between the explicit and implicit
+paths and the reason two ABI entry points are needed (section 5.2).
+
+### 4.4 Host buffers and arenas
+
+Host-buffer producers take an allocator handle `heap` and allocate the
+receive/read `cap`. Their allocation is charged like any other allocation from
+that handle and is released by `_themis_rt_buf_release` or process finish. On
+quota refusal or allocator failure the producer does not create a handle; it
+returns its failure status. A new negative host status (working name
+`HOST-E-RESOURCE = -11`, declared in the ABI table row) distinguishes resource
+failure from an I/O error so the stdlib can map it to `STD-E-MEM-01` rather
+than a filesystem or network error. Existing producers return `-4` for a
+non-positive or oversized request; that code keeps its existing meaning.
+Coordinating the exact negative value and stdlib mapping with the zero-copy
+host-buffer work is an open decision (section 12); the allocation charge and
+release behaviour do not depend on it.
+
+Arena handles do not enforce a capacity at runtime today: `arena_create`
+ignores `size_hint` and `std.mem.region.arena_allocate` performs the declared
+`capacity` check in Themis. The design keeps that split: runtime accounting
+charges actual allocations and releases them at arena destroy; per-arena
+capacity remains a stdlib-level check (`STD-E-MEM-04`). Enforcing `size_hint`
+as an arena cap at the runtime, and using it as an admission reservation, is a
+later increment; it would need a per-arena limit field and a new status for
+"arena capacity exceeded". `size_hint` is currently recorded nowhere; the API
+contract says it is ignored.
+
+### 4.5 What is not accounted
+
+- Static code and data, the Mach-O image, the runtime's own `.bss`/`.data` and
+  the kernel's mapped pages: covered by the overhead reserve and the 15
+  percent headroom.
+- Unavoidable allocator metadata and fragmentation inside the OS allocator:
+  covered by the reserve and the watchdog grace.
+- Rust `std` allocations made outside the runtime's own allocation wrappers
+  (interpreter values, `Vec`/`String` growth inside runtime internals, TLS and
+  DNS library internals, the process-argument snapshot): covered by the
+  overhead reserve up to its size; beyond it they are the declared residual in
+  section 6.4. Until a budget-aware global allocator or process isolation
+  covers them, they can still hit the OS allocator and abort the process; the
+  wrapper watchdog and the 85 percent cap contain the system impact, and the
+  process may die with SIGABRT instead of a clean 70.
+- Child processes started by the application through `process_control`: they
+  are separate processes with their own optional runtime policy; the wrapper
+  watchdog samples the direct child only. Their memory is not charged to the
+  parent's quota. A program that starts non-Themis child processes is outside
+  the quota guarantee.
+- Stack memory beyond resident pages; stack overflow is a separate failure
+  (section 6.4).
+
+## 5. Explicit errors versus implicit fail-fast
+
+### 5.1 Decision
+
+- **Explicit allocation APIs return errors.** They have a language error
+  channel (`Result<_, Text>` with `STD-E-MEM-*`) and must not terminate the
+  process on quota refusal or allocation failure.
+- **Implicit allocations fail fast cleanly.** A generated text/bytes operation,
+  a generated `alloc`, or runtime-internal growth has no error channel at its
+  call site. Returning 0 to generated code would let it write through a null
+  pointer (the current emitter does not check the return), and letting the OS
+  allocator abort or the machine swap is the failure the owner asked to
+  remove. The runtime instead writes a diagnostic and exits with status 70
+  (memory) or 71 (CPU budget) before touching a null pointer.
+
+### 5.2 ABI split: two entry points
+
+The existing `_themis_rt_alloc(allocator, size, align) -> i64` is used by both
+paths today: generated code calls it for implicit allocations, and
+`std.mem.allocator` / `std.mem.region` bind it for explicit allocations.
+Without a distinction the runtime cannot return an error for one caller and
+fail fast for the other. The design adds one explicit entry point and gives the
+existing symbol the implicit contract:
+
+| Symbol | Callers | Contract on quota/exhaustion |
+|---|---|---|
+| `_themis_rt_alloc(allocator, size, align) -> i64` | Generated code (text/bytes/alloc/region helpers); implicit path only after rebinding | Never returns 0: returns a valid pointer or performs the implicit fail-fast (diagnostic + exit 70). Invalid size/alignment and unknown allocator are programming errors for generated code and also fail fast with `RES-E-ALLOCATION-FAILED` rather than returning 0, because generated code cannot handle 0 |
+| `_themis_rt_alloc_checked(allocator, size, align, status_ptr) -> i64` (new) | `std.mem.allocator.allocate`, `std.mem.region.arena_allocate`, host-buffer producers, explicit runtime callers | Returns 0 on any failure and writes an `i32` status: 0 ok, 1 invalid arguments, 2 quota or OS exhaustion, 3 unknown/dead allocator handle. Never terminates the process. A non-zero pointer implies status 0 |
+
+`std.mem.allocator` and `std.mem.region` bind `rt_alloc_raw` to
+`_themis_rt_alloc_checked` and map the status: quota/exhaustion -> `STD-E-MEM-01`;
+unknown/dead allocator -> `STD-E-MEM-03` in `std.mem.region` and `STD-E-MEM-01`
+in `std.mem.allocator` (an invalid handle there is an allocation failure, not
+a use-after-release code); invalid arguments -> the existing stdlib checks
+already report `STD-E-MEM-02`/`STD-E-MEM-01` before the call, and the host
+status is a defensive fallback. `rt_free` and `arena_destroy` keep their
+existing signatures; no checked free is needed because release cannot fail on
+a live block and unknown pointers are no-ops.
+
+This is an additive ABI change: the ABI artifact version moves from 0.5.0 to
+0.6.0 (host-bindings artifact version follows), a new row is added to the
+closed host symbol set of THEMIS-ABI-001 section 3.4, and the stdlib binding
+table and `std/mem` modules are updated in the same change. The full list of
+files is in section 9.1; none is edited by this note.
+
+Alternatives considered:
+
+- **Return 0 from `_themis_rt_alloc` and add null checks in the LLVM emitter.**
+  This avoids a new symbol but requires emitter changes at every generated
+  allocation site, has no place to carry an error code to explicit callers
+  (an arena dead-handle vs quota refusal would still be conflated), and turns
+  an implicit allocation failure into a trap path that still needs a clean
+  diagnostic. It also pushes the distinction into the backend rather than the
+  runtime that owns the budget. Rejected as the primary mechanism; the
+  emitter's current unchecked use of `themis_rt_alloc` is a reason the implicit
+  contract must fail fast, not a reason to leave it returning 0.
+- **One symbol with a thread-local "checked mode" flag set around explicit
+  calls.** Saves a symbol but makes the same C-ABI function behave differently
+  by hidden state, which is fragile across FFI and host calls that allocate
+  internally. Rejected.
+- **Let the OS allocator fail (abort) and catch it with a signal handler or
+  `catch_unwind`.** Rust allocator failure aborts and is not unwind-safe; a C
+  signal handler cannot produce a clean Rust-level error. Rejected; the
+  residual is stated in 6.4 instead.
+
+### 5.3 Implicit fail-fast path
+
+When an implicit allocation cannot be charged or the OS allocation fails:
+
+1. Release the tracker lock (the tracker is never held across the fail-fast
+   call; the decision is made before taking any other runtime lock).
+2. Set a one-shot atomic guard (`FAILING`). If the process is already in
+   fail-fast, write nothing further and use the raw `_exit` path with the same
+   status so a second failure cannot abort or recurse.
+3. Build the diagnostic without allocating: a fixed stack buffer with
+   `write(2, buf, len)` via one small FFI call, for example
+   `themis-runtime: RES-E-MEMORY-QUOTA: implicit allocation of 65536 bytes refused: accounted 536870912 of capacity 536870912 (limit 67108864 bytes)\n`.
+   No `format!`, no mutex, no heap.
+4. Best-effort flush of standard output and open output sinks is attempted only
+   through lock-free/direct-write paths; if a lock is held or flushing could
+   block, the flush is skipped. The application's already-written output stays
+   in the OS buffers.
+5. Terminate with `std::process::exit(70)` (memory) or `exit(71)` (CPU budget).
+   This is an ordinary exit status, not a signal: wrapper and shell observe
+   70/71, `wait4` shows a normal exit, and no core dump is produced.
+
+A runtime that cannot write to stderr still exits 70/71; the status is the
+contract, the line is the diagnostic.
+
+CPU budget fail-fast uses the same one-shot path with code
+`RES-E-CPU-BUDGET` and status 71; it is triggered at checkpoints (section 5.4)
+when observed CPU time exceeds `cpu_budget_us`, and the diagnostic reports the
+observed and configured microseconds.
+
+The wrapper watchdog prints the same code family from the parent side:
+`themis-run: RES-E-MEMORY-QUOTA: application exceeded the memory budget of
+... bytes (observed footprint ... bytes); terminated by the wrapper watchdog`.
+The runtime is expected to fire first; the wrapper line means the runtime did
+not (or could not) and is evidence of a quota or accounting gap.
+
+### 5.4 CPU budget and rate
+
+`cpu_budget_us` is absolute total CPU time (user + system) across all threads of
+the application process, measured by the runtime from `getrusage(RUSAGE_SELF)`
+(macOS and Linux) or `CLOCK_PROCESS_CPUTIME_ID`; no per-thread attribution is
+needed. It is checked:
+
+- at `_themis_rt_task_checkpoint` and task spawn/join/cancel/deadline calls;
+- at the start of host calls that can block or allocate (a cheap check of a
+  cached CPU reading, refreshed at most every 10 ms);
+- by the runtime's monitor/helper thread, which wakes at a fixed interval (for
+  example 50 ms), reads CPU time and, when the budget is exceeded, performs the
+  fail-fast itself.
+
+`themis-run` additionally sets `RLIMIT_CPU` on the child when a budget is
+configured: soft limit `ceil(cpu_budget / 1 s)`, hard limit soft + 1 s. It is a
+backstop for loops that never reach a checkpoint. SIGXCPU is mapped by the
+wrapper to exit 71 with `RES-E-CPU-BUDGET`; the runtime primary path normally
+fires first. Because `RLIMIT_CPU` has one-second granularity, a budget below
+one second is backed by a one-second soft limit; the runtime checkpoints
+enforce the sub-second budget in practice.
+
+`cpu_rate_percent` is a cooperative rate ceiling: at checkpoints the runtime
+compares process CPU time with `rate / 100 * C_total * elapsed_wall_time` and,
+when ahead, sleeps in short bounded increments (for example 1 to 5 ms) before
+continuing. It never raises the worker/task cap. It cannot preempt a loop that
+does not reach a checkpoint; such a loop is bounded by the worker cap (and by
+the absolute CPU budget when configured, through the monitor and SIGXCPU).
+Rate throttling is best effort and is not claimed as a hard real-time cap.
+
+### 5.5 Error codes
+
+Runtime-side resource diagnostics use the `RES-E-*`/`RES-W-*` family from the
+compiler resource manager, extended for the application runtime:
+
+| Code | Where | Meaning |
+|---|---|---|
+| `RES-E-MEMORY-QUOTA` | runtime stderr; wrapper watchdog; exit 70 | Implicit allocation quota exceeded (runtime) or wrapper memory watchdog terminated the application |
+| `RES-E-MEMORY-TOO-LOW` | wrapper before spawn, or runtime startup; exit 70 | Default or effective budget below 16 MiB |
+| `RES-E-MEMORY-RANGE` | wrapper/config/env validation; exit 2 | Explicit memory value below the minimum |
+| `RES-E-ALLOCATION-FAILED` | runtime internal / implicit path; exit 70 | OS allocation failed (including an implicit request that passed the quota but could not be satisfied) or a generated-code invalid allocation; explicit callers receive `STD-E-MEM-01` instead |
+| `RES-E-CPU-BUDGET` | runtime checkpoint/monitor, wrapper SIGXCPU/watchdog; exit 71 | CPU-time budget exceeded |
+| `RES-W-MEMORY-CLAMPED` | wrapper warning; record | Explicit memory above `H` clamped |
+| `RES-W-JOBS-CLAMPED` | wrapper warning; record | Auto jobs clamped to fit an explicit `--threads` or `--tasks` |
+| `RES-W-DETECTION-FALLBACK` | wrapper warning; record | Core or memory detection fell back |
+| `RES-W-SIGNAL-FORWARDED` | wrapper record event | Wrapper forwarded SIGINT/SIGTERM/SIGHUP to the application group |
+| `RES-E-APP-SIGNAL` | wrapper; exit 128 + signal | Application died from a signal not mapped to a resource status |
+| `RES-E-SPAWN` | wrapper; 126/127 | Program could not be executed |
+| `RES-E-USAGE`, `-DUPLICATE`, `-JOBS-RANGE`, `-TASKS-RANGE`, `-THREADS-RANGE`, `-MEMORY-FORMAT`, `-CPU-BUDGET-FORMAT`, `-CPU-RATE-RANGE`, `-CONFIG` | wrapper/config/env; exit 2 | Validation errors (see section 3) |
+| `RES-E-IO` | wrapper; exit 1 | A requested run record cannot be written |
+
+Explicit allocation errors remain the stdlib `STD-E-MEM-*` codes of
+THEMIS-STDLIB-001 section 3.3: `STD-E-MEM-01` allocation failed,
+`STD-E-MEM-02` invalid alignment, `STD-E-MEM-03` handle no longer live,
+`STD-E-MEM-04` region capacity exceeded. The runtime resource codes are driver
+and environment diagnostics, not source diagnostics with source spans; they are
+emitted by the wrapper/runtime and do not change the diagnostics registry. If
+the registry later decides to publish a `resource` category, these codes are
+the candidates; that is an open decision (section 12) and not required for the
+runtime to use them.
+
+`RES-E-TASK-LIMIT`/status 72 is reserved for a future hard thread/task
+admission exit; in this design task and thread limits refuse admission by
+returning status 0 from `task_spawn` (the existing contract, mapped by the
+stdlib to its task failure code) and do not exit the process. The wrapper
+preserves 72 if an application returns it.
+
+## 6. Safe no-crash and no-swap semantics
+
+### 6.1 Layers, in order
+
+1. **Policy headroom.** Budget at most 85 percent of total RAM and at most
+   available RAM; overhead reserve held back; worker count capped at 85 percent
+   of total online cores and usable cores. The application is given less than
+   the machine has, and the runtime fails at the budget before the machine
+   reaches its limit.
+2. **Charge before allocate and explicit error results.** Every accounted
+   allocation is checked before the OS allocator is called. Explicit callers
+   get `STD-E-MEM-01`/`-03`/`-04`; no process termination.
+3. **Implicit fail-fast.** Generated and runtime-internal allocations that have
+   no error channel exit 70/71 with a diagnostic before dereferencing a null
+   pointer, writing to a half-initialised buffer or letting the Rust allocator
+   abort.
+4. **Runtime monitor.** A small helper thread (or checkpoint sampling) watches
+   CPU time and, where implemented, available system memory and swap activity:
+   if available memory drops below an emergency floor while the process is at
+   its budget, or CPU exceeds the absolute budget, it triggers the same
+   fail-fast. This is best effort; the wrapper watchdog is independent of it.
+5. **Wrapper watchdog and OS backstop.** `themis-run` samples the direct
+   child's footprint (macOS `proc_pid_rusage` physical footprint; Linux
+   `/proc/<pid>/status` `VmRSS`) every 20 ms and terminates the application
+   process group (SIGTERM, then SIGKILL after 150 ms) when the footprint
+   exceeds `B + max(32 MiB, B / 10)`, or when sampled CPU exceeds
+   `cpu_budget_us + 250 ms`; memory termination maps to exit 70, CPU to 71.
+   `RLIMIT_CPU` (one-second granularity) is set on the child when an absolute
+   CPU budget is configured. `RLIMIT_AS` is not set by default: on macOS it is
+   a poor proxy for unified/compressed memory and can turn a quota failure into
+   an abort; it remains an optional future Linux backstop. The wrapper samples
+   the direct child only.
+6. **OS limits inherited from the environment.** A cgroup memory limit or an
+   external `ulimit` still applies; the runtime detects cgroup limits for its
+   policy and does not try to raise or bypass them.
+
+### 6.2 Swap-thrash avoidance
+
+The manager cannot control the kernel's swap policy and does not claim to. It
+keeps the process family within `min(available, 85 percent of total)` and
+reserves headroom so the kernel is not driven to swap the application's working
+set. Swap is never counted as available; the wrapper records `swap_used_bytes`
+when the OS exposes it; the runtime monitor (R2) treats growing swap activity
+while near the budget as memory pressure and fail-fasts at the budget rather
+than continuing to thrash. A sufficient budget set by the user above available
+memory is clamped to `H`, so the user cannot ask the manager to rely on swap.
+External processes can still consume swap independently; that is outside the
+process family's control.
+
+### 6.3 Cleanup
+
+- Implicit fail-fast flushes standard output and open output sinks only where
+  doing so cannot deadlock or allocate; the exit is immediate after the
+  diagnostic. Destructors are not run (a process exit path); resources are
+  reclaimed by the OS, and arena/host-buffer state disappears with the process.
+  The application does not get a partial-cleanup guarantee beyond what it wrote
+  before the failing operation; output before the failing allocation remains in
+  the stream.
+- Explicit allocation failure has no hidden side effects: the failed charge is
+  rolled back, the ledger entry is not added, and the caller sees the error.
+  The caller can release and continue.
+- Task/thread admission refusal (`task_spawn` returns 0) leaves the caller's
+  scope state unchanged in the same way as today's other refusal causes; the
+  scheduler design owns how the scope reports it.
+- The wrapper reaps the child, sends remaining signals to the process group,
+  and writes the run record even when the application fails or the watchdog
+  fires (if a report path was requested). It leaves no grandchildren of its
+  own; an application's own child processes are its responsibility.
+- The run record's `--resource-report` write failure while the application
+  exited 0 is `RES-E-IO`, exit 1; other exit statuses are preserved.
+
+### 6.4 Declared residual failures (not claimed as fixed)
+
+- **Unaccounted Rust allocations can still abort.** Rust `Vec`/`String` growth
+  and library internals outside the runtime's allocation wrappers use the
+  default allocator; an OS failure there aborts the process (SIGABRT) instead
+  of a clean 70. The overhead reserve, 85 percent budget, `std.mem` checked
+  paths and the wrapper watchdog bound the machine impact, not the clean exit.
+  Closing this needs a budget-aware global allocator or process-per-unit
+  isolation, which is an R2/R3 item (sections 9 and 11); the design does not
+  claim it in R1.
+- **OS OOM killer and external memory pressure.** The kernel may kill the
+  application (SIGKILL, status 137) or another process before the runtime's
+  quota fires, for example when other processes take the memory after the
+  snapshot. The wrapper reports the signal with a hint; it cannot convert an
+  arbitrary SIGKILL into a clean 70.
+- **Stack overflow** in the runtime or application is a native stack fault, not
+  a heap quota event; it is not converted to 70/71. Worker stack sizes are
+  fixed and the parser/runtime recursion limits govern their use.
+- **CPU budget is check-pointed and backstopped, not preemptive.** A loop that
+  never reaches a checkpoint and never triggers the monitor/RLIMIT_CPU can run
+  past a sub-second budget until a checkpoint, the monitor interval or the
+  one-second `RLIMIT_CPU` soft limit. `cpu_rate_percent` can only slow
+  checkpoint-reaching work.
+- **Per-allocation overhead/allocator slack** can make the process footprint
+  exceed accounted bytes by the reserve and fragmentation; the wrapper grace
+  and the budget choice absorb the normal case.
+- **Child processes** started by the application are outside the parent quota;
+  only the direct child is sampled by the wrapper.
+- **No guarantee against swap** from other processes or kernel policy; see 6.2.
+- **Non-macOS/non-Linux targets** have no detection in this increment and fall
+  back to 1 worker and 128 MiB.
+
+## 7. The `themis-run` wrapper (implemented)
+
+`compiler/crates/runner` is a std-only crate: library `themis_runner`, binary
+`themis-run`, and a small test fixture binary `themis-run-probe`. The probe
+reads the environment contract, echoes arguments, sleeps, allocates, burns CPU,
+exits with a chosen status or aborts; it is a fixture, not an application.
+
+What is implemented now:
+
+- `error.rs`: `RunnerError` with codes and exit statuses; memory quota 70, CPU
+  budget 71, task limit 72 reserved, usage 2, I/O 1.
+- `detect.rs`: macOS Apple Silicon probes (`sysctlbyname` for cores, memory,
+  page size; `host_statistics64` `HOST_VM_INFO64` with the 416-byte
+  `vm_statistics64` buffer and fixed field offsets; `getloadavg`;
+  `vm.swapusage`), Linux `/proc` and cgroup v1/v2 parsing, pure parsers for
+  CPU lists, `cpu.max`, cgroup v1 CPU quota, `/proc/meminfo`, memory limits and
+  cgroup paths, conservative fallback. Unit tests cover the parsers and live
+  bounds.
+- `policy.rs`: the exact formulas of section 2.2, range validation, clamps and
+  warnings, size and duration parsers, golden jobs table, memory formula,
+  fallbacks, thread/task cross-checks and overhead reserve.
+- `env.rs`: the nine `THEMIS_RESOURCE_*` names, ambient snapshot reading and
+  validation, effective pair rendering, removal of stale contract values and
+  scheduler alias emission (`THEMIS_RUNTIME_WORKERS`, `_TASK_QUEUE`,
+  `_TASK_MEMORY`).
+- `flags.rs`: the section 3.1 grammar, pass-through rule, `--`, duplicates,
+  `auto` presence semantics, help/version and exit-2 validation errors.
+- `config.rs`: flat JSON parser, the six keys, unknown-key and shape rejection.
+- `record.rs`: `themis.runtime_resources.v1` rendering and writing (`-` to
+  stderr).
+- `run.rs`: precedence merge (flags, environment, config, policy), spawning in
+  a new process group, environment application, stdio inheritance, exit-status
+  mapping, signal forwarding, watchdog, report writing.
+- `sys.rs`: Unix signal handling/forwarding, `RLIMIT_CPU` child setup, child
+  sampling (`proc_pid_rusage` `RUSAGE_INFO_V4` on macOS: user time at offset
+  16, system time at 24, resident size at 64, footprint at 72; Linux `/proc`).
+
+Measured on the reference machine (10 logical CPUs, 16 GiB): the default is 8
+workers, 10 threads, 72 live-task capacity, `min(available, 13.6 GiB)` memory,
+CPU rate 85, no absolute CPU budget. `cargo test -p themis-runner` passes the
+crate unit tests and the black-box wrapper tests (section 10.1) at the time of
+writing.
+
+Wrapper limits and choices worth stating:
+
+- **Memory watchdog on macOS** `proc_pid_rusage` footprint works in the
+  reference environment (a 96 MiB allocation under a 32 MiB budget is killed
+  with status 70 and `RES-E-MEMORY-QUOTA`). The CPU fields of
+  `proc_pid_rusage` on the reference macOS environment report far less CPU time
+  than `wait4`/`getrusage` (a busy 800 ms probe reads about 16 ms of
+  `ri_user_time`), so the wrapper does not rely on live rusage CPU for its CPU
+  backstop; it relies on `RLIMIT_CPU` and the runtime checkpoints instead. Live
+  `/proc` CPU on Linux is used as a secondary trigger.
+- `RLIMIT_CPU` has one-second granularity: a `--cpu-budget 100ms` run is
+  backstopped at a one-second soft limit; the runtime is expected to enforce
+  the sub-second value at checkpoints once it honours the contract.
+- The wrapper samples only the direct child, not its descendants.
+- `--memory-limit` below the minimum is a usage error; a default derived below
+  the minimum is `RES-E-MEMORY-TOO-LOW` (exit 70), and an explicit value above
+  the hard ceiling is clamped with a warning.
+- The wrapper does not enforce the memory quota inside the application; before
+  the host-runtime change (R1) an application that ignores the environment
+  contract is bounded only by the watchdog threshold (`B + grace`), and the
+  runtime's explicit allocator APIs still behave as they do today. The wrapper
+  tests prove the wrapper contract, not host-runtime enforcement.
+
+## 8. Records and observability
+
+### 8.1 `themis.runtime_resources.v1`
+
+Written by `themis-run --resource-report FILE` on success and failure; `-`
+writes it to standard error. It is run evidence, not application output and not
+build provenance. It is not embedded in an artifact and is not reproducible
+between runs.
+
+Top-level fields (draft schema 1.0): `schema_version`, `record_kind`
+(`runtime_resources`), `tool`, `version`, `policy` (`auto` or `explicit`),
+`requested` (each knob `auto` or its normalized value), `effective`, `detected`
+(detection source, cores total/usable/affinity, cgroup quota, total/available
+RAM, page size, load average, swap used), `limits` (fixed policy constants:
+percent, hard maxima, minimum memory, fallback memory, overhead reserve and
+allocation capacity for the effective budget), `program` and `argc` (not the
+argument strings), `events` (warnings and wrapper events), `child` (exit code,
+signal, peak RSS, CPU microseconds, wall microseconds), `watchdog` (triggered,
+kind, observed bytes/CPU) and `result` (exit status, code).
+
+The record deliberately omits argument strings, environment values other than
+the effective contract, and source bytes. It is safe to attach to a CI artifact
+when a team wants to see which limits a run used.
+
+### 8.2 Logs
+
+- The wrapper is silent by default except for warnings (`RES-W-*`) and
+  diagnostics it emits for its own refusals, watchdog terminations, forwarded
+  signals (record event only) and unmapped application signals. With
+  `--verbose` it prints one line before starting:
+  `themis-run: resources policy=auto jobs=8 tasks=72 threads=10 memory_bytes=... cpu_rate=85 cpu_budget_us=0`.
+- The runtime's fail-fast diagnostic is one line on stderr in the
+  `themis-runtime: RES-E-...: ...` form of section 5.3. An application's own
+  stderr is untouched.
+- The scheduler design's optional scheduler log (`--themis-runtime-scheduler-log`
+  / `THEMIS_RUNTIME_SCHEDULER_LOG`) remains the scheduler's own observability;
+  the wrapper does not replace it.
+
+### 8.3 Provenance and package records
+
+Application runs are not builds. Nothing here changes
+`themis.build_provenance.v1`, the build record, package provenance, TIR or the
+ABI provenance fields. Resource limits are per-run inputs; the run record is the
+evidence. If a build or benchmark wants to pin resource limits, the wrapper
+flags and the record hash can be attached by the owning evidence record; no
+such binding is proposed here.
+
+## 9. Integration
+
+### 9.1 Native path (host runtime, stdlib, ABI) - after GO
+
+The native path is the primary target. Changes, all gated on the selfhost
+output-sink work and lead go-ahead:
+
+1. **New budget module in `host-runtime`** (for example `src/resources.rs`):
+   a process-wide tracker (`OnceLock`/mutex), initialization from `std::env`
+   with the same names and validation as `env.rs`, runtime-side detection when
+   the environment is absent, charge/release ledger, `accounted`, `peak`,
+   `refusals`, overhead reserve, fail-fast helper. `init_runtime` initializes
+   it before any allocation; a configuration error writes a
+   `themis-runtime: RES-E-CONFIG: ...` line and exits 2.
+2. **Allocation paths:** `rt_alloc` becomes the implicit fail-fast path;
+   `rt_alloc_checked` implements the explicit path and returns the status
+   through a pointer; the `themis_rt_alloc` wrapper keeps its ABI name and
+   calls the implicit path; a new `themis_rt_alloc_checked` wrapper exports the
+   explicit symbol. `rt_free`, `arena_destroy`, host-buffer release,
+   output-sink close and `finish_runtime` credit the ledger. Host-buffer
+   producers call the checked path internally and return the resource status on
+   refusal.
+3. **Task/thread limits:** `task_spawn` consults `THEMIS_RESOURCE_MAX_TASKS`
+   and `THEMIS_RESOURCE_MAX_THREADS` (combined with the scheduler's worker and
+   queue limits once the task scheduler lands; see section 9.5), returning 0
+   on refusal as today. The scheduler design's worker pool is the intended
+   home of `jobs` and queue accounting.
+4. **CPU budget/rate:** read `THEMIS_RESOURCE_CPU_BUDGET_US`,
+   `THEMIS_RESOURCE_CPU_RATE_PERCENT`, `THEMIS_RESOURCE_TOTAL_CORES`; add CPU
+   checks to `task_checkpoint` and the task/blocking host paths; add a small
+   monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
+   pressure. CPU fail-fast exits 71.
+5. **ABI and stdlib:** ABI artifact 0.5.0 to 0.6.0; new row in
+   THEMIS-ABI-001 section 3.4; `std/host-bindings.json` and
+   `compiler/crates/llvm/src/host_bindings.rs` artifact version follow; rebind
+   `std.mem.allocator` and `std.mem.region` to `themis_rt_alloc_checked`; map
+   the statuses as in section 4.3; update THEMIS-STDLIB-001 section 3.3
+   wording if needed (the codes themselves do not change); add a host status
+   for host-buffer resource failure and map it in `std.fs.*`/`std.net.*`
+   (coordinate with the zero-copy work, which also edits host-buffer symbols
+   and stdlib callers).
+6. **Emitter:** no change is required for the implicit path if
+   `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
+   calling it. A defensive null check could be added later, but the contract
+   makes it unnecessary.
+7. **Wrapper:** already implemented; after the runtime lands, the wrapper
+   contract becomes effective and the runtime tests in section 10.3 run
+   through `themis-run`.
+
+### 9.2 VM (`themis-vm`)
+
+The VM is an in-process Rust interpreter. It should read the same environment
+contract and apply the same budget to values it owns (`Text`/`Bytes` vectors,
+collections, module images) and the same explicit/implicit split for host
+calls it implements. Because Rust collections inside the VM use the default
+allocator, the VM has the same unaccounted-allocation residual as the native
+runtime unless it uses checked growth or a budget-aware allocator; the wrapper
+watchdog covers the process. CPU budget checks go in the interpreter loop
+(per instruction block or every N instructions) and in blocking host calls; the
+VM reports `RES-E-MEMORY-QUOTA`/`RES-E-CPU-BUDGET` with exit 70/71. Worker
+count and task limits map to the VM's task implementation if any. Target stage:
+R2 after the native path; the wrapper can already wrap the VM binary. Existing
+stdlib harness and VM tests must stay green.
+
+### 9.3 Post-V1 runtime (`themis-post-run`)
+
+`themis-post-run` already has its own limits (steps, tasks, traces, resumes)
+and a real-thread detached-task model. Integration:
+
+- read the environment contract at startup (same validation, exit 2 on invalid
+  config);
+- account value/store memory for the interpreter and replay traces against the
+  memory budget; implicit exhaustion fails fast with exit 70 and the same
+  diagnostic form;
+- count detached tasks and task threads against `max_tasks` and `max_threads`
+  in addition to its own `max_tasks` limit (take the smaller), and `jobs`
+  against concurrently running detached tasks where the runtime can bound them;
+- check CPU budget at expression/statement steps (the step loop already ticks),
+  exiting 71;
+- keep its own step/resume/trace limits unchanged; the resource policy is
+  additive.
+
+The wrapper can wrap `themis-post-run` directly; the runtime reads the same
+environment. Target stage: R2/R3. Existing effect-handler and detached-task
+suites must stay green; their explicit `--max-*` limits remain authoritative
+for their own counts.
+
+### 9.4 Distributed evaluator (`themis-dist`)
+
+A distributed node evaluates invocations in-process or bridges to a process.
+Integration:
+
+- the node's runtime evaluator reads the environment contract at startup for a
+  node-wide default, and accepts a per-invocation override in its dispatch
+  envelope (or maps a configured per-invocation limit to the same effective
+  values); the override is validated with the same grammar and recorded in the
+  invocation result;
+- invocations that bridge to a Themis executable inherit the environment
+  through the existing spawn path; the child's `themis-run`-style policy or
+  inherited contract applies; the node does not promise to charge the child's
+  memory to the node's own quota;
+- in-process evaluation applies the same memory accounting and CPU budget
+  checks to its value store and loop; implicit memory fail-fast exits 70/71
+  for that invocation process unless the node isolates invocations, in which
+  case the node maps the child status to its closed invocation error model;
+- connection limits and server backpressure remain the distributed design's
+  own limits (`docs/design/distributed-runtime.md`), not this policy.
+
+The registry is not an application runtime and has no part in this design.
+
+### 9.5 Alignment with the concurrent scheduler and zero-copy work
+
+- **Task scheduler** ([runtime-task-scheduler.md](runtime-task-scheduler.md))
+  owns worker count, work stealing, queue capacity, memory for scheduler-owned
+  stacks/slots and `task_spawn` admission. This design owns the runtime-wide
+  memory budget, CPU budget/rate, explicit allocator status and the wrapper.
+  They share the worker formula (same table and constants) and the queue
+  default (`max(64, 4 * workers)`). The wrapper exports `jobs`, `max_tasks` and
+  `memory` under both name families (section 3.2) so the scheduler can read
+  its `THEMIS_RUNTIME_*` aliases. The scheduler budget is a sub-budget of the
+  runtime budget; its fixed stack/queue reserve sits inside the runtime's
+  overhead reserve and the 85 percent headroom, so the two views are
+  conservative rather than additive. If both enforce a worker count and a
+  memory admission limit, the lower admitted concurrency wins; the scheduler's
+  own configuration flags (`--themis-runtime-*` argv) remain for direct
+  launches, while the wrapper's flags are the recommended `themis-run`
+  interface. Final unification of the two environment names is an open
+  decision.
+- **Zero-copy host buffers** ([zero-copy-host-buffers.md](zero-copy-host-buffers.md))
+  changes how host buffers are produced and consumed. This design charges the
+  capacity of whatever host buffer is allocated and credits it on release or
+  finish, and proposes a resource failure status for producers. The exact
+  negative status and the stdlib mapping must be agreed with that work; the
+  accounting rules (charge `cap` before allocation, credit on release) do not
+  change under a direct-into-buffer or borrowed-view design as long as the
+  runtime owns the allocation.
+- **Compiler resource manager** shares the formulas, parsers and code family;
+  the compiler's flags are not runtime flags and vice versa. The new runner
+  crate is the natural home for shared detection/policy helpers that the host
+  runtime can depend on after GO; until then the runtime would duplicate or
+  call into it. Adding a host-runtime dependency on `themis-runner` (library
+  only) is the recommended reuse; it does not pull a binary or an external
+  runtime.
+
+## 10. Test plan
+
+### 10.1 Wrapper tests implemented now
+
+`compiler/crates/runner/src/*` unit tests (35 at the time of writing):
+detection parsers (`parse_cpu_list`, `parse_cpu_max`, cgroup v1 CPU quota,
+`parse_meminfo` with and without `MemAvailable`, memory limits and cgroup path),
+live detection bounds, policy golden jobs table (1..64 totals, usable/quota
+reductions, hard cap), memory formula, explicit override and hard-ceiling clamp,
+minimum refusals, threads/jobs/tasks cross-checks, fallback, size/duration
+parsers, overhead reserve, environment snapshot parsing and malformed values,
+effective pairs covering all nine variables, flag parsing (pass-through after
+program, `--`, duplicates, `auto` presence, validation codes, help/version),
+config parsing (all keys, integer MiB, unknown keys and nested shapes), record
+rendering, and run merge precedence.
+
+`compiler/crates/runner/tests/runner.rs` black-box tests (16 at the time of
+writing) against `themis-run-probe`:
+
+- explicit flags reach the child; arguments after the program are not parsed;
+- default policy is `auto` and bounded; default jobs match the formula on the
+  host; memory is within total RAM; thread/task defaults consistent;
+- normal exit codes pass through; `--` handling; stdin/stdout/stderr
+  inheritance;
+- runtime fail-fast statuses 70/71/72 pass through with their diagnostics;
+- a child killed by SIGABRT exits 134 with `RES-E-APP-SIGNAL`;
+- flag validation exits 2 with the right `RES-E-*` codes;
+- ambient environment is read, CLI overrides it, explicit `auto` suppresses it,
+  invalid ambient values are configuration errors;
+- config file is lowest precedence and a bad config is `RES-E-CONFIG`;
+- the run record has the expected schema, effective limits, program/argc and
+  exit status;
+- report write failure is `RES-E-IO`, exit 1;
+- missing program is `RES-E-SPAWN`, exit 127;
+- memory watchdog kills a 96 MiB allocation under a 32 MiB budget with exit 70
+  and `RES-E-MEMORY-QUOTA` in well under the allocation hold time;
+- CPU watchdog/`RLIMIT_CPU` backstop kills a busy loop under a 100 ms budget
+  with exit 71 and `RES-E-CPU-BUDGET`;
+- SIGINT is forwarded and the wrapper exits 130;
+- stale `THEMIS_RESOURCE_*` variables are removed, unrelated environment is
+  preserved.
+
+### 10.2 `tests/runtime-resources` Python suite
+
+A std-library-only runner builds `themis-run` and the probe and repeats the
+black-box contract as machine-readable cases (schemas, exit statuses, stderr
+codes) so the wrapper has a recorded conformance suite alongside the other
+`tests/*` suites: policy defaults, flag validation, precedence, pass-through,
+report shape, watchdog statuses, signal forwarding, environment sanitization.
+After GO it gains native cases built with `themis-build`:
+
+- `explicit allocate` under a low budget returns `err("STD-E-MEM-01")` and the
+  program handles it and exits 0 with a result proving the error path;
+- a sequence of allocate/release stays under the quota; releasing an arena
+  (`arena_destroy`) credits its blocks so a following allocation succeeds;
+  exceeding a region capacity returns `STD-E-MEM-04`; using a dead arena handle
+  returns `STD-E-MEM-03`;
+- host-buffer producers under a low budget return the resource error and the
+  stdlib maps it to `STD-E-MEM-01`; releasing a host buffer credits it;
+- implicit allocations (`text_concat`/`text_slice`/`bytes_from_text` in a loop)
+  under a low budget exit 70 with a `RES-E-MEMORY-QUOTA` diagnostic and no
+  SIGABRT/SIGSEGV status; stdout written before the failure is preserved;
+- output sink capacity and module metadata are covered by the reserve and do
+  not falsely exhaust a normal budget;
+- the default policy observed inside the application matches the wrapper's
+  effective environment; `--jobs`/`--tasks`/`--threads` are read by the
+  runtime; `task_spawn` beyond `max_tasks` returns 0 and does not crash;
+- CPU budget: a checkpoint-reaching loop exits 71 with `RES-E-CPU-BUDGET`
+  before the wrapper `RLIMIT_CPU` fires; a loop without checkpoints is
+  backstopped by the wrapper at one-second granularity;
+- swap is never counted as available; a low available-memory environment
+  produces a budget at or below 85 percent of total and at most available;
+- existing stdlib and runtime task suites stay green with defaults (the
+  default budget is large enough not to bind normal fixtures; tests that set
+  explicit low limits assert the new error paths).
+
+The suite records `RESULTS.md` and `RESULTS.json` in the style of the other
+runtime suites. The wrapper part runs before GO; the native part runs after the
+host-runtime change lands. `tests/runtime-resources` is not added to
+`scripts/run-conformance.py` discovery until it has a `run_*.py` and the
+native cases are green; until then its runner is an evidence command recorded
+by this design.
+
+### 10.3 Test rules and environment gating
+
+- Detection unit tests inject synthetic values; live macOS parity tests are
+  gated to macOS arm64 and compare `hw.logicalcpu`/`hw.memsize` with an
+  independent read. Linux parser tests use fixture text; no root or real
+  container is required.
+- A low-cap run must assert the **status and diagnostic**, not just a nonzero
+  exit: exit 70/71 (or 2 for usage), the `RES-E-*`/`STD-E-MEM-*` code or
+  `STD-E-MEM-01` result, and the absence of SIGABRT (134)/SIGSEGV (139) for
+  the paths the design claims are clean. The declared residuals in 6.4 are
+  not asserted as clean exits.
+- Stress cases sleep and allocate real memory; they are bounded in the default
+  suite (short holds, small budgets) with a longer opt-in soak. OOM injection
+  uses a controlled allocation hook or a tiny budget rather than relying on
+  the OS OOM killer.
+- No existing test may depend on an unaccounted default changing its result;
+  defaults are 85 percent of the host and should never bind a fixture that
+  allocates a few MiB. If one does, the fixture sets an explicit high limit or
+  the limit is recorded as a regression, not silently raised.
+
+## 11. Staged deliverables
+
+**R0 (this design and wrapper slice; current).** This note plus
+`compiler/crates/runner` and its tests. Exit: wrapper flags, policy, detection,
+environment, config, spawn/pass-through, signals, watchdog and record are
+implemented and tested; no host-runtime, LLVM, host-binding or std change.
+Known limits: the runtime does not yet read the contract; explicit allocator
+errors and implicit fail-fast for memory are not in the host runtime.
+
+**R1 (native memory quota and error split, after GO).**
+- Budget module and ledger in `host-runtime`; `rt_alloc` implicit fail-fast;
+  `themis_rt_alloc_checked` explicit status path; free/arena/host-buffer/output
+  sink/finish crediting; env parsing and runtime-side policy/detection;
+  startup config errors; task/thread admission;
+- ABI artifact 0.6.0 row and host-bindings updates; `std.mem.allocator` and
+  `std.mem.region` rebinding and status mapping; host-buffer resource status
+  and stdlib mapping (coordinated with the zero-copy work);
+- native tests in `tests/runtime-resources`: explicit STD-E-MEM-01/03/04
+  success/failure paths, arena and host-buffer credits, implicit fail-fast
+  exit 70 with diagnostic and no abort/segfault, low-cap stress, default
+  comparison, existing stdlib/native suites green;
+- exit: `cargo test` and the native suites pass; `tests/runtime-resources`
+  records the R1 cases; wrapper remains green.
+
+**R2 (CPU budget/rate, VM and post, coverage hardening).**
+- CPU checkpoint and monitor enforcement, `cpu_rate_percent` throttling,
+  runtime-side memory pressure/swap checks; scheduler integration (worker
+  pool, queue, thread caps) with the task scheduler work; VM and post runtime
+  read the contract and enforce memory/CPU; checked growth for the large
+  internal buffers; optional budget-aware allocator study or process isolation
+  to close the unaccounted-allocation residual;
+- tests: CPU budget 71 and SIGXCPU backstop, rate behaviour, VM/post cases,
+  stress/soak, low-cap matrix.
+
+**R3 (distributed and self-contained runtime).**
+- `themis-dist` evaluator per-invocation limits mapped to the same contract;
+  bridge child inheritance; record fields per invocation;
+- a Themis-side implementation of the policy/accounting for a self-contained
+  runtime path, with the OS queries/spawn/watchdog kept in the host shim
+  (launcher/minimal runtime); VM/post/dist parity; the open decisions of
+  section 12 closed.
+
+## 12. Honest non-claims and open decisions
+
+### 12.1 Non-claims
+
+- Host-runtime accounting, explicit-allocator status mapping, implicit
+  fail-fast and CPU budget enforcement are **not implemented** in this slice.
+  Only `themis-run` and its policy/detection/environment/record layer are.
+- The default budget and worker cap are policy upper bounds and starting
+  points, not a guarantee of 85 percent utilisation, and not a guarantee
+  against every swap or OOM event. Swap is excluded from detection, not
+  disabled.
+- "No crash" is bounded: the clean exit paths are explicit errors, quota
+  refusals before allocation, implicit fail-fast for accounted allocations and
+  process-level containment by the wrapper watchdog. Unaccounted Rust
+  allocations can still abort (SIGABRT), stack overflow is not a quota event,
+  and the OS can SIGKILL the process; the wrapper reports those honestly as
+  signal statuses with a hint, not as 70.
+- CPU budget is checkpointed with a monitor and, in the wrapper, a one-second
+  `RLIMIT_CPU` backstop; it is not a preemptive hard cap. CPU rate is
+  cooperative.
+- The memory watchdog samples the direct child only; descendants and child
+  processes started by the application are outside the parent quota.
+- The wrapper does not make an uncooperative runtime obey the memory budget
+  below the watchdog threshold; before R1, native applications are bounded only
+  by the watchdog (`B + grace`) and the OS.
+- `std.mem` behaves exactly as today until R1: a host 0 from `rt_alloc` is
+  mapped to `STD-E-MEM-01`/`-03` and the process is not failed fast. Existing
+  allocator tests are not evidence for the new quota behaviour.
+- No Windows, no non-macOS/non-Linux detection, no cgroup creation, no
+  per-cgroup isolation, no OS-level memory locking or `mlock`, no NUMA or
+  affinity policy (the scheduler design owns best-effort affinity/priority).
+- The run record is not build provenance and is not reproducible; it does not
+  change `themis.build_provenance.v1`, package provenance, TIR or the ABI.
+- `themis-resources`/`themis-runner` shared use by host runtime, VM, post and
+  dist, and the final environment-name unification, are proposals; no
+  dependency exists yet.
+
+### 12.2 Open decisions
+
+| Decision | Proposed default | Owner to confirm |
+|---|---|---|
+| ABI artifact version for the checked allocation symbol (`0.5.0` -> `0.6.0`) and the new host row; who updates ABI/stdlib/host bindings after GO | yes, additive bump with `themis_rt_alloc_checked` | ABI and stdlib owners, lead |
+| Negative host status for host-buffer resource failure (`-11`?) and stdlib mapping to `STD-E-MEM-01` | new code, mapped in stdlib | zero-copy/stdlib owners |
+| Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | depend on the runner library (no new crate) or split later | lead and host-runtime owner |
+| Final environment names: canonical `THEMIS_RESOURCE_*` plus scheduler aliases, or unify with `THEMIS_RUNTIME_*` | keep canonical `THEMIS_RESOURCE_*`; aliases for now | scheduler owner and lead |
+| Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | fail fast with `RES-E-ALLOCATION-FAILED` for generated-code misuse; checked callers get statuses | host-runtime and ABI owners |
+| CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | 50 ms monitor, checkpoints as in 5.4, one-second `RLIMIT_CPU` | runtime and wrapper owners |
+| Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | as drafted; calibrate in R1/R2 | lead and evidence owners |
+| Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
+| Whether to add the `RES-E-*` resource family to the diagnostics registry (new `resource` category) | not required for R1; driver diagnostics first | diagnostics and release owners |
+| Process isolation or a global budget allocator for unaccounted allocations | study in R2; do not claim in R1 | lead and runtime owner |
+| Per-arena `size_hint` enforcement at runtime | later; keep stdlib capacity check now | stdlib and runtime owners |
+| Whether `themis-run` enters `scripts/run-conformance.py` discovery | after the suite has a runner and native cases are green | lead and release owners |
+
+## 13. Related documents
+
+- [Compiler resource manager](compiler-resource-manager.md): the same 85
+  percent policy for the compiler, macros for detection and records, and the
+  shared `RES-E-*`/`RES-W-*` code family.
+- [Runtime task scheduler](runtime-task-scheduler.md): worker pool, work
+  stealing, queue capacity, scheduler-owned memory and configuration flags;
+  sections 4.2 to 4.6 are the knobs this design maps to `jobs`, `max_tasks` and
+  the `THEMIS_RUNTIME_*` aliases.
+- [Zero-copy host buffers](zero-copy-host-buffers.md): host-buffer lifetime,
+  direct paths and producer error codes; coordination point for the resource
+  status and stdlib mapping.
+- [Post-V1 runtime semantics](post-v1-runtime-semantics.md): `themis-post-run`
+  limits and detached tasks, the post tier of section 9.3.
+- [Distributed runtime design](distributed-runtime.md): node/invocation model
+  and the distributed tier of section 9.4.
+- [THEMIS-STDLIB-001](../../spec/stdlib/themis-stdlib.md) section 3: explicit
+  allocator and region API, `STD-E-MEM-01` to `STD-E-MEM-04`, and their fixture
+  expectations.
+- [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) section 3.4: closed host
+  runtime symbol set, allocation and host-buffer conventions, and the ABI
+  artifact version for the checked allocation row.
+- [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md):
+  execution tiers, host boundary and resource model.
+- [Operator manual](../manual.md): current binaries, flags and exit statuses
+  that `themis-run` extends.

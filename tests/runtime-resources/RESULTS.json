@@ -1,0 +1,122 @@
+{
+  "checks": 16,
+  "failed": 0,
+  "passed": 16,
+  "results": [
+    {
+      "expected": "policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB",
+      "name": "res_default_policy_auto",
+      "observed": "jobs=8 tasks=72 threads=10 memory=4828790784 rate=85 policy=auto",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "nine effective env values; program args --jobs 9 pass through",
+      "name": "res_explicit_flags_env_contract",
+      "observed": "jobs=2 tasks=8 threads=4 memory=67108864 budget=5000000 rate=50 policy=explicit args=['--jobs', '9']",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "THEMIS_RUNTIME_WORKERS=2 THEMIS_RUNTIME_TASK_QUEUE=8 THEMIS_RUNTIME_TASK_MEMORY=96MiB",
+      "name": "res_scheduler_aliases",
+      "observed": "THEMIS_RUNTIME_WORKERS=2 THEMIS_RUNTIME_TASK_QUEUE=8 THEMIS_RUNTIME_TASK_MEMORY=96MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "13 validation cases exit 2 with their RES-E-* code",
+      "name": "res_flag_validation",
+      "observed": "13/13 validations matched",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "flags > environment > config > policy; bad config/env exit 2 before spawn",
+      "name": "res_precedence",
+      "observed": "precedence, auto suppression, bad config and bad env checked",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "args after program pass through; -- form; exit 42; stdio inherited",
+      "name": "res_pass_through_and_exit",
+      "observed": "rc=0,42,0,0,0 as expected",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "runtime fail-fast statuses 70/71/72 pass through with their diagnostics",
+      "name": "res_runtime_fail_fast_statuses",
+      "observed": "70,71,72 observed",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "themis.runtime_resources.v1 schema 1.0 fields, failure record, unwritable report exit 1",
+      "name": "res_report_schema",
+      "observed": "schema and failure record checked",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "child SIGABRT exits 134 with RES-E-APP-SIGNAL and SIGABRT",
+      "name": "res_app_signal_mapping",
+      "observed": "exit 134",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "wrapper exits 130 after forwarding SIGINT",
+      "name": "res_sigint_forwarding",
+      "observed": "exit 130",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "96 MiB allocation under 32 MiB budget is killed with exit 70 and RES-E-MEMORY-QUOTA",
+      "name": "res_watchdog_memory",
+      "observed": "exit 70 in 0.05s",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "busy loop under 100ms CPU budget is stopped with exit 71 and RES-E-CPU-BUDGET",
+      "name": "res_cpu_backstop",
+      "observed": "exit 71 in 1.02s",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "stale THEMIS_RESOURCE_* removed; unrelated environment preserved",
+      "name": "res_env_sanitization",
+      "observed": "stale removed, THEMIS_KEEP_ME=kept",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "missing program exits 127 with RES-E-SPAWN",
+      "name": "res_spawn_error",
+      "observed": "exit 127",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "--help lists flags and 85 percent default; --version prints themis-run 0.0.1",
+      "name": "res_help_and_version",
+      "observed": "help and version checked",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "1024GiB request is clamped with RES-W-MEMORY-CLAMPED and effective memory below the request",
+      "name": "res_memory_clamp_warning",
+      "observed": "memory=5215043584 warning present",
+      "pass": true,
+      "problems": []
+    }
+  ],
+  "runner": "themis-run",
+  "runner_version": "0.0.1",
+  "suite": "tests/runtime-resources"
+}
