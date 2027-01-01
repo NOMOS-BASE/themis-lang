@@ -68,6 +68,27 @@ runtime against the same fixtures. Exit evidence: differential tests for
 allocation/quota/output/capability semantics; no behavior change in the selfhost
 corpus.
 
+### S2/S3 PoC status (1 January 2027)
+
+A first Themis-authored native emitter is in `selfhost/backend/`:
+`macho_emit.themis` builds an arm64 `MH_EXECUTE` with `__PAGEZERO`, `__TEXT`
+(one `__text` section), `__LINKEDIT`, `LC_BUILD_VERSION` 14.0,
+`LC_LOAD_DYLINKER /usr/lib/dyld`, `LC_MAIN`, and an in-process ad-hoc
+`LC_CODE_SIGNATURE` (SHA-256 over four 4096-byte pages; CodeDirectory v2.0.4
+`CS_ADHOC`; SuperBlob `0xfade0cc0`). `scripts/run_macho_backend.py` builds the
+emitter with the stage0 seed, emits and audits the target. Observed artifact:
+16,640 bytes, sha256
+`54b6982b366bb507173d7c13d698c9c01110d3a5c81f4c1ee75e57e08723c934`;
+`otool -L` empty, `nm -u` no symbols, `codesign --verify --strict` valid,
+target runs with raw `write`/`exit` syscalls and exits 42, deterministic across
+two emissions; tampering a code byte is rejected by codesign and killed by the
+kernel (exit 137). Static `LC_UNIXTHREAD` images are rejected on this arm64
+macOS, so `/usr/lib/dyld` is the unavoidable OS loader; no `LC_LOAD_DYLIB` is
+present. The bootstrap C harness (`macho_driver.c`) only writes the emitter's
+returned bytes; the target has no dependency on it or on stage0/LLVM/clang/
+host-runtime. Next: TIR constant-return ingestion and a syscall-only basic
+runtime (allocator/Text). See `selfhost/backend/README.md`.
+
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:
 
