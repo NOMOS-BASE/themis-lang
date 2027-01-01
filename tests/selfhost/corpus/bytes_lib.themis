@@ -1,0 +1,15 @@
+module m id "selfhost.corpus.bytes" generation 1 aliasing tree_borrows do
+  export version 1 fn probe (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let b: Bytes = bytes_from_text("ABC", heap)
+      let n: Int = bytes_len(b)
+      let c: Int = match bytes_get(b, 0) { some(x) -> x, none -> 0 }
+      let bx: Bool = b eq b
+      let sl: Option<Bytes> = bytes_slice(b, 0, 2, heap)
+      let n2: Int = match sl { some(x) -> bytes_len(x), none -> 0 }
+      let b2: Bytes = bytes_concat(b, b, heap)
+      let t: Text = text_from_bytes(b, heap)
+      ret if (n eq 3) and (c eq 65) and bx and (n2 eq 2) and (bytes_len(b2) eq 6) and (text_len(t) eq 3) then 42 else 1
+    end
+  end
+end

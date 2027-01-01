@@ -1,0 +1,11 @@
+module m id "selfhost.corpus.enums" generation 1 aliasing tree_borrows do
+  enum color { red, green, blue(Int), mix(Int, Int) }
+  fn code (c: color) -> Int effects none do
+    ret match c { red -> 1, green -> 2, blue(x) -> x add 3, mix(a, b) -> a add b, _ -> 0 }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let a: color = blue(38)
+    let b: color = mix(2, 3)
+    ret code(a) add code(b) sub 2
+  end
+end

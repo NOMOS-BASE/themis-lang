@@ -1,0 +1,11 @@
+module m id "selfhost.corpus.option_general" generation 1 aliasing tree_borrows do
+  fn make (b: Bool) -> Option<Int> effects none do
+    ret if b then some(7) else none
+  end
+  fn readopt (o: Option<Int>) -> Int effects none do
+    ret match o { some(v) -> v add 1, _ -> 0 }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret readopt(make(true)) add readopt(make(false)) add 34
+  end
+end

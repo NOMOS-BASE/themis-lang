@@ -1,0 +1,9 @@
+module m id "selfhost.corpus.float_arith" generation 1 aliasing tree_borrows do
+  fn half (x: Float) -> Float effects none do
+    ret x div 2.0
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let y: Float = half(84.0)
+    ret if (y eq 42.0) and (y ge 40.0) and (y le 44.0) then 42 else 1
+  end
+end

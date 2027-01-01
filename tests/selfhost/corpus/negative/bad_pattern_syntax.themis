@@ -1,0 +1,6 @@
+module m id "selfhost.corpus.neg.bad_pattern" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = 1
+    ret match x { 0 -> 1, -> 2 }
+  end
+end

@@ -1,0 +1,12 @@
+module m id "selfhost.corpus.result_ok_err" generation 1 aliasing tree_borrows do
+  fn make (x: Int) -> Result<Int, Text> effects none do
+    ret if x gt 0 then ok(x) else err("negative")
+  end
+  fn use (x: Int) -> Int effects none do
+    let r: Result<Int, Text> = make(x)
+    ret match r { ok(v) -> v add 1, err(e) -> 0 sub 1 }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret use(41) add use(0) add 2
+  end
+end

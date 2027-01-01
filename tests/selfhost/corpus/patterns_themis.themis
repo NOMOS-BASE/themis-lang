@@ -1,0 +1,14 @@
+module m id "selfhost.corpus.patterns_themis" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  enum mode { on, off }
+  fn pick (x: Int, b: Bool, p: pt, m: mode) -> Int effects none do
+    let a: Int = match x { 0 -> 10, 1 -> 11, _ -> 12 }
+    let c: Int = match b { true -> 20, false -> 21 }
+    let d: Int = match p { pt { x: px, y: _ } -> px, _ -> 0 }
+    let e: Int = match m { on -> 1, other -> 0 }
+    ret a add c add d add e
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret pick(1, true, { x: 3, y: 4 }, on)
+  end
+end

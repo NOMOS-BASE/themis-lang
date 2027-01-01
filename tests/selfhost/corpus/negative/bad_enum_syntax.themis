@@ -1,0 +1,6 @@
+module m id "selfhost.corpus.neg.bad_enum" generation 1 aliasing tree_borrows do
+  enum broken { red, blue(Int }
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

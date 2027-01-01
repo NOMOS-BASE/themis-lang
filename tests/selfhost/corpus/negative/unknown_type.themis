@@ -1,0 +1,8 @@
+module m id "selfhost.corpus.neg.unknown_type" generation 1 aliasing tree_borrows do
+  fn f (x: Missing) -> Int effects none do
+    ret 1
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

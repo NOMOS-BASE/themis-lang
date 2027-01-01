@@ -497,6 +497,44 @@ class Suite:
         self.check("negative_program_rejected", ok, detail)
         return {"program": src_rel, "expected_diagnostic_byte_offset": byte_offset, "exit": proc.returncode, "output_exists": out.exists(), "stderr": proc.stderr.strip()}
 
+    # -- R1 full-language corpus (invoked as a separate gate) -------------
+    def run_r1_full_corpus(self):
+        """Invoke tests/selfhost/corpus/run_full_corpus.py and merge its checks.
+
+        The R1 full-corpus runner builds its own stage1/stage2/stage3 from the
+        same compiler source and checks the extended language corpus
+        (Result, enums, patterns, Float, general Option, Bytes library) plus
+        its negative programs. Its checks are appended to this suite's check
+        list with an `r1::` prefix so the canonical record covers R1; its
+        tracked RESULTS live in tests/selfhost/corpus/.
+        """
+        runner = ROOT / "tests" / "selfhost" / "corpus" / "run_full_corpus.py"
+        if not runner.is_file():
+            self.r1 = None
+            self.check("r1_full_corpus_suite", False, "missing tests/selfhost/corpus/run_full_corpus.py")
+            return
+        cmd = [sys.executable, str(runner), "--no-write", "--json"]
+        self.commands.append("R1 full corpus suite: python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json")
+        try:
+            proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TIMEOUT * 2)
+            code, stdout, stderr = proc.returncode, proc.stdout, proc.stderr
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            code, stdout, stderr = 127, "", "cannot run R1 full corpus: %s" % exc
+        doc = None
+        if code == 0 and stdout.strip():
+            try:
+                idx = stdout.find("{")
+                doc, _ = json.JSONDecoder().raw_decode(stdout[idx:])
+            except Exception:  # noqa: BLE001
+                doc = None
+        ok = code == 0 and isinstance(doc, dict) and doc.get("status") == "pass"
+        detail = "checks=%s/%s" % (doc.get("passed_count"), doc.get("check_count")) if isinstance(doc, dict) else stderr.strip()[-200:]
+        self.check("r1_full_corpus_suite", ok, detail)
+        self.r1 = doc
+        if isinstance(doc, dict):
+            for item in doc.get("checks", []):
+                self.checks.append({"name": "r1::" + str(item.get("name", "")), "ok": bool(item.get("ok")), "detail": str(item.get("detail", ""))})
+
     # -- main ------------------------------------------------------------
     def run_all(self):
         started = time.time()
@@ -527,6 +565,7 @@ class Suite:
         stage2_out = self.run_self_compile(archive, stage1, stage2, stage1_out)
         self.run_stage3(stage2_out, stage2_obj)
         self.negative = self.run_negative(stage1)
+        self.run_r1_full_corpus()
         self.artifacts["stage1_self_tir"] = {"sha256": self.sha256_file(stage1_out), "size": stage1_out.stat().st_size}
         self.artifacts["stage2_self_tir"] = {"sha256": self.sha256_file(stage2_out), "size": stage2_out.stat().st_size}
         self.elapsed = round(time.time() - started, 2)
@@ -541,7 +580,7 @@ def write_results(suite, ok, out_dir):
         "suite": "tests/selfhost/run_selfhost_suite.py",
         "repository_revision": revision,
         "working_tree_dirty": bool(status),
-        "bootstrap_tier": "SB-0.1 full self-compile fixed point: stage1 and stage2 TIR byte-identical",
+        "bootstrap_tier": "SB-0.1 + R1 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
         "projection_equivalence": (
             "stage0_stage1_projection_equal compares a declared structural projection, not bytes: "
             "records (fields with record-alias names/args stripped), exports, and per function name, "
@@ -554,6 +593,15 @@ def write_results(suite, ok, out_dir):
         "bootstrap_recursion_budget": BOOTSTRAP_RECURSION_BUDGET,
         "corpus": suite.corpus_rows,
         "negative": getattr(suite, "negative", None),
+        "r1_full_corpus": {
+            "runner": "tests/selfhost/corpus/run_full_corpus.py",
+            "status": (getattr(suite, "r1", None) or {}).get("status"),
+            "passed_count": (getattr(suite, "r1", None) or {}).get("passed_count"),
+            "check_count": (getattr(suite, "r1", None) or {}).get("check_count"),
+            "corpus": (getattr(suite, "r1", None) or {}).get("corpus", []),
+            "negative": (getattr(suite, "r1", None) or {}).get("negative", []),
+            "artifacts": (getattr(suite, "r1", None) or {}).get("artifacts", {}),
+        },
         "artifacts": suite.artifacts,
         "checks": suite.checks,
         "check_count": len(suite.checks),
@@ -615,6 +663,29 @@ def write_results(suite, ok, out_dir):
     lines.append("ids, path ids, `lifetime_params`, `source_revision` and module metadata as non-semantic")
     lines.append("or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-for-byte.")
     lines.append("")
+    r1 = getattr(suite, "r1", None) or {}
+    lines.append("## R1 full-language extension corpus")
+    lines.append("")
+    lines.append("Invoked through `tests/selfhost/corpus/run_full_corpus.py --no-write --json`; its")
+    lines.append("checks are appended below with an `r1::` prefix. Its own tracked record is")
+    lines.append("`tests/selfhost/corpus/RESULTS.json` / `RESULTS.md`.")
+    lines.append("")
+    lines.append("- R1 suite status: **%s** -- %s of %s checks passed" % (r1.get("status"), r1.get("passed_count"), r1.get("check_count")))
+    lines.append("")
+    lines.append("| R1 corpus program | Kind | Expected exit | stage0 exit | stage1 exit | stage2 exit | stage1 TIR bytes |")
+    lines.append("|---|---|---:|---:|---:|---:|---:|")
+    for row in r1.get("corpus", []):
+        lines.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (
+            row.get("program"), row.get("kind"), row.get("expected_exit"), row.get("stage0_exit"),
+            row.get("stage1_exit"), row.get("stage2_exit"), row.get("stage1_tir_bytes", "?")))
+    lines.append("")
+    lines.append("| R1 negative program | stage1 exit | output exists | stage1 stderr | stage0 checker exit |")
+    lines.append("|---|---:|---|---|---:|")
+    for item in r1.get("negative", []):
+        lines.append("| `%s` | %s | %s | `%s` | %s |" % (
+            item.get("program"), item.get("stage1_exit"), item.get("output_exists"),
+            str(item.get("stderr", "")).replace("|", "\\|"), item.get("stage0_check_exit")))
+    lines.append("")
     lines.append("## Checks")
     lines.append("")
     lines.append("| Check | Result | Detail |")
@@ -638,8 +709,11 @@ def write_results(suite, ok, out_dir):
     lines.append("")
     lines.append("## Scope limits")
     lines.append("")
-    lines.append("The self-hosted compiler implements the declared bootstrap subset SB-0.1 only; see")
-    lines.append("`docs/design/selfhost-bootstrap.md`. It is not a full self-hosted Themis compiler.")
+    lines.append("The self-hosted compiler implements the declared SB-0.1 bootstrap subset plus the R1")
+    lines.append("full-language extension (Result, enums with payloads, general patterns, Float, general")
+    lines.append("Option, Bytes, and the R1 negative cases checked by the R1 full-corpus runner); see")
+    lines.append("`docs/design/selfhost-bootstrap.md` and `internal/selfhost-full-matrix.md`. It is not")
+    lines.append("a full self-hosted Themis compiler; R2-R5 rows remain open.")
     lines.append("The C launcher (`selfhost/launcher.c`) performs only file I/O around the exported")
     lines.append("`compile_program(Text, Allocator) -> Text` function; parsing, checks and TIR emission")
     lines.append("are Themis source. The bootstrap build raises the declared recursion budget in the TIR")
