@@ -1,9 +1,10 @@
-// A function-scope capability is revoked automatically at the lexical scope
-// exit by the compiler-emitted `capability_revoke` after the derive. The
-// returned receipt still carries the capability value, so the caller can
-// observe that the host handle is dead: the first policy evaluation inside
-// the helper succeeds, the second evaluation after the helper returned is
-// refused closed with STD-E-AGT-08.
+// A receipt returned from a helper keeps its composite-carried capability
+// handle live. `ret r` returns a record; the compiler traces the returned
+// composite through its operands, so the derived handle inside the receipt is
+// not revoked at the helper exit (returning composites keep their capability
+// handles live; composite-carried handles are outside the linear capability
+// fragment and are not auto-revoked). The caller re-checks `r.cap` and the
+// read-only policy is admitted.
 fn fx_make_receipt (c: capability policy_cap) -> policy_receipt effects none do
   let d: capability policy_cap = attenuate c { read }
   let r: policy_receipt = policy_check_value(move d, { class_tag: 1, rights_mask: 1, audit: 0 })
@@ -14,6 +15,6 @@ export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effect
   let r: policy_receipt = fx_make_receipt(move c)
   let first_ok: Bool = match r.decision { ok(_) -> true, err(_) -> false }
   let r2: policy_receipt = policy_check_value(move r.cap, { class_tag: 1, rights_mask: 1, audit: 0 })
-  let revoked: Bool = match r2.decision { ok(_) -> false, err(m) -> m eq "STD-E-AGT-08" }
-  ret if first_ok and revoked then 1308 else 1
+  let second_ok: Bool = match r2.decision { ok(v) -> v eq 1, err(_) -> false }
+  ret if first_ok and second_ok then 0 else 1
 end

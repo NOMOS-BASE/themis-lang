@@ -246,7 +246,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
   },
   "fixture_results": [
     {
@@ -4089,11 +4089,33 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.policy/positive/returned_capability_after_scope_assignment",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.policy",
+      "kind": "positive",
+      "case": "returned_capability_after_scope_assignment",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.policy/positive/returned_derived_capability",
       "conformance_id": "STD-AGT-03",
       "module_id": "std.agent.policy",
       "kind": "positive",
       "case": "returned_derived_capability",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/positive/returned_receipt_capability_live",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.policy",
+      "kind": "positive",
+      "case": "returned_receipt_capability_live",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -4138,28 +4160,6 @@
       "module_id": "std.agent.policy",
       "kind": "negative",
       "case": "policy_check_denied",
-      "outcome": "pass",
-      "detail": "ok",
-      "mode": "call",
-      "exit": 0
-    },
-    {
-      "fixture_id": "std.agent.policy/negative/revoke_after_scope_reassignment",
-      "conformance_id": "STD-AGT-04",
-      "module_id": "std.agent.policy",
-      "kind": "negative",
-      "case": "revoke_after_scope_reassignment",
-      "outcome": "pass",
-      "detail": "ok",
-      "mode": "call",
-      "exit": 0
-    },
-    {
-      "fixture_id": "std.agent.policy/negative/revoke_at_scope_exit",
-      "conformance_id": "STD-AGT-04",
-      "module_id": "std.agent.policy",
-      "kind": "negative",
-      "case": "revoke_at_scope_exit",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -4609,8 +4609,8 @@
       ]
     },
     "std.agent.policy": {
-      "positive": 3,
-      "negative": 6,
+      "positive": 5,
+      "negative": 4,
       "capability": 1,
       "refusal": 1,
       "reloadable": 5,
@@ -4634,6 +4634,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "ce175608bf6f3cbeb47e0cc58b286c6173dfe680",
+  "commit": "22e55cbcec079bb6d6bd910e8238a091a8652ee4",
   "date": "2027-01-01"
 }

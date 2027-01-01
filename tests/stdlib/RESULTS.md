@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `ce175608bf6f3cbeb47e0cc58b286c6173dfe680`.
+- Repository HEAD at the recorded run: `22e55cbcec079bb6d6bd910e8238a091a8652ee4`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.8 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 61 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -57,7 +57,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 4 | 9 | 3 | 0 | 5 |
 | `std.agent.tool` | 4 | 15 | 4 | 1 | 5 |
-| `std.agent.policy` | 3 | 6 | 1 | 1 | 5 |
+| `std.agent.policy` | 5 | 4 | 1 | 1 | 5 |
 
 ### Fixture results
 
@@ -412,13 +412,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.tool/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.agent.policy/positive/attenuated_rights_allowed` | pass | call | 0 | ok |
 | `std.agent.policy/positive/policy_eval_allow` | pass | call | 0 | ok |
+| `std.agent.policy/positive/returned_capability_after_scope_assignment` | pass | call | 0 | ok |
 | `std.agent.policy/positive/returned_derived_capability` | pass | call | 0 | ok |
+| `std.agent.policy/positive/returned_receipt_capability_live` | pass | call | 0 | ok |
 | `std.agent.policy/negative/attenuated_rights_denied` | pass | call | 0 | ok |
 | `std.agent.policy/negative/class_mismatch_denied` | pass | call | 0 | ok |
 | `std.agent.policy/negative/invalid_policy_declaration` | pass | call | 0 | ok |
 | `std.agent.policy/negative/policy_check_denied` | pass | call | 0 | ok |
-| `std.agent.policy/negative/revoke_after_scope_reassignment` | pass | call | 0 | ok |
-| `std.agent.policy/negative/revoke_at_scope_exit` | pass | call | 0 | ok |
 | `std.agent.policy/capability/attenuated_without_read_refused` | pass | check | 0 | ok |
 | `std.agent.policy/refusal/tool_call_capability_absent` | pass | check | 0 | ok |
 | `std.agent.policy/reloadable/load_01` | pass | load01 | 0 | ok |

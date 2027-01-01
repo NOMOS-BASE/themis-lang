@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0",
-  "fixture_id": "std.agent.policy/negative/revoke_at_scope_exit",
+  "fixture_id": "std.agent.policy/positive/returned_receipt_capability_live",
   "module_id": "std.agent.policy",
-  "kind": "negative",
-  "conformance_id": "STD-AGT-04",
+  "kind": "positive",
+  "conformance_id": "STD-AGT-03",
   "phase": "build",
-  "description": "Automatic lexical capability revocation executes: a helper derives a read-only capability, evaluates a read-only policy with it (the receipt records ok) and returns the receipt. The compiler emits capability_revoke at the helper's lexical scope exit after the derive, so the capability handle carried in the returned receipt is dead; the caller's second policy evaluation on that receipt capability is refused closed with STD-E-AGT-08. This proves source-level capability_revoke emission at scope exit on the native execution path, not just TIR lowering.",
+  "description": "A receipt returned from a helper keeps its composite-carried capability handle live: the helper derives a read-only capability, evaluates a read-only policy with it (receipt decision ok) and returns the receipt record; the compiler traces the returned composite through its operands, so the derived handle is not revoked at the helper exit (composite-carried handles are outside the linear capability fragment and are not auto-revoked). The caller re-checks r.cap after the helper returns and the read-only policy is admitted (mask 1).",
   "source": {
     "module_source": "std/agent/policy.themis",
-    "driver": "tests/stdlib/modules/std.agent.policy/negative/revoke_at_scope_exit/driver.themis"
+    "driver": "tests/stdlib/modules/std.agent.policy/positive/returned_receipt_capability_live/driver.themis"
   },
   "expected": {
     "entries": [
@@ -18,10 +18,10 @@
           "policy_check_value"
         ],
         "arguments": [],
-        "expected_result": 1308,
+        "expected_result": 0,
         "expected_exit_status": 0
       }
     ],
-    "error_code": "STD-E-AGT-08"
+    "error_code": null
   }
 }
