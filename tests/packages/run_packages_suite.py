@@ -5,7 +5,7 @@
 Exercises the released themis-pkg binary against tracked package fixtures for
 deterministic MVS resolution, lock records, store immutability, yank handling,
 build provenance, reproducibility, package module tables and the seed evidence
-records of THEMIS-PKG-001 (artifact version 0.1.0).
+records of THEMIS-PKG-001 (artifact version 0.1.1).
 
 Runnable from any working directory with python3 standard library only.
 """

@@ -2,7 +2,7 @@
 
 ## Requirement to case
 
-| Requirement (THEMIS-PKG-001 version 0.1.0 / WP-20) | Case(s) |
+| Requirement (THEMIS-PKG-001 version 0.1.1 / WP-20) | Case(s) |
 |---|---|
 | Resolve twice over the same manifest graph produces byte-identical lock bytes (PKG-LOCK-01, PKG-MVS-01) | `pkg_resolve_release_exit0`, `pkg_resolve_twice_byte_identical`, `pkg_lock_canonical_bytes` |
 | Resolver identity, version, policy `mvs` and fixed tie-break recorded in the lock | `pkg_lock_resolver_echo` |
@@ -48,7 +48,7 @@
 | Deterministic repeated builds and portability: identical plan, executable and object bytes across rebuilds and across copied checkout/store roots (no absolute paths in plan) | `pkg_build_store_deterministic_portable` |
 | Driver build failures: module header ID mismatch (`MOD-ERR-ID-MISMATCH`), missing lock (`MOD-ERR-MANIFEST` + `themis-pkg resolve`), duplicate module ID (`PKG-ERR-MODULE-DUPLICATE`), missing listed module file (`PKG-ERR-MODULE-MISSING`), stale lock (`PKG-ERR-LOCK-STALE`), tampered store (`PKG-ERR-HASH-MISMATCH`), local drift (`PKG-ERR-HASH-MISMATCH`) and missing local package (`PKG-ERR-PACKAGE-MISSING`) | `pkg_build_header_mismatch_fail`, `pkg_build_missing_lock_fail`, `pkg_build_duplicate_module_fail`, `pkg_build_missing_module_fail`, `pkg_build_stale_lock_fail`, `pkg_build_store_tamper_fail`, `pkg_build_local_drift_missing_fail` |
 | Published schema 1.1 seed package and canonical `themis.package_module_table.v1` seed table; lock and table reproduce from `themis-pkg`; unlisted source not a module; root/lock/content/table_hash bindings | `pkg_spec_module_seed_records` |
-| `spec/packaging/check-package.py` validates 11 seed records and rejects 47 negative probes (1.0/1.1 compatibility, module paths, duplicates, body-hash coverage, table bindings, `resolved_path` exclusion) | `pkg_spec_packaging_check_tool` |
+| `spec/packaging/check-package.py` validates 11 seed records, rejects 47 negative probes (1.0/1.1 compatibility, module paths, duplicates, body-hash coverage, table bindings, `resolved_path` exclusion) and checks THEMIS-PKG-001 0.1.1 metadata lockstep without changing record schemas | `pkg_spec_packaging_check_tool` |
 
 ## Fixture map
 

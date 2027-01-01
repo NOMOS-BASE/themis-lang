@@ -124,8 +124,10 @@
   `c7f439145b4e195505a222eab1a98c6033c0c25f44039a9c1ed2b7d60d9a0f77`
   and module `table_hash`
   `1db36022722576b7811577c98d6fbd3c53f02abdf34ae3828e8b02e7f6b213de`.
-  `spec/packaging/check-package.py` reports 11 schema-valid seed records and
-  47 rejected negative probes.
+  `spec/packaging/check-package.py` reports 11 schema-valid seed records,
+  47 rejected negative probes and matching THEMIS-PKG-001 0.1.1 artifact
+  metadata in the Markdown header and JSON Schema title/description; record
+  schemas remain manifest 1.0/1.1 and `themis.package_module_table.v1`.
 - Package-aware driver run: `pkg_build_store_separate_plan` verifies the canonical
   `themis.build_plan.v2` against an independent `themis-pkg module-table` run
   (root manifest/content hashes, lock hash, `module_table_hash`, package

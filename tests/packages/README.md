@@ -2,7 +2,7 @@
 
 Tracked conformance suite for the package tool `themis-pkg`, the record
 formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001,
-artifact version 0.1.0; manifest record schema 1.0 and 1.1; module table
+artifact version 0.1.1; manifest record schema 1.0 and 1.1; module table
 `themis.package_module_table.v1`), and package-aware workspace builds through
 `themis-build --workspace` using the verified module table and
 `themis.build_plan.v2`.
@@ -143,6 +143,9 @@ Checks:
   `spec/packaging/example-module-evidence/`; the table root, lock, content and
   `table_hash` bindings are recomputed independently in Python; unlisted
   `src/unlisted.themis` is not a module; `check-package.py` validates the
-  schema 1.0 and 1.1 seed records and rejects its negative probes.
+  schema 1.0 and 1.1 seed records, rejects its negative probes and checks that
+  the Markdown header and JSON Schema title/description name THEMIS-PKG-001
+  artifact version 0.1.1 while the record schemas remain manifest 1.0/1.1 and
+  `themis.package_module_table.v1`.
 
 See `RESULTS.md` for the recorded run and `FEATURE-MAP.md` for the mapping.

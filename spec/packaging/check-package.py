@@ -6,23 +6,26 @@ Run from the repository root:
     python3 spec/packaging/check-package.py
 
 Checks:
-  1. Every seed record validates against the closed-world JSON Schema.
-  2. The package content hash of section 2.3 is recomputed over the content tree
+  1. The publication metadata matches: the Markdown header and JSON Schema
+     title/description name artifact version 0.1.1; the record schemas remain
+     manifest 1.0/1.1 and module table `themis.package_module_table.v1`.
+  2. Every seed record validates against the closed-world JSON Schema.
+  3. The package content hash of section 2.3 is recomputed over the content tree
      and equals the manifest content_hash, the provenance output content hash and
      the recorded artifact digests.
-  3. The manifest body hash, lock hash, provenance hash, requirement graph hash
+  4. The manifest body hash, lock hash, provenance hash, requirement graph hash
      and yank index hash are recomputed and equal the recorded digest records.
-  4. The lock file bytes are the canonical JSON bytes of the lock record; the
+  5. The lock file bytes are the canonical JSON bytes of the lock record; the
      pins are sorted, exact and from store sources; the lock build_profile is
      release and the provenance toolchain pin is an exact major.minor.patch.
-  5. The reproducibility report records two equal content hashes for identical
+  6. The reproducibility report records two equal content hashes for identical
      inputs; the resolver determinism report records two equal lock hashes.
-  6. The schema 1.1 example module package and the
+  7. The schema 1.1 example module package and the
      `themis.package_module_table.v1` seed table are checked: module paths are
      covered by the content tree, module IDs are sorted and unique, the table
      root/lock bindings match the manifest and canonical lock bytes, and
      `table_hash` follows the canonical projection rule.
-  7. Negative probes are rejected: schema probes (bare digest, unknown field,
+  8. Negative probes are rejected: schema probes (bare digest, unknown field,
      wrong schema_version, range requirement, wrong resolver policy, non-exact
      pin, floating LLVM pin, absolute path, yanked false, one-build report,
      unknown tie-break, incomplete digest record, schema 1.0 manifest with
@@ -53,6 +56,7 @@ MODULE_TABLE_PATH = os.path.join(
     ROOT, "spec", "packaging", "example-module-evidence", "module-table.json"
 )
 SCHEMA_PATH = os.path.join(ROOT, "spec", "packaging", "themis-package-manifest.schema.json")
+SPEC_MD_PATH = os.path.join(ROOT, "spec", "packaging", "themis-package-manifest.md")
 
 try:
     import jsonschema
@@ -146,6 +150,33 @@ def main() -> int:
     def require(condition: bool, message: str):
         if not condition:
             failures.append(message)
+
+    # 0. Publication metadata: keep the artifact version in lockstep with the
+    # Markdown header and JSON Schema title/description. Record schemas stay
+    # manifest 1.0/1.1 and the module table record; a PATCH publication does
+    # not change any record shape.
+    spec_text = open(SPEC_MD_PATH, encoding="utf-8").read()
+    require(
+        "**Version:** 0.1.1" in spec_text,
+        "themis-package-manifest.md header does not record artifact version 0.1.1",
+    )
+    require(
+        "version 0.1.1" in schema.get("title", ""),
+        f"schema title does not record version 0.1.1: {schema.get('title', '')!r}",
+    )
+    require(
+        "artifact version 0.1.1" in schema.get("description", ""),
+        "schema description does not record artifact version 0.1.1",
+    )
+    require(
+        schema["$defs"]["manifest_schema_version"]["enum"] == ["1.0", "1.1"],
+        "manifest record schema versions must remain 1.0 and 1.1",
+    )
+    require(
+        schema["$defs"]["package_module_table"]["properties"]["schema_version"]["const"]
+        == "themis.package_module_table.v1",
+        "module table record schema_version must remain themis.package_module_table.v1",
+    )
 
     manifest = load("themis.manifest.json")
     lock = load("themis.lock.json")
