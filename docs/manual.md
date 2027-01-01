@@ -1042,7 +1042,7 @@ The suite is `python3 tests/diagnostics/run_diagnostics_suite.py` (131 cases).
 
 State expectations against the recorded limits:
 
-- **Early design, no production claim.** The specification set is at version 0.0.71, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
+- **Early design, no production claim.** The specification set is at version 0.1.0, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
 - **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. The L0 to L3 `aot_native` tier is outside the Stage F loader and is rejected with `REVO-ERR-TIER`.
 - **The supervisor is exercised with a stub worker.** `themis-supervisor` is driven with `themis-supervisor-stub` in the tracked suite because the runtime host adapter is not integrated yet (`tests/runtime-evolution/README.md`). Behaviour of the `themis-runtime` and `themis-supervisor` libraries that the demo does not show is defined in [THEMIS-REVEVO-001](../spec/runtime/themis-runtime-evolution.md) and covered by the suite.
 - **No standalone VM command.** `themis-bytecode` and `themis-vm` are libraries. The conformance runner `tests/native/run_native_suite.py` drives the reference TIR evaluator and the validated VM.

@@ -2,7 +2,7 @@
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents author Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
 
-**Release set:** 0.0.71 · **Status:** early design, specification-first · **V1: all 13 gates GATE-01 to GATE-13 `Passed`** (V1 release condition met; no 1.0.0 version exists)
+**Release set:** 0.1.0 · **Status:** early design, specification-first · **V1: all 13 gates GATE-01 to GATE-13 `Passed`** (V1 release condition met; no 1.0.0 version exists)
 
 ## Start here
 
@@ -48,7 +48,7 @@ scripts/     check-docs.py (documentation consistency) and check-dco.py (sign-of
 
 ## Documentation
 
-The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.0.71. Read the Documentation Index first: it owns the authority map and the consolidated decision register (all 79 rows DECIDED, 0 OPEN at this release).
+The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.1.0. Read the Documentation Index first: it owns the authority map and the consolidated decision register (all 79 rows DECIDED, 0 OPEN at this release).
 
 | Document | Authoritative for | Path |
 |---|---|---|

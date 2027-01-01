@@ -1,6 +1,6 @@
 # Themis Lang documentation hub
 
-**Release set:** 0.0.71
+**Release set:** 0.1.0
 **Updated:** 1 January 2027
 
 This page is the single index of the documentation in this repository. It lists every tracked document in one place, grouped by the question it answers, with the intended audience and the nature of the document. The normative authority map is the [Documentation Index](../spec/documentation-index.md) (THEMIS-INDEX-001); where this hub and the Index differ, the Index governs.
@@ -29,7 +29,7 @@ Read in this order when you are new to the repository:
 
 ## Understand the language
 
-The normative specification set consists of six documents. All six are at release-set version 0.0.71.
+The normative specification set consists of six documents. All six are at release-set version 0.1.0.
 
 | Document | Audience | Nature | Path |
 |---|---|---|---|

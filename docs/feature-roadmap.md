@@ -1,6 +1,6 @@
 # Themis Lang Feature Roadmap
 
-**Release set:** 0.0.71
+**Release set:** 0.1.0
 **Updated:** 1 January 2027
 
 **Reading order:** start at the [documentation hub](README.md), which lists every tracked document with its audience and nature; then read [getting started](getting-started.md) and the [tool and command reference](manual.md) for hands-on use, the [landing page](landing.md) for what works in V1 and how it is proven, and this page for what V1 covers and what it defers. The [documentation hub](README.md) is the single index of all documentation.

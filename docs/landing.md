@@ -1,6 +1,6 @@
 # Themis Lang
 
-**Release set:** 0.0.71
+**Release set:** 0.1.0
 **Updated:** 1 January 2027
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents author Agent-Native Source (ANS); the compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion. Every artifact the toolchain produces is revision-bound and evidence-linked, so a claim about a program can be checked against a recorded source revision instead of trusted.
@@ -39,6 +39,6 @@ The executable exits with status `42`. Read [Getting started](../docs/getting-st
 
 ## Honest status
 
-Release set 0.0.71, early design, no 1.0.0 version. The native path targets the macOS Apple Silicon ARM64 subset `DB-0.1` only; the verifier reports `unknown` outside its declared logic, so coverage is bounded; `themis-build` accepts `-O0` only, and the linked executable is not byte-reproducible although the IR, span table, source map, provenance and object file are. Declared limitations recorded with the gate records are `BP-CHG-01`, the AC-12 deterministic template-proxy benchmark arms, the E14 mutation campaign scope and the standard-library QA gaps in [`tests/stdlib/README.md`](../tests/stdlib/README.md). Runtime evolution runs on the L4 bytecode tier only and rejects `aot_native` units with `REVO-ERR-TIER`. Do not treat the compiler as production-ready.
+Release set 0.1.0, early design, no 1.0.0 version. The native path targets the macOS Apple Silicon ARM64 subset `DB-0.1` only; the verifier reports `unknown` outside its declared logic, so coverage is bounded; `themis-build` accepts `-O0` only, and the linked executable is not byte-reproducible although the IR, span table, source map, provenance and object file are. Declared limitations recorded with the gate records are `BP-CHG-01`, the AC-12 deterministic template-proxy benchmark arms, the E14 mutation campaign scope and the standard-library QA gaps in [`tests/stdlib/README.md`](../tests/stdlib/README.md). Runtime evolution runs on the L4 bytecode tier only and rejects `aot_native` units with `REVO-ERR-TIER`. Do not treat the compiler as production-ready.
 
 Last updated: 1 January 2027

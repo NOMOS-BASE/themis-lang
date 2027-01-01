@@ -12,7 +12,7 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.0.71, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the V1 release
+0.1.0, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the V1 release
 condition of the build plan is met; the project claims no production readiness
 and sets no 1.0.0 version. The native path covers one target (macOS Apple
 Silicon ARM64) and one small defined-behaviour subset of TIR, described in [6.
@@ -605,7 +605,7 @@ State your expectations against these recorded limits.
   examples in this guide use only the core subset and none of the standard
   library. The QA gaps recorded in `tests/stdlib/README.md` are declared
   limitations.
-- **Design stage.** The specification set is at version 0.0.71; the project is
+- **Design stage.** The specification set is at version 0.1.0; the project is
   an early design with V1 gate records and sets no 1.0.0 version. Do not treat
   the compiler as production-ready.
 
