@@ -2876,6 +2876,50 @@ fn returned_derived_capability_is_transferred_not_revoked() {
 }
 
 #[test]
+fn returned_derived_capability_through_move_and_identity_call_is_not_revoked() {
+    // A direct `ret move local` and a forwarding identity call both transfer
+    // the same host handle to the caller. The callee must not revoke any
+    // derived handle whose value escapes on either path.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn identity (move v: capability fs) -> capability fs effects none do
+    ret v
+  end
+  fn forward (c: capability fs) -> capability fs effects filesystem do
+    let local: capability fs = attenuate c { read }
+    ret identity(move local)
+  end
+  fn direct (c: capability fs) -> capability fs effects filesystem do
+    let local: capability fs = attenuate c { read }
+    ret move local
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    for name in ["forward", "direct"] {
+        let function = functions(document)
+            .iter()
+            .find(|f| f.get("display_name").and_then(Value::as_str) == Some(name))
+            .expect("function");
+        for region in function
+            .get("regions")
+            .and_then(Value::as_array)
+            .expect("regions")
+        {
+            for block in blocks(region) {
+                for instruction in instructions(block) {
+                    assert_ne!(
+                        instruction.get("kind").and_then(Value::as_str),
+                        Some("capability_revoke"),
+                        "{name}: a returned capability handle must remain live for the caller"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn region_and_arena_alloc_round_trip() {
     let items = r#"  fn region_use (heap: Allocator) -> Int effects memory_mutate do
     region rr alloc heap do

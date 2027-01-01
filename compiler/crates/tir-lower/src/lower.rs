@@ -2072,6 +2072,11 @@ struct Lowerer<'a> {
     /// Inline capability value aliases (`let`/assignment result -> value) so
     /// a returned capability can be recognised even through moves and rebinds.
     capability_aliases: HashMap<String, String>,
+    /// Value ids of call/call_indirect arguments by instruction id. When a
+    /// capability-typed call result is returned, a capability argument may be
+    /// the same handle (a transfer through an identity/forwarding call), so
+    /// those handles must stay live too.
+    call_operands: HashMap<String, Vec<String>>,
     /// Stack of indices into `capability_scopes` at task entry, so a task-local
     /// `ret` revokes only capabilities derived inside the task.
     task_capability_bases: Vec<usize>,
@@ -2127,6 +2132,7 @@ impl<'a> Lowerer<'a> {
             next_extra_relation: 0,
             capability_scopes: Vec::new(),
             capability_aliases: HashMap::new(),
+            call_operands: HashMap::new(),
             task_capability_bases: Vec::new(),
             return_revokes: Vec::new(),
         }
@@ -2411,6 +2417,20 @@ impl<'a> Lowerer<'a> {
         self.env_bind(name, value);
     }
 
+    /// Follow `let`, assignment and `move` aliases from an instruction id to
+    /// the value that defines the underlying handle or expression.
+    fn resolve_alias(&self, id: &str) -> String {
+        let mut handle = id.to_string();
+        let mut seen = HashSet::new();
+        while let Some(source) = self.capability_aliases.get(&handle) {
+            if !seen.insert(handle.clone()) {
+                break;
+            }
+            handle = source.clone();
+        }
+        handle
+    }
+
     fn lower_stmts(&mut self, stmts: &[TypedStmt]) -> Result<(), String> {
         self.env.push(HashMap::new());
         for stmt in stmts {
@@ -2458,14 +2478,14 @@ impl<'a> Lowerer<'a> {
                     let_ty,
                 );
                 self.env_bind(name, instruction_id.clone());
+                self.capability_aliases
+                    .insert(instruction_id.clone(), value_id);
                 // A capability-typed binding (for example a derived capability
                 // from `attenuate`) becomes the live capability value for later
                 // grant-parameter call arguments of that capability, so the
                 // binder passes the derived handle instead of the boundary
                 // grant handle.
                 if let Some(capability) = capability_binding {
-                    self.capability_aliases
-                        .insert(instruction_id.clone(), value_id);
                     self.capability_values.insert(capability, instruction_id);
                 }
                 Ok(())
@@ -2488,9 +2508,9 @@ impl<'a> Lowerer<'a> {
                     ty,
                 );
                 self.env_assign(&target.binding.name, instruction_id.clone());
+                self.capability_aliases
+                    .insert(instruction_id.clone(), value_id);
                 if let Some(capability) = capability_binding {
-                    self.capability_aliases
-                        .insert(instruction_id.clone(), value_id);
                     self.capability_values.insert(capability, instruction_id);
                 }
                 Ok(())
@@ -2498,21 +2518,26 @@ impl<'a> Lowerer<'a> {
             TypedStmtKind::Ret { value } => {
                 let value_id = self.lower_expr(value)?;
                 // A capability value returned from a task or function is
-                // transferred to the caller and must stay live. Resolve a
-                // local binding or explicit move to the derived handle id.
-                let escaped = if capability_name_of_ty(&value.ty).is_some() {
-                    let mut handle = value_id.clone();
-                    let mut seen = HashSet::new();
-                    while let Some(source) = self.capability_aliases.get(&handle) {
-                        if !seen.insert(handle.clone()) {
-                            break;
+                // transferred to the caller and must stay live. Resolve
+                // local bindings, explicit moves and forwarding calls: a call
+                // that returns a capability may return one of its capability
+                // arguments unchanged, so those argument handles escape as
+                // well. Composite values that carry capabilities are outside
+                // the linear capability fragment and are not tracked here.
+                let mut escaped: HashSet<String> = HashSet::new();
+                if capability_name_of_ty(&value.ty).is_some() {
+                    let mut pending = vec![self.resolve_alias(&value_id)];
+                    while let Some(handle) = pending.pop() {
+                        if !escaped.insert(handle.clone()) {
+                            continue;
                         }
-                        handle = source.clone();
+                        if let Some(operands) = self.call_operands.get(&handle) {
+                            for operand in operands {
+                                pending.push(self.resolve_alias(operand));
+                            }
+                        }
                     }
-                    Some(handle)
-                } else {
-                    None
-                };
+                }
                 // Revoke every capability derived in the lexical scopes that
                 // this return leaves. Scope frames inside the current task are
                 // processed innermost-first; outer tasks keep their values.
@@ -2528,7 +2553,7 @@ impl<'a> Lowerer<'a> {
                 for frame in self.capability_scopes[base..].iter_mut().rev() {
                     let derived = std::mem::take(&mut frame.derived);
                     for id in derived.into_iter().rev() {
-                        if escaped.as_deref() != Some(id.as_str()) {
+                        if !escaped.contains(&id) {
                             revokes.push(id);
                         }
                     }
@@ -3255,11 +3280,13 @@ impl<'a> Lowerer<'a> {
             }
             TypedExprKind::Move { expr: inner } => {
                 let value = self.lower_expr(inner)?;
-                Ok(self.emit_instr(
+                let id = self.emit_instr(
                     "move",
                     vec![("value", string(&value))],
                     ty_to_tir(&expr.ty)?,
-                ))
+                );
+                self.capability_aliases.insert(id.clone(), value);
+                Ok(id)
             }
             TypedExprKind::Borrow {
                 region,
@@ -3456,6 +3483,10 @@ impl<'a> Lowerer<'a> {
                         ..
                     } => {
                         let arguments = self.call_arguments(symbol_id, args)?;
+                        let operand_ids: Vec<String> = arguments
+                            .iter()
+                            .filter_map(|value| value.as_str().map(str::to_string))
+                            .collect();
                         let callee = if type_args.is_empty() {
                             self.fn_ids.get(symbol_id).cloned().ok_or_else(|| {
                                 format!("call target symbol {:?} has no function", symbol_id)
@@ -3467,14 +3498,16 @@ impl<'a> Lowerer<'a> {
                             }
                             format!("{}[{}]", symbol_id, rendered.join(","))
                         };
-                        Ok(self.emit_instr(
+                        let id = self.emit_instr(
                             "call",
                             vec![
                                 ("callee", string(&callee)),
                                 ("arguments", Value::Array(arguments)),
                             ],
                             ty_to_tir(&expr.ty)?,
-                        ))
+                        );
+                        self.call_operands.insert(id.clone(), operand_ids);
+                        Ok(id)
                     }
                     themis_typeck::TypedCallTarget::Variant {
                         enum_name,
@@ -3505,17 +3538,22 @@ impl<'a> Lowerer<'a> {
                         // result type; the fn type carries the signature).
                         let callee_id = self.lower_expr(callee)?;
                         let mut arguments = Vec::new();
+                        let mut operand_ids = vec![callee_id.clone()];
                         for arg in args {
-                            arguments.push(string(&self.lower_expr(arg)?));
+                            let argument_id = self.lower_expr(arg)?;
+                            operand_ids.push(argument_id.clone());
+                            arguments.push(string(&argument_id));
                         }
-                        Ok(self.emit_instr(
+                        let id = self.emit_instr(
                             "call_indirect",
                             vec![
                                 ("callee", string(&callee_id)),
                                 ("arguments", Value::Array(arguments)),
                             ],
                             ty_to_tir(&expr.ty)?,
-                        ))
+                        );
+                        self.call_operands.insert(id.clone(), operand_ids);
+                        Ok(id)
                     }
                 }
             }
