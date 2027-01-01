@@ -1,8 +1,8 @@
 # Remote package registry conformance suite (THEMIS-REG-001)
 
-End-to-end suite (52 cases) for the `themis-registry` crate and the remote package registry
+End-to-end suite (55 cases) for the `themis-registry` crate and the remote package registry
 of [`spec/registry/themis-registry.md`](../../spec/registry/themis-registry.md)
-(THEMIS-REG-001 version 0.1.1).
+(THEMIS-REG-001 version 0.1.2).
 
 The suite builds the released `themis-registry` binary and drives real loopback
 HTTP/1.1 server processes and clients over real sockets. It independently
@@ -93,11 +93,20 @@ request-read timeout and tampered-index startup tests.
   `REG-ERR-TIMEOUT`, a refused port gives `REG-ERR-CONNECTION`, a non-JSON
   success response gives `REG-ERR-PROTOCOL`, and an authorized shutdown drains,
   exits 0 and refuses later requests.
+- **Connection admission and overload:** with `--max-connections 2` and both
+  handler slots occupied (two incomplete requests), a third request receives a
+  deterministic 503 with `Retry-After: 1` and a canonical `REG-ERR-OVERLOADED`
+  error record, without a handler being started; 16 concurrent over-limit
+  clients are all rejected 503 while only the two handler slots are admitted;
+  the server recovers when the slots are released; `--max-connections` 0, 4097
+  and non-integer values are usage errors and a limit of 1 starts, serves health
+  and shuts down.
 - **Rust crate tests:** `cargo test --manifest-path compiler/Cargo.toml -p
-  themis-registry` runs 24 unit tests and 2 in-process loopback integration
-  tests.
+  themis-registry` runs 33 unit tests and 3 integration tests (two loopback
+  round-trip/read-only tests in `tests/roundtrip.rs` and one black-box
+  response-write deadline test in `tests/write_timeout.rs`).
 
-See `RESULTS.md` for the recorded run (52/52 pass) and `FEATURE-MAP.md` for the
+See `RESULTS.md` for the recorded run (55/55 pass) and `FEATURE-MAP.md` for the
 requirement mapping. The normative scope limits remain THEMIS-REG-001 section 9:
 this is a store, fetch, verify and yank registry, not a resolver, a signing
 system or a TLS service. The Host/Origin policy is a browser and DNS-rebinding

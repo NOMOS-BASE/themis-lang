@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::str::FromStr;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::{
@@ -349,6 +350,36 @@ pub fn read_request(
     })
 }
 
+/// Upper bound on draining the client's request after an overload response so
+/// that a normal client can read the 503 before the socket closes. The accept
+/// path never spends more than this per over-limit connection.
+pub const OVERLOAD_DRAIN_TIMEOUT_MS: u64 = 25;
+/// Maximum request bytes drained after an overload response.
+pub const OVERLOAD_DRAIN_MAX_BYTES: usize = 64 * 1024;
+
+/// Half-close the write side and drain a bounded amount of an over-limit
+/// client's request after the 503 response has been written. Without this, a
+/// close with unread request bytes can reset the connection and discard the
+/// response before the client reads it. The read is non-blocking and bounded
+/// in both bytes and time so one over-limit client cannot hold the accept loop.
+pub fn drain_overload_request(stream: &mut TcpStream) {
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.set_nonblocking(true);
+    let started = Instant::now();
+    let budget = Duration::from_millis(OVERLOAD_DRAIN_TIMEOUT_MS);
+    let mut total = 0usize;
+    let mut buffer = [0u8; 4096];
+    while total < OVERLOAD_DRAIN_MAX_BYTES && started.elapsed() < budget {
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => total += count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) if io_error_kind(&error) => thread::sleep(Duration::from_millis(1)),
+            Err(_) => break,
+        }
+    }
+}
+
 pub fn reason_phrase(status: u16) -> &'static str {
     match status {
         200 => "OK",
@@ -364,6 +395,7 @@ pub fn reason_phrase(status: u16) -> &'static str {
         413 => "Payload Too Large",
         422 => "Unprocessable Content",
         500 => "Internal Server Error",
+        503 => "Service Unavailable",
         _ => "Status",
     }
 }
@@ -429,10 +461,9 @@ fn write_all_until(
 /// is separate from the request-read deadline. `timeout` is the total budget
 /// for the head, the body and the final flush. The stream is switched to
 /// blocking mode and each write timeout is derived from the remaining budget.
-pub fn write_response(
+fn write_head_and_body(
     stream: &mut TcpStream,
-    status: u16,
-    content_type: &str,
+    head: &[u8],
     body: &[u8],
     timeout: Duration,
 ) -> std::result::Result<(), WriteError> {
@@ -445,14 +476,7 @@ pub fn write_response(
     let deadline = Instant::now()
         .checked_add(timeout)
         .ok_or_else(|| WriteError::Io("response timeout is too large".to_string()))?;
-    let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n",
-        status,
-        reason_phrase(status),
-        content_type,
-        body.len()
-    );
-    write_all_until(stream, head.as_bytes(), deadline)?;
+    write_all_until(stream, head, deadline)?;
     write_all_until(stream, body, deadline)?;
     set_write_deadline(stream, deadline).map_err(write_error_from_http)?;
     stream.flush().map_err(|error| {
@@ -462,6 +486,39 @@ pub fn write_response(
             WriteError::Io(error.kind().to_string())
         }
     })
+}
+
+pub fn write_response(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    body: &[u8],
+    timeout: Duration,
+) -> std::result::Result<(), WriteError> {
+    let head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n",
+        status,
+        reason_phrase(status),
+        content_type,
+        body.len()
+    );
+    write_head_and_body(stream, head.as_bytes(), body, timeout)
+}
+
+/// Deterministic overload response used when a connection is accepted while
+/// the server is at its concurrent-connection limit (or a handler thread
+/// cannot be started). It is a complete HTTP/1.1 503 with a closed error
+/// record body and `Retry-After: 1`; the request is not read or parsed.
+pub fn write_overload_response(
+    stream: &mut TcpStream,
+    body: &[u8],
+    timeout: Duration,
+) -> std::result::Result<(), WriteError> {
+    let head = format!(
+        "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n",
+        body.len()
+    );
+    write_head_and_body(stream, head.as_bytes(), body, timeout)
 }
 
 /// A parsed loopback registry base URL.
@@ -864,6 +921,36 @@ mod tests {
         assert_eq!(error, WriteError::Timeout);
         assert!(started.elapsed() < Duration::from_secs(5));
         drop(client);
+    }
+
+    #[test]
+    fn overload_response_is_503_with_retry_after() {
+        use std::io::Read;
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(addr).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let body = b"{\"code\":\"REG-ERR-OVERLOADED\"}";
+        write_overload_response(&mut server, body, Duration::from_millis(500)).unwrap();
+        drop(server);
+        let mut response = Vec::new();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        client.read_to_end(&mut response).unwrap();
+        let text = String::from_utf8(response).unwrap();
+        assert!(
+            text.starts_with("HTTP/1.1 503 Service Unavailable\r\n"),
+            "response: {}",
+            text
+        );
+        assert!(text.contains("Retry-After: 1\r\n"), "response: {}", text);
+        assert!(
+            text.ends_with("{\"code\":\"REG-ERR-OVERLOADED\"}"),
+            "response: {}",
+            text
+        );
     }
 
     #[test]

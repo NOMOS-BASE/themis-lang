@@ -22,8 +22,8 @@ use crate::json::{
 use crate::protocol::{DispatchRequest, SCHEMA_VERSION};
 use crate::server::{
     self, ServeConfig, DEFAULT_BIND, DEFAULT_DRAIN_TIMEOUT_MS, DEFAULT_MAX_BODY_BYTES,
-    DEFAULT_MAX_TIMEOUT_MS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_RESPONSE_TIMEOUT_MS,
-    MAX_DRAIN_TIMEOUT_MS, MAX_TIMEOUT_MS,
+    DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_TIMEOUT_MS, DEFAULT_REQUEST_TIMEOUT_MS,
+    DEFAULT_RESPONSE_TIMEOUT_MS, MAX_CONNECTIONS, MAX_DRAIN_TIMEOUT_MS, MAX_TIMEOUT_MS,
 };
 
 const DEFAULT_CALL_TIMEOUT_MS: u64 = 5000;
@@ -35,8 +35,8 @@ themis-dist <command> [options]
 
 Commands:
   serve --config FILE [--bind 127.0.0.1:0] [--admin-token TOKEN]
-        [--max-body-bytes N] [--max-timeout-ms N] [--request-timeout-ms N]
-        [--response-timeout-ms N] [--drain-timeout-ms N]
+        [--max-body-bytes N] [--max-connections N] [--max-timeout-ms N]
+        [--request-timeout-ms N] [--response-timeout-ms N] [--drain-timeout-ms N]
   call --node URL --export NAME [--args JSON] [--caller ID] [--capability TOKEN]
        [--request-id ID] [--timeout-ms N] [--cancel-after-ms N] [--client-timeout-ms N]
   cluster --node URL [--node URL]... --export NAME [--args JSON] [--caller ID]
@@ -257,6 +257,7 @@ fn cmd_serve(args: &[String]) -> Result<()> {
             "bind",
             "admin-token",
             "max-body-bytes",
+            "max-connections",
             "max-timeout-ms",
             "request-timeout-ms",
             "response-timeout-ms",
@@ -282,6 +283,16 @@ fn cmd_serve(args: &[String]) -> Result<()> {
     if max_body_bytes == 0 {
         return Err(usage_error("--max-body-bytes must be at least 1"));
     }
+    let max_connections = parse_usize(&flags, "max-connections", DEFAULT_MAX_CONNECTIONS)?;
+    if max_connections == 0 {
+        return Err(usage_error("--max-connections must be at least 1"));
+    }
+    if max_connections > MAX_CONNECTIONS {
+        return Err(usage_error(format!(
+            "--max-connections {} exceeds the {} connection limit",
+            max_connections, MAX_CONNECTIONS
+        )));
+    }
     let max_timeout_ms = bounded_timeout(&flags, "max-timeout-ms", DEFAULT_MAX_TIMEOUT_MS)?;
     let request_timeout_ms =
         bounded_timeout(&flags, "request-timeout-ms", DEFAULT_REQUEST_TIMEOUT_MS)?;
@@ -291,6 +302,7 @@ fn cmd_serve(args: &[String]) -> Result<()> {
     let mut config = ServeConfig::new(bind, config_path);
     config.admin_token = admin_token;
     config.max_body_bytes = max_body_bytes;
+    config.max_connections = max_connections;
     config.max_timeout_ms = max_timeout_ms;
     config.request_timeout_ms = request_timeout_ms;
     config.response_timeout_ms = response_timeout_ms;
@@ -667,6 +679,27 @@ mod tests {
         assert!(indexes.iter().all(|index| *index < 3));
         assert!(run(&["bogus".to_string()]) == 2);
         assert!(run(&["--help".to_string()]) == 0);
+    }
+
+    #[test]
+    fn max_connections_flag_is_bounded() {
+        let base = [
+            "serve".to_string(),
+            "--config".to_string(),
+            "/tmp/themis-dist-flag-test.json".to_string(),
+            "--bind".to_string(),
+            "127.0.0.1:0".to_string(),
+            "--max-connections".to_string(),
+        ];
+        let mut zero = base.to_vec();
+        zero.push("0".to_string());
+        assert_eq!(run(&zero), 2);
+        let mut too_large = base.to_vec();
+        too_large.push("4097".to_string());
+        assert_eq!(run(&too_large), 2);
+        let mut not_a_number = base.to_vec();
+        not_a_number.push("many".to_string());
+        assert_eq!(run(&not_a_number), 2);
     }
 
     #[test]

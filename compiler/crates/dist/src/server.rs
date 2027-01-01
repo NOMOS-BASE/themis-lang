@@ -13,7 +13,7 @@ use std::io::Write;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -25,8 +25,8 @@ use crate::error::{
     DistError, Result, DIST_ERR_AUTHORITY, DIST_ERR_BIND, DIST_ERR_CANCELLED,
     DIST_ERR_CAPABILITY_DENIED, DIST_ERR_DUPLICATE_REQUEST, DIST_ERR_EXEC,
     DIST_ERR_EXPORT_NOT_FOUND, DIST_ERR_INTERNAL, DIST_ERR_METHOD, DIST_ERR_NOT_FOUND,
-    DIST_ERR_REMOTE, DIST_ERR_RESOURCE, DIST_ERR_SCHEMA, DIST_ERR_TIMEOUT, DIST_ERR_UNAUTHORIZED,
-    DIST_ERR_UNKNOWN_REQUEST,
+    DIST_ERR_OVERLOADED, DIST_ERR_REMOTE, DIST_ERR_RESOURCE, DIST_ERR_SCHEMA, DIST_ERR_TIMEOUT,
+    DIST_ERR_UNAUTHORIZED, DIST_ERR_UNKNOWN_REQUEST,
 };
 use crate::eval::{eval, EvalContext, EvalError, MAX_EVAL_STEPS};
 use crate::exec::{run_executable, ExecError};
@@ -43,6 +43,13 @@ pub const DEFAULT_MAX_TIMEOUT_MS: u64 = 30_000;
 pub const DEFAULT_REQUEST_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_RESPONSE_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_DRAIN_TIMEOUT_MS: u64 = 5000;
+/// Default bound on concurrently served connections (handler threads).
+pub const DEFAULT_MAX_CONNECTIONS: usize = 128;
+/// Upper bound accepted for `--max-connections`.
+pub const MAX_CONNECTIONS: usize = 4096;
+/// Upper bound on writing a deterministic overload 503 on the accept path so a
+/// non-reading over-limit client cannot stall the accept loop for long.
+const OVERLOAD_WRITE_TIMEOUT_MS: u64 = 250;
 pub const MAX_CLIENT_TIMEOUT_MS: u64 = 3_600_000;
 /// Upper bound on `--max-timeout-ms` and `--request-timeout-ms`.
 pub const MAX_TIMEOUT_MS: u64 = 3_600_000;
@@ -63,6 +70,7 @@ pub struct ServeConfig {
     pub max_timeout_ms: u64,
     pub request_timeout_ms: u64,
     pub response_timeout_ms: u64,
+    pub max_connections: usize,
     pub drain_timeout_ms: u64,
 }
 
@@ -76,6 +84,7 @@ impl ServeConfig {
             max_timeout_ms: DEFAULT_MAX_TIMEOUT_MS,
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
             response_timeout_ms: DEFAULT_RESPONSE_TIMEOUT_MS,
+            max_connections: DEFAULT_MAX_CONNECTIONS,
             drain_timeout_ms: DEFAULT_DRAIN_TIMEOUT_MS,
         }
     }
@@ -87,6 +96,73 @@ struct Active {
     cancel: Arc<AtomicBool>,
 }
 
+/// Bounded admission for concurrent connections. A handler thread is started
+/// only for a connection that acquires a permit, so the number of active
+/// handler threads can never exceed the configured limit. Over-limit
+/// connections are answered on the accept path with a deterministic 503 and
+/// closed without a thread being created.
+#[derive(Debug)]
+pub struct ConnectionLimiter {
+    active: AtomicUsize,
+    max: usize,
+}
+
+/// RAII permit for one active connection handler. Dropping it releases the
+/// slot, including when the handler thread exits or unwinds.
+#[derive(Debug)]
+pub struct ConnectionPermit {
+    limiter: Arc<ConnectionLimiter>,
+}
+
+impl ConnectionLimiter {
+    pub fn new(max: usize) -> ConnectionLimiter {
+        ConnectionLimiter {
+            active: AtomicUsize::new(0),
+            max: max.max(1),
+        }
+    }
+
+    pub fn max(&self) -> usize {
+        self.max
+    }
+
+    pub fn active(&self) -> usize {
+        self.active.load(Ordering::Acquire)
+    }
+
+    /// Try to reserve one handler slot. Returns `None` when the limit is
+    /// reached; the caller then rejects the connection without spawning a
+    /// thread.
+    pub fn try_acquire(self: &Arc<Self>) -> Option<ConnectionPermit> {
+        let mut current = self.active.load(Ordering::Acquire);
+        loop {
+            if current >= self.max {
+                return None;
+            }
+            match self.active.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => {
+                    return Some(ConnectionPermit {
+                        limiter: Arc::clone(self),
+                    })
+                }
+                Err(observed) => current = observed,
+            }
+        }
+    }
+}
+
+impl Drop for ConnectionPermit {
+    fn drop(&mut self) {
+        let previous = self.limiter.active.fetch_sub(1, Ordering::AcqRel);
+        debug_assert!(previous > 0, "connection permit released without a holder");
+    }
+}
+
 struct ServerState {
     config: NodeConfig,
     admin_token: Option<String>,
@@ -94,6 +170,8 @@ struct ServerState {
     max_timeout_ms: u64,
     request_timeout: Duration,
     response_timeout: Duration,
+    max_connections: usize,
+    limiter: Arc<ConnectionLimiter>,
     drain_timeout_ms: u64,
     port: u16,
     active: Mutex<BTreeMap<String, Active>>,
@@ -568,6 +646,36 @@ fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
     }
 }
 
+fn overload_message(max_connections: usize, thread_failure: bool) -> String {
+    if thread_failure {
+        "node could not start a handler thread; retry later".to_string()
+    } else {
+        format!(
+            "node connection limit {} reached; retry later",
+            max_connections
+        )
+    }
+}
+
+/// Answer an over-limit connection on the accept path without reading the
+/// request and without spawning a handler thread. The response is a
+/// deterministic HTTP/1.1 503 with `Retry-After: 1` and a closed
+/// `themis.dist_error.v1` body.
+fn reject_overload(state: &ServerState, mut stream: TcpStream, thread_failure: bool) {
+    let error = DistError::new(
+        DIST_ERR_OVERLOADED,
+        overload_message(state.max_connections, thread_failure),
+    );
+    let body = http::error_body(&error);
+    let timeout = state
+        .response_timeout
+        .min(Duration::from_millis(OVERLOAD_WRITE_TIMEOUT_MS));
+    if let Err(write_error) = http::write_overload_response(&mut stream, &body, timeout) {
+        report_response_write_error(&write_error, timeout);
+    }
+    http::drain_overload_request(&mut stream);
+}
+
 fn run_listener(listener: TcpListener, state: Arc<ServerState>) -> Result<()> {
     let drain = Duration::from_millis(state.drain_timeout_ms);
     let mut handles: Vec<thread::JoinHandle<()>> = Vec::new();
@@ -581,10 +689,30 @@ fn run_listener(listener: TcpListener, state: Arc<ServerState>) -> Result<()> {
                 if !peer.ip().is_loopback() {
                     continue;
                 }
-                let state = Arc::clone(&state);
-                handles.push(thread::spawn(move || {
-                    handle_connection(state, stream);
-                }));
+                let Some(permit) = state.limiter.try_acquire() else {
+                    // Over the concurrent-connection cap: reject on the accept
+                    // path with no thread spawned and no request read.
+                    reject_overload(&state, stream, false);
+                    continue;
+                };
+                // Keep a duplicate handle so a failed thread spawn can still
+                // carry the deterministic overload response.
+                let spawn_stream = stream.try_clone().ok();
+                let handler_state = Arc::clone(&state);
+                let spawn_result = thread::Builder::new()
+                    .name("themis-dist-conn".to_string())
+                    .spawn(move || {
+                        let _permit = permit;
+                        handle_connection(handler_state, stream);
+                    });
+                match spawn_result {
+                    Ok(handle) => handles.push(handle),
+                    Err(_) => {
+                        if let Some(spawn_stream) = spawn_stream {
+                            reject_overload(&state, spawn_stream, true);
+                        }
+                    }
+                }
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(2));
@@ -693,6 +821,21 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
             ),
         ));
     }
+    if config.max_connections == 0 {
+        return Err(DistError::new(
+            crate::error::DIST_ERR_USAGE,
+            "--max-connections must be at least 1",
+        ));
+    }
+    if config.max_connections > MAX_CONNECTIONS {
+        return Err(DistError::new(
+            crate::error::DIST_ERR_USAGE,
+            format!(
+                "--max-connections {} exceeds the {} connection limit",
+                config.max_connections, MAX_CONNECTIONS
+            ),
+        ));
+    }
     if config.drain_timeout_ms > MAX_DRAIN_TIMEOUT_MS {
         return Err(DistError::new(
             crate::error::DIST_ERR_USAGE,
@@ -710,6 +853,8 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
         max_timeout_ms: config.max_timeout_ms,
         request_timeout: Duration::from_millis(config.request_timeout_ms),
         response_timeout: Duration::from_millis(config.response_timeout_ms),
+        max_connections: config.max_connections,
+        limiter: Arc::new(ConnectionLimiter::new(config.max_connections)),
         drain_timeout_ms: config.drain_timeout_ms,
         port,
         active: Mutex::new(BTreeMap::new()),
@@ -867,6 +1012,48 @@ mod tests {
         assert_eq!(error.code, DIST_ERR_BIND);
         let error = parse_bind("not-an-address").unwrap_err();
         assert_eq!(error.code, DIST_ERR_USAGE);
+    }
+
+    #[test]
+    fn connection_limiter_enforces_cap_and_releases_permits() {
+        let limiter = Arc::new(ConnectionLimiter::new(2));
+        assert_eq!(limiter.max(), 2);
+        assert_eq!(limiter.active(), 0);
+        let first = limiter.try_acquire().expect("first permit");
+        let second = limiter.try_acquire().expect("second permit");
+        assert_eq!(limiter.active(), 2);
+        assert!(
+            limiter.try_acquire().is_none(),
+            "third permit must be refused"
+        );
+        assert_eq!(limiter.active(), 2);
+        drop(first);
+        assert_eq!(limiter.active(), 1);
+        let third = limiter
+            .try_acquire()
+            .expect("released permit must be reusable");
+        assert_eq!(limiter.active(), 2);
+        drop(second);
+        drop(third);
+        assert_eq!(limiter.active(), 0);
+        let one = Arc::new(ConnectionLimiter::new(0));
+        assert_eq!(one.max(), 1);
+        let permit = one.try_acquire().expect("clamped permit");
+        assert!(one.try_acquire().is_none());
+        drop(permit);
+        assert_eq!(one.active(), 0);
+    }
+
+    #[test]
+    fn overload_messages_are_deterministic() {
+        assert_eq!(
+            overload_message(128, false),
+            "node connection limit 128 reached; retry later"
+        );
+        assert_eq!(
+            overload_message(128, true),
+            "node could not start a handler thread; retry later"
+        );
     }
 
     #[test]

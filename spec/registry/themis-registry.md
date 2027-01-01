@@ -1,9 +1,9 @@
-# Themis Remote Package Registry, version 0.1.1
+# Themis Remote Package Registry, version 0.1.2
 
 ## Companion artifact: loopback HTTP/1.1 registry server and client, content-addressed package blobs, publish, fetch, verify, yank and deterministic errors
 
 **Document ID:** THEMIS-REG-001  
-**Version:** 0.1.1  
+**Version:** 0.1.2  
 **Status:** Normative companion artifact; additive post-V1 extension that implements the deferred remote package registry of THEMIS-ARCH-LANG-001 section 13 and section 18  
 **Date:** 1 January 2027  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md))  
@@ -12,11 +12,11 @@
 **Implementation:** [`compiler/crates/registry`](../../compiler/crates/registry) (`themis-registry` library and binary), [`tests/registry`](../../tests/registry)  
 **Record kinds:** `themis.registry_package_blob.v1`, `themis.registry_index.v1`, `themis.registry_package.v1`, `themis.registry_package_list.v1`, `themis.registry_listing.v1`, `themis.registry_publish_result.v1`, `themis.registry_yank_request.v1`, `themis.registry_yank_result.v1`, `themis.registry_health.v1`, `themis.registry_shutdown.v1`, `themis.registry_error.v1`; reuses `themis.package_yank_index.v1` and `themis.package_yank.v1` of THEMIS-PKG-001  
 **Record schema version:** `1.0` for every record kind of this version  
-**Examples:** none published as standalone fixture records in version 0.1.1; the conformance suite builds and checks every record on the wire and on disk. See section 9.
+**Examples:** none published as standalone fixture records in version 0.1.2; the conformance suite builds and checks every record on the wire and on disk. See section 9.
 
 ## 0. Authority and scope
 
-This document is the versioned normative companion artifact for the deferred capability "remote package registry". The V1 architecture profile defers a remote package registry and resolves local packages only ([THEMIS-ARCH-LANG-001 section 13 and section 18](../architecture/themis-architecture-spec.md); build-plan non-goal). Version 0.1.1 of this artifact defines an additive implementation of that deferred capability. It does not change any V1 decision, lock record, resolver rule or release-gate requirement: the V1 trust root remains the local manifest, lock record and content-addressed store of THEMIS-PKG-001.
+This document is the versioned normative companion artifact for the deferred capability "remote package registry". The V1 architecture profile defers a remote package registry and resolves local packages only ([THEMIS-ARCH-LANG-001 section 13 and section 18](../architecture/themis-architecture-spec.md); build-plan non-goal). Version 0.1.2 of this artifact defines an additive implementation of that deferred capability. It does not change any V1 decision, lock record, resolver rule or release-gate requirement: the V1 trust root remains the local manifest, lock record and content-addressed store of THEMIS-PKG-001.
 
 In scope:
 
@@ -25,10 +25,10 @@ In scope:
 - the content-addressed package blob record `themis.registry_package_blob.v1`, with a blob digest over its canonical bytes and the THEMIS-PKG-001 package content hash over its files;
 - SHA-256 integrity verification on both server and client, with tamper detection for blobs, content, manifests, provenance, the index and the yank index;
 - publish, idempotent re-publish, version immutability, fetch into a package directory, verify without writing, and yank without deleting;
-- a bearer-token gate for mutations, an optional read-only mode, an admin token for shutdown, loopback-only bind and dial; a loopback `Host` authority check, cross-origin `Origin` refusal and a JSON media-type requirement on mutation bodies (section 3.2); bounded body and header sizes, strict header parsing, a total wall-clock request-read deadline over head and body, bounded client transport timeouts and a bounded drain;
+- a bearer-token gate for mutations, an optional read-only mode, an admin token for shutdown, loopback-only bind and dial; a loopback `Host` authority check, cross-origin `Origin` refusal and a JSON media-type requirement on mutation bodies (section 3.2); bounded body and header sizes, strict header parsing, a total wall-clock request-read deadline over head and body, bounded client transport timeouts and a bounded drain; a configurable concurrent-connection limit with accept-path backpressure and a deterministic 503 overload response;
 - the closed `REG-ERR-*` error table and the `REG-WARN-YANKED` warning of section 7.
 
-Out of scope for version 0.1.1, and recorded as limitations in section 9:
+Out of scope for version 0.1.2, and recorded as limitations in section 9:
 
 - dependency resolution, lock generation, `fetch` of transitive dependencies and an MVS resolver over remote versions;
 - signing, attestation, transparency logs, a publisher identity or a trust root beyond the shared bearer token;
@@ -69,7 +69,7 @@ Rules:
 
 ## 2. Records
 
-Every record of this artifact is a closed ASCII JSON object: an unknown member is `REG-ERR-SCHEMA`. Every record carries `schema_version` `"1.0"` and `record_kind`. Wire and on-disk records are written as the canonical JSON bytes of `jcs-rfc8785-1` (sorted object members, no insignificant whitespace). The record shapes below are normative; a JSON Schema file is not published for version 0.1.1 (section 9).
+Every record of this artifact is a closed ASCII JSON object: an unknown member is `REG-ERR-SCHEMA`. Every record carries `schema_version` `"1.0"` and `record_kind`. Wire and on-disk records are written as the canonical JSON bytes of `jcs-rfc8785-1` (sorted object members, no insignificant whitespace). The record shapes below are normative; a JSON Schema file is not published for version 0.1.2 (section 9).
 
 ### 2.1 Package blob (`themis.registry_package_blob.v1`)
 
@@ -81,7 +81,7 @@ The blob is the transport and storage form of one package version. It embeds the
 | `record_kind` | string | `"registry_package_blob"`. |
 | `name` | string | Package name; MUST equal the manifest `name`. |
 | `version` | string | Exact numeric SemVer; MUST equal the manifest `version`. |
-| `content_hash` | object | Digest record of the package content tree; MUST equal the manifest `content_hash` and MUST be `sha-256` in version 0.1.1. |
+| `content_hash` | object | Digest record of the package content tree; MUST equal the manifest `content_hash` and MUST be `sha-256` in version 0.1.2. |
 | `manifest` | object | The closed package manifest record `themis.package_manifest.v1` of THEMIS-PKG-001. |
 | `files` | array | Content-tree entries, sorted strictly ascending by UTF-8 byte order of `path`; no duplicates; zero or more. |
 | `files[].path` | string | Repository-relative ASCII path with `/` separators matching THEMIS-PKG-001 section 2.2. A top-level member named by the THEMIS-PKG-001 content-tree exclusion list, a top-level name starting with `.`, or a `.themis` segment is rejected (`REG-ERR-SCHEMA`). |
@@ -95,7 +95,7 @@ Blob rules:
 3. The package content hash is recomputed from `files` under the THEMIS-PKG-001 section 2.3 rule and MUST equal `content_hash`; a mismatch is `REG-ERR-HASH-MISMATCH`. The content hash binds the path, byte length and SHA-256 of every file, not the hex encoding.
 4. A publish request body MUST be the exact canonical JCS bytes of the blob; a non-canonical body is `REG-ERR-SCHEMA`. This makes the blob digest a stable function of the record.
 5. The `blob_hash` is not a blob member. It is computed by the server over the request body and reported in the index and in package records.
-6. Only `sha-256` content and provenance digests are computed by version 0.1.1. A well-formed `blake3` digest record of THEMIS-PKG-001 is refused with `REG-ERR-ALGORITHM`.
+6. Only `sha-256` content and provenance digests are computed by version 0.1.2. A well-formed `blake3` digest record of THEMIS-PKG-001 is refused with `REG-ERR-ALGORITHM`.
 
 ### 2.2 Registry index (`themis.registry_index.v1`)
 
@@ -177,7 +177,7 @@ A `themis.package_yank.v1` entry carries `schema_version` `"1.0"`, `record_kind`
 
 ## 3. HTTP API
 
-Version 0.1.1 is loopback HTTP/1.1 with one request per connection:
+Version 0.1.2 is loopback HTTP/1.1 with one request per connection:
 
 - The server binds a loopback address only (`127.0.0.1` or `::1`). A non-loopback `--bind` is refused before binding with `REG-ERR-BIND`.
 - The client dials a loopback `http://` URL only; a non-loopback host, an `https://` URL, a URL with a path or a port of 0 is a usage error (`REG-ERR-USAGE`).
@@ -186,6 +186,7 @@ Version 0.1.1 is loopback HTTP/1.1 with one request per connection:
 - Request heads are bounded to 8192 bytes and response heads to 16384 bytes. The head reader never buffers more than the limit plus the four terminator bytes; a larger head is 400 `REG-ERR-SCHEMA` and is not read further. A request body above the configured maximum is `REG-ERR-BODY-LIMIT` (413). The default maximum is 4194304 bytes; the CLI accepts `--max-body-bytes N` (at least 1). Response bodies are bounded to 67108864 bytes on the client.
 - Header parsing is strict. A header name MUST be an HTTP token with no whitespace before the colon; a header value MUST NOT contain control characters other than horizontal tab; `Content-Length` MUST be a non-empty decimal digit string with no sign and MUST appear at most once; `Transfer-Encoding` is rejected. A violation is 400 `REG-ERR-SCHEMA`.
 - Accepted sockets are explicitly switched to blocking mode before I/O. On macOS a socket accepted from a non-blocking listener inherits `O_NONBLOCK`; the server MUST NOT treat the resulting immediate `WouldBlock` as an expired deadline. Reads are bounded by one wall-clock deadline for the whole request head and body rather than by a per-read timeout, so segmented heads, bodies written in several parts, streamed uploads and `Expect: 100-continue` are served, and a slow trickle cannot extend `--request-timeout-ms`. A request that does not deliver a complete head and body within `--request-timeout-ms` (default 5000 ms) is answered with 408 `REG-ERR-TIMEOUT` and the connection is closed.
+- Connection admission is bounded by `--max-connections` (default 128, range 1 to 4096; the server records at most that many active handler threads plus the accept loop). A connection accepted while no handler slot is free is answered on the accept path with HTTP 503 `Service Unavailable`, `Retry-After: 1` and a canonical `themis.registry_error.v1` body whose code is `REG-ERR-OVERLOADED`; the request is not read or parsed, no handler thread is created and the connection is closed after a bounded drain (at most 65536 bytes or 25 ms) so a normal client can read the 503 without a reset. A handler thread that cannot be started is reported as the same 503 code with a deterministic message. The accept loop is single-threaded, so while it writes an overload response further connections wait in the OS listen backlog; this is the accept-path backpressure. Overload rejections are transport-level admissions: the Host/Origin/media-type policy of section 3.2 does not apply to them because no request is parsed. The overload response write shares the response-write error reporting of the next bullet and is bounded to 250 ms.
 - Response writes have their own wall-clock deadline from `--response-timeout-ms` (default 5000 ms, range 1 to 3600000), separate from the request-read deadline and the client transport deadline. The response head, body and final flush must all fit in that budget; the writer switches the socket to blocking mode and derives each write timeout from the remaining budget. A timeout or I/O error closes the connection and is reported on standard error as `themis-registry: response write failed: <reason>`; the server does not discard a failed write silently and does not retry it. A failed response write does not affect the listener or other requests.
 - JSON bodies are parsed with the bounded strict parser of `themis-tir` (maximum array/object nesting depth 256). A deeper document is 400 `REG-ERR-SCHEMA` with a message that names the nesting-depth limit; it MUST NOT abort or crash the process. The same bound applies to `index.json` and `yanks.json`, where a deeper or malformed document is `REG-ERR-STORE` at startup.
 - The server accepts one request per connection and closes it. It is thread-per-connection and serializes store mutations under one mutex.
@@ -217,7 +218,7 @@ Rules:
 
 ### 3.2 Request authority: Host, Origin and Content-Type
 
-A loopback listener is reachable by every local process and, in a browser on the same machine, by cross-origin pages and DNS-rebinding attacks. Version 0.1.1 therefore applies the following request-authority policy before routing, to reads as well as mutations:
+A loopback listener is reachable by every local process and, in a browser on the same machine, by cross-origin pages and DNS-rebinding attacks. Version 0.1.2 therefore applies the following request-authority policy before routing, to reads as well as mutations:
 
 1. **Loopback `Host` authority.** Every request MUST carry a `Host` header whose value is a loopback authority for the port this listener is bound to: `127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>` or another loopback IP literal with the same port. The port MUST be present and MUST equal the listener port. A missing or malformed `Host` is 400 `REG-ERR-SCHEMA`; a syntactically valid `Host` that is not this loopback endpoint (for example `evil.example` or `127.0.0.1:<other-port>`) is 403 `REG-ERR-FORBIDDEN`.
 2. **Cross-origin refusal.** A request MAY omit `Origin`. If `Origin` is present it MUST be exactly the loopback origin `http://<loopback>:<port>` of this listener (`http://127.0.0.1:<port>`, `http://localhost:<port>` or `http://[::1]:<port>`). Every other value, including `null`, an `https://` origin and a cross-origin page origin, is 403 `REG-ERR-FORBIDDEN`. Same-loopback-origin requests are accepted for local tooling.
@@ -275,12 +276,12 @@ Every successful command prints one canonical JSON line on standard output: the 
 
 ## 5. Yank
 
-1. A yank record is appended to `yanks.json` with the content hash of the stored version, the reason and the resolved source revision. `yanked` is always `true`; un-yank is not offered by version 0.1.1.
+1. A yank record is appended to `yanks.json` with the content hash of the stored version, the reason and the resolved source revision. `yanked` is always `true`; un-yank is not offered by version 0.1.2.
 2. A yank never deletes a blob, an index entry or a manifest. The suite checks that the blob file remains and that a fetch of the yanked version succeeds with the warning.
 3. A repeated yank with identical reason and source revision is idempotent (`already_yanked: true`, 200). A repeated yank with a different reason or source revision is 409 `REG-ERR-YANK-CONFLICT`; the first entry is kept.
 4. A yank of a missing version is 404 `REG-ERR-NOT-FOUND`.
 5. `list`, `info` and `fetch` report the yank state and reason. Listing packages and versions is sorted and deterministic.
-6. Version 0.1.1 does not run a resolver, so it does not implement the "hidden from new resolutions" rule itself; it exposes the yank state a future remote resolver would consume. This is a recorded limitation of the deferred integration with THEMIS-PKG-001 section 6.
+6. Version 0.1.2 does not run a resolver, so it does not implement the "hidden from new resolutions" rule itself; it exposes the yank state a future remote resolver would consume. This is a recorded limitation of the deferred integration with THEMIS-PKG-001 section 6.
 
 ## 6. Limits, timeouts and transport behaviour
 
@@ -292,6 +293,7 @@ Every successful command prints one canonical JSON line on standard output: the 
 | `--admin-token TOKEN` | `serve`, `shutdown` | none | Bearer token gate for shutdown; same form as `--token`. |
 | `--read-only` | `serve` | off | Deny mutations with 403 `REG-ERR-FORBIDDEN`. |
 | `--max-body-bytes N` | `serve` | 4194304 | Request body limit; 413 `REG-ERR-BODY-LIMIT`. At least 1. |
+| `--max-connections N` | `serve` | 128 | Maximum number of concurrently served connections (handler threads). Range 1 to 4096; zero, larger values and non-integers are usage errors (`REG-ERR-USAGE`). A connection accepted above the limit receives 503 `REG-ERR-OVERLOADED` with `Retry-After: 1` and no handler thread is started. |
 | `--request-timeout-ms N` | `serve` | 5000 | Total wall-clock deadline for one request head and body; 408 `REG-ERR-TIMEOUT`. Range 1 to 3600000; a larger value is a usage error (`REG-ERR-USAGE`). |
 | `--response-timeout-ms N` | `serve` | 5000 | Total wall-clock deadline for writing one response head, body and flush, separate from the request-read deadline. On expiry or I/O failure the connection is closed and the failure is reported on standard error. Range 1 to 3600000; a larger value is a usage error (`REG-ERR-USAGE`). |
 | `--drain-timeout-ms N` | `serve` | 5000 | Maximum wait for in-flight connections at shutdown. Range 0 to `i64::MAX` (9223372036854775807); the value is echoed as a non-negative 64-bit integer; a larger value is a usage error (`REG-ERR-USAGE`). |
@@ -299,22 +301,23 @@ Every successful command prints one canonical JSON line on standard output: the 
 
 The server announces readiness as one line `listening http://<addr>` on standard output and flushes it. It emits no request log lines. Diagnostics go to standard error.
 
-Timeout and cancellation behaviour of version 0.1.1:
+Timeout and cancellation behaviour of version 0.1.2:
 
 - **Request-read timeout (server):** a connection that does not deliver a complete head and body within `--request-timeout-ms` gets 408 `REG-ERR-TIMEOUT` and is closed. The budget is one wall-clock deadline over the whole request; it is not reset by a mid-request write. Accepted sockets are switched to blocking mode and each read timeout is derived from the remaining budget.
+- **Connection admission (server):** at most `--max-connections` handler slots exist. With no free slot, an accepted connection receives the deterministic 503 `REG-ERR-OVERLOADED` response (`Retry-After: 1`) and is closed without a thread or a request read; at most 64 KiB of the client's request is drained for at most 25 ms after the response so the 503 is not reset. The admin shutdown request uses a handler slot like any other request and may receive 503 while all slots are occupied; it is processed once a slot frees.
 - **Response-write timeout (server):** writing a response is bounded by `--response-timeout-ms`, independently of the request-read budget. A client that stops reading can delay only its own connection thread until that deadline; the server closes the connection and logs `themis-registry: response write failed: timed out after <N> ms` (or an I/O reason) on standard error. No response is retried.
 - **Transport timeout (client):** `--timeout-ms` starts a wall-clock deadline before the connect and bounds the connect and the response read; expiry is `REG-ERR-TIMEOUT`. The connect uses the remaining budget, each request write phase (head and body) sets its blocking socket timeout from the remaining budget, and the response read is bounded by the absolute deadline. A blocking write phase can still overshoot the absolute deadline by up to one write timeout when the peer stops reading a large body. A refused connection is `REG-ERR-CONNECTION`. A response write that fails while a complete error response was already read (for example a 413 before the server consumed the body) does not mask the response.
 - **Drain (server):** see section 3.4.
 - **Bounded local reads:** the on-disk `index.json` and `yanks.json` are limited to 16777216 bytes and a stored blob is limited to 268435456 bytes; both lengths are checked with file metadata and a capped reader before allocation, so an oversized state or blob file is rejected rather than loaded into memory. The limits are declared constants of the store.
-- **Cancellation:** version 0.1.1 does not offer a client cancellation command; terminating the client process closes the connection and the server discards the request when it notices the closed socket during a read or write. A completed fetch or publish is atomic at the record level; a partial fetch directory is not removed on error (documented limitation).
+- **Cancellation:** version 0.1.2 does not offer a client cancellation command; terminating the client process closes the connection and the server discards the request when it notices the closed socket during a read or write. A completed fetch or publish is atomic at the record level; a partial fetch directory is not removed on error (documented limitation).
 
 ## 7. Error and warning codes
 
-Closed server and client code table of version 0.1.1:
+Closed server and client code table of version 0.1.2:
 
 | Code | HTTP status | Class | Condition |
 |---|---|---|---|
-| `REG-ERR-USAGE` | none | CLI | Unknown command, unknown or malformed flag, missing required flag, non-loopback or non-http URL, malformed bind address, invalid or over-limit timeout or drain value. Exit code 2. |
+| `REG-ERR-USAGE` | none | CLI | Unknown command, unknown or malformed flag, missing required flag, non-loopback or non-http URL, malformed bind address, invalid or over-limit timeout, drain or max-connections value. Exit code 2. |
 | `REG-ERR-SCHEMA` | 400 | request or client | Malformed or over-deep JSON (nesting depth above 256), non-closed record, wrong `schema_version` or `record_kind`, missing or wrong-typed member, non-canonical blob body, invalid name/version/digest path, reserved or malformed file path, missing or malformed `Host`, non-JSON mutation media type, malformed or over-long HTTP request/header, or non-JSON response. |
 | `REG-ERR-PATH-MISMATCH` | 400 | server | Publish path `name@version` differs from the blob identity. |
 | `REG-ERR-ALGORITHM` | 400 | client or server | A digest or locator uses a hash algorithm other than `sha-256`. |
@@ -330,6 +333,7 @@ Closed server and client code table of version 0.1.1:
 | `REG-ERR-YANK-CONFLICT` | 409 | server | A repeated yank with a different reason or source revision. |
 | `REG-ERR-CONNECTION` | local | transport | The client could not connect to or read from the registry. |
 | `REG-ERR-PROTOCOL` | local | transport | A malformed status line, head, header set or non-JSON success body. |
+| `REG-ERR-OVERLOADED` | 503 | admission | The concurrent-connection limit (`--max-connections`) is reached, or a handler thread cannot be started. The response carries `Retry-After: 1`; no handler runs and the request is not parsed. |
 | `REG-ERR-STORE` | 500 or startup | store | A corrupt, non-canonical, oversized or unreadable index or yank file, a missing referenced blob at startup, a yank entry inconsistent with the index, or a store I/O failure. |
 | `REG-ERR-BIND` | startup | server | The listener cannot bind, or `--bind` names a non-loopback address. |
 | `REG-ERR-IO` | local | client | A local file or directory operation failed, for example a non-empty fetch output directory. |
@@ -361,25 +365,26 @@ The conformance suite [`tests/registry/run_registry_suite.py`](../../tests/regis
 | `REG-CLIENT-01` | Client transport timeout against a non-responding listener, connection refused, malformed response protocol error. |
 | `REG-SHUTDOWN-01` | Admin shutdown drains, exits 0 and refuses later requests with `REG-ERR-CONNECTION`. |
 | `REG-CLIENT-02` | The client rejects invalid package names and versions before connecting; a malicious package-list version is rejected without a follow-up request. |
+| `REG-OVERLOAD-01` | Concurrent-connection cap and overload: with `--max-connections 2` and both handler slots occupied, a third request receives 503 `REG-ERR-OVERLOADED`, `Retry-After: 1` and a canonical error record deterministically; 16 concurrent over-limit clients are all rejected while only the two handler slots are admitted; the server recovers when slots are released; `--max-connections` 0, 4097 and non-integer values are usage errors and a limit of 1 serves health and shuts down; Rust tests cover the limiter permit accounting and the 503 overload response. |
 | `REG-RESPONSE-01` | Separate response-write deadline and failure observation: Rust tests cover successful writes, write timeout against a non-reading peer, I/O error on a closed peer and the deterministic `response write failed: ...` diagnostic; the black-box `tests/write_timeout.rs` test requests a multi-megabyte blob without reading, observes the timeout diagnostic on standard error and then verifies that health and shutdown still succeed. |
 
-Rust crate tests in [`compiler/crates/registry`](../../compiler/crates/registry) cover digest and hex encoding, blob validation and tamper checks, index and yank record round trips, store idempotency, immutability, yank semantics and reload, strict HTTP header parsing, loopback URL and authority/origin parsing, fixed-length digest token comparison, response-write success/timeout/I/O-error behaviour and its deterministic diagnostics, an in-process publish/fetch/yank round trip over loopback, read-only and admin behaviour, and a black-box response-write timeout/log integration test.
+Rust crate tests in [`compiler/crates/registry`](../../compiler/crates/registry) cover digest and hex encoding, blob validation and tamper checks, index and yank record round trips, store idempotency, immutability, yank semantics and reload, strict HTTP header parsing, loopback URL and authority/origin parsing, fixed-length digest token comparison, response-write success/timeout/I/O-error behaviour and its deterministic diagnostics, connection-limiter permit accounting and overload diagnostics, the 503 `Retry-After: 1` overload response, CLI `--max-connections` bounds, an in-process publish/fetch/yank round trip over loopback, read-only and admin behaviour, and a black-box response-write timeout/log integration test.
 
 ## 9. Limitations and out of scope
 
 - **No dependency resolution.** The registry stores and serves package versions; it does not resolve dependencies, generate or validate a lock record, fetch transitive dependencies, or apply MVS. `themis-pkg` continues to own resolution; a future integration remains deferred.
-- **Yank is visibility metadata only.** Because no resolver consumes the registry in version 0.1.1, "hidden from new resolutions" is not enforced here; the yank record, state and warning are implemented and tested.
+- **Yank is visibility metadata only.** Because no resolver consumes the registry in version 0.1.2, "hidden from new resolutions" is not enforced here; the yank record, state and warning are implemented and tested.
 - **No un-yank, deletion or garbage collection.** Blobs and index entries are retained; storage grows without bound.
 - **No publisher identity, signing, attestation or transparency.** A single shared bearer token gates mutations; tokens are not per publisher, expire, rotate or revoke. The admin token is also a shared bearer token. There is no request audit log.
 - **No TLS and no non-loopback networking.** Transport confidentiality and remote-host operation are out of scope; the server refuses non-loopback binds and the client refuses non-loopback URLs. Peer identity is not authenticated. The Host/Origin policy of section 3.2 mitigates browser cross-origin and DNS-rebinding access; it is not authentication against other local processes and does not replace `--token`.
 - **Single mutating server per root.** There is no file locking across processes, replication, quorum, backup or migration between roots; two mutating servers on one root may race. A read-only server shares a root only while no other server mutates it.
 - **Full-buffer transport.** Request and response bodies are buffered in memory and bounded by the body and response limits; there is no chunked transfer or response streaming (a request body may arrive in several writes and an `Expect: 100-continue` handshake is supported). Response bodies are bounded to 64 MiB. Stored state is capped at 16 MiB per file and a stored blob at 256 MiB; larger files are refused before allocation. No `HEAD`, `Range`, conditional requests, query parameters, keep-alive pooling or redirects are supported.
-- **Thread per connection.** Connections are served by one thread each with no connection limit or admission control beyond the loopback bind, the Host/Origin policy and the bounds above. Shutdown detaches threads that outlive the drain deadline.
+- **Thread per connection, bounded by `--max-connections`.** Connections are served by one thread each; at most `--max-connections` handler threads exist (default 128, maximum 4096) plus the single accept loop. A connection accepted above the cap is rejected on the accept path with 503 `REG-ERR-OVERLOADED` and `Retry-After: 1`; no accepted-socket queue and no extra handler thread exists, and further connections wait in the OS listen backlog while the accept loop writes rejections. The admin shutdown request uses a handler slot like any other request, so under complete saturation it may receive 503 until a slot frees. Shutdown detaches handler threads that outlive the drain deadline. Slow over-limit clients can hold the accept loop for at most the 250 ms overload write budget plus the bounded drain; normal over-limit clients are rejected promptly.
 - **Partial fetch directory.** A failed fetch does not remove a partially written output directory; the caller sees `REG-ERR-*` and the incomplete directory. A successful fetch verifies the written content hash before returning.
-- **No client cancellation command.** The client timeout bounds a call; an explicit cancel operation against a running server request is not implemented in version 0.1.1.
+- **No client cancellation command.** The client timeout bounds a call; an explicit cancel operation against a running server request is not implemented in version 0.1.2.
 - **SHA-256 only.** A well-formed `blake3` content hash of THEMIS-PKG-001 is refused, not computed.
 - **JSON depth limit.** The strict JSON parser accepts at most 256 nested arrays/objects; a deeper request body is a deterministic 400 `REG-ERR-SCHEMA` and cannot overflow the stack. The limit is owned by `themis-tir` and applies to every record parser of this artifact.
-- **Record validation is implemented in code, not published as JSON Schema.** The closed record shapes of section 2 are exercised by the Rust and Python suites; no schema file or standalone fixture directory is shipped with version 0.1.1. The suite constructs seed records independently rather than validating tracked fixture files.
+- **Record validation is implemented in code, not published as JSON Schema.** The closed record shapes of section 2 are exercised by the Rust and Python suites; no schema file or standalone fixture directory is shipped with version 0.1.2. The suite constructs seed records independently rather than validating tracked fixture files.
 - **V1 release gates are unchanged.** This artifact implements a deferred post-V1 capability and does not alter the V1 scope, decisions, gates or roadmap truth of THEMIS-ARCH-LANG-001 section 18.
 
 ## 10. Versioning and revision history
@@ -389,10 +394,10 @@ Rust crate tests in [`compiler/crates/registry`](../../compiler/crates/registry)
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-REG-001` |
-| Artifact version | `0.1.1` |
+| Artifact version | `0.1.2` |
 | Record schema version | `1.0` |
 | Record kinds | section 0 header list |
-| Hash algorithms | `sha-256` (record shape admits `blake3` of THEMIS-PKG-001; version 0.1.1 computes and accepts `sha-256` only) |
+| Hash algorithms | `sha-256` (record shape admits `blake3` of THEMIS-PKG-001; version 0.1.2 computes and accepts `sha-256` only) |
 | Canonical JSON profile | `jcs-rfc8785-1` |
 | HTTP profile | Loopback HTTP/1.1, `Content-Length` only, `Connection: close` |
 | THEMIS-PKG-001 consumed | 0.0.1 record schema `1.0` |
@@ -408,5 +413,6 @@ Rust crate tests in [`compiler/crates/registry`](../../compiler/crates/registry)
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
+| 0.1.2 | 1 January 2027 | Connection admission and overload hardening, additive to record schema 1.0: add the `REG-ERR-OVERLOADED` 503 row, the `--max-connections` server option (default 128, range 1 to 4096) with CLI and server validation, a bounded concurrent-handler limiter (one thread per admitted connection, none for rejected connections), deterministic accept-path 503 `Service Unavailable` responses with `Retry-After: 1` and a canonical `themis.registry_error.v1` body, bounded overload request drain (64 KiB / 25 ms) and an overload write budget (250 ms), and accept-path backpressure through the single accept loop and OS backlog. Sections 3, 6, 7, 8, 9 and the conformance suite updated; `tests/registry` grows from 52 to 55 cases and the crate gains connection-limiter/overload/CLI-bound unit tests. | THEMIS-REG-001 |
 | 0.1.1 | 1 January 2027 | Review-hardening revision of the same record schema 1.0 (no record member, endpoint or error code row added or removed). Section 3: accepted sockets are switched to blocking mode and reads use one wall-clock deadline for the whole head and body, so delayed, segmented and streamed requests and `Expect: 100-continue` are served and a trickle cannot extend the request-read timeout; strict header parsing (token names, no signed or duplicate `Content-Length`, no whitespace before the colon, no control characters) and an exact 8192-byte head bound; the bounded strict JSON parser of `themis-tir` caps nesting at 256 with a deterministic 400 `REG-ERR-SCHEMA`. Section 3.2: loopback `Host` authority, cross-origin `Origin` refusal and `Content-Type: application/json` for mutation bodies, with the browser/DNS-rebinding threat model and the rule that this is not authentication against local processes. Section 3.3: fixed-length SHA-256 digest comparison for tokens with no length-dependent loop. Section 4: client validates package names and versions before building request targets and re-validates package-list versions. Section 6: timeout range 1 to 3600000 ms, drain range 0 to `i64::MAX`, bounded state (16 MiB) and blob (256 MiB) reads before allocation. Sections 8 and 9 and the conformance suite updated; `tests/registry` grows from 42 to 52 cases. Further hardening in the same version: response writes use a separate `--response-timeout-ms` deadline and failures are reported on standard error instead of being discarded, covered by unit tests and a black-box `tests/write_timeout.rs` integration test. | THEMIS-REG-001 |
 | 0.1.0 | 1 January 2027 | Initial publication of THEMIS-REG-001: loopback HTTP/1.1 registry server and client; content-addressed package blob record with SHA-256 blob digest and THEMIS-PKG-001 content hash; registry index, package, package-list, listing, publish-result, yank-request, yank-result, health, shutdown and error records; publish, fetch, verify, yank, list, info, health and shutdown commands; bearer-token mutation gate, read-only mode and admin shutdown; body, header, timeout and drain limits; closed `REG-ERR-*` table and `REG-WARN-YANKED`; conformance suite and implementation under `compiler/crates/registry` and `tests/registry`. | THEMIS-REG-001 |

@@ -1,6 +1,6 @@
 # Registry suite feature map
 
-Maps the requirements of THEMIS-REG-001 version 0.1.1 to suite cases and Rust
+Maps the requirements of THEMIS-REG-001 version 0.1.2 to suite cases and Rust
 tests. Case names match `RESULTS.json` and `RESULTS.md`.
 
 | Requirement | Spec | Suite cases | Rust tests |
@@ -24,7 +24,7 @@ tests. Case names match `RESULTS.json` and `RESULTS.md`.
 | Request-read and client transport timeouts | section 6 | `registry_request_read_timeout`, `registry_client_transport_timeout`, `registry_client_connection_refused`, `registry_client_protocol_error` | `http::tests::*` |
 | Listing, info, health and verify commands | sections 2.3 to 2.5 and 4.4 | `registry_health_ok`, `registry_list_empty`, `registry_list_deterministic`, `registry_yank_listing_state`, `registry_verify_versions` | `cli::tests::*` |
 
-Not covered because out of scope for version 0.1.1 (THEMIS-REG-001 section 9):
+Not covered because out of scope for version 0.1.2 (THEMIS-REG-001 section 9):
 dependency resolution and remote MVS, lock generation or validation, signatures
 and publisher identity, TLS, replication, un-yank and deletion, client
 cancellation, and a published JSON Schema or fixture directory.
@@ -41,3 +41,12 @@ cancellation, and a published JSON Schema or fixture directory.
 | m4 u64 to i64 duration casts | Section 6: timeout and drain ranges, defensive clamp | `registry_duration_bounds` |
 | m5 read-before-size-bound | Section 6: bounded state (16 MiB) and blob (256 MiB) reads before allocation | `registry_oversized_state_rejected`, `registry_oversized_blob_rejected` |
 | n1/n2 header leniency and head off-by-chunk | Section 3: strict header parsing and exact 8192-byte head bound | `registry_header_strictness`, `http::tests::header_parsing_is_strict` |
+
+## Connection admission and overload hardening (version 0.1.2)
+
+| Requirement | Requirement source | Suite cases / Rust tests |
+|---|---|---|
+| Configurable concurrent-connection limit (default 128, range 1 to 4096), CLI/server validation | Spec sections 3, 6; design section 3 | `registry_connection_limit_bounds`, `server::tests::connection_limiter_enforces_cap_and_releases_permits`, `cli::tests::max_connections_flag_is_bounded` |
+| Deterministic overload result: 503 `REG-ERR-OVERLOADED`, `Retry-After: 1`, canonical error record, no handler run | Spec sections 3, 7, 9 | `registry_connection_limit_overload`, `registry_connection_limit_burst`, `http::tests::overload_response_is_503_with_retry_after`, `server::tests::overload_messages_are_deterministic` |
+| Bounded handler/thread growth and accept-path backpressure without a thread per over-limit connection | Spec sections 3, 9; design section 3 | 16 concurrent over-limit clients all rejected in `registry_connection_limit_burst` while two handler slots are held; limiter permit accounting unit test; no accepted-socket queue |
+| Recovery after slots are released and graceful shutdown still works | Spec sections 3, 6 | `registry_connection_limit_overload`, `registry_connection_limit_burst`, `registry_connection_limit_bounds`, `registry_graceful_shutdown` |

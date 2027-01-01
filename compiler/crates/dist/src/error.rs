@@ -28,6 +28,7 @@ pub const DIST_ERR_EXEC: &str = "DIST-ERR-EXEC";
 pub const DIST_ERR_CONNECTION: &str = "DIST-ERR-CONNECTION";
 pub const DIST_ERR_PROTOCOL: &str = "DIST-ERR-PROTOCOL";
 pub const DIST_ERR_INTERNAL: &str = "DIST-ERR-INTERNAL";
+pub const DIST_ERR_OVERLOADED: &str = "DIST-ERR-OVERLOADED";
 
 /// One deterministic runtime error: stable code, deterministic message and the
 /// HTTP status used when the node reports it.
@@ -81,6 +82,7 @@ pub fn status_for(code: &str) -> u16 {
         DIST_ERR_BODY_LIMIT => 413,
         DIST_ERR_REMOTE | DIST_ERR_RESOURCE | DIST_ERR_EXEC => 422,
         DIST_ERR_INTERNAL => 500,
+        DIST_ERR_OVERLOADED => 503,
         _ => 0,
     }
 }

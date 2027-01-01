@@ -236,6 +236,18 @@ def raw_json(port: int, payload: bytes, timeout: float = 5.0) -> tuple[int, byte
     return status, body, json.loads(body.decode("utf-8"))
 
 
+def raw_get_health(port: int, host: str, timeout: float = 5.0) -> tuple[int, dict, bytes]:
+    """Send a complete GET /v1/health request on a fresh raw socket."""
+    sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    try:
+        sock.sendall(
+            ("GET /v1/health HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n" % host).encode("ascii")
+        )
+        return read_http_response(sock, timeout=timeout)
+    finally:
+        sock.close()
+
+
 def raw_json_headers(port: int, method: str, path: str, headers: list[str],
                      body: bytes = b"", timeout: float = 5.0) -> tuple[int, bytes, dict]:
     """Send one raw request with caller-supplied header lines (no automatic Host)."""
@@ -1774,6 +1786,171 @@ def main() -> int:
             node.stop()
         return "at drain expiry the node cancels in-flight dispatches, returns DIST-ERR-CANCELLED, kills and reaps the exec child and exits 0 quickly"
 
+    # ------------------------------------------------------------------
+    # Group G: bounded connection admission and overload backpressure
+    # ------------------------------------------------------------------
+
+    def t_connection_limit_overload():
+        node = ServerProc(binary, [
+            "serve", "--config", node_a_path, "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "2",
+            "--max-timeout-ms", "10000", "--request-timeout-ms", "3000",
+            "--response-timeout-ms", "1000", "--drain-timeout-ms", "1000",
+        ])
+        node_url = node.wait_ready()
+        node_port = urlparse(node_url).port
+        host = "127.0.0.1:%d" % node_port
+        holder: dict = {}
+
+        def slow_dispatch(index: int):
+            holder[index] = post_json(
+                node_port, "/v1/dispatch",
+                dispatch_record("r-limit-%d" % index, "cli", "cap-generic-call",
+                                "slow.wait", [2000], 5000),
+                timeout=8.0,
+            )
+
+        threads = [threading.Thread(target=slow_dispatch, args=(index,)) for index in range(2)]
+        try:
+            for thread in threads:
+                thread.start()
+            # Only the two slow dispatch connections exist while the slots are
+            # being filled, so no admission probe can race them for a slot.
+            time.sleep(0.35)
+            check(all(thread.is_alive() for thread in threads),
+                  "slow dispatches did not stay in flight; results=%r" % holder)
+            status, headers, body = raw_get_health(node_port, host)
+            check(status == 503, "overload status %d body %r" % (status, body[:160]))
+            check(headers.get("retry-after") == "1",
+                  "overload Retry-After %r" % headers.get("retry-after"))
+            check(headers.get("connection", "").lower() == "close",
+                  "overload Connection %r" % headers.get("connection"))
+            record = json.loads(body.decode())
+            check(record["schema_version"] == "1.0" and record["record_kind"] == "dist_error",
+                  "overload record envelope %r" % record)
+            check(record["code"] == "DIST-ERR-OVERLOADED", "overload code %r" % record["code"])
+            check("node connection limit 2 reached" in record["message"],
+                  "overload message %r" % record["message"])
+            check(body == jcs_bytes(record), "overload body is not canonical")
+            # Repeat while the two slow dispatches are still running.
+            status2, headers2, body2 = raw_get_health(node_port, host)
+            check((status2, headers2.get("retry-after"), body2) == (status, headers.get("retry-after"), body),
+                  "repeated overload response differs")
+            for thread in threads:
+                thread.join(timeout=8)
+            for index in range(2):
+                status, response, _body = holder[index]
+                check(status == 200 and response["result"] == "done",
+                      "in-flight dispatch %d did not complete within the cap: %r" % (index, response))
+            health, _ = dist_json(["health", "--node", node_url])
+            check(health["status"] == "ok", "node health after overload recovery")
+            shutdown, _ = dist_json(["shutdown", "--node", node_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "limited node shutdown")
+            check(wait_for_exit(node.proc) == 0, "limited node exit code")
+        finally:
+            for thread in threads:
+                thread.join(timeout=8)
+            node.stop()
+        return ("with --max-connections 2 and two slow dispatches in flight, a third request receives 503 "
+                "DIST-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; "
+                "both in-flight dispatches complete and the node shuts down cleanly")
+
+    def t_connection_limit_burst():
+        node = ServerProc(binary, [
+            "serve", "--config", node_a_path, "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "2",
+            "--max-timeout-ms", "10000", "--request-timeout-ms", "3000",
+            "--response-timeout-ms", "1000", "--drain-timeout-ms", "1000",
+        ])
+        node_url = node.wait_ready()
+        node_port = urlparse(node_url).port
+        host = "127.0.0.1:%d" % node_port
+        slow: list[socket.socket] = []
+        try:
+            for _ in range(2):
+                sock = socket.create_connection(("127.0.0.1", node_port), timeout=5)
+                sock.sendall(b"POST /v1/dispatch HTTP/1.1\r\n")
+                slow.append(sock)
+            time.sleep(0.15)
+            results: list[tuple[int, dict, bytes]] = []
+            errors: list[str] = []
+            lock = threading.Lock()
+
+            def overload_client():
+                try:
+                    status, headers, body = raw_get_health(node_port, host)
+                    with lock:
+                        results.append((status, headers, body))
+                except Exception as exc:  # noqa: BLE001
+                    with lock:
+                        errors.append(repr(exc))
+
+            clients = [threading.Thread(target=overload_client) for _ in range(16)]
+            for client in clients:
+                client.start()
+            for client in clients:
+                client.join(timeout=5)
+            check(not errors, "over-limit clients failed: %r" % errors)
+            check(len(results) == 16, "expected 16 overload responses, got %d" % len(results))
+            for status, headers, body in results:
+                check(status == 503, "burst status %d" % status)
+                check(headers.get("retry-after") == "1", "burst Retry-After %r" % headers.get("retry-after"))
+                record = json.loads(body.decode())
+                check(record["code"] == "DIST-ERR-OVERLOADED", "burst code %r" % record["code"])
+                check(body == jcs_bytes(record), "burst overload body is not canonical")
+            for sock in slow:
+                sock.close()
+            slow = []
+            deadline = time.monotonic() + 3.0
+            recovered = False
+            while time.monotonic() < deadline:
+                try:
+                    status, _headers, _body = raw_get_health(node_port, host)
+                except OSError:
+                    status = 0
+                if status == 200:
+                    recovered = True
+                    break
+                time.sleep(0.03)
+            check(recovered, "node did not recover after burst")
+            shutdown, _ = dist_json(["shutdown", "--node", node_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "burst node shutdown")
+            check(wait_for_exit(node.proc) == 0, "burst node exit code")
+        finally:
+            for sock in slow:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+            node.stop()
+        return ("16 concurrent over-limit clients were all rejected 503 DIST-ERR-OVERLOADED with "
+                "Retry-After: 1 while both handler slots were held; the node recovered after the slots were released")
+
+    def t_connection_limit_bounds():
+        for value in ("0", "4097", "many"):
+            rc, out, err = run(
+                [binary, "serve", "--config", node_a_path, "--bind", "127.0.0.1:0",
+                 "--max-connections", value],
+                timeout=10,
+            )
+            check(rc == 2 and "DIST-ERR-USAGE" in text(err),
+                  "--max-connections %s: rc=%d stderr=%r" % (value, rc, text(err)[:200]))
+        one = ServerProc(binary, [
+            "serve", "--config", node_a_path, "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "1",
+            "--drain-timeout-ms", "1000",
+        ])
+        one_url = one.wait_ready()
+        try:
+            health, _ = dist_json(["health", "--node", one_url])
+            check(health["status"] == "ok", "max-connections 1 health")
+            shutdown, _ = dist_json(["shutdown", "--node", one_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "max-connections 1 shutdown")
+            check(wait_for_exit(one.proc) == 0, "max-connections 1 exit code")
+        finally:
+            one.stop()
+        return ("--max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down")
+
     cases = [
         ("dist_health_ok", "protocol", t_health),
         ("dist_exports_list_sorted_no_leak", "protocol", t_exports),
@@ -1820,6 +1997,9 @@ def main() -> int:
         ("dist_client_closed_envelope_rejection", "protocol", t_client_closed_envelope_rejection),
         ("dist_header_strictness", "limits", t_header_strictness),
         ("dist_shutdown_drain_expiry_kills_exec", "shutdown", t_shutdown_drain_expiry_kills_exec),
+        ("dist_connection_limit_overload", "connections", t_connection_limit_overload),
+        ("dist_connection_limit_burst", "connections", t_connection_limit_burst),
+        ("dist_connection_limit_bounds", "connections", t_connection_limit_bounds),
         ("dist_graceful_shutdown_drains", "protocol", t_graceful_shutdown),
     ]
 

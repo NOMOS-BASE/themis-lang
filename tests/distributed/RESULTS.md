@@ -1,15 +1,15 @@
 # Distributed runtime conformance results
 
-Conformance evidence for [THEMIS-DIST-001](../../spec/distributed/themis-distributed-runtime.md) version 0.1.1 and the `themis-dist` crate. The runner starts two real node processes on ephemeral loopback ports, drives the CLI and raw HTTP/1.1 over real sockets, and builds a real Themis executable with `themis-build` for the executable-bridge cases.
+Conformance evidence for [THEMIS-DIST-001](../../spec/distributed/themis-distributed-runtime.md) version 0.1.2 and the `themis-dist` crate. The runner starts two real node processes on ephemeral loopback ports, drives the CLI and raw HTTP/1.1 over real sockets, and builds a real Themis executable with `themis-build` for the executable-bridge cases.
 
 ## Recorded run
 
 - Date: 1 January 2027 (Asia/Ho_Chi_Minh)
 - Command (from the repository root): `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/distributed/run_distributed_suite.py --results-json tests/distributed/RESULTS.json`
-- Cases: 46, all pass, 0 skipped, 0 failed (`ALL 46 DISTRIBUTED CASES PASS`, exit 0); bridge fixture: `themis-build executable`.
-- Repeat runs: the recorded run and repeats passed 46/46, including a run concurrent with the registry suite and with the real Themis executable.
-- Suite duration in the recorded run: about 5.3 s with the release binary and `themis-build` already present; the suite builds `themis-dist` with `cargo build --release -p themis-dist` and, if needed, builds `themis-build`.
-- Rust crate tests: 30 pass (28 unit tests and 2 in-process loopback integration tests) with `cargo test --manifest-path compiler/Cargo.toml -p themis-dist`.
+- Cases: 49, all pass, 0 skipped, 0 failed (`ALL 49 DISTRIBUTED CASES PASS`, exit 0); bridge fixture: `themis-build executable`.
+- Repeat runs: the recorded run and repeats passed 49/49, including a run concurrent with the registry suite and with the real Themis executable.
+- Suite duration in the recorded run: about 8 s with the release binary and `themis-build` already present; the suite builds `themis-dist` with `cargo build --release -p themis-dist` and, if needed, builds `themis-build`.
+- Rust crate tests: 41 pass (37 unit tests, 2 in-process loopback integration tests in `tests/engine.rs`, 1 black-box response-write deadline test in `tests/write_timeout.rs` and 1 prompt-return test for `--cancel-after-ms` in `tests/cancel_helper.rs`) with `cargo test --manifest-path compiler/Cargo.toml -p themis-dist`.
 - Machine-readable results: [RESULTS.json](RESULTS.json)
 - Requirement mapping: [FEATURE-MAP.md](FEATURE-MAP.md); suite description: [README.md](README.md); implementation report: [docs/design/distributed-runtime.md](../../docs/design/distributed-runtime.md)
 
@@ -34,6 +34,17 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | n1/n2 header leniency and head bound | `dist_header_strictness` | pass: signed/duplicate/space-before-colon `Content-Length` and an oversized head are 400 `DIST-ERR-SCHEMA`, node survives |
 | n5 cancel-helper join latency | `dist_cluster_cancel_after_ms` (fast call with a 5000 ms cancel delay) | pass: successful call returns well under 1 s |
 
+## Connection-limit hardening
+
+Connection admission is bounded by `--max-connections` (default 128; range 1 to 4096). A connection accepted while every handler slot is occupied is answered on the accept path with HTTP 503 `Service Unavailable`, `Retry-After: 1` and a canonical error record; no handler thread is created for it. The accept loop is single-threaded, so while it writes an overload response further connections wait in the OS listen backlog (accept-path backpressure). The following black-box cases and Rust tests cover the limit; all pass in the recorded run:
+
+| Check | Cases / tests | Result |
+|---|---|---|
+| Deterministic overload response under saturation | `dist_connection_limit_overload`, `dist_connection_limit_burst` | pass: with `--max-connections 2` and two `slow.wait` dispatches in flight (both occupied handler slots), a third request receives 503 `DIST-ERR-OVERLOADED` with `Retry-After: 1` and a canonical `themis.dist_error.v1` body, deterministically; both in-flight dispatches still complete with their results; 16 concurrent over-limit clients all receive the same 503 and no handler is started for them; the node recovers when the slots are released and shuts down cleanly |
+| Config validation and bounds | `dist_connection_limit_bounds` | pass: `--max-connections 0`, `4097` and non-integers are usage errors (`DIST-ERR-USAGE`, exit 2); a limit of 1 starts, serves health and shuts down |
+| Bounded handler growth and permit accounting | Rust tests `connection_limiter_enforces_cap_and_releases_permits`, `overload_messages_are_deterministic`, `overload_response_is_503_with_retry_after`; 16-client over-limit burst | pass: the limiter admits exactly the cap, rejects further acquisitions without blocking and releases permits through RAII on drop; spawned handler threads are named and bounded by the cap; over-limit connections are rejected inline on the accept loop without a thread |
+| Graceful shutdown with admission | `dist_graceful_shutdown_drains`, `dist_connection_limit_overload`, `dist_connection_limit_bounds` | pass: shutdown still drains an in-flight dispatch to completion and exits 0; a shutdown request needs a handler slot, so a completely saturated node may answer it with 503 until a slot is released |
+
 ## Group summary
 
 | Group | Cases | Pass | Fail | Skip |
@@ -49,7 +60,8 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | transport | 1 | 1 | 0 | 0 |
 | cluster | 1 | 1 | 0 | 0 |
 | shutdown | 1 | 1 | 0 | 0 |
-| total | 46 | 46 | 0 | 0 |
+| connections | 3 | 3 | 0 | 0 |
+| total | 49 | 49 | 0 | 0 |
 
 ## Case results
 
@@ -100,6 +112,9 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | `dist_client_closed_envelope_rejection` | protocol | PASS | dispatch and health responses with extra record members are rejected as DIST-ERR-PROTOCOL |
 | `dist_header_strictness` | limits | PASS | signed/duplicate/space-before-colon Content-Length and an oversized head are 400 DIST-ERR-SCHEMA |
 | `dist_shutdown_drain_expiry_kills_exec` | shutdown | PASS | at drain expiry the node cancels in-flight dispatches, returns DIST-ERR-CANCELLED, kills and reaps the exec child and exits 0 quickly |
+| `dist_connection_limit_overload` | connections | PASS | with --max-connections 2 and two slow dispatches in flight, a third request receives 503 DIST-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; both in-flight dispatches complete and the node shuts down cleanly |
+| `dist_connection_limit_burst` | connections | PASS | 16 concurrent over-limit clients were all rejected 503 DIST-ERR-OVERLOADED with Retry-After: 1 while both handler slots were held; the node recovered after the slots were released |
+| `dist_connection_limit_bounds` | connections | PASS | --max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down |
 | `dist_graceful_shutdown_drains` | protocol | PASS | shutdown drains in-flight dispatch to completion, exits 0; later requests fail DIST-ERR-CONNECTION |
 
 ## Numerical notes
@@ -113,6 +128,9 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 - Deep JSON and headers: 30000 nested arrays (60000 bytes) and depth 257 are deterministic 400 `DIST-ERR-SCHEMA`; signed/duplicate/space-before-colon `Content-Length` and an 8196-byte head are 400 `DIST-ERR-SCHEMA`; nodes remain responsive.
 - Error determinism: repeated malformed bodies, repeated div-by-zero failures and repeated deep-JSON failures produced byte-identical canonical error records. Response records contain no elapsed time, clock time or random value.
 
+- Connection limits: with `--max-connections 2`, two `slow.wait` dispatches held both handler slots and every over-limit request received the same canonical 503 `DIST-ERR-OVERLOADED` body with `Retry-After: 1`; both in-flight dispatches completed with their results. The burst case used 16 concurrent over-limit clients and all 16 were rejected while only the two admitted dispatches ran. After the slots were released, health returned 200 again. Overload responses are transport-level admissions: no request is read or parsed, so the Host/Origin/media-type policy does not apply to them, and the response write is bounded to 250 ms followed by a bounded drain (at most 65536 bytes or 25 ms) so a normal client can read the 503 before close.
+- Handler threads: connection admission is checked before a thread is spawned; at most `--max-connections` handler threads plus the accept loop exist. Over-limit connections are rejected inline on the accept loop, and the 16-client burst did not start handler threads for the rejected clients. No OS thread-count assertion is made by the suite (the environment does not permit `ps`), so bounding is verified by the limiter unit test, the acceptance loop structure and the burst case.
+
 ## Recorded limitations
 
-The normative list is THEMIS-DIST-001 section 10. In particular: nodes execute the declared expression language and process-isolated host executables, not compiled Themis modules, TIR, bytecode or stdlib units; there is no scheduler, discovery, replication, retry, failover, persistence or consensus; cluster routing is a deterministic client hash only; the executable bridge is nullary, inherits environment and working directory, captures no output, applies no memory or CPU quota and kills only the direct child; capability tokens are literal configuration with no issuance, rotation, expiry, revocation or audit log; no TLS and no non-loopback networking; no chunked transfer or response streaming; thread per connection with no admission limit (at the drain deadline remaining in-flight dispatches are cancelled and up to 500 ms of grace is allowed for child kill/reap before remaining threads are detached); SHA-256 only for routing; JSON nesting is capped at 256; and no published JSON Schema or fixture directory. The Host/Origin and JSON media-type policy is a browser/DNS-rebinding boundary, not authentication against other local processes; caller authority and capability values remain required.
+The normative list is THEMIS-DIST-001 section 10. In particular: nodes execute the declared expression language and process-isolated host executables, not compiled Themis modules, TIR, bytecode or stdlib units; there is no scheduler, discovery, replication, retry, failover, persistence or consensus; cluster routing is a deterministic client hash only; the executable bridge is nullary, inherits environment and working directory, captures no output, applies no memory or CPU quota and kills only the direct child; capability tokens are literal configuration with no issuance, rotation, expiry, revocation or audit log; no TLS and no non-loopback networking; no chunked transfer or response streaming; thread per connection bounded by `--max-connections` (default 128, range 1 to 4096): at most that many handler threads run, an over-limit connection receives 503 `DIST-ERR-OVERLOADED` with `Retry-After: 1` without starting a handler, and a shutdown request needs a handler slot so admin shutdown can receive 503 until a slot is released; overload responses bypass Host/Origin/media-type validation because no request is parsed, and the accept loop spends at most 250 ms writing one and at most 25 ms / 65536 bytes draining the over-limit request; at the drain deadline remaining in-flight dispatches are cancelled and up to 500 ms of grace is allowed for child kill/reap before remaining threads are detached; SHA-256 only for routing; JSON nesting is capped at 256; and no published JSON Schema or fixture directory. The Host/Origin and JSON media-type policy is a browser/DNS-rebinding boundary, not authentication against other local processes; caller authority and capability values remain required.

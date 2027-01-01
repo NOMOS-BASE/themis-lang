@@ -339,6 +339,18 @@ def raw_json(port: int, payload: bytes, timeout: float = 5.0) -> tuple[int, byte
     return status, body, json.loads(body.decode("utf-8"))
 
 
+def raw_get_health(port: int, host: str, timeout: float = 5.0) -> tuple[int, dict, bytes]:
+    """Send a complete GET /v1/health request on a fresh raw socket."""
+    sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    try:
+        sock.sendall(
+            ("GET /v1/health HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n" % host).encode("ascii")
+        )
+        return read_http_response(sock, timeout=timeout)
+    finally:
+        sock.close()
+
+
 def raw_json_headers(port: int, method: str, path: str, headers: list[str],
                      body: bytes = b"", timeout: float = 5.0) -> tuple[int, bytes, dict]:
     """Send one raw request with caller-supplied header lines (no automatic Host)."""
@@ -1503,6 +1515,180 @@ def main() -> int:
         check(health["status"] == "ok", "registry did not survive malformed headers")
         return "signed/duplicate/space-before-colon Content-Length and an oversized head are 400 REG-ERR-SCHEMA"
 
+    # ------------------------------------------------------------------
+    # Group F: bounded connection admission and overload backpressure
+    # ------------------------------------------------------------------
+
+    def t_connection_limit_overload():
+        limit_root = tmpdir / "registry-limit-overload"
+        server = ServerProc(binary, [
+            "serve", "--root", limit_root, "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "2",
+            "--request-timeout-ms", "3000", "--response-timeout-ms", "1000",
+            "--drain-timeout-ms", "1000",
+        ])
+        limit_url = server.wait_ready()
+        limit_port = urlparse(limit_url).port
+        host = "127.0.0.1:%d" % limit_port
+        slow: list[socket.socket] = []
+        try:
+            health, _ = reg_json(["health", "--registry", limit_url])
+            check(health["status"] == "ok", "baseline health on limited server")
+            # Occupy both handler slots with incomplete requests.
+            for _ in range(2):
+                sock = socket.create_connection(("127.0.0.1", limit_port), timeout=5)
+                sock.sendall(b"GET /v1/health HTTP/1.1\r\n")
+                slow.append(sock)
+            time.sleep(0.15)
+            status, headers, body = raw_get_health(limit_port, host)
+            check(status == 503, "overload status %d body %r" % (status, body[:160]))
+            check(headers.get("retry-after") == "1",
+                  "overload Retry-After %r" % headers.get("retry-after"))
+            check(headers.get("connection", "").lower() == "close",
+                  "overload Connection %r" % headers.get("connection"))
+            record = json.loads(body.decode())
+            check(record["schema_version"] == "1.0" and record["record_kind"] == "registry_error",
+                  "overload record envelope %r" % record)
+            check(record["code"] == "REG-ERR-OVERLOADED", "overload code %r" % record["code"])
+            check("registry connection limit 2 reached" in record["message"],
+                  "overload message %r" % record["message"])
+            check(body == jcs_bytes(record), "overload body is not canonical")
+            # The same overload response repeats deterministically while the
+            # two handler slots remain occupied.
+            status2, headers2, body2 = raw_get_health(limit_port, host)
+            check((status2, headers2.get("retry-after"), body2) == (status, headers.get("retry-after"), body),
+                  "repeated overload response differs")
+            # Closing the held sockets releases both handler slots.
+            for sock in slow:
+                sock.close()
+            slow = []
+            deadline = time.monotonic() + 3.0
+            recovered = False
+            while time.monotonic() < deadline:
+                try:
+                    status, _headers, _body = raw_get_health(limit_port, host)
+                except OSError:
+                    status = 0
+                if status == 200:
+                    recovered = True
+                    break
+                time.sleep(0.03)
+            check(recovered, "server did not recover after connection slots were released")
+            shutdown, _ = reg_json(["shutdown", "--registry", limit_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "limited server shutdown")
+            check(wait_for_exit(server.proc) == 0, "limited server exit code")
+        finally:
+            for sock in slow:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+            server.stop()
+        return ("with --max-connections 2 and both handlers occupied, a third request receives 503 "
+                "REG-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; "
+                "the server recovers when slots are released and shuts down cleanly")
+
+    def t_connection_limit_burst():
+        burst_root = tmpdir / "registry-limit-burst"
+        server = ServerProc(binary, [
+            "serve", "--root", burst_root, "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "2",
+            "--request-timeout-ms", "3000", "--response-timeout-ms", "1000",
+            "--drain-timeout-ms", "1000",
+        ])
+        burst_url = server.wait_ready()
+        burst_port = urlparse(burst_url).port
+        host = "127.0.0.1:%d" % burst_port
+        slow: list[socket.socket] = []
+        try:
+            for _ in range(2):
+                sock = socket.create_connection(("127.0.0.1", burst_port), timeout=5)
+                sock.sendall(b"GET /v1/health HTTP/1.1\r\n")
+                slow.append(sock)
+            time.sleep(0.15)
+            # 16 concurrent clients arrive while both handler slots are held.
+            # They must be rejected on the accept path without growing the
+            # active handler set beyond the cap.
+            results: list[tuple[int, dict, bytes]] = []
+            errors: list[str] = []
+            lock = threading.Lock()
+
+            def overload_client():
+                try:
+                    status, headers, body = raw_get_health(burst_port, host)
+                    with lock:
+                        results.append((status, headers, body))
+                except Exception as exc:  # noqa: BLE001
+                    with lock:
+                        errors.append(repr(exc))
+
+            clients = [threading.Thread(target=overload_client) for _ in range(16)]
+            for client in clients:
+                client.start()
+            for client in clients:
+                client.join(timeout=5)
+            check(not errors, "over-limit clients failed: %r" % errors)
+            check(len(results) == 16, "expected 16 overload responses, got %d" % len(results))
+            for status, headers, body in results:
+                check(status == 503, "burst status %d" % status)
+                check(headers.get("retry-after") == "1", "burst Retry-After %r" % headers.get("retry-after"))
+                record = json.loads(body.decode())
+                check(record["code"] == "REG-ERR-OVERLOADED", "burst code %r" % record["code"])
+                check(body == jcs_bytes(record), "burst overload body is not canonical")
+            for sock in slow:
+                sock.close()
+            slow = []
+            deadline = time.monotonic() + 3.0
+            recovered = False
+            while time.monotonic() < deadline:
+                try:
+                    status, _headers, _body = raw_get_health(burst_port, host)
+                except OSError:
+                    status = 0
+                if status == 200:
+                    recovered = True
+                    break
+                time.sleep(0.03)
+            check(recovered, "server did not recover after burst")
+            shutdown, _ = reg_json(["shutdown", "--registry", burst_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "burst server shutdown")
+            check(wait_for_exit(server.proc) == 0, "burst server exit code")
+        finally:
+            for sock in slow:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+            server.stop()
+        return ("16 concurrent over-limit clients were all rejected 503 REG-ERR-OVERLOADED with "
+                "Retry-After: 1 while both handler slots were held; the server recovered after the slots were released")
+
+    def t_connection_limit_bounds():
+        for value in ("0", "4097", "many"):
+            rc, out, err = run(
+                [binary, "serve", "--root", tmpdir / "registry-limit-bad",
+                 "--bind", "127.0.0.1:0", "--max-connections", value],
+                timeout=10,
+            )
+            check(rc == 2 and "REG-ERR-USAGE" in text(err),
+                  "--max-connections %s: rc=%d stderr=%r" % (value, rc, text(err)[:200]))
+        # A limit of one is valid and serves a request.
+        one = ServerProc(binary, [
+            "serve", "--root", tmpdir / "registry-limit-one", "--bind", "127.0.0.1:0",
+            "--admin-token", "admin-token", "--max-connections", "1",
+            "--drain-timeout-ms", "1000",
+        ])
+        one_url = one.wait_ready()
+        try:
+            health, _ = reg_json(["health", "--registry", one_url])
+            check(health["status"] == "ok", "max-connections 1 health")
+            shutdown, _ = reg_json(["shutdown", "--registry", one_url, "--admin-token", "admin-token"])
+            check(shutdown["status"] == "draining", "max-connections 1 shutdown")
+            check(wait_for_exit(one.proc) == 0, "max-connections 1 exit code")
+        finally:
+            one.stop()
+        return ("--max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down")
+
     cases = [
         ("registry_health_ok", "protocol", t_health),
         ("registry_list_empty", "protocol", t_list_empty),
@@ -1555,6 +1741,9 @@ def main() -> int:
         ("registry_oversized_state_rejected", "limits", t_oversized_state_rejected),
         ("registry_oversized_blob_rejected", "limits", t_oversized_blob_rejected),
         ("registry_header_strictness", "limits", t_header_strictness),
+        ("registry_connection_limit_overload", "connections", t_connection_limit_overload),
+        ("registry_connection_limit_burst", "connections", t_connection_limit_burst),
+        ("registry_connection_limit_bounds", "connections", t_connection_limit_bounds),
         ("registry_graceful_shutdown", "protocol", t_graceful_shutdown),
     ]
 

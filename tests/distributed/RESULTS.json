@@ -272,6 +272,24 @@
       "result": "PASS"
     },
     {
+      "evidence": "with --max-connections 2 and two slow dispatches in flight, a third request receives 503 DIST-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; both in-flight dispatches complete and the node shuts down cleanly",
+      "group": "connections",
+      "name": "dist_connection_limit_overload",
+      "result": "PASS"
+    },
+    {
+      "evidence": "16 concurrent over-limit clients were all rejected 503 DIST-ERR-OVERLOADED with Retry-After: 1 while both handler slots were held; the node recovered after the slots were released",
+      "group": "connections",
+      "name": "dist_connection_limit_burst",
+      "result": "PASS"
+    },
+    {
+      "evidence": "--max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down",
+      "group": "connections",
+      "name": "dist_connection_limit_bounds",
+      "result": "PASS"
+    },
+    {
       "evidence": "shutdown drains in-flight dispatch to completion, exits 0; later requests fail DIST-ERR-CONNECTION",
       "group": "protocol",
       "name": "dist_graceful_shutdown_drains",
@@ -279,9 +297,9 @@
     }
   ],
   "cases_failed": 0,
-  "cases_passed": 46,
+  "cases_passed": 49,
   "cases_skipped": 0,
-  "cases_total": 46,
+  "cases_total": 49,
   "command": "python3 tests/distributed/run_distributed_suite.py --results-json tests/distributed/RESULTS.json",
   "date": "2027-01-01",
   "spec": "spec/distributed/themis-distributed-runtime.md",

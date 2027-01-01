@@ -1,6 +1,6 @@
 # Distributed suite feature map
 
-Maps the requirements of THEMIS-DIST-001 version 0.1.1 to suite cases and Rust
+Maps the requirements of THEMIS-DIST-001 version 0.1.2 to suite cases and Rust
 tests. Case names match `RESULTS.json` and `RESULTS.md`.
 
 | Requirement | Spec | Suite cases | Rust tests |
@@ -25,7 +25,7 @@ tests. Case names match `RESULTS.json` and `RESULTS.md`.
 | Deterministic cluster routing and node echo | section 7 | `dist_cluster_routing_deterministic` | `cli::tests::flags_and_cluster_routing_are_deterministic` |
 | Usage errors exit 2, other errors exit 1, canonical stdout on success | section 8 | `dist_usage_errors`, `dist_malformed_dispatch_bodies`, `dist_args_errors` and every `check_error` case | `cli::tests::*` |
 
-Not covered because out of scope for version 0.1.1 (THEMIS-DIST-001 section 10):
+Not covered because out of scope for version 0.1.2 (THEMIS-DIST-001 section 10):
 executing compiled Themis modules, TIR or bytecode in a node; static
 compile-time capability analysis; token issuance, rotation, expiry, revocation or
 audit; TLS and non-loopback networking; scheduling, discovery, replication,
@@ -47,3 +47,12 @@ JSON Schema or fixture directory.
 | m5 read-before-size-bound | Section 1.1: config length checked before allocation (4 MiB cap) | `dist_oversized_config_rejected` |
 | m7 in-flight exec child at shutdown/drain expiry | Section 3.8/6: drain expiry cancels remaining dispatches, waits grace for child kill/reap | `dist_shutdown_drain_expiry_kills_exec` |
 | n1/n2/n3/n5 headers, head bound, dead branch, helper latency | Section 3.1/5.2: strict headers, exact head bound, timeout-aware client write error mapping, bounded join wait | `dist_header_strictness`, `dist_cluster_cancel_after_ms`, Rust `http::tests::header_parsing_is_strict` |
+
+## Connection admission and overload hardening (version 0.1.2)
+
+| Requirement | Requirement source | Suite cases / Rust tests |
+|---|---|---|
+| Configurable concurrent-connection limit (default 128, range 1 to 4096), CLI/node validation | Spec sections 3.1, 8; design section 4 | `dist_connection_limit_bounds`, `server::tests::connection_limiter_enforces_cap_and_releases_permits`, `cli::tests::max_connections_flag_is_bounded` |
+| Deterministic overload result: 503 `DIST-ERR-OVERLOADED`, `Retry-After: 1`, canonical error record, no handler run | Spec sections 3.1, 8, 10 | `dist_connection_limit_overload`, `dist_connection_limit_burst`, `http::tests::overload_response_is_503_with_retry_after`, `server::tests::overload_messages_are_deterministic` |
+| Bounded handler/thread growth and accept-path backpressure without a thread per over-limit connection; in-flight dispatches within the cap still complete | Spec sections 3.1, 10; design section 4 | `dist_connection_limit_overload` (two slow dispatches complete), `dist_connection_limit_burst` (16 concurrent over-limit clients rejected while two slots held), limiter permit accounting unit test |
+| Recovery after slots are released and graceful shutdown still works | Spec sections 3.1, 3.8 | `dist_connection_limit_overload`, `dist_connection_limit_burst`, `dist_connection_limit_bounds`, `dist_graceful_shutdown_drains` |

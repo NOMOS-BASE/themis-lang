@@ -307,6 +307,24 @@
       "result": "PASS"
     },
     {
+      "evidence": "with --max-connections 2 and both handlers occupied, a third request receives 503 REG-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; the server recovers when slots are released and shuts down cleanly",
+      "group": "connections",
+      "name": "registry_connection_limit_overload",
+      "result": "PASS"
+    },
+    {
+      "evidence": "16 concurrent over-limit clients were all rejected 503 REG-ERR-OVERLOADED with Retry-After: 1 while both handler slots were held; the server recovered after the slots were released",
+      "group": "connections",
+      "name": "registry_connection_limit_burst",
+      "result": "PASS"
+    },
+    {
+      "evidence": "--max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down",
+      "group": "connections",
+      "name": "registry_connection_limit_bounds",
+      "result": "PASS"
+    },
+    {
       "evidence": "admin shutdown drains and exits 0; later requests fail REG-ERR-CONNECTION",
       "group": "protocol",
       "name": "registry_graceful_shutdown",
@@ -314,8 +332,8 @@
     }
   ],
   "cases_failed": 0,
-  "cases_passed": 52,
-  "cases_total": 52,
+  "cases_passed": 55,
+  "cases_total": 55,
   "command": "python3 tests/registry/run_registry_suite.py --results-json tests/registry/RESULTS.json",
   "date": "2027-01-01",
   "spec": "spec/registry/themis-registry.md",

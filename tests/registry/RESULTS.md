@@ -1,15 +1,15 @@
 # Registry conformance results
 
-Conformance evidence for [THEMIS-REG-001](../../spec/registry/themis-registry.md) version 0.1.1 and the `themis-registry` crate. The runner drives real loopback HTTP/1.1 server processes and clients over real sockets; it neither mocks nor patches the transport.
+Conformance evidence for [THEMIS-REG-001](../../spec/registry/themis-registry.md) version 0.1.2 and the `themis-registry` crate. The runner drives real loopback HTTP/1.1 server processes and clients over real sockets; it neither mocks nor patches the transport.
 
 ## Recorded run
 
 - Date: 1 January 2027 (Asia/Ho_Chi_Minh)
 - Command (from the repository root): `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/registry/run_registry_suite.py --results-json tests/registry/RESULTS.json`
-- Cases: 52, all pass (`ALL 52 REGISTRY CASES PASS`, exit 0)
-- Repeat runs: the recorded run and repeats passed 52/52, including a run concurrent with the distributed suite.
-- Suite duration in the recorded run: about 4.2 s with the release binary rebuilt by the runner's `cargo build --release -p themis-registry` step.
-- Rust crate tests: 26 pass (24 unit tests and 2 in-process loopback integration tests) with `cargo test --manifest-path compiler/Cargo.toml -p themis-registry`.
+- Cases: 55, all pass (`ALL 55 REGISTRY CASES PASS`, exit 0)
+- Repeat runs: the recorded run and repeats passed 55/55, including a run concurrent with the distributed suite.
+- Suite duration in the recorded run: about 4 s with the release binary rebuilt by the runner's `cargo build --release -p themis-registry` step.
+- Rust crate tests: 36 pass (33 unit tests, 2 in-process loopback integration tests in `tests/roundtrip.rs` and 1 black-box response-write deadline test in `tests/write_timeout.rs`) with `cargo test --manifest-path compiler/Cargo.toml -p themis-registry`.
 - Machine-readable results: [RESULTS.json](RESULTS.json)
 - Requirement mapping: [FEATURE-MAP.md](FEATURE-MAP.md); suite description: [README.md](README.md); implementation report: [docs/design/registry-remote-registry.md](../../docs/design/registry-remote-registry.md)
 
@@ -28,6 +28,17 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | m5 read-before-size-bound | `registry_oversized_state_rejected`, `registry_oversized_blob_rejected`, `registry_tampered_index_store_error` | pass: 17 MiB sparse state rejected `REG-ERR-STORE` before announcement, 300 MiB sparse blob refused as `REG-ERR-HASH-MISMATCH`, restore verifies |
 | n1/n2 header leniency and head bound | `registry_header_strictness` | pass: signed/duplicate/space-before-colon `Content-Length` and an oversized head are 400 `REG-ERR-SCHEMA`, server survives |
 
+## Connection-limit hardening
+
+Connection admission is bounded by `--max-connections` (default 128; range 1 to 4096). A connection accepted while every handler slot is occupied is answered on the accept path with HTTP 503 `Service Unavailable`, `Retry-After: 1` and a canonical error record; no handler thread is created for it. The accept loop is single-threaded, so while it writes an overload response further connections wait in the OS listen backlog (accept-path backpressure). The following black-box cases and Rust tests cover the limit; all pass in the recorded run:
+
+| Check | Cases / tests | Result |
+|---|---|---|
+| Deterministic overload response under saturation | `registry_connection_limit_overload`, `registry_connection_limit_burst` | pass: with `--max-connections 2` and both handler slots held by incomplete requests, a third request receives 503 `REG-ERR-OVERLOADED` with `Retry-After: 1` and a canonical `themis.registry_error.v1` body, deterministically; 16 concurrent over-limit clients all receive the same 503 and no handler is started for them; the server recovers when the slots are released and shuts down cleanly |
+| Config validation and bounds | `registry_connection_limit_bounds` | pass: `--max-connections 0`, `4097` and non-integers are usage errors (`REG-ERR-USAGE`, exit 2); a limit of 1 starts, serves health and shuts down |
+| Bounded handler growth and permit accounting | Rust tests `connection_limiter_enforces_cap_and_releases_permits`, `overload_messages_are_deterministic`, `overload_response_is_503_with_retry_after`; 16-client over-limit burst | pass: the limiter admits exactly the cap, rejects further acquisitions without blocking and releases permits through RAII on drop; spawned handler threads are named and bounded by the cap; over-limit connections are rejected inline on the accept loop without a thread |
+| Graceful shutdown with admission | `registry_graceful_shutdown`, `registry_connection_limit_bounds` | pass: admin shutdown still drains in-flight handlers and exits 0; a shutdown request needs a handler slot, so a completely saturated server may answer it with 503 until a slot is released |
+
 ## Group summary
 
 | Group | Cases | Pass | Fail |
@@ -43,7 +54,8 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | limits | 7 | 7 | 0 |
 | timeouts | 4 | 4 | 0 |
 | security | 1 | 1 | 0 |
-| total | 52 | 52 | 0 |
+| connections | 3 | 3 | 0 |
+| total | 55 | 55 | 0 |
 
 ## Case results
 
@@ -100,6 +112,9 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 | `registry_oversized_state_rejected` | limits | PASS | 17 MiB sparse index.json is rejected by the length bound with REG-ERR-STORE before announcement |
 | `registry_oversized_blob_rejected` | limits | PASS | 300 MiB sparse blob is refused by the read bound as REG-ERR-HASH-MISMATCH; restore verifies |
 | `registry_header_strictness` | limits | PASS | signed/duplicate/space-before-colon Content-Length and an oversized head are 400 REG-ERR-SCHEMA |
+| `registry_connection_limit_overload` | connections | PASS | with --max-connections 2 and both handlers occupied, a third request receives 503 REG-ERR-OVERLOADED with Retry-After: 1 and a canonical error record, deterministically; the server recovers when slots are released and shuts down cleanly |
+| `registry_connection_limit_burst` | connections | PASS | 16 concurrent over-limit clients were all rejected 503 REG-ERR-OVERLOADED with Retry-After: 1 while both handler slots were held; the server recovered after the slots were released |
+| `registry_connection_limit_bounds` | connections | PASS | --max-connections 0, 4097 and a non-integer are usage errors; a limit of 1 starts, serves health and shuts down |
 | `registry_graceful_shutdown` | protocol | PASS | admin shutdown drains and exits 0; later requests fail REG-ERR-CONNECTION |
 
 ## Numerical notes
@@ -112,6 +127,9 @@ An independent post-V1 review found blockers B1 (non-blocking accepted sockets c
 - Drain bounds: `--drain-timeout-ms 9223372036854775807` is accepted and echoed exactly, so the shutdown record never wraps to a negative integer.
 - Full-buffer bounds exercised without large allocation: 17 MiB sparse `index.json` rejected by the 16 MiB state limit; 300 MiB sparse blob rejected by the 256 MiB read limit.
 
+- Connection limits: with `--max-connections 2`, both handler slots were held by incomplete raw requests and every over-limit request received the same canonical 503 `REG-ERR-OVERLOADED` body with `Retry-After: 1`; the burst case used 16 concurrent over-limit clients and all 16 were rejected while only the two admitted handlers ran. After the slots were released, health returned 200 again. Overload responses are transport-level admissions: no request is read or parsed, so the Host/Origin/media-type policy does not apply to them, and the response write is bounded to 250 ms followed by a bounded drain (at most 65536 bytes or 25 ms) so a normal client can read the 503 before close.
+- Handler threads: connection admission is checked before a thread is spawned; at most `--max-connections` handler threads plus the accept loop exist. Over-limit connections are rejected inline on the accept loop, and the 16-client burst did not start handler threads for the rejected clients. No OS thread-count assertion is made by the suite (the environment does not permit `ps`), so bounding is verified by the limiter unit test, the acceptance loop structure and the burst case.
+
 ## Recorded limitations
 
-The normative list is THEMIS-REG-001 section 9. In particular: no dependency resolution or remote MVS, no signature or publisher identity, no TLS or non-loopback networking, one mutating server per root (a read-only server may share a root for inspection), no un-yank or deletion, full-buffer HTTP with no chunked transfer, no client cancellation command, SHA-256 only, and no published JSON Schema or fixture directory. The loopback Host/Origin and JSON media-type policy is a browser/DNS-rebinding boundary and not authentication against other local processes; `--token` remains the mutation gate. JSON nesting is capped at 256; stored state is capped at 16 MiB per file and a stored blob at 256 MiB. A failed fetch can leave a partial output directory. Threads still running at the drain deadline are detached. V1 gates and the V1 local trust root are unchanged.
+The normative list is THEMIS-REG-001 section 9. In particular: no dependency resolution or remote MVS, no signature or publisher identity, no TLS or non-loopback networking, one mutating server per root (a read-only server may share a root for inspection), no un-yank or deletion, full-buffer HTTP with no chunked transfer, no client cancellation command, SHA-256 only, and no published JSON Schema or fixture directory. The loopback Host/Origin and JSON media-type policy is a browser/DNS-rebinding boundary and not authentication against other local processes; `--token` remains the mutation gate. JSON nesting is capped at 256; stored state is capped at 16 MiB per file and a stored blob at 256 MiB. A failed fetch can leave a partial output directory. Connections are admitted against `--max-connections` (default 128, range 1 to 4096): at most that many handler threads run, and an over-limit connection receives 503 `REG-ERR-OVERLOADED` with `Retry-After: 1` without starting a handler. A shutdown request needs a handler slot, so admin shutdown can receive 503 until a slot is released. Over-load responses bypass Host/Origin/media-type validation because no request is parsed; the accept loop spends at most 250 ms writing one and at most 25 ms / 65536 bytes draining the over-limit request, so a non-reading or slow over-limit client can delay acceptance of other connections by that bounded amount. Threads still running at the drain deadline are detached. V1 gates and the V1 local trust root are unchanged.

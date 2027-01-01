@@ -22,6 +22,7 @@ pub const REG_ERR_YANK_CONFLICT: &str = "REG-ERR-YANK-CONFLICT";
 pub const REG_ERR_CONNECTION: &str = "REG-ERR-CONNECTION";
 pub const REG_ERR_PROTOCOL: &str = "REG-ERR-PROTOCOL";
 pub const REG_ERR_STORE: &str = "REG-ERR-STORE";
+pub const REG_ERR_OVERLOADED: &str = "REG-ERR-OVERLOADED";
 pub const REG_ERR_BIND: &str = "REG-ERR-BIND";
 pub const REG_ERR_IO: &str = "REG-ERR-IO";
 pub const REG_WARN_YANKED: &str = "REG-WARN-YANKED";
@@ -94,6 +95,7 @@ pub fn status_for(code: &str) -> u16 {
         REG_ERR_BODY_LIMIT => 413,
         REG_ERR_HASH_MISMATCH => 422,
         REG_ERR_STORE => 500,
+        REG_ERR_OVERLOADED => 503,
         _ => 0,
     }
 }

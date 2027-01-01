@@ -1,8 +1,8 @@
 # Distributed runtime conformance suite (THEMIS-DIST-001)
 
-End-to-end suite (46 cases) for the `themis-dist` crate and the distributed runtime of
+End-to-end suite (49 cases) for the `themis-dist` crate and the distributed runtime of
 [`spec/distributed/themis-distributed-runtime.md`](../../spec/distributed/themis-distributed-runtime.md)
-(THEMIS-DIST-001 version 0.1.1).
+(THEMIS-DIST-001 version 0.1.2).
 
 The suite starts two real node processes on ephemeral loopback ports, drives the
 `themis-dist` CLI and raw HTTP/1.1 over real sockets, and builds a real Themis
@@ -52,7 +52,7 @@ uses `compiler/target/release/themis-build` when present and otherwise attempts
 `cargo build --release -p themis-build`. If the tool is still unavailable, the
 six `exec` bridge cases are recorded as SKIP with that reason and the remaining
 cases still run; the recorded run had the tool present, built the Themis
-program and reported 46/46 pass with 0 skipped.
+program and reported 49/49 pass with 0 skipped.
 
 Temporary node configurations, probe scripts, the built Themis program and
 server processes live in a scratch directory removed at exit; the runner stops
@@ -115,10 +115,20 @@ temporary processes even on failure.
   and a 5 s in-flight executable child, the dispatch returns
   `DIST-ERR-CANCELLED`, the child pid is killed and reaped and the node exits 0
   well under the child duration.
+- **Connection admission and overload:** with `--max-connections 2` and two slow
+  dispatches in flight, a third request receives a deterministic 503 with
+  `Retry-After: 1` and a canonical `DIST-ERR-OVERLOADED` error record while both
+  in-flight dispatches still complete; 16 concurrent over-limit clients are all
+  rejected 503 while only the two handler slots are admitted; the node recovers
+  when the slots are released; `--max-connections` 0, 4097 and non-integer
+  values are usage errors and a limit of 1 starts, serves health and shuts down.
 - **Rust crate tests:** `cargo test --manifest-path compiler/Cargo.toml -p
-  themis-dist` runs 28 unit tests and 2 in-process loopback integration tests.
+  themis-dist` runs 37 unit tests and 4 integration tests (two in-process
+  loopback tests in `tests/engine.rs`, a response-write deadline test in
+  `tests/write_timeout.rs` and a prompt-return cancel test in
+  `tests/cancel_helper.rs`).
 
-See `RESULTS.md` for the recorded run (46/46 pass) and `FEATURE-MAP.md` for the
+See `RESULTS.md` for the recorded run (49/49 pass) and `FEATURE-MAP.md` for the
 requirement mapping. The normative scope limits remain THEMIS-DIST-001 section
 10. The Host/Origin policy is a browser and DNS-rebinding boundary, not
 authentication against other local processes; caller authority and capability
