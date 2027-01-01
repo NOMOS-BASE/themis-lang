@@ -613,7 +613,9 @@ standard-library modules. Their response writes use a separate
 `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000), and the
 client transport deadlines (`--timeout-ms` for the registry and
 `--client-timeout-ms` for the distributed runtime, default 10000 ms) start
-before connect and bound connect, write and read. User-defined effect handlers
+before connect and bound connect and the response read, with each request
+write phase bounded by a write timeout derived from the remaining budget.
+User-defined effect handlers
 execute in the post-V1 AST runtime and are not lowered to TIR. The self-hosted
 bootstrap covers the declared SB-0.1 subset plus the R1/R2 full-language
 extension (R1: Result, enums, general patterns, Float, general Option and

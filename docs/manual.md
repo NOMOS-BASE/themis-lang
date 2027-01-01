@@ -651,14 +651,14 @@ Output: one summary block per target class (`generated`, `killed`, `survived`, `
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=154523
-  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=123565
-  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=84644
+  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=126636
+  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=86095
+  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=58320
 totals: generated=129 killed=129 survived=0 equivalent=0
 report written to mutation-report.json
 ```
 
-The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; all 11 survivors of the 0.2.1 campaign are closed by strengthened tests, so the run reports no surviving or equivalent mutant. Duration values are measured and vary per run; the tracked report at measured revision `a90e368d345a9c755f71f9451a709a7983ae4895` (SHA-256 `a6679521f2db63cf901d1403adf7483f77a12049135aecd056dab0616c5f734b`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
+The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; all 11 survivors of the 0.2.1 campaign are closed by strengthened tests, so the run reports no surviving or equivalent mutant. Duration values are measured and vary per run; the tracked report at measured revision `5e0b7e6370dbee59295868286e095ae80abc1324` (SHA-256 `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
 
 ### 3.10 Runtime and supervisor
 
@@ -799,7 +799,7 @@ Commands:
   shutdown --registry URL --admin-token TOKEN [--timeout-ms N]
 ```
 
-Exit codes: `0` success, `2` usage error (`REG-ERR-USAGE`), `1` every other error; each failure carries a closed `REG-ERR-*` code. The server binds loopback only and gates mutations with a bearer token; content is content-addressed and SHA-256 verified on both sides. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation, path validation and non-blocking request handling. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--timeout-ms`, default 10000 ms) starts before connect and bounds connect, write and read. TLS, non-loopback networking, replication and remote dependency resolution are out of scope for THEMIS-REG-001 0.1.1. The suite is `python3 tests/registry/run_registry_suite.py` (52 cases; 32 crate tests: 29 unit and 3 integration).
+Exit codes: `0` success, `2` usage error (`REG-ERR-USAGE`), `1` every other error; each failure carries a closed `REG-ERR-*` code. The server binds loopback only and gates mutations with a bearer token; content is content-addressed and SHA-256 verified on both sides. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation, path validation and non-blocking request handling. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--timeout-ms`, default 10000 ms) starts before connect and bounds connect and the response read, with each request write phase bounded by a write timeout derived from the remaining budget. TLS, non-loopback networking, replication and remote dependency resolution are out of scope for THEMIS-REG-001 0.1.1. The suite is `python3 tests/registry/run_registry_suite.py` (52 cases; 32 crate tests: 29 unit and 3 integration).
 
 ### 3.13 Distributed runtime
 
@@ -827,7 +827,7 @@ Commands:
   check-config --config FILE
 ```
 
-Exit codes: `0` success, `2` usage error (`DIST-ERR-USAGE`), `1` every other error; deterministic failures carry `DIST-ERR-*` codes. Nodes bind loopback only and enforce allowlisted callers, caller-bound capability tokens, class and rights policy, deadlines and cancellation. Two export kinds execute: the deterministic expression evaluator and the process-isolated native executable bridge (`themis-build` executables). The runtime does not execute TIR, bytecode or standard-library modules and is not a cluster scheduler. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation and child-process kill on exec cancellation. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--client-timeout-ms`, default 10000 ms) starts before connect and bounds connect, write and read. The suite is `python3 tests/distributed/run_distributed_suite.py` (46 cases, 0 skipped; 37 crate tests: 33 unit and 4 integration).
+Exit codes: `0` success, `2` usage error (`DIST-ERR-USAGE`), `1` every other error; deterministic failures carry `DIST-ERR-*` codes. Nodes bind loopback only and enforce allowlisted callers, caller-bound capability tokens, class and rights policy, deadlines and cancellation. Two export kinds execute: the deterministic expression evaluator and the process-isolated native executable bridge (`themis-build` executables). The runtime does not execute TIR, bytecode or standard-library modules and is not a cluster scheduler. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation and child-process kill on exec cancellation. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--client-timeout-ms`, default 10000 ms) starts before connect and bounds connect and the response read, with each request write phase bounded by a write timeout derived from the remaining budget. The suite is `python3 tests/distributed/run_distributed_suite.py` (46 cases, 0 skipped; 37 crate tests: 33 unit and 4 integration).
 
 ### 3.14 Post-V1 runtime: effect handlers and detached tasks
 
@@ -1012,14 +1012,14 @@ exit=0
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=154523
-  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=123565
-  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=84644
+  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=126636
+  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=86095
+  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=58320
 totals: generated=129 killed=129 survived=0 equivalent=0
 report written to mutation-report.json
 ```
 
-All 11 survivors of the 0.2.1 run are now killed, so the report lists no surviving or equivalent mutant; the recorded run is the same as §3.9. Durations are measured and vary per run; the tracked report at measured revision `a90e368d345a9c755f71f9451a709a7983ae4895` (SHA-256 `a6679521f2db63cf901d1403adf7483f77a12049135aecd056dab0616c5f734b`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The campaign uses the three V1 target classes and restores every mutated file.
+All 11 survivors of the 0.2.1 run are now killed, so the report lists no surviving or equivalent mutant; the recorded run is the same as §3.9. Durations are measured and vary per run; the tracked report at measured revision `5e0b7e6370dbee59295868286e095ae80abc1324` (SHA-256 `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The campaign uses the three V1 target classes and restores every mutated file.
 
 ### 4.8 Runtime evolution fixtures and the supervisor
 

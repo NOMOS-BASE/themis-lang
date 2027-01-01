@@ -46,16 +46,16 @@ CAMPAIGN_CLASSES = ["claim_mapping_rules", "tctl_validator_rules", "verifier_rul
 # Pinned facts of the tracked E14 V1 full-rule-coverage campaign report
 # (docs/design/mutation-campaign-report.json) recorded in DR-ASR-D15 revision 3
 # Annex A. Updated only together with that report and the decision record.
-CAMPAIGN_REPORT_SHA256 = "a6679521f2db63cf901d1403adf7483f77a12049135aecd056dab0616c5f734b"
-CAMPAIGN_MEASURED_REVISION = "a90e368d345a9c755f71f9451a709a7983ae4895"
+CAMPAIGN_REPORT_SHA256 = "06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa"
+CAMPAIGN_MEASURED_REVISION = "5e0b7e6370dbee59295868286e095ae80abc1324"
 CAMPAIGN_COUNTS = {
     "claim_mapping_rules": (30, 30, 0, 0),
     "tctl_validator_rules": (42, 42, 0, 0),
     "verifier_rules": (57, 57, 0, 0),
 }
 CAMPAIGN_TOTAL_COUNTS = (129, 129, 0, 0)
-CAMPAIGN_CLASS_DURATIONS = {"claim_mapping_rules": 84644, "tctl_validator_rules": 123565, "verifier_rules": 154523}
-CAMPAIGN_TOTAL_DURATION = 362766
+CAMPAIGN_CLASS_DURATIONS = {"claim_mapping_rules": 58320, "tctl_validator_rules": 86095, "verifier_rules": 126636}
+CAMPAIGN_TOTAL_DURATION = 271069
 CAMPAIGN_RULE_COUNTS = {"claim_mapping_rules": 30, "tctl_validator_rules": 40, "verifier_rules": 55}
 MUTATION_RECORD_REQUIRED = [
     "mutation_operator_set",

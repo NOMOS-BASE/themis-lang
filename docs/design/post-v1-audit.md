@@ -7,8 +7,10 @@ independent audit assignment. Write scope: this file only.
 
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic
-`capability_revoke` residual limit where stated. Sections 0 to 7 remain the
-original R4 record.
+`capability_revoke` residual limit where stated. Final sign-off: section 9
+records the final clean freeze measurement and release sign-off; it supersedes
+the interim snapshot and conclusion in section 8 where they differ. Sections 0
+to 7 remain the original R4 record.
 
 Measured audit revision: `af62366d46f7ed1c8d1acb3de4c7f948033bd84a` (R4, clean
 working tree), 1 January 2027.
@@ -790,18 +792,19 @@ release owner will confirm applicability and pins at freeze.
 
 | ID | Severity | Finding | Status at snapshot |
 |---|---|---|---|
-| RA-01 | high (documentation integrity) | Before the R2 landing, tracked `docs/design/selfhost-bootstrap.md` and `spec/selfhost/themis-selfhost-bootstrap.md` contained literal `__R2_*__` placeholder tokens, and the tracked R1/R2 self-host records were dirty. | Resolved for the placeholders in `791d00d`/`6219404`/`5941bee`/`e898c4f` (grep finds none). The clean-tree re-anchor remains RA-05. |
-| RA-02 | medium (evidence consistency) | `tests/post-v1/RESULTS.json` at HEAD records the refreshed run at measured head `c3913022...` with 19 tracked updates pending, 99/99 checks (with suites), 15 cargo runs / 164 tests and 363/363 standard-library fixtures. During the re-audit the working-tree copy was re-recorded in default mode at `e898c4f` (97/97 checks, suites not re-run, 12 tracked updates pending) and is not committed. `docs/design/post-v1-closure.md` still states measured revision `cf29734b...`, 14 runs / 156 tests and 358 of 358 fixtures in about ten places. | Open; requires committing a consistent post-v1 record, a closure-doc sweep to the refreshed measured state and a clean freeze re-run. |
-| RA-03 | medium (carried counts) | Current release docs still state 1967 passing tests across 140 test binaries in CHANGELOG line 51, `docs/landing.md` line 30, the technical-roadmap WP-37 row and build-plan GATE-16 lines 1036 and 1048; the independent run records 143 binaries / 1995 passed. | Open; update all current-release occurrences at freeze (keep historical 0.2.x counts). |
-| RA-04 | medium (current gate wording) | The GATE-15 re-record at `a90e368d` in `docs/plan/build-plan.md` line 1028 still lists "no automatic `capability_revoke` emission" unqualified; the technical-roadmap GATE-15 row combines the old limitation with an "automatic lexical revocation since implemented" parenthetical. README line 39 is already corrected. | Open; update the current GATE-15 limitation wording only (historical gate rows stay). |
-| RA-05 | medium (evidence re-anchor) | Self-host R1 records are dirty at `22e55cb`/`e2fbb21`, and the docs state clean re-anchoring is pending. For R2, the tracked `tests/selfhost` records are at `f470a09` with `working_tree_dirty: true` (262/262 and 156/156), while the specification at `2df98ea` says the canonical suite was recorded at `e800381` dirty=true and the design attributes the recorded hashes to `e800381` dirty=true. Both are dirty runs and the docs say a clean-tree re-anchor is pending. | Open at freeze: rerun the self-host suite and R1/R2 gates on a clean tree and update revisions, hashes and dirty flags together. Not a code defect. |
-| RA-06 | low (claim precision) | Client transport deadline and write-phase wording overclaimed the absolute write bound before `f470a09`. | Resolved by `f470a09`; the specs and design records now state the per-phase write timeout and the possible one-write-timeout overshoot. |
-| RA-07 | info (fact check) | The lead summary described "six" real compiled-TIR LOAD modules; the tracked fixtures, README and design records correctly say **seven** real-binding modules (`std.core.types`, `std.agent.policy`, `std.agent.tool`, `std.mem.region`, `std.sync.task`, `std.log.trace`, `std.proto.websocket`, 21 fixtures) and 20 projection modules. | No code/doc change needed; external summaries should say seven. |
-| RA-08 | low (record correction) | The R4 statement that later commits would be documentation/governance only is no longer true; post-R4 commits changed code, tests and evidence. | Superseded by this addendum and the header note. |
+| RA-01 | high (documentation integrity) | Before the R2 landing, tracked `docs/design/selfhost-bootstrap.md` and `spec/selfhost/themis-selfhost-bootstrap.md` contained literal `__R2_*__` placeholder tokens, and the tracked R1/R2 self-host records were dirty. | Resolved at freeze (section 9): the placeholder tokens are gone and the clean R2 records at `8814a86`/`eb688c7` supersede the dirty self-host records. |
+| RA-02 | medium (evidence consistency) | `tests/post-v1/RESULTS.json` at the re-audit snapshot recorded `c3913022...` with 19 tracked updates pending, while `docs/design/post-v1-closure.md` still stated measured revision `cf29734b...`, 14 runs / 156 tests and 358 of 358 fixtures. | Resolved at freeze (section 9): `tests/post-v1/RESULTS.*` records a clean run at `2109ea5` (`measured_worktree.clean: true`, 7/7 items, 99/99 checks, 15 runs / 164 tests, stdlib 363/363, runtime-evolution 58/58); the closure record is updated to `2109ea5`, 363 of 363, 15 runs / 164 tests and a 363 baseline. |
+| RA-03 | medium (carried counts) | Current release docs still stated 1967 passing tests across 140 test binaries while the independent run recorded 143 binaries / 1995 passed. | Resolved at freeze (section 9): current-release docs publish 143 test binaries and 1995 passed; the 0.2.x historical counts remain only in historical records. |
+| RA-04 | medium (current gate wording) | The GATE-15 re-record at `a90e368d` in `docs/plan/build-plan.md` and the technical-roadmap GATE-15 row still listed "no automatic `capability_revoke` emission" unqualified. | Resolved at freeze (section 9): current-release capability wording in README, CHANGELOG, closure, landing, GATE-16 and WP-41 states the conservative automatic boundary. The GATE-15 limitation sentence is narrowed in the final freeze pass on `5e0b7e6`, staged with the mutation pins (lead/mutation-dev); historical GATE-13/GATE-14 rows keep their recorded text. |
+| RA-05 | medium (evidence re-anchor) | Self-host R1 records were dirty at `22e55cb`/`e2fbb21`; R2 records were dirty at `f470a09` (262/262 and 156/156), and the specification and design cited `e800381` dirty=true for the canonical run or recorded hashes. | Resolved at freeze (section 9): clean R2 records at `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (canonical, 262/262) and `eb688c745bc1b2e98f20b610c0fa198e910485c8` (corpus, 156/156), both `working_tree_dirty: false`; docs re-anchored at `36f1019`/`5e0b7e6`; THEMIS-SELFHOST-001 published as 0.2.0. The R1 records remain historical dirty runs superseded by the clean R2 records. |
+| RA-06 | low (claim precision) | Client transport deadline and write-phase wording overclaimed the absolute write bound before `f470a09`. | Resolved: `f470a09` narrowed the wording; the specs and design records state the per-phase write timeout and the possible one-write-timeout overshoot. Confirmed in the final measurement. |
+| RA-07 | info (fact check) | The lead summary described "six" real compiled-TIR LOAD modules; the tracked fixtures, README and design records correctly say **seven** real-binding modules (`std.core.types`, `std.agent.policy`, `std.agent.tool`, `std.mem.region`, `std.sync.task`, `std.log.trace`, `std.proto.websocket`, 21 fixtures) and 20 projection modules. | Closed: no code or doc change needed; external summaries should say seven. |
+| RA-08 | low (record correction) | The R4 statement that later commits would be documentation/governance only was overtaken by the post-R4 code, test and evidence changes. | Superseded by the section 8 addendum and the final record in section 9. |
 
-No new blocker or major finding was found in the new code. RA-02 to RA-05 are
-documentation and evidence synchronization actions that must be completed
-before the final freeze; none changes a test result or the scope of a claim.
+No new blocker or major finding was found in the new code. RA-02 to RA-05 were
+documentation and evidence synchronization actions; all are resolved at the
+final freeze (section 9), and none changed a test result or the scope of a
+claim.
 
 ### 8.6 Updated residual limitations
 
@@ -849,6 +852,82 @@ PV-6 evidence and the regression fixes pass targeted dynamic checks. The
 release is not yet signed off by this addendum: RA-02 to RA-05 require the
 documentation/evidence synchronization and clean-tree re-records at the final
 freeze, and the full 28-suite conformance, full cargo test and mutation
-applicability check remain to be run at the final release revision. A final
-clean measurement should be appended or replace this snapshot section when the
-release tree is frozen.
+applicability check remain to be run at the final release revision. Section 9
+records the final clean measurement and release sign-off and supersedes this
+interim conclusion.
+
+## 9. Final clean measurement and release sign-off
+
+Status: final independent audit record for release set 0.3.0, 1 January 2027.
+This section supersedes the interim snapshot and conclusion in section 8 where
+they differ.
+
+Final measured tree: HEAD `5e0b7e6370dbee59295868286e095ae80abc1324`, with the
+freeze-pass documentation updates on top of it (mutation pins and the GATE-15
+limitation wording staged or in the working tree at the time of writing,
+committed by the release owner). Rust compiler, runtime and test sources are
+unchanged since `e800381b80277fd860ccf198c01b5f7eb98c9a8f`. After `e800381`,
+the R2 self-host extension landed in `791d00d` (Themis-authored compiler plus
+self-host corpus and runners), `4a310c5` removed build timing from the tracked
+standard-library result detail, and the freeze pass updates only the
+assurance-campaign pin constants in `tests/assurance/run_assurance_suite.py`
+(report SHA-256, measured revision and recorded durations). Documentation
+commits after the clean evidence revisions (`2df98ea`, `2109ea5`, `36f1019`,
+`5e0b7e6`) do not change the measured code, test scripts or result records.
+
+The auditor did not re-run the full suites for this final section. The clean
+records and final owner logs below were read and cross-checked against the
+independent runs recorded in section 8, which used identical code and test
+sources; no discrepancy was found. This is the audit basis for the sign-off,
+not a claim that the auditor itself executed every final run.
+
+### 9.1 Final evidence
+
+| Check | Final measurement |
+|---|---|
+| Full conformance (`python3 scripts/run-conformance.py`) | 28/28 suites passed, 0 failed, 727.5 s, exit 0 at `2df98ea`/`e898c4f`, with code and test scripts identical at `5e0b7e6` (log `/tmp/conformance-v030.log`) |
+| Full `cargo test` | 143 test binaries, 1995 passed, 0 failed, 0 ignored (independent run at `e898c4f`; unchanged at freeze) |
+| Post-V1 closure | clean record at `2109ea5d2650d2d7aa164aa0920888daf4cf00aa`: `measured_worktree.clean: true`, 0 tracked changes; 7/7 items, 99/99 checks, 15 cargo runs / 164 tests, standard library 363/363, runtime evolution 58/58, 0 gaps, 0 failed |
+| Standard library | 363/363 fixtures, 0 failed, 0 not implemented after the final changes (tracked run at `2df98ea`; re-run by the `2109ea5` post-V1 record) |
+| Self-host canonical suite | clean record at `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588`: 262/262 checks (105 SB-0.1 + 156 R1/R2 corpus + 1 gate), `working_tree_dirty: false` |
+| Self-host R1/R2 full-language corpus | clean record at `eb688c745bc1b2e98f20b610c0fa198e910485c8`: 156/156 checks (14 positive, 8 negative), `working_tree_dirty: false` |
+| E14 mutation campaign | accepted report measured at `5e0b7e6370dbee59295868286e095ae80abc1324`; report SHA-256 `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`; 129 generated / 129 killed / 0 survived / 0 equivalent; rule coverage 125/125 (verifier 55, tctl validator 40, claim mapping 30); durations 126636 + 86095 + 58320 = 271069 ms; assurance A29 to A35 pass and the assurance suite records 35/35. Docs-only commits occurred mid-run; the verifier/translator production and mutation-runner sources are unchanged at `5e0b7e6` |
+| Release documents | THEMIS-SELFHOST-001 published as version 0.2.0; `docs/design/post-v1-closure.md` updated to clean `2109ea5` / 363 of 363 / 15 runs / 164 tests; cargo totals updated to 143 test binaries / 1995 passed; clean R2 revisions in the general and self-host docs (`36f1019`, `5e0b7e6`); client transport deadline wording narrowed in `f470a09` |
+
+### 9.2 Findings closure at the final freeze
+
+| ID | Final status | Closing evidence |
+|---|---|---|
+| RA-01 | Resolved | R2 placeholder tokens removed; clean R2 records at `8814a86`/`eb688c7` replace the dirty self-host records. |
+| RA-02 | Resolved | Clean post-V1 record at `2109ea5` (7/7, 99/99, 15 runs / 164 tests, stdlib 363/363, runtime evolution 58/58, 0 gaps, clean working tree); closure record updated to the same measured state and 363 fixtures. |
+| RA-03 | Resolved | Current-release docs publish 143 test binaries and 1995 passed; historical 0.2.x counts remain only as history. |
+| RA-04 | Resolved | Current-release capability wording in README, CHANGELOG, closure, landing, GATE-16 and WP-41 states the conservative automatic revocation boundary; the GATE-15 limitation sentence is narrowed in the freeze pass on `5e0b7e6` together with the mutation pins (lead/mutation-dev); historical GATE-13/GATE-14 rows keep their recorded text. |
+| RA-05 | Resolved | Clean R2 canonical record at `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262, dirty=false) and clean corpus record at `eb688c745bc1b2e98f20b610c0fa198e910485c8` (156/156, dirty=false); docs re-anchored at `36f1019`/`5e0b7e6`; THEMIS-SELFHOST-001 published as 0.2.0. R1 records remain historical dirty runs superseded by the clean R2 records. |
+| RA-06 | Resolved | `f470a09` narrowed the client transport deadline wording; specs and design records state the per-phase write timeout and possible one-write-timeout overshoot. |
+| RA-07 | Closed (info) | Seven real compiled-TIR LOAD modules and 20 projection modules; docs and fixtures consistent. External summaries should say seven. |
+| RA-08 | Superseded | The section 8 addendum and this final record replace the R4 expectation that later commits would be documentation-only. |
+
+### 9.3 Release sign-off
+
+On the final evidence above, the auditor finds no blocker and no major defect
+in the release scope. Release set 0.3.0 (v0.3.0) may proceed within the
+declared R2 self-host scope and the residual limitations recorded in sections
+6 and 8.6 and in the release records. This applies to the reviewed code, test
+and evidence at the revisions above; the final freeze commit of the staged
+mutation pins and GATE-15 wording is a documentation action owned by the
+release owner.
+
+This sign-off is bounded and does not claim full V1 self-hosting. The
+self-hosted compiler covers SB-0.1 plus the R1/R2 front-end extensions (Result,
+enums with payloads, general pattern matching, Float, general Option, Bytes;
+const, single-level field assignment, panic, effect lists, arena/alloc, let
+inference, tuple/array constructors) and is published as
+THEMIS-SELFHOST-001 0.2.0. Full V1 self-hosting and the remaining R3 to R6
+tiers (type checker, borrow/ownership checker, registered diagnostics and
+source maps, and the remaining post-V1 language surface) are NOT complete and
+are NOT claimed by this audit. The R4 residual limitations remain except as
+updated in section 8.6; declared non-goals and limits include the conservative
+capability-revocation ownership boundary, LOAD-02 to LOAD-04 projection for 20
+of 27 standard-library modules, the loopback-only registry and distributed
+runtime, the single native platform, the deterministic-stub model-arm baseline,
+and application-code mutation being out of scope for V1.
