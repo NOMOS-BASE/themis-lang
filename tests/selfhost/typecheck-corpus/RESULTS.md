@@ -1,6 +1,6 @@
 # Self-host typecheck corpus results
 
-Stage0 acceptance base for the R6 self-hosted type/borrow checker. R6 is not implemented: these fixtures are checked by the trusted stage0 `themis-check` and record the exact diagnostic contract a selfhost checker must reproduce. See [the R6 plan](../../../docs/design/selfhost-typecheck-plan.md).
+Stage0 oracle run: every fixture is checked by the trusted stage0 `themis-check` and records the exact diagnostic contract the selfhost checker must reproduce. See [the R6 plan](../../../docs/design/selfhost-typecheck-plan.md).
 
 ## Command
 
@@ -14,11 +14,12 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
 - Passed: 40
 - Failed: 0
 - Positive build/run: 5 built and ran, 1 check-only
-- Stage0 reference: `themis-check` (themis-typeck schema 1.2), registry version 0.0.6
+- Checker under test: stage0 themis-check (`themis-check`, sha256 `e5856e3f035994e4b0247aacf5140f4e06c18ab345f6fc1c7a04d1ed688be715`)
+- Stage0 reference contract: `themis-check` (themis-typeck schema 1.2), registry version 0.0.8
 
 ## Positive cases
 
-| Case | Rule | Expected | Observed | Stage0 build/run | Result |
+| Case | Rule | Expected | Observed | Positive build/run | Result |
 |---|---|---|---|---|---|
 | `positive_atomics` | `positive.atomics` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 | `positive_conversion_propagate` | `positive.conversion-propagate` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
@@ -68,8 +69,8 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
 
 ## Notes
 
-- The corpus is independent of `tests/selfhost/corpus` and its runner. It uses only stage0 `themis-check` and, for declared positive cases, stage0 `themis-build` in a temporary directory.
+- The corpus is independent of `tests/selfhost/corpus` and its runner. The checker binary is selected with `--themis-check`; positive build/run uses stage0 `themis-build` only for the declared executable checks.
 - Positive cases with `run.build: true` are built and executed; `positive_scope_task` is check-only because the native backend rejects `CancelToken` (`LLVM-E-ABI: unresolved enum declaration CancelToken`). See manifest.json for the declared reason.
 - Expected diagnostic codes are the exact sorted stage0 `themis-check --json` `diagnostic_codes`; the code -> category map is validated against `spec/diagnostics/registry.json` schema 1.2.
-- R6 is not implemented: this record is the acceptance base, not evidence that a selfhost checker passes it.
+- This is the stage0 oracle record. The selfhost checker acceptance run is recorded separately in `RESULTS-selfhost.json` / `RESULTS-selfhost.md`.
 

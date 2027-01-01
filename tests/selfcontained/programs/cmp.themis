@@ -1,0 +1,8 @@
+module m id "probe.cmp" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let ok: Bool = 5 gt 3
+    let nok: Bool = not ok
+    let n: Int = 40
+    ret n add 2
+  end
+end

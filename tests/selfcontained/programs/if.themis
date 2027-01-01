@@ -1,0 +1,6 @@
+module m id "probe.if" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = 5
+    ret if x gt 3 then x mul 2 else x sub 10
+  end
+end

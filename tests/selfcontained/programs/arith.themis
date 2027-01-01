@@ -1,0 +1,8 @@
+module m id "probe.arith" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 6
+    let b: Int = 7
+    let c: Int = a mul b
+    ret c sub 2
+  end
+end

@@ -1,0 +1,1230 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_atomics",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_atomics.themis",
+      "result": "PASS",
+      "rule": "positive.atomics",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_conversion_propagate",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_conversion_propagate.themis",
+      "result": "PASS",
+      "rule": "positive.conversion-propagate",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_effects_capabilities",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_effects_capabilities.themis",
+      "result": "PASS",
+      "rule": "positive.effects-capabilities",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_ownership_borrow_linear",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_ownership_borrow_linear.themis",
+      "result": "PASS",
+      "rule": "positive.ownership-borrow-linear",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_scope_task",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_scope_task.themis",
+      "result": "PASS",
+      "rule": "positive.scope-task",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_types_records_enums_arrays_tuples",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
+      "result": "PASS",
+      "rule": "positive.types-records-enums-arrays-tuples",
+      "run": {
+        "expected_exit": 0,
+        "observed_exit": 0,
+        "status": "built-and-ran"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "BRW-ALIASING-VIOLATION": "borrow"
+        },
+        "codes": [
+          "BRW-ALIASING-VIOLATION"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_aliasing_violation",
+      "observed": {
+        "categories": {
+          "BRW-ALIASING-VIOLATION": "borrow"
+        },
+        "codes": [
+          "BRW-ALIASING-VIOLATION"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_aliasing_violation.themis",
+      "result": "PASS",
+      "rule": "borrow.aliasing-violation",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_arity_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_arity_mismatch.themis",
+      "result": "PASS",
+      "rule": "type.call-arity",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_array_element_type",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_array_element_type.themis",
+      "result": "PASS",
+      "rule": "array.element-type",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-ARRAY-SIZE": "type"
+        },
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_array_size",
+      "observed": {
+        "categories": {
+          "TYP-ARRAY-SIZE": "type"
+        },
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_array_size.themis",
+      "result": "PASS",
+      "rule": "array.size",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_atomic_place_not_atomic",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_atomic_place_not_atomic.themis",
+      "result": "PASS",
+      "rule": "atomic.place-not-atomic",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "SYN-ATOMIC-TIER-INVALID": "syntax"
+        },
+        "codes": [
+          "SYN-ATOMIC-TIER-INVALID"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_atomic_tier_invalid",
+      "observed": {
+        "categories": {
+          "SYN-ATOMIC-TIER-INVALID": "syntax"
+        },
+        "codes": [
+          "SYN-ATOMIC-TIER-INVALID"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_atomic_tier_invalid.themis",
+      "result": "PASS",
+      "rule": "atomic.tier-invalid",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "SCP-CANCEL-MISUSE": "scope"
+        },
+        "codes": [
+          "SCP-CANCEL-MISUSE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_cancel_misuse",
+      "observed": {
+        "categories": {
+          "SCP-CANCEL-MISUSE": "scope"
+        },
+        "codes": [
+          "SCP-CANCEL-MISUSE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_cancel_misuse.themis",
+      "result": "PASS",
+      "rule": "scope.cancel-misuse",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "CAP-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-ABSENT"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_capability_absent",
+      "observed": {
+        "categories": {
+          "CAP-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-ABSENT"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_capability_absent.themis",
+      "result": "PASS",
+      "rule": "capability.absent-on-call-path",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_capability_linear_leak",
+      "observed": {
+        "categories": {
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_capability_linear_leak.themis",
+      "result": "PASS",
+      "rule": "capability.linear-leak",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "CAP-RIGHT-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-RIGHT-ABSENT"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_capability_right_absent",
+      "observed": {
+        "categories": {
+          "CAP-RIGHT-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-RIGHT-ABSENT"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_capability_right_absent.themis",
+      "result": "PASS",
+      "rule": "capability.right-absent",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "CAP-RIGHTS-WIDEN": "capability"
+        },
+        "codes": [
+          "CAP-RIGHTS-WIDEN"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_capability_rights_widen",
+      "observed": {
+        "categories": {
+          "CAP-RIGHTS-WIDEN": "capability"
+        },
+        "codes": [
+          "CAP-RIGHTS-WIDEN"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_capability_rights_widen.themis",
+      "result": "PASS",
+      "rule": "capability.rights-widen",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "CAP-SCOPE-ESCAPE": "capability",
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "CAP-SCOPE-ESCAPE",
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_capability_scope_escape",
+      "observed": {
+        "categories": {
+          "CAP-SCOPE-ESCAPE": "capability",
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "CAP-SCOPE-ESCAPE",
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_capability_scope_escape.themis",
+      "result": "PASS",
+      "rule": "capability.scope-escape",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "ERR-CONVERSION-MISSING": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-MISSING"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_conversion_missing",
+      "observed": {
+        "categories": {
+          "ERR-CONVERSION-MISSING": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-MISSING"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_conversion_missing.themis",
+      "result": "PASS",
+      "rule": "error.conversion-missing",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "ERR-CONVERSION-NOT-FAILURE-PATH": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-NOT-FAILURE-PATH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_conversion_not_failure_path",
+      "observed": {
+        "categories": {
+          "ERR-CONVERSION-NOT-FAILURE-PATH": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-NOT-FAILURE-PATH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_conversion_not_failure_path.themis",
+      "result": "PASS",
+      "rule": "error.conversion-not-failure-path",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "BRW-DANGLING-REFERENCE": "borrow"
+        },
+        "codes": [
+          "BRW-DANGLING-REFERENCE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_dangling_reference",
+      "observed": {
+        "categories": {
+          "BRW-DANGLING-REFERENCE": "borrow"
+        },
+        "codes": [
+          "BRW-DANGLING-REFERENCE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_dangling_reference.themis",
+      "result": "PASS",
+      "rule": "borrow.dangling-reference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "SCP-DATA-RACE": "scope"
+        },
+        "codes": [
+          "SCP-DATA-RACE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_data_race",
+      "observed": {
+        "categories": {
+          "SCP-DATA-RACE": "scope"
+        },
+        "codes": [
+          "SCP-DATA-RACE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_data_race.themis",
+      "result": "PASS",
+      "rule": "scope.data-race",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_effect_outside_set",
+      "observed": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_effect_outside_set.themis",
+      "result": "PASS",
+      "rule": "effects.callee-outside-set",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-PATTERN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_enum_pattern_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-PATTERN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_enum_pattern_mismatch.themis",
+      "result": "PASS",
+      "rule": "pattern.type-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-IMMUTABLE-ASSIGN": "type"
+        },
+        "codes": [
+          "TYP-IMMUTABLE-ASSIGN"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_immutable_assign",
+      "observed": {
+        "categories": {
+          "TYP-IMMUTABLE-ASSIGN": "type"
+        },
+        "codes": [
+          "TYP-IMMUTABLE-ASSIGN"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_immutable_assign.themis",
+      "result": "PASS",
+      "rule": "mutability.immutable-assign",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "OWN-MOVE-OF-BORROWED": "ownership"
+        },
+        "codes": [
+          "OWN-MOVE-OF-BORROWED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_move_of_borrowed",
+      "observed": {
+        "categories": {
+          "OWN-MOVE-OF-BORROWED": "ownership"
+        },
+        "codes": [
+          "OWN-MOVE-OF-BORROWED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_move_of_borrowed.themis",
+      "result": "PASS",
+      "rule": "ownership.move-of-borrowed",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "BRW-MUTABLE-ALIAS": "borrow"
+        },
+        "codes": [
+          "BRW-MUTABLE-ALIAS"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_mutable_alias",
+      "observed": {
+        "categories": {
+          "BRW-MUTABLE-ALIAS": "borrow"
+        },
+        "codes": [
+          "BRW-MUTABLE-ALIAS"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_mutable_alias.themis",
+      "result": "PASS",
+      "rule": "borrow.mutable-alias",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_non_exhaustive_match",
+      "observed": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_non_exhaustive_match.themis",
+      "result": "PASS",
+      "rule": "pattern.non-exhaustive",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-NOT-CALLABLE": "type"
+        },
+        "codes": [
+          "TYP-NOT-CALLABLE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_not_callable",
+      "observed": {
+        "categories": {
+          "TYP-NOT-CALLABLE": "type"
+        },
+        "codes": [
+          "TYP-NOT-CALLABLE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_not_callable.themis",
+      "result": "PASS",
+      "rule": "type.call-not-callable",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-OPERATOR-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-OPERATOR-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_operator_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-OPERATOR-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-OPERATOR-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_operator_mismatch.themis",
+      "result": "PASS",
+      "rule": "type.operator",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "ERR-PROPAGATE-OPERAND": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-OPERAND"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_propagate_operand",
+      "observed": {
+        "categories": {
+          "ERR-PROPAGATE-OPERAND": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-OPERAND"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_propagate_operand.themis",
+      "result": "PASS",
+      "rule": "error.propagate-operand",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "ERR-PROPAGATE-RETURN-MISMATCH": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_propagate_return_mismatch",
+      "observed": {
+        "categories": {
+          "ERR-PROPAGATE-RETURN-MISMATCH": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_propagate_return_mismatch.themis",
+      "result": "PASS",
+      "rule": "error.propagate-return-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_record_field_type",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_record_field_type.themis",
+      "result": "PASS",
+      "rule": "record.field-type",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISSING-FIELD": "type"
+        },
+        "codes": [
+          "TYP-MISSING-FIELD"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_record_missing_field",
+      "observed": {
+        "categories": {
+          "TYP-MISSING-FIELD": "type"
+        },
+        "codes": [
+          "TYP-MISSING-FIELD"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_record_missing_field.themis",
+      "result": "PASS",
+      "rule": "record.missing-field",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_record_unknown_field",
+      "observed": {
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_record_unknown_field.themis",
+      "result": "PASS",
+      "rule": "record.unknown-field",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_return_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_return_mismatch.themis",
+      "result": "PASS",
+      "rule": "type.return",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "SYN-TASK-OUTSIDE-SCOPE": "syntax"
+        },
+        "codes": [
+          "SYN-TASK-OUTSIDE-SCOPE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_task_outside_scope",
+      "observed": {
+        "categories": {
+          "SYN-TASK-OUTSIDE-SCOPE": "syntax"
+        },
+        "codes": [
+          "SYN-TASK-OUTSIDE-SCOPE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_task_outside_scope.themis",
+      "result": "PASS",
+      "rule": "scope.task-outside-scope",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_tuple_element_type",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_tuple_element_type.themis",
+      "result": "PASS",
+      "rule": "tuple.element-type",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_type_mismatch_let",
+      "observed": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_type_mismatch_let.themis",
+      "result": "PASS",
+      "rule": "type.let-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "OWN-USE-AFTER-MOVE": "ownership"
+        },
+        "codes": [
+          "OWN-USE-AFTER-MOVE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_use_after_move",
+      "observed": {
+        "categories": {
+          "OWN-USE-AFTER-MOVE": "ownership"
+        },
+        "codes": [
+          "OWN-USE-AFTER-MOVE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_use_after_move.themis",
+      "result": "PASS",
+      "rule": "ownership.use-after-move",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    }
+  ],
+  "checker": {
+    "binary": "stage1",
+    "diagnostic_schema_version": "1.2",
+    "kind": "selfhost",
+    "label": "selfhost checker (stage1)",
+    "note": "stage1 built from selfhost/compiler.themis at 12f277d9...; built and ran 5 declared positives with stage0 themis-build",
+    "registry_version": "0.0.8",
+    "sha256": "3e291be65b811d8aa46da3f1931698037bc3b0187578cb0853b6c7382067b86d",
+    "source": "selfhost/compiler.themis",
+    "source_sha256": "12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7"
+  },
+  "manifest": "tests/selfhost/typecheck-corpus/manifest.json",
+  "results_basename": "RESULTS-selfhost",
+  "schema": "themis-selfhost-typecheck-corpus-results/1",
+  "stage0": {
+    "checker": "themis-check",
+    "diagnostic_schema_version": "1.2",
+    "package": "themis-typeck",
+    "registry_version": "0.0.8"
+  },
+  "summary": {
+    "built_and_ran": 5,
+    "check_only": 1,
+    "failed": 0,
+    "negative": 34,
+    "passed": 40,
+    "positive": 6,
+    "total": 40
+  }
+}

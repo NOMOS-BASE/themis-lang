@@ -267,10 +267,381 @@ module selfhost_backend_macho id "selfhost.backend.macho" generation 1 aliasing 
       ret if (fnpos ge 0) and (rpos ge 0) and (cpos ge 0) and (vpos ge 0) then num else 0 sub 1
     end
   end
+  // ---- TIR subset (linear i64) selector ----
+  record emit_res { code: Text, ok: Bool }
+  fn tir_skip_str (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if sha_byte(t, i) eq 92 then tir_skip_str(t, i add 2, n) else if sha_byte(t, i) eq 34 then i add 1 else tir_skip_str(t, i add 1, n)
+  end
+  fn tir_close_brace (t: Text, i: Int, n: Int, d: Int) -> Int effects none do
+    ret if i ge n then n else if sha_byte(t, i) eq 34 then tir_close_brace(t, tir_skip_str(t, i add 1, n), n, d) else if sha_byte(t, i) eq 123 then tir_close_brace(t, i add 1, n, d add 1) else if sha_byte(t, i) eq 125 then (if d eq 1 then i else tir_close_brace(t, i add 1, n, d sub 1)) else tir_close_brace(t, i add 1, n, d)
+  end
+  fn tir_ws_pos (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if (sha_byte(t, i) eq 32) or (sha_byte(t, i) eq 10) or (sha_byte(t, i) eq 13) or (sha_byte(t, i) eq 9) then tir_ws_pos(t, i add 1, n) else i
+  end
+  fn tir_field_str (obj: Text, key: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pat: Text = c5("u{22}", key, "u{22}:u{22}", "", "", heap)
+    let p: Int = tir_find_from(obj, pat, 0)
+    let st: Int = p add text_len(pat)
+    let e: Int = if p lt 0 then 0 sub 1 else tir_find_from(obj, "u{22}", st)
+    ret if (p lt 0) or (e lt 0) then "" else sl(obj, st, e, heap)
+  end
+  fn tir_field_int (obj: Text, key: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    let pat: Text = c4("u{22}", key, "u{22}:", "", heap)
+    let p: Int = tir_find_from(obj, pat, 0)
+    let st: Int = p add text_len(pat)
+    let n: Int = text_len(obj)
+    ret if p lt 0 then 0 sub 999999 else if sha_byte(obj, st) eq 45 then 0 sub tir_int(obj, st add 1, n, 0) else tir_int(obj, st, n, 0)
+  end
+  fn tir_field_value (obj: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    let pat: Text = "u{22}valueu{22}:"
+    let p: Int = tir_find_from(obj, pat, 0)
+    let st: Int = p add text_len(pat)
+    let n: Int = text_len(obj)
+    let b: Int = if p lt 0 then 0 else sha_byte(obj, st)
+    ret if p lt 0 then 0 sub 999999 else if b eq 45 then 0 sub tir_int(obj, st add 1, n, 0) else if b eq 116 then 1 else if b eq 102 then 0 else if (b ge 48) and (b le 57) then tir_int(obj, st, n, 0) else 0 sub 999999
+  end
+  fn tir_list_v (obj: Text, key: Text, idx: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pat: Text = c5("u{22}", key, "u{22}:[", "", "", heap)
+    let p: Int = tir_find_from(obj, pat, 0)
+    let n: Int = text_len(obj)
+    ret if p lt 0 then "" else tir_list_v_scan(obj, p add text_len(pat), n, idx, heap)
+  end
+  fn tir_list_v_scan (obj: Text, i: Int, n: Int, idx: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let j: Int = tir_ws_pos(obj, i, n)
+    ret if j ge n then "" else if sha_byte(obj, j) eq 93 then "" else if sha_byte(obj, j) eq 34 then tir_list_v_take(obj, j add 1, n, idx, heap) else tir_list_v_scan(obj, j add 1, n, idx, heap)
+  end
+  fn tir_list_v_take (obj: Text, i: Int, n: Int, idx: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = tir_find_from(obj, "u{22}", i)
+    ret if e lt 0 then "" else if idx eq 0 then sl(obj, i, e, heap) else tir_list_v_scan(obj, e add 1, n, idx sub 1, heap)
+  end
+  fn tir_vnum (v: Text) -> Int effects none do
+    ret if (text_len(v) gt 0) and (sha_byte(v, 0) eq 118) then tir_int(v, 1, text_len(v), 0) else 0 sub 1
+  end
+  fn tir_bnum (v: Text) -> Int effects none do
+    ret if (text_len(v) gt 0) and (sha_byte(v, 0) eq 98) then tir_int(v, 1, text_len(v), 0) else 0 sub 1
+  end
+  fn tir_fid (v: Text) -> Int effects none do
+    ret if (text_len(v) gt 0) and (sha_byte(v, 0) eq 102) then tir_int(v, 1, text_len(v), 0) else 0 sub 1
+  end
+  // Scan an array of objects (function arguments / block params) and return
+  // the "id" value of the idx-th object.
+  fn tir_objlist_scan (obj: Text, i: Int, n: Int, idx: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let j: Int = tir_ws_pos(obj, i, n)
+    ret if j ge n then "" else if sha_byte(obj, j) eq 93 then "" else if sha_byte(obj, j) eq 123 then tir_objlist_take(obj, j, n, idx, heap) else tir_objlist_scan(obj, j add 1, n, idx, heap)
+  end
+  fn tir_objlist_take (obj: Text, j: Int, n: Int, idx: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = tir_close_brace(obj, j add 1, n, 1)
+    let ip: Int = tir_find_from(obj, "u{22}idu{22}:u{22}", j)
+    let q: Int = if (ip lt 0) or (ip gt e) then 0 sub 1 else tir_find_from(obj, "u{22}", ip add 6)
+    let vid: Text = if (ip lt 0) or (q lt 0) then "" else sl(obj, ip add 6, q, heap)
+    ret if idx eq 0 then vid else if e lt 0 then "" else tir_objlist_scan(obj, e add 1, n, idx sub 1, heap)
+  end
+  fn tir_slot_ok (v: Int) -> Bool effects none do
+    ret (v ge 0) and (v le 500)
+  end
+  fn a_movz (rd: Int, imm: Int, hw: Int) -> Int effects none do
+    ret int_or(3531603968, int_or(int_shl(int_and(hw, 3), 21), int_or(int_shl(int_and(imm, 65535), 5), rd)))
+  end
+  fn a_movk (rd: Int, imm: Int, hw: Int) -> Int effects none do
+    ret int_or(4068474880, int_or(int_shl(int_and(hw, 3), 21), int_or(int_shl(int_and(imm, 65535), 5), rd)))
+  end
+  fn a_mov64 (rd: Int, value: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let w0: Int = a_movz(rd, int_and(value, 65535), 0)
+    let w1: Int = a_movk(rd, int_and(int_shr(value, 16), 65535), 1)
+    let w2: Int = a_movk(rd, int_and(int_shr(value, 32), 65535), 2)
+    let w3: Int = a_movk(rd, int_and(int_shr(value, 48), 65535), 3)
+    ret c4(u32le(w0, heap), u32le(w1, heap), u32le(w2, heap), u32le(w3, heap), heap)
+  end
+  fn a_ldr (rd: Int, off: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret u32le(int_or(4181721088, int_or(int_shl(off div 8, 10), int_or(int_shl(31, 5), rd))), heap)
+  end
+  fn a_str (rt: Int, off: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret u32le(int_or(4177526784, int_or(int_shl(off div 8, 10), int_or(int_shl(31, 5), rt))), heap)
+  end
+  fn a_add (rd: Int, rn: Int, rm: Int) -> Int effects none do
+    ret int_or(2332033024, int_or(int_shl(rm, 16), int_or(int_shl(rn, 5), rd)))
+  end
+  fn a_sub (rd: Int, rn: Int, rm: Int) -> Int effects none do
+    ret int_or(3405774848, int_or(int_shl(rm, 16), int_or(int_shl(rn, 5), rd)))
+  end
+  fn a_mul (rd: Int, rn: Int, rm: Int) -> Int effects none do
+    ret int_or(2600500224, int_or(int_shl(rm, 16), int_or(int_shl(rn, 5), rd)))
+  end
+  fn a_cmp (rn: Int, rm: Int) -> Int effects none do
+    ret int_or(3942645791, int_or(int_shl(rm, 16), int_shl(rn, 5)))
+  end
+  fn a_cset (op: Text, rd: Int) -> Int effects none do
+    let base: Int = if op eq "eq" then 2594117600 else if op eq "ne" then 2594113504 else if op eq "lt" then 2594154464 else if op eq "le" then 2594162656 else if op eq "gt" then 2594166752 else if op eq "ge" then 2594158560 else 2594113504
+    ret int_or(base, rd)
+  end
+  fn a_bl (delta_bytes: Int) -> Int effects none do
+    ret int_or(2483027968, int_and(int_shr(delta_bytes, 2), 67108863))
+  end
+  fn a_b (delta_bytes: Int) -> Int effects none do
+    ret int_or(335544320, int_and(int_shr(delta_bytes, 2), 67108863))
+  end
+  fn code_addr (slot: Int) -> Int effects none do
+    ret slot mul 384
+  end
+  fn tir_emit_const (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dst: Int = tir_vnum(tir_field_str(obj, "id", heap))
+    let val: Int = tir_field_value(obj, heap)
+    let ok: Bool = tir_slot_ok(dst) and (val ne (0 sub 999999))
+    ret if ok then { code: c2(code, c2(a_mov64(0, val, heap), a_str(0, dst mul 8, heap), heap), heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_let (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dst: Int = tir_vnum(tir_field_str(obj, "id", heap))
+    let src: Int = tir_vnum(tir_field_str(obj, "value", heap))
+    let ok: Bool = tir_slot_ok(dst) and tir_slot_ok(src)
+    ret if ok then { code: c2(code, c2(a_ldr(0, src mul 8, heap), a_str(0, dst mul 8, heap), heap), heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_binop (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dst: Int = tir_vnum(tir_field_str(obj, "id", heap))
+    let lhs: Int = tir_vnum(tir_list_v(obj, "operands", 0, heap))
+    let rhs: Int = tir_vnum(tir_list_v(obj, "operands", 1, heap))
+    let op: Text = tir_field_str(obj, "op", heap)
+    let ok: Bool = tir_slot_ok(dst) and tir_slot_ok(lhs) and tir_slot_ok(rhs)
+    let cmp: Bool = (op eq "eq") or (op eq "ne") or (op eq "lt") or (op eq "le") or (op eq "gt") or (op eq "ge")
+    let alu: Int = if op eq "add" then a_add(0, 0, 1) else if op eq "sub" then a_sub(0, 0, 1) else if op eq "mul" then a_mul(0, 0, 1) else a_add(0, 0, 1)
+    let body: Text = if cmp then c2(u32le(a_cmp(0, 1), heap), u32le(a_cset(op, 0), heap), heap) else u32le(alu, heap)
+    ret if ok and ((cmp) or (op eq "add") or (op eq "sub") or (op eq "mul")) then { code: c2(code, c2(c2(a_ldr(0, lhs mul 8, heap), a_ldr(1, rhs mul 8, heap), heap), c2(body, a_str(0, dst mul 8, heap), heap), heap), heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_unary (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dst: Int = tir_vnum(tir_field_str(obj, "id", heap))
+    let src: Int = tir_vnum(tir_field_str(obj, "operand", heap))
+    let op: Text = tir_field_str(obj, "op", heap)
+    let ok: Bool = tir_slot_ok(dst) and tir_slot_ok(src) and (op eq "not")
+    let body: Text = c4(a_ldr(0, src mul 8, heap), u32le(4043309087, heap), u32le(a_cset("eq", 0), heap), a_str(0, dst mul 8, heap), heap)
+    ret if ok then { code: c2(code, body, heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_one (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let kind: Text = tir_field_str(obj, "kind", heap)
+    ret if kind eq "const" then tir_emit_const(obj, code, heap) else if kind eq "let" then tir_emit_let(obj, code, heap) else if kind eq "binop" then tir_emit_binop(obj, code, heap) else if kind eq "unary" then tir_emit_unary(obj, code, heap) else if kind eq "call" then tir_emit_call(obj, code, heap) else { code: "", ok: false }
+  end
+  fn tir_call_args (obj: Text, k: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let arg: Text = tir_list_v(obj, "arguments", k, heap)
+    let v: Int = tir_vnum(arg)
+    ret if arg eq "" then { code: code, ok: true } else if (k ge 8) or (tir_slot_ok(v) eq false) then { code: "", ok: false } else tir_call_args(obj, k add 1, c2(code, a_ldr(k, v mul 8, heap), heap), heap)
+  end
+  fn tir_emit_call (obj: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dst: Int = tir_vnum(tir_field_str(obj, "id", heap))
+    let cfid: Int = tir_fid(tir_field_str(obj, "callee", heap))
+    let ok: Bool = tir_slot_ok(dst) and (cfid ge 0)
+    let args: emit_res = if ok then tir_call_args(obj, 0, code, heap) else { code: "", ok: false }
+    let target: Int = code_addr(1 add cfid mul 16)
+    let delta: Int = target sub text_len(args.code)
+    let tail: Text = c2(u32le(a_bl(delta), heap), a_str(0, dst mul 8, heap), heap)
+    ret if ok and args.ok then { code: c2(args.code, tail, heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_instrs (tir: Text, i: Int, n: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let j: Int = tir_ws_pos(tir, i, n)
+    ret if j ge n then { code: "", ok: false } else if sha_byte(tir, j) eq 93 then { code: code, ok: true } else if sha_byte(tir, j) eq 44 then tir_emit_instrs(tir, j add 1, n, code, heap) else if sha_byte(tir, j) eq 123 then tir_emit_instrs_obj(tir, j, n, code, heap) else { code: "", ok: false }
+  end
+  fn tir_emit_instrs_obj (tir: Text, j: Int, n: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let e: Int = tir_close_brace(tir, j add 1, n, 1)
+    let r1: emit_res = tir_emit_one(sl(tir, j, e add 1, heap), code, heap)
+    ret if r1.ok then tir_emit_instrs(tir, e add 1, n, r1.code, heap) else { code: "", ok: false }
+  end
+  fn tir_block_pos (fnt: Text, i: Int, n: Int, want: Int) -> Int effects memory_mutate do
+    let pat: Text = "u{22}idu{22}:u{22}b"
+    let p: Int = tir_find_from(fnt, pat, i)
+    ret if p lt 0 then 0 sub 1 else if tir_int(fnt, p add text_len(pat), n, 0) eq want then p else tir_block_pos(fnt, p add 1, n, want)
+  end
+  fn tir_param_v (fnt: Text, bnum: Int, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let bpos: Int = tir_block_pos(fnt, 0, text_len(fnt), bnum)
+    let pp: Text = "u{22}paramsu{22}:["
+    let p: Int = if bpos lt 0 then 0 sub 1 else tir_find_from(fnt, pp, bpos)
+    let n: Int = text_len(fnt)
+    ret if p lt 0 then "" else tir_objlist_scan(fnt, p add text_len(pp), n, k, heap)
+  end
+  fn tir_branch_args (fnt: Text, fid: Int, bnum: Int, args_obj: Text, k: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let arg: Text = tir_list_v(args_obj, "args", k, heap)
+    ret if arg eq "" then { code: code, ok: true } else tir_branch_args_step(fnt, fid, bnum, args_obj, k, arg, code, heap)
+  end
+  fn tir_branch_args_step (fnt: Text, fid: Int, bnum: Int, args_obj: Text, k: Int, arg: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let src: Int = tir_vnum(arg)
+    let pv: Text = tir_param_v(fnt, bnum, k, heap)
+    let dst: Int = tir_vnum(pv)
+    let ok: Bool = tir_slot_ok(src) and tir_slot_ok(dst)
+    ret if ok then tir_branch_args(fnt, fid, bnum, args_obj, k add 1, c2(code, c2(a_ldr(0, src mul 8, heap), a_str(0, dst mul 8, heap), heap), heap), heap) else { code: "", ok: false }
+  end
+  fn tir_arm (fnt: Text, fid: Int, target: Text, args_obj: Text, base_off: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let bnum: Int = tir_bnum(target)
+    let ok: Bool = bnum ge 0
+    let rargs: emit_res = if ok then tir_branch_args(fnt, fid, bnum, args_obj, 0, code, heap) else { code: "", ok: false }
+    let target_off: Int = code_addr(1 add fid mul 16 add bnum)
+    let delta: Int = target_off sub (base_off add text_len(rargs.code))
+    let tail: Text = u32le(a_b(delta), heap)
+    ret if ok and rargs.ok then { code: c2(rargs.code, tail, heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_nested_obj (term: Text, key: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pat: Text = c5("u{22}", key, "u{22}:", "", "", heap)
+    let p: Int = tir_find_from(term, pat, 0)
+    let b: Int = if p lt 0 then 0 sub 1 else tir_find_from(term, "{", p add text_len(pat))
+    let e: Int = if b lt 0 then 0 sub 1 else tir_close_brace(term, b add 1, text_len(term), 1)
+    ret if e lt 0 then "" else sl(term, b, e add 1, heap)
+  end
+  fn tir_emit_term (term: Text, fnt: Text, fid: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let kind: Text = tir_field_str(term, "kind", heap)
+    ret if kind eq "return" then tir_emit_return(term, code, heap) else if kind eq "br" then tir_arm(fnt, fid, tir_field_str(term, "target", heap), term, 0, code, heap) else if kind eq "cond_br" then tir_emit_cond_br(term, fnt, fid, code, heap) else { code: "", ok: false }
+  end
+  fn tir_emit_return (term: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let rv: Int = tir_vnum(tir_field_str(term, "value", heap))
+    let ok: Bool = tir_slot_ok(rv)
+    let ep: Text = c4(a_ldr(0, rv mul 8, heap), u32le(2432697279, heap), u32le(2831252477, heap), u32le(3596551104, heap), heap)
+    ret if ok then { code: c2(code, ep, heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_cond_br (term: Text, fnt: Text, fid: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let cond: Int = tir_vnum(tir_field_str(term, "cond", heap))
+    let theno: Text = tir_nested_obj(term, "then", heap)
+    let elseo: Text = tir_nested_obj(term, "else", heap)
+    let base_then: Int = text_len(code) add 8
+    let ta: emit_res = if cond ge 0 then tir_arm(fnt, fid, tir_field_str(theno, "target", heap), theno, base_then, "", heap) else { code: "", ok: false }
+    let base_else: Int = text_len(code) add 8 add text_len(ta.code)
+    let ea: emit_res = if ta.ok then tir_arm(fnt, fid, tir_field_str(elseo, "target", heap), elseo, base_else, "", heap) else { code: "", ok: false }
+    let ok: Bool = ta.ok and ea.ok and tir_slot_ok(cond) and ((text_len(ta.code) rem 4) eq 0)
+    let cb: Int = 3019898912 add int_shr(text_len(ta.code), 2) mul 32
+    ret if ok then { code: c2(code, c2(a_ldr(0, cond mul 8, heap), c2(u32le(cb, heap), c2(ta.code, ea.code, heap), heap), heap), heap), ok: true } else { code: "", ok: false }
+  end
+  fn tir_emit_prologue (fnt: Text, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let c0: Text = c4(u32le(2847898621, heap), u32le(2432697341, heap), u32le(3510634495, heap), "", heap)
+    ret tir_store_args(fnt, 0, c2(code, c0, heap), heap)
+  end
+  fn tir_store_args (fnt: Text, k: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let ap: Text = "u{22}argumentsu{22}:["
+    let p: Int = tir_find_from(fnt, ap, 0)
+    let vid: Text = if (p lt 0) or (k ge 8) then "" else tir_objlist_scan(fnt, p add text_len(ap), text_len(fnt), k, heap)
+    let v: Int = tir_vnum(vid)
+    ret if vid eq "" then { code: code, ok: true } else if tir_slot_ok(v) eq false then { code: "", ok: false } else tir_store_args(fnt, k add 1, c2(code, a_str(k, v mul 8, heap), heap), heap)
+  end
+  fn tir_emit_block (fnt: Text, bpos: Int, bend: Int, fid: Int, isentry: Bool, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let ipat: Text = "u{22}instructionsu{22}:["
+    let ip: Int = tir_find_from(fnt, ipat, bpos)
+    let prefix: emit_res = if isentry then tir_emit_prologue(fnt, code, heap) else { code: code, ok: true }
+    let r1: emit_res = if (ip lt 0) or (ip ge bend) then { code: "", ok: false } else if prefix.ok then tir_emit_instrs(fnt, ip add text_len(ipat), bend, prefix.code, heap) else { code: "", ok: false }
+    let tp: Int = if r1.ok then tir_find_from(fnt, "u{22}terminatoru{22}:", bpos) else 0 sub 1
+    let tb: Int = if tp lt 0 then 0 sub 1 else tir_find_from(fnt, "{", tp)
+    let te: Int = if tb lt 0 then 0 sub 1 else tir_close_brace(fnt, tb add 1, text_len(fnt), 1)
+    let term: Text = if te lt 0 then "" else sl(fnt, tb, te add 1, heap)
+    ret if r1.ok and (te ge 0) then tir_emit_term(term, fnt, fid, r1.code, heap) else { code: "", ok: false }
+  end
+  fn tir_emit_blocks (fnt: Text, bpos: Int, fnend: Int, fid: Int, code: Text, slotcur: Int, first: Bool, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let pat: Text = "u{22}idu{22}:u{22}b"
+    let p: Int = tir_find_from(fnt, pat, bpos)
+    ret if p lt 0 then { code: code, ok: true } else tir_emit_block_at(fnt, p, fnend, fid, code, slotcur, first, heap)
+  end
+  fn tir_emit_block_at (fnt: Text, p: Int, fnend: Int, fid: Int, code: Text, slotcur: Int, first: Bool, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let pat: Text = "u{22}idu{22}:u{22}b"
+    let bnum: Int = tir_int(fnt, p add text_len(pat), text_len(fnt), 0)
+    let nextp: Int = tir_find_from(fnt, pat, p add 1)
+    let bend: Int = if (nextp lt 0) or (nextp gt fnend) then fnend else nextp
+    let slot: Int = 1 add fid mul 16 add bnum
+    let pad: Int = (slot sub slotcur) mul 384
+    let r1: emit_res = if (slot lt slotcur) or (pad lt 0) then { code: "", ok: false } else tir_emit_block(fnt, p, bend, fid, first and (bnum eq 0), c2(code, zeros(pad, heap), heap), heap)
+    let pad2: Int = 384 sub (text_len(r1.code) sub slot mul 384)
+    let r2: emit_res = if r1.ok and (pad2 ge 0) then { code: c2(r1.code, zeros(pad2, heap), heap), ok: true } else { code: "", ok: false }
+    ret if r2.ok then tir_emit_blocks(fnt, if nextp lt 0 then fnend else nextp, fnend, fid, r2.code, slot add 1, false, heap) else { code: "", ok: false }
+  end
+  fn tir_rfind_lit (t: Text, lit: Text, i: Int) -> Int effects none do
+    ret if i lt 0 then 0 sub 1 else if tir_eq(t, i, lit, 0, text_len(lit)) then i else tir_rfind_lit(t, lit, i sub 1)
+  end
+  fn tir_fn_start (tir: Text, fpos: Int) -> Int effects none do
+    let p: Int = tir_rfind_lit(tir, "},{u{22}argumentsu{22}:[", fpos)
+    let q: Int = if p ge 0 then 0 sub 1 else tir_rfind_lit(tir, "[{u{22}argumentsu{22}:[", fpos)
+    ret if p ge 0 then p add 1 else if q ge 0 then q add 1 else fpos
+  end
+  fn tir_emit_functions (tir: Text, pos: Int, lim: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dpat: Text = "u{22}display_nameu{22}:u{22}"
+    let fpos: Int = tir_find_from(tir, dpat, pos)
+    ret if (fpos lt 0) or (fpos ge lim) then { code: code, ok: true } else tir_emit_fn_at(tir, fpos, lim, code, heap)
+  end
+  fn tir_emit_fn_at (tir: Text, fpos: Int, lim: Int, code: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    let dpat: Text = "u{22}display_nameu{22}:u{22}"
+    let nextf: Int = tir_find_from(tir, dpat, fpos add 1)
+    let fnend: Int = if (nextf lt 0) or (nextf gt lim) then lim else nextf
+    let idpat: Text = "u{22}idu{22}:u{22}f"
+    let idp: Int = tir_find_from(tir, idpat, fpos)
+    let fid: Int = if (idp lt 0) or (idp ge fnend) then 0 sub 1 else tir_int(tir, idp add text_len(idpat), fnend, 0)
+    let fstart: Int = tir_fn_start(tir, fpos)
+    let fnt: Text = if fid lt 0 then "" else sl(tir, fstart, fnend, heap)
+    let slotcur: Int = text_len(code) div 384
+    let r1: emit_res = if fid ge 0 then tir_emit_blocks(fnt, 0, text_len(fnt), fid, code, slotcur, true, heap) else { code: "", ok: false }
+    ret if r1.ok then tir_emit_functions(tir, fnend, lim, r1.code, heap) else { code: "", ok: false }
+  end
+  fn tir_image_code (tir: Text, allocator heap: Allocator) -> emit_res effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(tir)
+      let mpat: Text = "u{22}display_nameu{22}:u{22}themis_mainu{22}"
+      let mpos: Int = tir_find_from(tir, mpat, 0)
+      let idpat: Text = "u{22}idu{22}:u{22}f"
+      let midp: Int = if mpos lt 0 then 0 sub 1 else tir_find_from(tir, idpat, mpos)
+      let mfid: Int = if midp lt 0 then 0 sub 1 else tir_int(tir, midp add text_len(idpat), n, 0)
+      let fpat: Text = "u{22}functionsu{22}:["
+      let fpos: Int = tir_find_from(tir, fpat, 0)
+      let gpat: Text = "u{22}generation_idu{22}:"
+      let gpos: Int = tir_find_from(tir, gpat, fpos)
+      let fend: Int = if gpos lt 0 then n else gpos
+      let ok0: Bool = (mpos ge 0) and (mfid ge 0) and (fpos ge 0)
+      let mrel: Int = code_addr(1 add mfid mul 16)
+      let startup: Text = c4(u32le(a_bl(mrel), heap), u32le(3531604016, heap), u32le(3556773889, heap), "", heap)
+      let code0: Text = c2(startup, zeros(384 sub text_len(startup), heap), heap)
+      let r1: emit_res = if ok0 then tir_emit_functions(tir, fpos add text_len(fpat), fend, code0, heap) else { code: "", ok: false }
+      let final_len: Int = text_len(r1.code)
+      ret if r1.ok and (final_len le 15360) then { code: c2(r1.code, zeros(15360 sub final_len, heap), heap), ok: true } else { code: "", ok: false }
+    end
+  end
+  fn emit_image16k (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let code_size: Int = text_len(code)
+      let pagezero: Text = seg("__PAGEZERO", 0, 4294967296, 0, 0, 0, 0, 0, heap)
+      let textseg: Text = c2(seg("__TEXT", 4294967296, 16384, 0, 16384, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
+      let buildver2: Text = c2(buildver, u32le(0, heap), heap)
+      let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
+      let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
+      let linkedit: Text = seg("__LINKEDIT", 4294983680, 16384, 16384, 256, 1, 1, 0, heap)
+      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(16384, heap), u32le(256, heap), heap)
+      let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
+      let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
+      let h0: Text = c2(header, cmds, heap)
+      let h1: Text = c2(h0, zeros(1024 sub text_len(h0), heap), heap)
+      let h2: Text = c2(h1, code, heap)
+      let head: Text = c2(h2, zeros(16384 sub text_len(h2), heap), heap)
+      let d0: Text = sha_digest(sha_range(head, 0, 4096, heap), heap)
+      let d1: Text = sha_digest(sha_range(head, 4096, 4096, heap), heap)
+      let d2: Text = sha_digest(sha_range(head, 8192, 4096, heap), heap)
+      let d3: Text = sha_digest(sha_range(head, 12288, 4096, heap), heap)
+      let mut cd: Text = ""
+      cd = c2(cd, u32be(4208856066, heap), heap)
+      cd = c2(cd, u32be(227, heap), heap)
+      cd = c2(cd, u32be(132096, heap), heap)
+      cd = c2(cd, u32be(2, heap), heap)
+      cd = c2(cd, u32be(99, heap), heap)
+      cd = c2(cd, u32be(88, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(4, heap), heap)
+      cd = c2(cd, u32be(16384, heap), heap)
+      cd = c2(cd, c4(bt(32, heap), bt(2, heap), bt(0, heap), bt(12, heap), heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(16384, heap), heap)
+      cd = c2(cd, u64be(1, heap), heap)
+      cd = c2(cd, "themis_out", heap)
+      cd = c2(cd, z1(heap), heap)
+      cd = c2(cd, c4(d0, d1, d2, d3, heap), heap)
+      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(247, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
+      let sig: Text = c2(sb, zeros(256 sub text_len(sb), heap), heap)
+      ret c2(head, sig, heap)
+    end
+  end
   export version 1 fn emit_tir_program (tir: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
-      let v: Int = tir_const_return(tir, heap)
-      ret emit_program(v, "", heap)
+      let r: emit_res = tir_image_code(tir, heap)
+      ret if r.ok then emit_image16k(r.code, heap) else ""
     end
   end
   export version 1 fn sha_test (message: Text, allocator heap: Allocator) -> Text effects memory_mutate do

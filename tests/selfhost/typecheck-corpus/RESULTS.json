@@ -1198,13 +1198,23 @@
       }
     }
   ],
+  "checker": {
+    "binary": "themis-check",
+    "diagnostic_schema_version": "1.2",
+    "kind": "stage0",
+    "label": "stage0 themis-check",
+    "note": "",
+    "registry_version": "0.0.8",
+    "sha256": "e5856e3f035994e4b0247aacf5140f4e06c18ab345f6fc1c7a04d1ed688be715"
+  },
   "manifest": "tests/selfhost/typecheck-corpus/manifest.json",
+  "results_basename": "RESULTS",
   "schema": "themis-selfhost-typecheck-corpus-results/1",
   "stage0": {
     "checker": "themis-check",
     "diagnostic_schema_version": "1.2",
     "package": "themis-typeck",
-    "registry_version": "0.0.6"
+    "registry_version": "0.0.8"
   },
   "summary": {
     "built_and_ran": 5,

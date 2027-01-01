@@ -150,6 +150,19 @@ static int suffix_is(const char *suffix, const char *want) {
   return strcasecmp(suffix, want) == 0;
 }
 
+/* Length-bounded substring search for compiler output, which is a Themis
+ * Text (ptr, len) and is not guaranteed to be NUL-terminated. Never reads
+ * past hay[0..len-1]. */
+static int text_contains(const char *hay, long len, const char *needle) {
+  if (!hay || !needle) return 0;
+  long nlen = (long)strlen(needle);
+  if (nlen == 0 || len < nlen) return 0;
+  for (long i = 0; i <= len - nlen; i++) {
+    if (memcmp(hay + i, needle, (size_t)nlen) == 0) return 1;
+  }
+  return 0;
+}
+
 /* Parses SIZE (bare integer MiB; MiB/MB/GiB/GB suffix; case-insensitive).
  * Returns 1 on success and writes bytes, 0 on invalid/overflow/below minimum. */
 static int parse_memory_limit(const char *text, unsigned long long *out_bytes) {
@@ -369,6 +382,9 @@ int main(int argc, char **argv) {
           fprintf(stderr, "selfhost-launcher: invalid --memory-limit %s (use bare MiB or MiB/MB/GiB/GB; at least 16MiB)\n", val);
           return 2;
         }
+        /* Last --memory-limit wins: a numeric value after "auto" must clear
+         * the auto flag so the explicit byte budget is applied below. */
+        mem_auto = 0;
         mem_flag = 1;
       }
     } else if (arg[0] == '-') {
@@ -520,7 +536,7 @@ int main(int argc, char **argv) {
   if (check_mode) {
     if (out.len > 0) fwrite(out.ptr, 1, (size_t)out.len, stdout);
     fputc('\n', stdout);
-    int ok = (out.len >= 10 && strstr(out.ptr, "\"ok\":true") != NULL) ? 0 : 1;
+    int ok = text_contains(out.ptr, out.len, "\"ok\":true") ? 0 : 1;
     maybe_report(&started);
     free(src);
     return ok;

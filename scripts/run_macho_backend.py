@@ -116,7 +116,28 @@ def main() -> int:
         return 1
 
     obj = out_dir / "macho_emit.o"
-    if not step("emitter_library", run([ROOT / "compiler/target/release/themis-build", "--lib", ROOT / EMITTER,
+    # Bootstrap accommodation: the emitter's TIR scanners recurse over the input
+    # document, so the seed compiler needs a deeper recursion budget than the
+    # 1024-frame default for larger TIR inputs. This affects only how the
+    # emitter library is built from stage0 TIR; the emitted target has no
+    # runtime check from the emitter.
+    lowered = out_dir / "macho_emit.lowered.tir.json"
+    lowered_proc = run([ROOT / "compiler/target/release/themis-lower", "--json", ROOT / EMITTER])
+    if lowered_proc.returncode == 0:
+        lowered.write_text(lowered_proc.stdout)
+        budget = 4_000_000
+        doc = json.loads(lowered_proc.stdout)
+        doc["module"]["metadata"]["recursion_budget"]["limit"] = budget
+        for entry in doc["module"].get("runtime_checks", []):
+            if entry.get("check_kind") == "resource_quota":
+                entry["condition"] = "call depth stays at or below %d nested frames" % budget
+        bootstrap_tir = out_dir / "macho_emit.bootstrap.tir.json"
+        bootstrap_tir.write_text(json.dumps(doc, sort_keys=True, separators=(",", ":")))
+    else:
+        bootstrap_tir = lowered
+    if not step("emitter_lower", lowered_proc):
+        return 1
+    if not step("emitter_library", run([ROOT / "compiler/target/release/themis-build", "--lib", "--tir", bootstrap_tir,
                                        "-o", obj, "--source-root", ROOT])):
         return 1
     harness = out_dir / "macho_emit"
@@ -189,10 +210,34 @@ def main() -> int:
     audit["tamper_run_killed"] = tr.returncode != args.exit_code and tr.returncode != 0
     tampered.unlink()
 
+    # Independent R9 toolkit (selfcontained-dev): Mach-O shape, codesign,
+    # tamper-exec and source scan for external tool invocation.
+    independent_script = ROOT / "scripts" / "audit-selfcontained.py"
+    audit["independent_audit"] = {"available": independent_script.is_file()}
+    if independent_script.is_file():
+        ia = run([sys.executable, independent_script, "audit", "--artifact", artifact.resolve(),
+                  "--scan-source", "selfhost/backend", "--tamper-exec", "--json"], timeout=180)
+        try:
+            ia_doc = json.loads(ia.stdout)
+        except json.JSONDecodeError:
+            ia_doc = {}
+        audit["independent_audit"].update({
+            "ok": ia.returncode == 0 and bool(ia_doc.get("ok")),
+            "returncode": ia.returncode,
+            "schema": ia_doc.get("schema"),
+            "result": "PASS" if (ia.returncode == 0 and ia_doc.get("ok")) else "FAIL",
+            "source_scan_findings": (ia_doc.get("source_scan") or {}).get("findings", []),
+            "stderr": (ia.stderr or "").strip()[-300:],
+        })
+    else:
+        audit["independent_audit"]["ok"] = False
+
     required = ["otool_L_empty", "nm_u_empty", "codesign_strict_ok", "has_pagezero", "has_text", "has_linkedit",
                 "has_build_version", "has_lc_main", "has_code_signature", "dylinker_ok", "no_dylibs",
                 "no_undef_symbols", "no_forbidden_strings", "run_exit_ok", "run_stdout_ok", "deterministic",
                 "tamper_codesign_rejected", "tamper_run_killed"]
+    if independent_script.is_file():
+        required.append("independent_audit")
     ok = all(audit.get(k) for k in required)
     summary = {
         "ok": ok,
@@ -208,6 +253,8 @@ def main() -> int:
         "audit": audit,
         "required": required,
     }
+    if independent_script.is_file():
+        summary["independent_audit"] = audit["independent_audit"]
     (out_dir / "audit.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     if args.json:
         print(json.dumps(summary, indent=2, sort_keys=True))

@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.2 checker work, working toward THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). Not a full V1 self-hosted compiler and not yet a full type/borrow checker.
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.5 checker acceptance, working toward THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). The R6 selfhost checker passes the 40/40 bounded acceptance corpus on stage1 and stage2 (see §11A); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
 **Date:** 1 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -439,7 +439,7 @@ slice operations; selfhost ownership/borrow/linearity checks; `export const`; `l
 `dispatch`/`load`/`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker,
 registered diagnostics, source spans/source maps. Full V1 self-hosting is **not** claimed.
 
-## 11A. R5 post-V1 subset and R6.0-R6.5 checker acceptance (working record)
+## 11A. R5 post-V1 subset and R6.0-R6.5 checker acceptance (landed working record)
 
 **R5 landed (bounded, honest rejection):** `secret T`/`declassify e`/`refine T where expr`
 are accepted and erased to the underlying type in TIR, matching stage0, with
@@ -475,22 +475,42 @@ tree), 999 bytes merged source, stage1==stage2 TIR sha256
 `1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796` (9,238 bytes), exit 42.
 This is a bridge, not selfhost import syntax support; stage0 remains the resolver.
 
-**R6.0-R6.2 in `selfhost/compiler.themis`:** added a separate `check_program` entry (the TIR
+**R6.0-R6.5 in `selfhost/compiler.themis`:** added a separate `check_program` entry (the TIR
 `compile_program` path is unchanged), an env-prefixed declaration/type table pre-scan,
 span-carrying registered diagnostic JSON (`schema_version` 1.2, `diagnostic_codes`,
 `diagnostics` with code/category/severity and byte+line/col spans), and a JSON/CLI mode in
 `selfhost/launcher.c` (`--json --check FILE`). Type/mutability/record/array/enum/tuple/
 pattern/control checks, effect-set inclusion, `CAP-ABSENT`/`CAP-RIGHTS-WIDEN`/
-`CAP-SCOPE-ESCAPE`+`OWN-LINEAR-LEAK` scope-escape pair, and propagation/conversion
-diagnostics are implemented. The acceptance runner
+`CAP-RIGHT-ABSENT`/`CAP-SCOPE-ESCAPE`+`OWN-LINEAR-LEAK` scope-escape pair, R6.3 ownership and
+borrow rules (`OWN-USE-AFTER-MOVE`, `OWN-MOVE-OF-BORROWED`, `OWN-LINEAR-LEAK`,
+`BRW-MUTABLE-ALIAS`, `BRW-ALIASING-VIOLATION`, `BRW-DANGLING-REFERENCE`, non-atomic place
+`TYP-MISMATCH`), R6.4 structured-scope/sibling-task rules (`SCP-DATA-RACE`,
+`SCP-CANCEL-MISUSE`, `SYN-TASK-OUTSIDE-SCOPE`), and R6.5 propagation/conversion
+diagnostics (`ERR-PROPAGATE-OPERAND`, `ERR-PROPAGATE-RETURN-MISMATCH`,
+`ERR-CONVERSION-MISSING`, `ERR-CONVERSION-NOT-FAILURE-PATH`) are implemented.
+
+The acceptance runner
 `tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <selfhost-check>`
-currently records **32 of 40 passing** (all 6 positives; 26 of 34 negatives). Remaining
-failures are declared gaps: R6.3 ownership/borrow (`OWN-USE-AFTER-MOVE`,
-`OWN-MOVE-OF-BORROWED`, `BRW-MUTABLE-ALIAS`, `BRW-ALIASING-VIOLATION`,
-`BRW-DANGLING-REFERENCE`), R6.4 data race (`SCP-DATA-RACE`), and two R6.2 items
-(`OWN-LINEAR-LEAK` for an unconsumed capability parameter and `CAP-RIGHT-ABSENT` for a
-same-capability insufficient-rights call, which currently reports `CAP-ABSENT`).
-R6.3-R6.5 are therefore **not** complete and no full checker claim is made.
+records **40 of 40 passing** (all 6 positives; 34 of 34 negatives; 5 positive build/run
+checks plus 1 check-only) on both stage1 and the stage2 fixed-point compiler. Recorded on
+1 January 2027 from the working tree at `d70d32e` with aggregate source
+`selfhost/compiler.themis` sha256
+`12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` (321,855 bytes):
+stage1 binary sha256 `3e291be65b811d8aa46da3f1931698037bc3b0187578cb0853b6c7382067b86d`
+(`tests/selfhost/typecheck-corpus/RESULTS-selfhost.{json,md}`) and stage2 binary sha256
+`5057852f45805dc876bc01cafac23c67facde994d7a5006b28165caecfa19ca6` (same runner,
+`--no-write`). The binaries are generated bootstrap artifacts, not committed. The
+stage0-oracle record remains `tests/selfhost/typecheck-corpus/RESULTS.{json,md}`.
+
+**Declared R6 limits:** the 40/40 result is acceptance against the bounded corpus, not a
+general borrow/lifetime/effect/coherence checker. R6.3-R6.5 cover the local move, borrow,
+linear/capability, structured-scope/sibling-task and propagation/conversion rules exercised
+by the corpus; general region/lifetime inference and escape, task/join escape, conversion
+ambiguity/chains/blankets, panic classification, traits/impls and monomorphization remain
+open. Diagnostics' text and exact span byte/line values are not compared by the corpus
+(codes, categories, registry validity, span presence and positive build/run are). The
+stage0 Rust checker remains the oracle for the full registry and effect/coherence analysis;
+no full V1 self-hosting claim is made.
 
 **Reviewer R4 fixes folded into this round:** (1) `scope_name` is now injected into the
 first block of every `scope` region regardless of control flow (`inject_scope_name`), with

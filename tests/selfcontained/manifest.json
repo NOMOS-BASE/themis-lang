@@ -1,0 +1,14 @@
+{
+  "schema": "themis.selfcontained_backend_subset.v1",
+  "cases": [
+    {"name": "ret42", "source": "programs/ret42.themis", "expected_exit": 42, "supported": true},
+    {"name": "arith", "source": "programs/arith.themis", "expected_exit": 40, "supported": true},
+    {"name": "cmp", "source": "programs/cmp.themis", "expected_exit": 42, "supported": true},
+    {"name": "if", "source": "programs/if.themis", "expected_exit": 10, "supported": true},
+    {"name": "call2", "source": "programs/call2.themis", "expected_exit": 26, "supported": true},
+    {"name": "fib", "source": "programs/fib.themis", "expected_exit": 55, "supported": true},
+    {"name": "negative", "source": "programs/negative.themis", "expected_exit": 251, "supported": true},
+    {"name": "unsupported_text", "source": "programs/unsupported_text.themis", "supported": false,
+     "note": "Text/allocator TIR is outside the current subset; emission must fail closed without an artifact"}
+  ]
+}

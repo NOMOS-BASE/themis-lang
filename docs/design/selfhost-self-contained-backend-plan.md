@@ -1,6 +1,7 @@
 # Self-hosted compiler self-contained backend plan
 
-**Status:** Planning record; not implemented. **Date:** 1 January 2027.
+**Status:** Prototype implemented (S2/S3 spike) with declared limits; S1/S4/S5 remain a plan. **Date:** 1 January 2027.
+Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`); the current TIR subset covers const/let/arithmetic/comparisons/`not`/local calls/branches/block params/return, plus template mode. The bootstrap C harness (`selfhost/backend/macho_driver.c`) only writes returned bytes, and building the emitter still uses the stage0 seed + clang. There is no Themis source→file driver, no syscall-only allocator/Text runtime, no `C1 -> C2 -> C3` fixed point and no clean-environment compile path; R9.1-R9.3 are not complete.
 **Related:** [selfhost bootstrap](selfhost-bootstrap.md),
 [module import resolution](module-import-resolution.md),
 [selfhost typecheck plan](selfhost-typecheck-plan.md),
@@ -76,8 +77,8 @@ A first Themis-authored native emitter is in `selfhost/backend/`:
 `LC_LOAD_DYLINKER /usr/lib/dyld`, `LC_MAIN`, and an in-process ad-hoc
 `LC_CODE_SIGNATURE` (SHA-256 over four 4096-byte pages; CodeDirectory v2.0.4
 `CS_ADHOC`; SuperBlob `0xfade0cc0`). `scripts/run_macho_backend.py` builds the
-emitter with the stage0 seed, emits and audits the target. Observed artifact:
-16,640 bytes, sha256
+emitter with the stage0 seed, emits and audits the target, and includes the
+independent toolkit audit. Template mode target: 16,640 bytes, sha256
 `54b6982b366bb507173d7c13d698c9c01110d3a5c81f4c1ee75e57e08723c934`;
 `otool -L` empty, `nm -u` no symbols, `codesign --verify --strict` valid,
 target runs with raw `write`/`exit` syscalls and exits 42, deterministic across
@@ -86,13 +87,31 @@ kernel (exit 137). Static `LC_UNIXTHREAD` images are rejected on this arm64
 macOS, so `/usr/lib/dyld` is the unavoidable OS loader; no `LC_LOAD_DYLIB` is
 present. The bootstrap C harness (`macho_driver.c`) only writes the emitter's
 returned bytes; the target has no dependency on it or on stage0/LLVM/clang/
-host-runtime. TIR constant-return ingestion is now implemented (`emit_tir_program`): a real
-stage0 TIR document for `themis_main() -> Int` returning an `i64` constant is
-parsed in Themis and emitted as a target (`ret 42` -> 16,640 bytes, sha256
-`833e293dd40aaa79cd79aead66736be888e7ec2d35f7e5f20b4db50eef2bee11`, exit 42;
-`ret 7` -> sha256 `99e12e3fd9bbb0e41ed7bfb7df298f51e6a8e956c71cd95556d4e860163e99e6`).
-Next: arithmetic/control-flow TIR selection and a syscall-only basic runtime
-(allocator/Text). See `selfhost/backend/README.md`.
+host-runtime.
+
+**Current TIR subset implemented in Themis:** `const` (i64/bool), `let`,
+`binop` `add`/`sub`/`mul` and comparisons `eq`/`ne`/`lt`/`le`/`gt`/`ge`, `unary`
+`not`, local `call` (≤8 args, recursive okay), `br`/`cond_br` with block
+arguments/params, and `return`; fixed-slot code (384 bytes/block, 16 blocks per
+function, 15,360 bytes total, value ids ≤500), PC-relative `bl`/`b`/`cbz` for
+`MH_PIE`, startup slot calling `themis_main`. Unsupported TIR (Text/allocator/
+records/enums/arrays/match/switch/imports/host calls, etc.) fails closed with
+no artifact. `tests/selfcontained/run_backend_subset.py` runs 7 TIR cases
+(`ret42`→42, `arith`→40, `cmp`→42, `if`→10, `call2`→26, `fib`→55, `negative`
+→251), 1 fail-closed unsupported Text case, and template mode; all pass
+`otool -L`/`nm -u`/`codesign`/determinism/independent audit. `ret 42` TIR sha256
+`1510157bac5118d37c029a25a35e5d2bf1d8ec292094aa40320c17f67e388fc0`; `call2`
+`9f35c0a539477405963666aba95bf83aac84dfb4317377c1232d314d1a11bd15`; full table in
+`tests/selfcontained/RESULTS.json` and `selfhost/backend/README.md`.
+
+**Not yet done:** the emitter library is built from stage0-lowered TIR with a
+raised bootstrap recursion budget (the emitter's TIR scanners recurse over the
+input; target output is unaffected), and the C seed harness + host runtime
+archive + clang are still used to build/link the bootstrap emitter. There is no
+Themis source CLI writing the output file, no syscall-only allocator/Text
+runtime or real stdout in TIR mode, and no `C1 -> C2 -> C3` fixed point or
+clean-environment compile-path evidence. Next: runtime core (allocator/Text/
+write), then a Themis driver and C1-C3. See `selfhost/backend/README.md`.
 
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:

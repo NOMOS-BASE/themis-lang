@@ -1,0 +1,8 @@
+module m id "probe.fib" generation 1 aliasing tree_borrows do
+  fn fib (n: Int) -> Int effects none do
+    ret if n lt 2 then n else fib(n sub 1) add fib(n sub 2)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret fib(10)
+  end
+end

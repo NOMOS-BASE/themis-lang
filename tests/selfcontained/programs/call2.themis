@@ -1,0 +1,11 @@
+module m id "probe.call2" generation 1 aliasing tree_borrows do
+  fn sum2 (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+  fn fact (n: Int) -> Int effects none do
+    ret if n le 1 then 1 else n mul fact(n sub 1)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum2(20, fact(3))
+  end
+end

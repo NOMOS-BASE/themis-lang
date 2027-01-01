@@ -1,0 +1,230 @@
+{
+  "cases": [
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 42,
+      "name": "ret42",
+      "observed_exit": 42,
+      "ok": true,
+      "sha256": "1510157bac5118d37c029a25a35e5d2bf1d8ec292094aa40320c17f67e388fc0",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 40,
+      "name": "arith",
+      "observed_exit": 40,
+      "ok": true,
+      "sha256": "126d0ab7da8dd46e522e2fc52b5a432784807a47a3b5562de40e4e7a2e980069",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 42,
+      "name": "cmp",
+      "observed_exit": 42,
+      "ok": true,
+      "sha256": "e864f73d470e61766fbe421e6e05621f8267eb26d25ec95fc7a0379de1276285",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 10,
+      "name": "if",
+      "observed_exit": 10,
+      "ok": true,
+      "sha256": "9d879692ae28e0629a65351d244d199f7e7b9746beeaeca0c830c8e172d6b189",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 26,
+      "name": "call2",
+      "observed_exit": 26,
+      "ok": true,
+      "sha256": "9f35c0a539477405963666aba95bf83aac84dfb4317377c1232d314d1a11bd15",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 55,
+      "name": "fib",
+      "observed_exit": 55,
+      "ok": true,
+      "sha256": "9d005b0e44db2b3559164ded67535dad8c5415abf33a8af42c976b97b09b4c9b",
+      "supported": true
+    },
+    {
+      "bytes": 16640,
+      "checks": {
+        "codesign_strict_ok": true,
+        "deterministic": true,
+        "exit": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout_empty": true
+      },
+      "expected_exit": 251,
+      "name": "negative",
+      "observed_exit": 251,
+      "ok": true,
+      "sha256": "f3e8bf7429362f15f9b2e79810231fddec481908b638552063b2f316a5d6bd1a",
+      "supported": true
+    },
+    {
+      "artifact_written": false,
+      "emit_returncode": 1,
+      "name": "unsupported_text",
+      "ok": true,
+      "supported": false
+    }
+  ],
+  "emitter": "selfhost/backend/macho_emit.themis",
+  "emitter_sha256": "fd1df522bf7e9dda956e072231f28bb1563b524564c2116a368eeb5be921b4e4",
+  "failures": [],
+  "harness": "selfhost/backend/macho_driver.c",
+  "harness_sha256": "087cef6d18833c97da7bec54b5d1831f29757814f7225fcd17c95634cd590deb",
+  "independent_audit": {
+    "artifact_results": [
+      {
+        "name": "ret42.macho",
+        "ok": true,
+        "sha256": "1510157bac5118d37c029a25a35e5d2bf1d8ec292094aa40320c17f67e388fc0",
+        "size": 16640
+      },
+      {
+        "name": "arith.macho",
+        "ok": true,
+        "sha256": "126d0ab7da8dd46e522e2fc52b5a432784807a47a3b5562de40e4e7a2e980069",
+        "size": 16640
+      },
+      {
+        "name": "cmp.macho",
+        "ok": true,
+        "sha256": "e864f73d470e61766fbe421e6e05621f8267eb26d25ec95fc7a0379de1276285",
+        "size": 16640
+      },
+      {
+        "name": "if.macho",
+        "ok": true,
+        "sha256": "9d879692ae28e0629a65351d244d199f7e7b9746beeaeca0c830c8e172d6b189",
+        "size": 16640
+      },
+      {
+        "name": "call2.macho",
+        "ok": true,
+        "sha256": "9f35c0a539477405963666aba95bf83aac84dfb4317377c1232d314d1a11bd15",
+        "size": 16640
+      },
+      {
+        "name": "fib.macho",
+        "ok": true,
+        "sha256": "9d005b0e44db2b3559164ded67535dad8c5415abf33a8af42c976b97b09b4c9b",
+        "size": 16640
+      },
+      {
+        "name": "negative.macho",
+        "ok": true,
+        "sha256": "f3e8bf7429362f15f9b2e79810231fddec481908b638552063b2f316a5d6bd1a",
+        "size": 16640
+      },
+      {
+        "name": "template.macho",
+        "ok": true,
+        "sha256": "63b79cc28cfea22e7d4af2ee9e789f64d11af054085c66e7df240a6b6d0c2584",
+        "size": 16640
+      }
+    ],
+    "artifacts_ok": true,
+    "ok": true,
+    "returncode": 0,
+    "schema": "themis.selfcontained_audit.v0.1",
+    "source_scan_findings": []
+  },
+  "limits": [
+    "no Text/bytes/allocator/records/enums/arrays/match/switch/imports/host calls",
+    "<=16 blocks/function, block id order increasing, <=384 bytes/block, <=15360 bytes code total, value id <=500",
+    "entry block b0; function arguments <=8; payload ids assume fN/bK/vN numbering",
+    "C bootstrap seed harness writes emitter bytes; emitter library built via stage0 themis-lower/themis-build and clang; no C1/C2/C3",
+    "template mode emits raw write/exit syscalls; TIR mode emits exit only (no stdout)"
+  ],
+  "manifest": "tests/selfcontained/manifest.json",
+  "ok": true,
+  "runner_sha256": "d11d8ec79e9f20d17df4d12b313068a2ba1ec9401327434edf71cde6a7ad18e3",
+  "schema": "themis.selfcontained_backend_subset_results.v1",
+  "supported_tir_subset": [
+    "const (i64/bool)",
+    "let",
+    "binop add/sub/mul",
+    "binop eq/ne/lt/le/gt/ge",
+    "unary not",
+    "local call (<=8 args)",
+    "br/cond_br with block args and block params",
+    "return (i64; low 8 bits are the process exit status)",
+    "themis_main() -> Int"
+  ],
+  "template": {
+    "bytes": 16640,
+    "expected_exit": 7,
+    "expected_stdout": "themis selfhost backend\n",
+    "name": "template",
+    "ok": true,
+    "sha256": "63b79cc28cfea22e7d4af2ee9e789f64d11af054085c66e7df240a6b6d0c2584",
+    "supported": true
+  }
+}

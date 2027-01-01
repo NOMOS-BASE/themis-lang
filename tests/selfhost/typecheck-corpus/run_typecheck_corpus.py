@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Stage0 acceptance corpus for the R6 self-hosted type/borrow checker.
+"""R6 type/borrow checker acceptance corpus (stage0 oracle + selfhost checker).
 
 This suite is the acceptance base for round R6 of the self-hosted compiler
-workstream (see docs/design/selfhost-typecheck-plan.md). It does NOT implement
-or exercise an R6 checker: every fixture is checked by the trusted stage0
-`themis-check` binary so that the exact stage0 diagnostic contract is recorded
-in manifest.json for a future selfhost checker to be compared against.
+workstream (see docs/design/selfhost-typecheck-plan.md). By default every
+fixture is checked by the trusted stage0 `themis-check` binary so that the
+exact stage0 diagnostic contract is recorded in manifest.json. Passing
+`--themis-check <selfhost-binary>` runs the same manifest against the R6
+self-hosted checker; results record the actual checker (kind, label, binary
+sha256 and selfhost source sha256) instead of labelling it stage0.
 
 For each case in manifest.json the runner:
   * runs `themis-check --json --check <program>` twice and requires identical
@@ -39,6 +41,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -54,6 +57,14 @@ RESULTS_JSON = SUITE_DIR / "RESULTS.json"
 RESULTS_MD = SUITE_DIR / "RESULTS.md"
 MANIFEST_NAME = "tests/selfhost/typecheck-corpus/manifest.json"
 RESULTS_SCHEMA = "themis-selfhost-typecheck-corpus-results/1"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def find_cargo() -> str:
@@ -324,20 +335,36 @@ def check_case(
 
 def render_markdown(record: dict) -> str:
     summary = record["summary"]
+    checker = record.get("checker", {})
+    kind = checker.get("kind", "stage0")
+    label = checker.get("label", "stage0 themis-check")
     lines: list[str] = []
     lines.append("# Self-host typecheck corpus results")
     lines.append("")
-    lines.append(
-        "Stage0 acceptance base for the R6 self-hosted type/borrow checker. "
-        "R6 is not implemented: these fixtures are checked by the trusted stage0 "
-        "`themis-check` and record the exact diagnostic contract a selfhost "
-        "checker must reproduce. See [the R6 plan](../../../docs/design/selfhost-typecheck-plan.md)."
-    )
+    if kind == "selfhost":
+        lines.append(
+            "Selfhost checker acceptance run: the R6 self-hosted checker is compared "
+            "against the stage0 oracle contract recorded in `manifest.json`. See "
+            "[the R6 plan](../../../docs/design/selfhost-typecheck-plan.md)."
+        )
+    else:
+        lines.append(
+            "Stage0 oracle run: every fixture is checked by the trusted stage0 "
+            "`themis-check` and records the exact diagnostic contract the selfhost "
+            "checker must reproduce. See [the R6 plan](../../../docs/design/selfhost-typecheck-plan.md)."
+        )
     lines.append("")
     lines.append("## Command")
     lines.append("")
     lines.append("```")
-    lines.append("python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py")
+    if kind == "selfhost":
+        lines.append(
+            "python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py "
+            "--themis-check <selfhost-check> --no-build --checker-kind selfhost "
+            "--results-basename " + record.get("results_basename", "RESULTS-selfhost")
+        )
+    else:
+        lines.append("python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py")
     lines.append("```")
     lines.append("")
     lines.append("## Summary")
@@ -349,8 +376,13 @@ def render_markdown(record: dict) -> str:
         "- Positive build/run: %d built and ran, %d check-only"
         % (summary["built_and_ran"], summary["check_only"])
     )
+    lines.append("- Checker under test: %s (`%s`, sha256 `%s`)" % (label, checker.get("binary", "?"), checker.get("sha256", "?")))
+    if checker.get("source_sha256"):
+        lines.append("- Selfhost source: `%s` (sha256 `%s`)" % (checker.get("source", "selfhost/compiler.themis"), checker["source_sha256"]))
+    if checker.get("note"):
+        lines.append("- Note: %s" % checker["note"])
     lines.append(
-        "- Stage0 reference: `themis-check` (%s schema %s), registry version %s"
+        "- Stage0 reference contract: `themis-check` (%s schema %s), registry version %s"
         % (
             "themis-typeck",
             record["stage0"]["diagnostic_schema_version"],
@@ -360,7 +392,7 @@ def render_markdown(record: dict) -> str:
     lines.append("")
     lines.append("## Positive cases")
     lines.append("")
-    lines.append("| Case | Rule | Expected | Observed | Stage0 build/run | Result |")
+    lines.append("| Case | Rule | Expected | Observed | Positive build/run | Result |")
     lines.append("|---|---|---|---|---|---|")
     for case in record["cases"]:
         if case["kind"] != "positive":
@@ -413,8 +445,8 @@ def render_markdown(record: dict) -> str:
     lines.append("")
     lines.append(
         "- The corpus is independent of `tests/selfhost/corpus` and its runner. "
-        "It uses only stage0 `themis-check` and, for declared positive cases, "
-        "stage0 `themis-build` in a temporary directory."
+        "The checker binary is selected with `--themis-check`; positive build/run "
+        "uses stage0 `themis-build` only for the declared executable checks."
     )
     lines.append(
         "- Positive cases with `run.build: true` are built and executed; "
@@ -428,22 +460,36 @@ def render_markdown(record: dict) -> str:
         "validated against `spec/diagnostics/registry.json` schema %s."
         % record["stage0"]["diagnostic_schema_version"]
     )
-    lines.append(
-        "- R6 is not implemented: this record is the acceptance base, not "
-        "evidence that a selfhost checker passes it."
-    )
+    if kind == "selfhost":
+        lines.append(
+            "- This record is selfhost-check evidence against the stage0 oracle: "
+            "code sets, categories, registry validity, span presence and positive "
+            "build/run match. Diagnostic text and exact span byte/line values are "
+            "not compared; R6.3-R6.5 remain a bounded local analysis, not a full "
+            "borrow/lifetime checker."
+        )
+    else:
+        lines.append(
+            "- This is the stage0 oracle record. The selfhost checker acceptance "
+            "run is recorded separately in `RESULTS-selfhost.json` / "
+            "`RESULTS-selfhost.md`."
+        )
     lines.append("")
     return "\n".join(lines) + "\n"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="R6 stage0 typecheck acceptance corpus")
-    parser.add_argument("--themis-check", help="path to the stage0 themis-check binary")
+    parser = argparse.ArgumentParser(description="R6 typecheck acceptance corpus (stage0 oracle / selfhost checker)")
+    parser.add_argument("--themis-check", help="path to the checker binary (stage0 themis-check or a selfhost checker)")
     parser.add_argument("--themis-build", help="path to the stage0 themis-build binary")
+    parser.add_argument("--checker-kind", choices=["stage0", "selfhost"], help="checker kind recorded in RESULTS (default: inferred from the binary name)")
+    parser.add_argument("--checker-label", help="human-readable checker label recorded in RESULTS")
+    parser.add_argument("--checker-note", help="evidence note recorded in RESULTS, e.g. stage1 or stage2 fixed point")
+    parser.add_argument("--results-basename", default="RESULTS", help="write <basename>.json and <basename>.md next to this script (default: RESULTS)")
     parser.add_argument("--cargo", help="cargo executable to use for release builds")
     parser.add_argument("--no-build", action="store_true", help="do not run cargo build")
     parser.add_argument("--no-run", action="store_true", help="skip positive build/run checks")
-    parser.add_argument("--no-write", action="store_true", help="do not rewrite RESULTS.json/RESULTS.md")
+    parser.add_argument("--no-write", action="store_true", help="do not rewrite the results files")
     parser.add_argument("--json", action="store_true", help="print the deterministic result record as JSON")
     args = parser.parse_args()
 
@@ -488,9 +534,31 @@ def main() -> int:
     negative = [item for item in results if item["kind"] == "negative"]
     built_and_ran = sum(1 for item in positive if item["run"]["status"] == "built-and-ran")
     check_only = sum(1 for item in positive if item["run"]["status"] == "check-only")
+    checker_kind = args.checker_kind or "selfhost" if check_binary.name != "themis-check" else "stage0"
+    if args.checker_kind:
+        checker_kind = args.checker_kind
+    checker_label = args.checker_label or (
+        "selfhost checker (%s)" % check_binary.name if checker_kind == "selfhost" else "stage0 themis-check"
+    )
+    checker = {
+        "kind": checker_kind,
+        "label": checker_label,
+        "binary": check_binary.name,
+        "sha256": sha256_file(check_binary),
+        "diagnostic_schema_version": schema_version,
+        "registry_version": registry_version,
+        "note": args.checker_note or "",
+    }
+    if checker_kind == "selfhost":
+        source_path = ROOT / "selfhost" / "compiler.themis"
+        if source_path.is_file():
+            checker["source"] = "selfhost/compiler.themis"
+            checker["source_sha256"] = sha256_file(source_path)
     record = {
         "schema": RESULTS_SCHEMA,
         "manifest": MANIFEST_NAME,
+        "results_basename": args.results_basename,
+        "checker": checker,
         "stage0": {
             "checker": "themis-check",
             "package": "themis-typeck",
@@ -510,10 +578,12 @@ def main() -> int:
     }
 
     if not args.no_write:
-        RESULTS_JSON.write_text(
+        (SUITE_DIR / (args.results_basename + ".json")).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
-        RESULTS_MD.write_text(render_markdown(record), encoding="utf-8")
+        (SUITE_DIR / (args.results_basename + ".md")).write_text(
+            render_markdown(record), encoding="utf-8"
+        )
 
     if args.json:
         print(json.dumps(record, indent=2, sort_keys=True))
