@@ -44,7 +44,7 @@ every `.rs` file keeps the SPDX header and `#![forbid(unsafe_code)]`.
 | `compiler/crates/lsp/src/analysis.rs` | `DocumentAnalysis`: compiler symbols, AST-derived extents/signatures, typed overlay, pattern bindings, lexical resolution, occurrences, completion candidates |
 | `compiler/crates/lsp/src/tolerant.rs` | declaration scanner for source the parser rejects |
 | `compiler/crates/lsp/src/features.rs` | JSON shapes for completion, definition, references, documentSymbol, hover |
-| `compiler/crates/lsp/src/workspace.rs` | workspace root walk with symlink containment and per-request budgets, per-file cache, `workspace/symbol` |
+| `compiler/crates/lsp/src/workspace.rs` | workspace root walk with symlink containment and per-request budgets, per-file cache keyed by a versioned SHA-256+length fingerprint, `workspace/symbol` |
 | `compiler/crates/lsp/src/json.rs` | small `themis_tir::Value` constructors |
 | `compiler/crates/lsp/src/document.rs` | open-document store and cached analyses (invalidated on `didOpen`/`didChange`/`didClose`) |
 | `compiler/crates/lsp/src/lifecycle.rs` | capability advertisement, workspace roots from `initialize`, request dispatch |
@@ -396,17 +396,26 @@ capability, grant, const, field, variant). Each result is a
 parent declaration's name) when there is a parent.
 
 Results are sorted by `(uri, start byte, name)` and capped at 512 entries.
-Parsed analyses are cached per workspace path by a fingerprint of the text; a
-file is re-analysed when its text changes and disappears from the index when
-it is no longer found. Open-document analyses come from the same
-`DocumentStore` cache that `didChange` invalidates.
+Parsed analyses are cached per workspace path by a stable deterministic
+fingerprint of the text: algorithm version 1, the exact UTF-8 byte length, and
+the in-tree SHA-256 digest of the text bytes (`themis_tir::sha256`). The key
+never uses a randomly seeded `std` hasher, so it is identical across runs,
+processes and machines, and any content or length change produces a different
+key; a file is re-analysed when its fingerprint changes and disappears from the
+index when it is no longer found. Unit tests pin the digest to RFC 6234
+SHA-256 vectors (empty string and `abc`) and check that a same-length content
+edit re-analyses while unchanged text reuses the cached entry. Open-document
+analyses come from the same `DocumentStore` cache that `didChange` invalidates.
 
 ## 7. Determinism and failure behaviour
 
 - Every result orders symbols, candidates, references and workspace entries
   deterministically; repeated requests on unchanged documents return equal
   JSON (the suite sends pipelined/repeated requests and compares results).
-- Analysis and workspace caches never change the answer for a given text.
+- Analysis and workspace caches never change the answer for a given text. The
+  workspace cache key is deterministic (algorithm version, UTF-8 byte length
+  and in-tree SHA-256 digest), so identical text always maps to the same key
+  and a same-length content edit always re-analyses.
 - A malformed request never panics the server: wrong/missing/non-integer
   positions return `-32602`, unreadable documents return `null`/`[]`, and a
   body deeper than the 256-level JSON nesting bound returns `-32700` with
@@ -445,8 +454,8 @@ Observed results of the recorded run:
 
 - `cargo fmt --manifest-path compiler/Cargo.toml -p themis-lsp -- --check`:
   clean.
-- `cargo test --manifest-path compiler/Cargo.toml -p themis-lsp`: 68 tests
-  passed, 0 failed (17 unit tests, 13 diagnostics, 13 lifecycle, 8 navigation,
+- `cargo test --manifest-path compiler/Cargo.toml -p themis-lsp`: 71 tests
+  passed, 0 failed (20 unit tests, 13 diagnostics, 13 lifecycle, 8 navigation,
   9 parity, 8 transport; 0 doc-tests).
 - `python3 tests/lsp/run_lsp_suite.py`: `ALL 38 CASES PASS` (C01-C24 preserved,
   C25-C38 new; 0 diagnostic spec deviations). Two consecutive runs produced
@@ -476,7 +485,8 @@ Observed results of the recorded run:
    too).
 6. **Workspace scope:** roots fixed at `initialize`; no `workspace/didChangeWorkspaceFolders`;
    no file watching (changes are picked up on the next `workspace/symbol`
-   request by text fingerprint). Symlinks inside a root are skipped; a
+   request by its stable text fingerprint: algorithm version, UTF-8 byte length
+   and SHA-256 digest). Symlinks inside a root are skipped; a
    configured root may itself be a symlink and is canonicalized. Containment
    is checked at discovery and again before each read; a local attacker able
    to replace a path between the check and the open is outside the threat

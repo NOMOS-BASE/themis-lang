@@ -606,11 +606,15 @@ name range, and `containerName` (the parent declaration's name) when there is a
 parent.
 
 Results are sorted by `(uri, start byte, name)` and capped at 512 entries. Parsed
-analyses are cached per workspace path by a fingerprint of the text; a file is
-re-analysed when its text changes and disappears from the index when it is no
-longer found. Open-document analyses come from the same `DocumentStore` cache that
-`didChange` invalidates. Unopened workspace files are indexed without the typed
-overlay; open documents are analysed with it.
+analyses are cached per workspace path by a stable deterministic fingerprint of
+the text: algorithm version 1, the exact UTF-8 byte length, and the in-tree
+SHA-256 digest of the text bytes (`themis_tir::sha256`). The key never uses a
+randomly seeded `std` hasher, so it is identical across runs, processes and
+machines, and any content or length change produces a different key; a file is
+re-analysed when its fingerprint changes and disappears from the index when it is
+no longer found. Open-document analyses come from the same `DocumentStore` cache
+that `didChange` invalidates. Unopened workspace files are indexed without the
+typed overlay; open documents are analysed with it.
 
 ## 7. Determinism and failure behaviour
 
@@ -618,7 +622,10 @@ overlay; open documents are analysed with it.
   deterministically; repeated requests on unchanged documents return equal JSON.
   The conformance suite sends pipelined and repeated requests and compares results
   (cases C21, C33, C34).
-- Analysis and workspace caches never change the answer for a given text.
+- Analysis and workspace caches never change the answer for a given text. The
+  workspace cache key is deterministic (algorithm version, UTF-8 byte length and
+  in-tree SHA-256 digest), so identical text always maps to the same key and a
+  same-length content edit always re-analyses.
 - A malformed request never panics the server: wrong, missing or non-integer
   positions and URIs return `-32602`; unreadable documents return `null` or an empty
   result; a body deeper than the 256-level JSON nesting bound returns `-32700` with
@@ -661,8 +668,8 @@ Recorded results (see [`tests/lsp/RESULTS.md`](../../tests/lsp/RESULTS.md) and
 [`tests/lsp/RESULTS.json`](../../tests/lsp/RESULTS.json)):
 
 - `cargo fmt --manifest-path compiler/Cargo.toml -p themis-lsp -- --check`: clean.
-- `cargo test --manifest-path compiler/Cargo.toml -p themis-lsp`: 68 tests passed,
-  0 failed (17 unit tests, 13 diagnostics, 13 lifecycle, 8 navigation, 9 parity,
+- `cargo test --manifest-path compiler/Cargo.toml -p themis-lsp`: 71 tests passed,
+  0 failed (20 unit tests, 13 diagnostics, 13 lifecycle, 8 navigation, 9 parity,
   8 transport, 0 doc-tests).
 - `python3 tests/lsp/run_lsp_suite.py`: `ALL 38 CASES PASS` (C01-C24 preserved,
   C25-C38 new; 0 diagnostic spec deviations). Two consecutive runs produced
@@ -702,7 +709,7 @@ limits in this document are claimed.
 | `compiler/crates/lsp/src/analysis.rs` | `DocumentAnalysis`: compiler symbols, AST-derived extents and signatures, typed overlay, pattern bindings, lexical resolution, occurrences, completion candidates |
 | `compiler/crates/lsp/src/tolerant.rs` | Declaration scanner for source the parser rejects |
 | `compiler/crates/lsp/src/features.rs` | JSON shapes for completion, definition, references, documentSymbol and hover |
-| `compiler/crates/lsp/src/workspace.rs` | Workspace root walk, per-file cache, `workspace/symbol` |
+| `compiler/crates/lsp/src/workspace.rs` | Workspace root walk, per-file cache keyed by a versioned SHA-256+length fingerprint, `workspace/symbol` |
 | `compiler/crates/lsp/src/json.rs` | Small `themis_tir::Value` constructors |
 | `compiler/crates/lsp/src/document.rs` | Open-document store and cached analyses, invalidated on `didOpen`, `didChange` and `didClose` |
 | `compiler/crates/lsp/src/lifecycle.rs` | Capability advertisement, workspace roots from `initialize`, request dispatch |
@@ -731,7 +738,8 @@ limits in this document are claimed.
    brackets `[region r]` (the compiler symbol table excludes them too).
 6. **Workspace scope:** roots are fixed at `initialize`; no
    `workspace/didChangeWorkspaceFolders`; no file watching (changes are picked up on
-   the next `workspace/symbol` request by text fingerprint). Symlinks inside a root
+   the next `workspace/symbol` request by its stable text fingerprint: algorithm
+   version, UTF-8 byte length and SHA-256 digest). Symlinks inside a root
    are skipped; a configured root may itself be a symlink and is canonicalized.
    Containment is checked at discovery and again before each read; a local attacker
    able to replace a path between the check and the open is outside the threat model,
@@ -805,4 +813,4 @@ limits in this document are claimed.
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
-| 0.1.0 | 1 January 2027 | Initial publication of THEMIS-LSP-001: UTF-16 position mapping; compiler and tolerant symbol model; lexical name resolution; completion, definition, references, documentSymbol, hover and workspace/symbol; workspace root indexing with open-document overlay and cache invalidation; workspace symlink containment, canonical root checks and 16 MiB total-bytes budget; strict JSON transport limits including the 256-level nesting bound and lifecycle errors; recorded limits; conformance evidence for C01-C38 and the 68 Rust tests. | THEMIS-LSP-001 |
+| 0.1.0 | 1 January 2027 | Initial publication of THEMIS-LSP-001: UTF-16 position mapping; compiler and tolerant symbol model; lexical name resolution; completion, definition, references, documentSymbol, hover and workspace/symbol; workspace root indexing with open-document overlay and cache invalidation keyed by a stable versioned SHA-256+length fingerprint; workspace symlink containment, canonical root checks and 16 MiB total-bytes budget; strict JSON transport limits including the 256-level nesting bound and lifecycle errors; recorded limits; conformance evidence for C01-C38 and the 71 Rust tests. | THEMIS-LSP-001 |

@@ -22,19 +22,18 @@
 //! returns at most 512 results. Discovery stops adding files when the total
 //! byte or file budget would be exceeded; reads re-check the remaining budget,
 //! check the metadata length before allocating, and read through a capped
-//! reader. Parsed analyses are cached by path and text fingerprint; a changed
-//! or new file is re-indexed, and removed or budget-excluded files drop out of
-//! the cache.
+//! reader. Parsed analyses are cached by path and a stable text fingerprint
+//! (algorithm version, exact byte length, and the in-tree SHA-256 digest); a
+//! changed or new file is re-indexed, and removed or budget-excluded files
+//! drop out of the cache.
 
-use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::hash::{Hash, Hasher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use themis_tir::Value;
+use themis_tir::{sha256, Value};
 
 use crate::analysis::DocumentAnalysis;
 use crate::document::{path_to_uri, DocumentStore};
@@ -49,10 +48,42 @@ const MAX_WORKSPACE_TOTAL_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_WORKSPACE_RESULTS: usize = 512;
 const SKIP_DIRS: [&str; 4] = ["target", "node_modules", ".git", ".hg"];
 
+/// Algorithm version folded into every workspace cache fingerprint. Bump it
+/// whenever the fingerprint construction changes so an old cached entry can
+/// never be mistaken for a new one (the cache is process-local, so the tag is
+/// an identity and migration guard rather than on-disk state).
+const WORKSPACE_FINGERPRINT_VERSION: u8 = 1;
+
+/// Stable, deterministic workspace cache key.
+///
+/// The key is the algorithm version, the exact UTF-8 byte length of the text,
+/// and the in-tree SHA-256 digest of the text bytes. It never uses `std`'s
+/// randomly seeded hashers and does not depend on the process, platform,
+/// allocator or compiler version, so the same text yields the same key across
+/// runs and machines, while any content or length change yields a new key
+/// (the length is stored and compared explicitly in addition to SHA-256's
+/// implicit length padding, so texts of different lengths can never compare
+/// equal even if a digest were somehow reused).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Fingerprint {
+    version: u8,
+    length: u64,
+    digest: [u8; 32],
+}
+
+fn fingerprint_of(text: &str) -> Fingerprint {
+    let bytes = text.as_bytes();
+    Fingerprint {
+        version: WORKSPACE_FINGERPRINT_VERSION,
+        length: bytes.len() as u64,
+        digest: sha256(bytes),
+    }
+}
+
 #[derive(Debug, Clone)]
 struct WorkspaceFile {
     uri: String,
-    fingerprint: (usize, u64),
+    fingerprint: Fingerprint,
     symbols: Vec<WorkspaceSymbol>,
 }
 
@@ -106,12 +137,6 @@ impl Budget {
             bytes: limits.max_total_bytes,
         }
     }
-}
-
-fn fingerprint_of(text: &str) -> (usize, u64) {
-    let mut hasher = DefaultHasher::new();
-    text.hash(&mut hasher);
-    (text.len(), hasher.finish())
 }
 
 fn canonical_roots(roots: &[String]) -> Vec<PathBuf> {
@@ -679,6 +704,122 @@ mod tests {
         // the whole byte budget so the disk file is not read.
         let names = names(&state.workspace_symbols_with_limits(&documents, "fn", limits));
         assert_eq!(names, vec!["overlay_fn"]);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        let mut out = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            out.push_str(&format!("{:02x}", byte));
+        }
+        out
+    }
+
+    #[test]
+    fn fingerprint_is_stable_versioned_and_matches_sha256_vectors() {
+        // Known SHA-256 vectors (empty string and "abc") pin the digest field
+        // to the in-tree SHA-256 helper rather than an ad-hoc hash.
+        assert_eq!(
+            hex(&fingerprint_of("").digest),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hex(&fingerprint_of("abc").digest),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(fingerprint_of("").length, 0);
+        assert_eq!(fingerprint_of("abc").length, 3);
+        let text = module_source("Main", "alpha_fn");
+        let first = fingerprint_of(&text);
+        assert_eq!(first.version, WORKSPACE_FINGERPRINT_VERSION);
+        assert_eq!(first.version, 1);
+        assert_eq!(first.length, 125);
+        assert_eq!(
+            hex(&first.digest),
+            "de70607e68676d17a705fe365c2ed4c5aac2a43c03f91c6ffd526fa262fdb3c9"
+        );
+        // Recomputing the same text, including from a separate allocation,
+        // yields an identical key: no random seed, process state, address or
+        // compiler version enters the fingerprint.
+        let copy = String::from(text.as_str());
+        assert_eq!(first, fingerprint_of(&text));
+        assert_eq!(first, fingerprint_of(&copy));
+        assert_eq!(first, fingerprint_of(&text));
+    }
+
+    #[test]
+    fn fingerprint_separates_length_content_and_version() {
+        // Different content of equal length (a same-size edit).
+        let a = module_source("A", "a_fn");
+        let b = module_source("A", "b_fn");
+        assert_eq!(a.len(), b.len());
+        assert_ne!(fingerprint_of(&a), fingerprint_of(&b));
+        assert_ne!(fingerprint_of(&a).digest, fingerprint_of(&b).digest);
+        // Different lengths: prefix, extension, trailing whitespace and
+        // reordering all change the key.
+        assert_ne!(fingerprint_of("a"), fingerprint_of("aa"));
+        assert_ne!(fingerprint_of("a"), fingerprint_of("a\n"));
+        assert_ne!(fingerprint_of("ab"), fingerprint_of("ba"));
+        // Length is stored and compared explicitly, not only implicit in the
+        // SHA-256 padding.
+        assert_eq!(fingerprint_of("a").length, 1);
+        assert_eq!(fingerprint_of("aa").length, 2);
+        // The algorithm version is part of the key: identical text and length
+        // under a different version must not compare equal.
+        let current = fingerprint_of("abc");
+        let older = Fingerprint {
+            version: current.version.wrapping_add(1),
+            ..current
+        };
+        assert_eq!(older.length, current.length);
+        assert_eq!(older.digest, current.digest);
+        assert_ne!(older, current);
+    }
+
+    #[test]
+    fn workspace_cache_reuses_identical_text_and_reindexes_same_length_change() {
+        let base = temp_root("fingerprint-cache");
+        let path = base.join("a.themis");
+        let source_a = module_source("A", "a_fn");
+        let source_b = module_source("A", "b_fn");
+        assert_eq!(source_a.len(), source_b.len());
+        fs::write(&path, &source_a).unwrap();
+        let key = path.to_string_lossy().into_owned();
+        let mut state = WorkspaceState::default();
+        state.set_roots(vec![base.to_string_lossy().into_owned()]);
+        let documents = DocumentStore::default();
+        let first = state.workspace_symbols(&documents, "fn");
+        assert_eq!(names(&first), vec!["a_fn"]);
+        assert_eq!(
+            state.files.get(&key).unwrap().fingerprint,
+            fingerprint_of(&source_a)
+        );
+        assert_eq!(
+            state.files.get(&key).unwrap().fingerprint.length,
+            source_a.len() as u64
+        );
+        // Unchanged text: same fingerprint and same result on the next call.
+        let second = state.workspace_symbols(&documents, "fn");
+        assert_eq!(second, first);
+        assert_eq!(
+            state.files.get(&key).unwrap().fingerprint,
+            fingerprint_of(&source_a)
+        );
+        // A same-length content edit changes the fingerprint and forces a
+        // re-analysis. A length-only key or a stale cache entry would keep
+        // `a_fn` here.
+        fs::write(&path, &source_b).unwrap();
+        assert_eq!(
+            fingerprint_of(&source_a).length,
+            fingerprint_of(&source_b).length
+        );
+        assert_ne!(fingerprint_of(&source_a), fingerprint_of(&source_b));
+        let third = state.workspace_symbols(&documents, "fn");
+        assert_eq!(names(&third), vec!["b_fn"]);
+        assert_eq!(
+            state.files.get(&key).unwrap().fingerprint,
+            fingerprint_of(&source_b)
+        );
         let _ = fs::remove_dir_all(&base);
     }
 }
