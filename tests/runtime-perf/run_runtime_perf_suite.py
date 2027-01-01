@@ -72,6 +72,16 @@ ARCHIVE_BENCH_SRC = HERE / "fixtures" / "archive_bench.c"
 ARCHIVE_PROD_FLAGS = ["-C", "opt-level=2", "-C", "codegen-units=1"]
 # Before baseline for the archive-linked workloads (task-24/1e569b0 behavior).
 ARCHIVE_OPT0_FLAGS = ["-C", "opt-level=0"]
+# v0.5.0 (2cda6c5) pre-optimization stage1 object/sidecar digests: the build
+# optimization must keep output bytes identical. Refresh these together with
+# BASELINE-before-task56 if the selfhost source or pinned toolchain changes.
+STAGE1_EXPECTED_DIGESTS = {
+    "object": "81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391",
+    "ir": "18cb45951147f9442e0dfcc2708cd7d0a337bbb9482f741801b44a9efab5abfd",
+    "provenance": "3279ba3b651bc2de588f573f1cabbaeaa5a8390dcf5453a9a484c20dd065e0fd",
+    "span_table": "27ee19965e1a4a87a95c598a78a640bee9a79bd17551a25f390f9711cdc84ca5",
+    "source_map": "d5aec33f8635d402053d0070245bccb5d2c92ae20740536b1b64c9a5f047b586",
+}
 RESULT_SCHEMA = "themis.runtime_perf.result.v1"
 BASELINE_SCHEMA = "themis.runtime_perf.baseline.v1"
 FAST_REPEATS = 3
@@ -345,6 +355,7 @@ class Suite:
                 [THEMIS_BUILD, "--lib", "--tir", patched, "--source-root", ROOT,
                  "--host-bindings", HOST_BINDINGS, "-o", stage1_object], timeout=600,
             )
+            identity_problems: list[str] = []
             if build["returncode"] == 0 and stage1_object.exists():
                 compiler_metrics["stage0_build_stage1_object"] = {
                     "seconds": build["wall_seconds"],
@@ -354,11 +365,26 @@ class Suite:
                 }
                 self.check("perf_stage0_build_stage1_object", True,
                            "exit 0; object_bytes=%d" % stage1_object.stat().st_size)
+                actual_digests = {
+                    "object": sha256_file(stage1_object),
+                    "ir": sha256_file(Path(str(stage1_object) + ".ll")),
+                    "provenance": sha256_file(Path(str(stage1_object) + ".provenance.json")),
+                    "span_table": sha256_file(Path(str(stage1_object) + ".span_table.json")),
+                    "source_map": sha256_file(Path(str(stage1_object) + ".sourcemap.json")),
+                }
+                for label, expected in STAGE1_EXPECTED_DIGESTS.items():
+                    if actual_digests.get(label) != expected:
+                        identity_problems.append("%s sha256=%r expected v0.5.0 %s" % (
+                            label, actual_digests.get(label), expected))
             else:
                 self.check("perf_stage0_build_stage1_object", False,
                            "exit %d: %s" % (build["returncode"], build["stderr"].strip()[-300:]))
+                identity_problems.append("stage1 build did not complete")
                 compiler_metrics["stage0_build_stage1_object"] = {
                     "seconds": build["wall_seconds"], "max_rss_bytes": build["max_rss_bytes"]}
+            self.check("perf_stage0_build_output_identity", not identity_problems,
+                       "stage1 object/IR/provenance/span_table/source_map byte-identical to v0.5.0 pre-optimization digests"
+                       if not identity_problems else "; ".join(identity_problems))
 
             # Build the production (opt2+cgu1) archive and the previous opt0
             # archive, link the same stage1 object with each, and run both

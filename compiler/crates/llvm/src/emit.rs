@@ -154,6 +154,22 @@ pub(crate) fn llvm_symbol_ref(name: &str) -> String {
     }
 }
 
+/// Render the provenance global exactly as it appears in the emitted IR. The
+/// build driver uses the same helper to patch a placeholder provenance record
+/// into its final digest without lowering the module a second time.
+pub(crate) fn provenance_global_line(
+    module_id: &str,
+    provenance: &str,
+) -> Result<String, LowerError> {
+    let bytes = provenance.as_bytes();
+    Ok(format!(
+        "{} = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
+        llvm_symbol_ref(&metadata::provenance_symbol(module_id)?),
+        bytes.len(),
+        escape_llvm_bytes(bytes)
+    ))
+}
+
 fn decode_hex(text: &str) -> Result<Vec<u8>, LowerError> {
     let bytes = text.as_bytes();
     if bytes.len() % 2 != 0 {
@@ -5130,13 +5146,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     }
     lines.push_str(&emitter.meta_global_line);
     if let Some(provenance) = &options.provenance {
-        let bytes = provenance.as_bytes();
-        lines.push_str(&format!(
-            "{} = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
-            llvm_symbol_ref(&metadata::provenance_symbol(&module_id)?),
-            bytes.len(),
-            escape_llvm_bytes(bytes)
-        ));
+        lines.push_str(&provenance_global_line(&module_id, provenance)?);
     }
     for function in &emitter.functions_lines {
         lines.push_str(function);

@@ -3335,3 +3335,43 @@ fn test_text_param_binding_passes_ptr_len() {
     let out = run_exe(&exe);
     assert_eq!(out.status.code(), Some(0));
 }
+
+#[test]
+fn provenance_patch_is_equivalent_to_second_validated_lowering() {
+    // The build driver lowers once with a placeholder provenance digest and
+    // patches the provenance global in the emitted IR instead of running a
+    // second full lowering. Both records have the same length; the patched IR
+    // and module metadata must be byte-identical to the two-lowering result.
+    let source = "module m id \"qa.prov.patch\" generation 1 aliasing tree_borrows do\n  export version 1 fn themis_main () -> Int effects none do\n    ret 0\n  end\nend\n";
+    let outcome = themis_tir_lower::lower_source("qa/prov.themis", source, None);
+    assert!(outcome.ok);
+    let document = outcome.tir.expect("tir");
+    let module_id = document
+        .get("module")
+        .and_then(|module| module.get("module_id"))
+        .and_then(Value::as_str)
+        .expect("module id")
+        .to_string();
+    let placeholder = "0".repeat(64);
+    let real = "a".repeat(64);
+    let stub_options = crate::Options {
+        debug_info: true,
+        provenance: Some(placeholder.clone()),
+        ..crate::Options::default()
+    };
+    let real_options = crate::Options {
+        debug_info: true,
+        provenance: Some(real.clone()),
+        ..crate::Options::default()
+    };
+    let stub = crate::lower_document_with(&document, &stub_options).expect("placeholder lowering");
+    let real_lowered = crate::lower_document_with(&document, &real_options).expect("real lowering");
+    let placeholder_line =
+        crate::emit::provenance_global_line(&module_id, &placeholder).expect("placeholder line");
+    let real_line = crate::emit::provenance_global_line(&module_id, &real).expect("real line");
+    assert_eq!(placeholder_line.len(), real_line.len());
+    assert_eq!(stub.ir.matches(&placeholder_line).count(), 1);
+    let patched = stub.ir.replacen(&placeholder_line, &real_line, 1);
+    assert_eq!(patched, real_lowered.ir);
+    assert_eq!(stub.module_meta, real_lowered.module_meta);
+}

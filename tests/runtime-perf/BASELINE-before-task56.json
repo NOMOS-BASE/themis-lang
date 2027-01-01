@@ -1,0 +1,373 @@
+{
+  "date_utc": "2027-01-01T22:55:42Z",
+  "dirty_paths_count": 0,
+  "dirty_paths_sample": [],
+  "host": {
+    "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "cpu_brand": "Apple M4",
+    "cpu_count": 10,
+    "machine": "arm64",
+    "platform": "darwin",
+    "python": "3.14.5",
+    "release": "27.3.0",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "themis_build_sha256": "4711a4a6edfe0fcf78c703ca643ab0b55083099d15bc9c1078b721db4a35a743",
+    "themis_lower_sha256": "e0d6ca35480965cc7c34c1e7bfe50cc44c3cf40bbdae2405b4d5bae3b3ff5943"
+  },
+  "non_normative": true,
+  "note": "Measured performance snapshot. Timings and peak RSS depend on the host, page cache and load and are not reproducible guarantees; they are excluded from RESULTS.json, artifact hashes and provenance. Deterministic checks live in RESULTS.json.",
+  "revision": "2cda6c5eaa075d5f68403dab72af84a4412080f3",
+  "schema": "themis.runtime_perf.baseline.v1",
+  "working_tree_dirty": false,
+  "workloads": {
+    "app_runtime": {
+      "allocator_churn_512x4mib": {
+        "allocation_bytes": 2147483648,
+        "allocation_ops_per_second": 68178.79320566988,
+        "peak_rss_bytes": 5046272,
+        "samples_seconds": [
+          0.2889298329828307,
+          0.015019333019154146,
+          0.007579833007184789
+        ],
+        "seconds": 0.015019333019154146
+      },
+      "allocator_hold_64mib": {
+        "ops": 2,
+        "peak_rss_bytes": 4915200,
+        "samples_seconds": [
+          0.29536420802469365,
+          0.014787708001676947,
+          0.005526207998627797
+        ],
+        "seconds": 0.014787708001676947
+      },
+      "wrapper_themis_run_churn_512x4mib": {
+        "overhead_seconds": 0.021275959006743506,
+        "samples_seconds": [
+          0.3132082909869496,
+          0.03629529202589765,
+          0.03013612498762086
+        ],
+        "seconds": 0.03629529202589765
+      }
+    },
+    "archive_runtime": {
+      "after_opt2_cgu1": {
+        "alloc": {
+          "peak_rss_bytes": 4718592,
+          "samples_seconds": [
+            0.0069586249883286655,
+            0.007540874998085201,
+            0.007540749997133389
+          ],
+          "seconds": 0.007540749997133389
+        },
+        "fs_direct": {
+          "peak_rss_bytes": 5783552,
+          "samples_seconds": [
+            0.03513791601289995,
+            0.03583712500403635,
+            0.035506209009326994
+          ],
+          "seconds": 0.035506209009326994
+        },
+        "fs_fallback": {
+          "peak_rss_bytes": 4915200,
+          "samples_seconds": [
+            0.07747191700036637,
+            0.08003066698438488,
+            0.07728241602308117
+          ],
+          "seconds": 0.07747191700036637
+        },
+        "scheduler": {
+          "peak_rss_bytes": 130400256,
+          "samples_seconds": [
+            1.376644749980187,
+            1.2009532090160064,
+            1.1788853339967318
+          ],
+          "seconds": 1.2009532090160064
+        },
+        "tcp": {
+          "peak_rss_bytes": 4898816,
+          "samples_seconds": [
+            0.1165846659860108,
+            0.09969541701138951,
+            0.09656062498106621
+          ],
+          "seconds": 0.09969541701138951
+        },
+        "tls": {
+          "peak_rss_bytes": 9469952,
+          "samples_seconds": [
+            0.4786989580024965,
+            0.4750609580078162,
+            0.46579387501697056
+          ],
+          "seconds": 0.4750609580078162
+        }
+      },
+      "archive": {
+        "deterministic": true,
+        "exported_symbols": 69,
+        "note": "C ABI benchmark linked directly against libthemis_host_runtime.a; before=opt-level=0 (task-24 archive policy), after=production opt-level=2/codegen-units=1",
+        "opt0": {
+          "build_peak_rss_bytes": 211517440,
+          "build_seconds": 0.37015583299216814,
+          "bytes": 21457144,
+          "sha256": "00755495c4abefe031aaf0263af5e8f6dff6816821d32c8a3873fc73a37818e2"
+        },
+        "opt2_cgu1": {
+          "build_peak_rss_bytes": 250953728,
+          "build_seconds": 2.3404184590035584,
+          "bytes": 19663488,
+          "sha256": "d538a894d5519bcf05fb92a66949a3d13c2237e2e66c250b762400b670ba9109"
+        },
+        "production_flags": "-C opt-level=2 -C codegen-units=1"
+      },
+      "before_opt0": {
+        "alloc": {
+          "peak_rss_bytes": 5029888,
+          "samples_seconds": [
+            0.012883624993264675,
+            0.012938041996676475,
+            0.012922041991259903
+          ],
+          "seconds": 0.012922041991259903
+        },
+        "fs_direct": {
+          "peak_rss_bytes": 6111232,
+          "samples_seconds": [
+            0.03627191699342802,
+            0.03391179197933525,
+            0.03561129199806601
+          ],
+          "seconds": 0.03561129199806601
+        },
+        "fs_fallback": {
+          "peak_rss_bytes": 5259264,
+          "samples_seconds": [
+            0.1288687500054948,
+            0.12341054101125337,
+            0.12431479198858142
+          ],
+          "seconds": 0.12431479198858142
+        },
+        "scheduler": {
+          "peak_rss_bytes": 130695168,
+          "samples_seconds": [
+            1.6443607500114013,
+            1.4206086249905638,
+            1.604684374993667
+          ],
+          "seconds": 1.604684374993667
+        },
+        "tcp": {
+          "peak_rss_bytes": 5210112,
+          "samples_seconds": [
+            0.1184935420169495,
+            0.1162959169887472,
+            0.11633874999824911
+          ],
+          "seconds": 0.11633874999824911
+        },
+        "tls": {
+          "peak_rss_bytes": 9666560,
+          "samples_seconds": [
+            0.519735292007681,
+            0.5299454999912996,
+            0.5094953750085551
+          ],
+          "seconds": 0.519735292007681
+        }
+      },
+      "speedups": {
+        "alloc": 1.7136282194970271,
+        "fs_direct": 1.0029595665566946,
+        "fs_fallback": 1.6046432927171987,
+        "scheduler": 1.3361756003037415,
+        "tcp": 1.1669418062111945,
+        "tls": 1.0940391611788265
+      }
+    },
+    "compiler": {
+      "selfhost_archive_speedup": 1.116544352338107,
+      "selfhost_stage1_compile": {
+        "archive": "opt2+cgu1",
+        "flags": [
+          "--memory-limit",
+          "3072",
+          "--jobs",
+          "2"
+        ],
+        "max_rss_bytes": 2262761472,
+        "output_bytes": 24810615,
+        "output_sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+        "seconds": 14.975362083001528
+      },
+      "selfhost_stage1_compile_opt0_archive": {
+        "archive": "opt0",
+        "max_rss_bytes": 2263040000,
+        "output_bytes": 24810615,
+        "output_sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+        "seconds": 16.720655957993586
+      },
+      "stage0_build_stage1_object": {
+        "max_rss_bytes": 1965178880,
+        "object_bytes": 14105368,
+        "object_sha256": "81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391",
+        "seconds": 36.48466154199559
+      },
+      "stage0_lower_selfhost": {
+        "max_rss_bytes": 1766670336,
+        "output_bytes": 24100669,
+        "output_sha256": "9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd",
+        "seconds": 2.521872584009543,
+        "tir_schema_version": "0.0.9"
+      },
+      "watchdog_low_cap": {
+        "themis-build": {
+          "max_rss_bytes": 167706624,
+          "returncode": 70,
+          "seconds": 0.06493012499413453
+        },
+        "themis-check": {
+          "max_rss_bytes": 138084352,
+          "returncode": 70,
+          "seconds": 0.14375233300961554
+        },
+        "themis-lower": {
+          "max_rss_bytes": 158892032,
+          "returncode": 70,
+          "seconds": 0.07224666699767113
+        }
+      }
+    },
+    "exec_bridge": {
+      "median_per_spawn_ms": 7.026833001873456,
+      "median_seconds": 0.007026833001873456,
+      "note": "lower bound for the themis-dist executable bridge (OS spawn + minimal startup); the bridge adds a 5 ms child poll loop and HTTP dispatch",
+      "samples_seconds": [
+        0.2965973329846747,
+        0.014614584011724219,
+        0.007358709000982344,
+        0.005865250015631318,
+        0.007584375009173527,
+        0.0075682080059777945,
+        0.0075837910117115825,
+        0.007559958001365885,
+        0.0066317500022705644,
+        0.006711624999297783,
+        0.006523166986880824,
+        0.006641624990152195,
+        0.007577208016300574,
+        0.005407749995356426,
+        0.007555624993983656,
+        0.005743042012909427,
+        0.006071582989534363,
+        0.006992000009631738,
+        0.007555207994300872,
+        0.007551749993581325,
+        0.007537541998317465,
+        0.007562208018498495,
+        0.005219750019023195,
+        0.006878541986225173,
+        0.006899375002831221,
+        0.007061665994115174,
+        0.007297666015801951,
+        0.006849958008388057,
+        0.006200166011694819,
+        0.006660375016508624
+      ],
+      "spawns": 30,
+      "total_seconds": 0.5038617890968453
+    },
+    "network": {
+      "bytes": 1073741824,
+      "chunk_size": 65536,
+      "mib_per_second": 9952.247387660982,
+      "peak_rss_bytes": 4751360,
+      "samples_seconds": [
+        0.11246529198251665,
+        0.10063866697601043,
+        0.10289133299374953
+      ],
+      "seconds": 0.10289133299374953
+    },
+    "scheduler": {
+      "batch": 64,
+      "max_tasks": 256,
+      "peak_rss_bytes": 130252800,
+      "samples_seconds": [
+        1.3058249999885447,
+        0.9863412080158014,
+        0.97078249999322
+      ],
+      "seconds": 0.9863412080158014,
+      "tasks": 262144,
+      "tasks_per_second": 265774.1538826596,
+      "workers": 8
+    },
+    "tls": {
+      "handshakes": 512,
+      "handshakes_per_second": 533.9538689412277,
+      "peak_rss_bytes": 9289728,
+      "samples_seconds": [
+        0.9795377909904346,
+        0.9588843339879531,
+        0.951644499989925
+      ],
+      "seconds": 0.9588843339879531
+    },
+    "workspace_parallel": {
+      "jobs_1_peak_rss_bytes": 60243968,
+      "jobs_1_samples_seconds": [
+        0.2775202500051819,
+        0.25092345898156054,
+        0.2486058330105152
+      ],
+      "jobs_1_seconds": 0.25092345898156054,
+      "jobs_3_peak_rss_bytes": 60964864,
+      "jobs_3_samples_seconds": [
+        0.14921674999641255,
+        0.14841349999187514,
+        0.1535762079874985
+      ],
+      "jobs_3_seconds": 0.14921674999641255,
+      "modules": 3,
+      "note": "cached tiny 3-module workspace; per-build clang startup and link dominate; artifact bytes equal across jobs",
+      "speedup": 1.6816038346069944
+    },
+    "zero_copy": {
+      "direct": {
+        "bytes_read": 2147483648,
+        "chunk_size": 1048576,
+        "iterations": 256,
+        "mib_per_second": 34397.52524197064,
+        "peak_rss_bytes": 5636096,
+        "samples_seconds": [
+          0.0592760419822298,
+          0.06006975000491366,
+          0.059539167006732896
+        ],
+        "seconds": 0.059539167006732896
+      },
+      "direct_vs_fallback_speedup": 2.423310272474464,
+      "fallback": {
+        "bytes_read": 2147483648,
+        "chunk_size": 65536,
+        "iterations": 256,
+        "mib_per_second": 14194.437102289427,
+        "peak_rss_bytes": 4685824,
+        "samples_seconds": [
+          0.1470082499727141,
+          0.14428187502198853,
+          0.141515666997293
+        ],
+        "seconds": 0.14428187502198853
+      }
+    }
+  }
+}

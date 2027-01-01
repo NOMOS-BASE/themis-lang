@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use themis_tir::{canonical_json, parse_json_strict, sha256_hex, Value};
 
-use crate::{lower_document_with, span_table_for, LowerError, Lowered, Options, PASS_VERSION};
+use crate::{LowerError, Lowered, Options, PASS_VERSION};
 
 pub const BUILD_DRIVER_NAME: &str = "themis-build";
 pub const BUILD_DRIVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -1219,58 +1219,15 @@ fn build_mode(
         Mode::Module => {}
     }
 
-    let (span_table_text, span_table_sha256) =
-        span_table_for(&document, &request.span_table).map_err(from_lower)?;
-    let span_table_value = parse_json_strict(span_table_text.as_bytes())
-        .map_err(|e| BuildError::new("BUILD-E-INPUT", format!("span_table parse: {}", e)))?;
-    let tir_hash = themis_tir::tir_hash_record(&document)
-        .map_err(|e| BuildError::new("BUILD-E-TIR", format!("tir hash: {}", e)))?
-        .to_value();
-
-    // First pass: provenance with a placeholder digest of the same length as
-    // the real SHA-256 hex digest, to derive the fixed provenance byte length
-    // embedded in the module metadata record.
-    let placeholder = "0".repeat(64);
-    let placeholder_prov = provenance_text(&tir_hash, &span_table_sha256, &placeholder, opt_level)?;
-    let placeholder_len = placeholder_prov.len();
-    let options_stub = Options {
-        driver_version: Some(request.driver_version.clone()),
-        span_table: Some(span_table_value.clone()),
-        debug_info: true,
-        provenance: Some(placeholder_prov),
-        host_bindings: request.host_bindings.clone(),
-    };
-    let lowered_stub = lower_document_with(&document, &options_stub).map_err(from_lower)?;
-    let module_meta_sha256 = meta_sha256_of(&lowered_stub.module_meta)?;
-    // Recompute module_meta with the real module_meta_sha256 embedded: the
-    // provenance record length is unchanged, so meta_sha256 stays identical.
-    let provenance_text = provenance_text(
-        &tir_hash,
-        &span_table_sha256,
-        &module_meta_sha256,
-        opt_level,
-    )?;
-    if provenance_text.len() != placeholder_len {
-        return Err(BuildError::new(
-            "BUILD-E-PROVENANCE",
-            "provenance record length changed between placeholder and final pass",
-        ));
-    }
-    let options = Options {
-        provenance: Some(provenance_text.clone()),
-        host_bindings: request.host_bindings.clone(),
-        ..options_stub
-    };
-    let lowered = lower_document_with(&document, &options).map_err(from_lower)?;
-    let final_meta_sha = meta_sha256_of(&lowered.module_meta)?;
-    if final_meta_sha != module_meta_sha256 {
-        return Err(BuildError::new(
-            "BUILD-E-PROVENANCE",
-            format!(
-                "module_meta_sha256 unstable across provenance embedding ({} vs {})",
-                module_meta_sha256, final_meta_sha
-            ),
-        ));
+    // Validate the TIR once for the whole build; span-table construction and
+    // the validated lowering below reuse this pass instead of each re-running
+    // validate_document (three full validations previously).
+    let validation_errors = themis_tir::validate_document(&document);
+    if let Some(first) = validation_errors.first() {
+        return Err(from_lower(LowerError::new(
+            "LLVM-E-VALIDATION",
+            format!("{}: {}", first.path, first.message),
+        )));
     }
 
     let module = document
@@ -1281,6 +1238,77 @@ fn build_mode(
         .and_then(Value::as_str)
         .ok_or_else(|| BuildError::new("BUILD-E-INPUT", "module has no module_id"))?
         .to_string();
+
+    let span_options = Options {
+        span_table: request.span_table.clone(),
+        ..Options::default()
+    };
+    let (span_table_text, span_table_sha256) =
+        crate::span::build_span_table(&document, &span_options).map_err(from_lower)?;
+    let span_table_value = parse_json_strict(span_table_text.as_bytes())
+        .map_err(|e| BuildError::new("BUILD-E-INPUT", format!("span_table parse: {}", e)))?;
+    let tir_hash = themis_tir::tir_hash_record(&document)
+        .map_err(|e| BuildError::new("BUILD-E-TIR", format!("tir hash: {}", e)))?
+        .to_value();
+
+    // One validated lowering with a placeholder provenance digest of the same
+    // length as the real SHA-256 hex digest. module_meta embeds only
+    // provenance_len (not the provenance bytes), so the meta digest is final;
+    // the provenance global in the IR is then patched from the placeholder to
+    // the real record. Both lines have the same byte length and the resulting
+    // IR is byte-identical to a second validated lowering with real provenance.
+    let placeholder = "0".repeat(64);
+    let placeholder_prov = provenance_text(&tir_hash, &span_table_sha256, &placeholder, opt_level)?;
+    let placeholder_len = placeholder_prov.len();
+    let options = Options {
+        driver_version: Some(request.driver_version.clone()),
+        span_table: Some(span_table_value.clone()),
+        debug_info: true,
+        provenance: Some(placeholder_prov.clone()),
+        host_bindings: request.host_bindings.clone(),
+    };
+    let mut lowered = crate::emit::lower_validated(&document, &options).map_err(from_lower)?;
+    let module_meta_sha256 = meta_sha256_of(&lowered.module_meta)?;
+    let provenance_text = provenance_text(
+        &tir_hash,
+        &span_table_sha256,
+        &module_meta_sha256,
+        opt_level,
+    )?;
+    if provenance_text.len() != placeholder_len {
+        return Err(BuildError::new(
+            "BUILD-E-PROVENANCE",
+            "provenance record length changed between placeholder and final record",
+        ));
+    }
+    let placeholder_line =
+        crate::emit::provenance_global_line(&module_id, &placeholder_prov).map_err(from_lower)?;
+    let real_line =
+        crate::emit::provenance_global_line(&module_id, &provenance_text).map_err(from_lower)?;
+    if placeholder_line.len() != real_line.len() {
+        return Err(BuildError::new(
+            "BUILD-E-PROVENANCE",
+            "provenance global line length changed between placeholder and final record",
+        ));
+    }
+    let placeholder_matches = lowered.ir.matches(&placeholder_line).count();
+    if placeholder_matches != 1 {
+        return Err(BuildError::new(
+            "BUILD-E-PROVENANCE",
+            format!(
+                "expected exactly one placeholder provenance global in lowered IR, found {}",
+                placeholder_matches
+            ),
+        ));
+    }
+    let old_ir_hash = sha256_hex(lowered.ir.as_bytes());
+    lowered.ir = lowered.ir.replacen(&placeholder_line, &real_line, 1);
+    let new_ir_hash = sha256_hex(lowered.ir.as_bytes());
+    if lowered.transform_record.contains(&old_ir_hash) {
+        lowered.transform_record = lowered.transform_record.replace(&old_ir_hash, &new_ir_hash);
+    }
+    let final_meta_sha = meta_sha256_of(&lowered.module_meta)?;
+    debug_assert_eq!(final_meta_sha, module_meta_sha256);
 
     let output_path = request.output;
     let parent = match output_path.parent() {
@@ -1391,41 +1419,62 @@ fn build_mode(
     let prepared =
         crate::debug_line::prepare_assembly(&assembly_text, &span_table_value, &document)
             .map_err(from_lower)?;
-    let debug_s = temp.path.join("module.debug.s");
-    fs::write(&debug_s, prepared.text.as_bytes()).map_err(|e| {
-        BuildError::new("BUILD-E-IO", format!("write {}: {}", debug_s.display(), e))
-    })?;
-    let probe_o = temp.path.join("probe.o");
-    let probe_command: Vec<String> = vec![
-        "-target".to_string(),
-        TARGET_TRIPLE.to_string(),
-        "-c".to_string(),
-        debug_s.to_string_lossy().to_string(),
-        "-o".to_string(),
-        probe_o.to_string_lossy().to_string(),
-    ];
-    run_clang(&probe_command)?;
-    let probe_bytes = fs::read(&probe_o)
-        .map_err(|e| BuildError::new("BUILD-E-IO", format!("read {}: {}", probe_o.display(), e)))?;
-    let probe = crate::debug_line::parse_macho_object(&probe_bytes).map_err(from_lower)?;
-    let fn_symbols = crate::metadata::function_symbols(module).map_err(from_lower)?;
-    let line_bytes = crate::debug_line::generate_debug_line(&prepared, &probe, &fn_symbols)
-        .map_err(from_lower)?;
-    let final_text =
-        crate::debug_line::finalize_assembly(&prepared, &line_bytes).map_err(from_lower)?;
-    let final_s = temp.path.join("module.final.s");
-    fs::write(&final_s, final_text.as_bytes()).map_err(|e| {
-        BuildError::new("BUILD-E-IO", format!("write {}: {}", final_s.display(), e))
-    })?;
-    let final_object: Vec<String> = vec![
-        "-target".to_string(),
-        TARGET_TRIPLE.to_string(),
-        "-c".to_string(),
-        final_s.to_string_lossy().to_string(),
-        "-o".to_string(),
-        module_o.to_string_lossy().to_string(),
-    ];
-    run_clang(&final_object)?;
+    // Fast path: when there are no `.loc` events and prepare_assembly returns
+    // the assembly listing unchanged, finalize_assembly adds nothing and the
+    // probe object is unused. Compile that exact listing once instead of
+    // compiling it for the probe and then compiling the same bytes again for
+    // the final object (previously ~22 s on the selfhost TIR). Output bytes are
+    // identical because the p2/p3 assembly bytes and final clang arguments are
+    // the same as in the two-pass path.
+    let no_debug_events = prepared.events.is_empty() && prepared.text == assembly_text;
+    if !no_debug_events {
+        let debug_s = temp.path.join("module.debug.s");
+        fs::write(&debug_s, prepared.text.as_bytes()).map_err(|e| {
+            BuildError::new("BUILD-E-IO", format!("write {}: {}", debug_s.display(), e))
+        })?;
+        let probe_o = temp.path.join("probe.o");
+        let probe_command: Vec<String> = vec![
+            "-target".to_string(),
+            TARGET_TRIPLE.to_string(),
+            "-c".to_string(),
+            debug_s.to_string_lossy().to_string(),
+            "-o".to_string(),
+            probe_o.to_string_lossy().to_string(),
+        ];
+        run_clang(&probe_command)?;
+        let probe_bytes = fs::read(&probe_o).map_err(|e| {
+            BuildError::new("BUILD-E-IO", format!("read {}: {}", probe_o.display(), e))
+        })?;
+        let probe = crate::debug_line::parse_macho_object(&probe_bytes).map_err(from_lower)?;
+        let fn_symbols = crate::metadata::function_symbols(module).map_err(from_lower)?;
+        let line_bytes = crate::debug_line::generate_debug_line(&prepared, &probe, &fn_symbols)
+            .map_err(from_lower)?;
+        let final_text =
+            crate::debug_line::finalize_assembly(&prepared, &line_bytes).map_err(from_lower)?;
+        let final_s = temp.path.join("module.final.s");
+        fs::write(&final_s, final_text.as_bytes()).map_err(|e| {
+            BuildError::new("BUILD-E-IO", format!("write {}: {}", final_s.display(), e))
+        })?;
+        let final_object: Vec<String> = vec![
+            "-target".to_string(),
+            TARGET_TRIPLE.to_string(),
+            "-c".to_string(),
+            final_s.to_string_lossy().to_string(),
+            "-o".to_string(),
+            module_o.to_string_lossy().to_string(),
+        ];
+        run_clang(&final_object)?;
+    } else {
+        let final_object: Vec<String> = vec![
+            "-target".to_string(),
+            TARGET_TRIPLE.to_string(),
+            "-c".to_string(),
+            assembly_path.to_string_lossy().to_string(),
+            "-o".to_string(),
+            module_o.to_string_lossy().to_string(),
+        ];
+        run_clang(&final_object)?;
+    }
 
     if mode == Mode::Executable {
         // Link to a fixed-basename intermediate inside the hermetic temp
