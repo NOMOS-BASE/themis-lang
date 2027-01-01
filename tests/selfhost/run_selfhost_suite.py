@@ -55,6 +55,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,6 +78,16 @@ TARGET = "arm64-apple-macosx14.0.0"
 # backend already honours) and the matching resource_quota condition text is
 # kept truthful. Programs emitted by the compiler keep the default 1024.
 BOOTSTRAP_RECURSION_BUDGET = 4000000
+HOST_BINDINGS = "std/host-bindings.json"
+MEMORY_LIMIT_MB = 3072
+REPORT_RE = re.compile(r"selfhost-launcher: peak_rss_bytes=(\d+) elapsed_seconds=([0-9.]+)")
+
+
+def strip_launcher_report(stderr):
+    return "\n".join(
+        line for line in (stderr or "").splitlines()
+        if not line.startswith("selfhost-launcher: peak_rss_bytes=")
+    )
 
 CORPUS = [
     ("examples/hello.themis", 42),
@@ -110,7 +121,7 @@ class Suite:
         print(("PASS " if ok else "FAIL ") + name + ((" :: " + str(detail)) if detail else ""))
         return bool(ok)
 
-    def run(self, cmd, cwd=None, timeout=TIMEOUT, label=None):
+    def run(self, cmd, cwd=None, timeout=TIMEOUT, label=None, env=None):
         cmd = [str(c) for c in cmd]
         if label:
             self.commands.append(label + ": " + self.clean(" ".join(cmd)))
@@ -121,6 +132,7 @@ class Suite:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                env=env,
             )
             return proc
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -230,7 +242,7 @@ class Suite:
         boot = self.patch_budget(lowered, self.work / "stage1_boot.tir.json")
         obj = self.work / "stage1.o"
         proc = self.run(
-            [build, "--lib", "--tir", boot, "-o", obj, "--source-root", ROOT],
+            [build, "--lib", "--tir", boot, "-o", obj, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS],
             label="stage1 object (themis-build --tir)",
         )
         self.check("stage1_object_built", proc.returncode == 0 and obj.is_file(), proc.stderr.strip()[-300:])
@@ -241,8 +253,18 @@ class Suite:
         self.artifacts["stage1_lowered_tir"] = {"sha256": self.sha256_file(lowered), "size": lowered.stat().st_size}
         return stage1, obj
 
-    def compile_with(self, compiler, src_rel, out_path, label):
-        proc = self.run([compiler, ROOT / src_rel, out_path], label=label)
+    def compile_with(self, compiler, src_rel, out_path, label, report=False):
+        env = dict(os.environ)
+        env["THEMIS_SELFHOST_MEMORY_LIMIT_MB"] = str(MEMORY_LIMIT_MB)
+        env["THEMIS_SELFHOST_TIMEOUT_SEC"] = str(TIMEOUT)
+        if report:
+            env["THEMIS_SELFHOST_REPORT"] = "1"
+        proc = self.run([compiler, ROOT / src_rel, out_path], label=label, env=env)
+        if report:
+            m = REPORT_RE.search(proc.stderr or "")
+            if m:
+                print("self_compile_memory label=%s peak_rss_bytes=%s elapsed_seconds=%s" % (label, m.group(1), m.group(2)))
+            proc.stderr = strip_launcher_report(proc.stderr)
         if proc.returncode != 0:
             return proc, None
         try:
@@ -476,7 +498,7 @@ class Suite:
         boot3 = self.patch_budget(stage2_out, self.work / "stage3_boot.tir.json")
         obj3 = self.work / "stage3.o"
         proc = self.run(
-            [build, "--lib", "--tir", boot3, "-o", obj3, "--source-root", ROOT],
+            [build, "--lib", "--tir", boot3, "-o", obj3, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS],
             label="stage3 object (themis-build --tir)",
         )
         built = proc.returncode == 0 and obj3.is_file() and Path(stage2_obj).is_file()
@@ -548,14 +570,14 @@ class Suite:
 
         # stage1 compiles the compiler source (its own source) to TIR
         stage1_out = self.work / "stage1_self_out.tir.json"
-        proc, doc = self.compile_with(stage1, SELFHOST_SOURCE, stage1_out, "stage1 self compile")
+        proc, doc = self.compile_with(stage1, SELFHOST_SOURCE, stage1_out, "stage1 self compile", report=True)
         self.check("stage1_self_compile", proc.returncode == 0 and doc is not None, proc.stderr.strip()[-300:])
         self.check("stage1_self_compile_produces_tir", stage1_out.is_file() and stage1_out.stat().st_size > 100000, "bytes=%s" % (stage1_out.stat().st_size if stage1_out.is_file() else 0))
 
         # stage2 = stage1's TIR for the compiler source, built by stage0's backend
         stage2_boot = self.patch_budget(stage1_out, self.work / "stage2_boot.tir.json")
         stage2_obj = self.work / "stage2.o"
-        proc = self.run([build, "--lib", "--tir", stage2_boot, "-o", stage2_obj, "--source-root", ROOT], label="stage2 object (themis-build --tir)")
+        proc = self.run([build, "--lib", "--tir", stage2_boot, "-o", stage2_obj, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS], label="stage2 object (themis-build --tir)")
         self.check("stage2_object_built", proc.returncode == 0 and stage2_obj.is_file(), proc.stderr.strip()[-300:])
         stage2 = self.work / "stage2"
         self.check("stage2_linked", self.link_stage(stage2_obj, stage2, archive), self.clean(stage2))

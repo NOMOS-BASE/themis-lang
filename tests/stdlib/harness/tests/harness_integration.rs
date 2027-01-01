@@ -1768,7 +1768,7 @@ fn clock_probe(label: &str) -> (ProbeRepo, String) {
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 fn host_bindings_manifest(function: &str, host_symbol: &str) -> String {
     format!(
-        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.5.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.6.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
         function, host_symbol
     )
 }

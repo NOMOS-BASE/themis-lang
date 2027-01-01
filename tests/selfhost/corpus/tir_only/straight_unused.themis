@@ -1,0 +1,11 @@
+module m id "selfhost.corpus.straight_unused" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (move c: capability fs) -> Int effects filesystem do
+    let d: capability fs = attenuate c { read }
+    ret 42
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

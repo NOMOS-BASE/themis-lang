@@ -1,6 +1,9 @@
 //! Themis host runtime ABI (THEMIS-ABI-001 0.5.0 section 3.4).
 //!
-//! Exposes the 61 C symbols expected by compiled Themis modules. Each
+//! Exposes the 61 published C symbols expected by compiled Themis modules plus
+//! three bootstrap-private output sink symbols (`themis_rt_output_open_path`,
+//! `themis_rt_output_append`, `themis_rt_output_close`) bound only to
+//! `selfhost.compiler`. Each
 //! `#[no_mangle] pub extern "C" fn` is a thin wrapper over a public Rust API
 //! function so the same semantics can be exercised without FFI.
 //!
@@ -29,7 +32,12 @@ mod tls;
 
 use std::alloc::{alloc as raw_alloc, dealloc as raw_dealloc, Layout};
 use std::collections::HashMap;
-use std::io::{self, Write};
+use std::ffi::OsStr;
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufWriter, Write};
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -48,6 +56,72 @@ const RIGHTS_ATTENUATE: i64 = 8;
 /// Single global runtime state. One mutex guards all mutable tables; the lock
 /// is always released before any I/O so runtime calls cannot deadlock.
 static STATE: OnceLock<Mutex<Runtime>> = OnceLock::new();
+
+// Bootstrap self-host allocation telemetry (enabled by the launcher when
+// THEMIS_SELFHOST_ALLOC_STATS=1). These counters are diagnostic only.
+static ALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
+static ALLOC_COUNT: AtomicU64 = AtomicU64::new(0);
+static ALLOC_LE64: AtomicU64 = AtomicU64::new(0);
+static ALLOC_LE256: AtomicU64 = AtomicU64::new(0);
+static ALLOC_LE1K: AtomicU64 = AtomicU64::new(0);
+static ALLOC_LE4K: AtomicU64 = AtomicU64::new(0);
+static ALLOC_LE64K: AtomicU64 = AtomicU64::new(0);
+static ALLOC_BIG: AtomicU64 = AtomicU64::new(0);
+static COUNT_LE64: AtomicU64 = AtomicU64::new(0);
+static COUNT_LE256: AtomicU64 = AtomicU64::new(0);
+static COUNT_LE1K: AtomicU64 = AtomicU64::new(0);
+static COUNT_LE4K: AtomicU64 = AtomicU64::new(0);
+static COUNT_LE64K: AtomicU64 = AtomicU64::new(0);
+static COUNT_BIG: AtomicU64 = AtomicU64::new(0);
+static ALLOC_REPORTED: AtomicBool = AtomicBool::new(false);
+
+fn record_alloc(size: usize) {
+    let bytes = size as u64;
+    ALLOC_BYTES.fetch_add(bytes, Ordering::Relaxed);
+    ALLOC_COUNT.fetch_add(1, Ordering::Relaxed);
+    let (counter, count) = if size <= 64 {
+        (&ALLOC_LE64, &COUNT_LE64)
+    } else if size <= 256 {
+        (&ALLOC_LE256, &COUNT_LE256)
+    } else if size <= 1024 {
+        (&ALLOC_LE1K, &COUNT_LE1K)
+    } else if size <= 4096 {
+        (&ALLOC_LE4K, &COUNT_LE4K)
+    } else if size <= 65536 {
+        (&ALLOC_LE64K, &COUNT_LE64K)
+    } else {
+        (&ALLOC_BIG, &COUNT_BIG)
+    };
+    counter.fetch_add(bytes, Ordering::Relaxed);
+    count.fetch_add(1, Ordering::Relaxed);
+}
+
+fn maybe_report_alloc_stats() {
+    let env = std::env::var("THEMIS_SELFHOST_ALLOC_STATS").unwrap_or_default();
+    if env.is_empty() || env == "0" {
+        return;
+    }
+    if ALLOC_REPORTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    eprintln!(
+        "selfhost-runtime: alloc_bytes={} alloc_count={} buckets_le64={}/{} le256={}/{} le1k={}/{} le4k={}/{} le64k={}/{} big={}/{}",
+        ALLOC_BYTES.load(Ordering::Relaxed),
+        ALLOC_COUNT.load(Ordering::Relaxed),
+        ALLOC_LE64.load(Ordering::Relaxed),
+        COUNT_LE64.load(Ordering::Relaxed),
+        ALLOC_LE256.load(Ordering::Relaxed),
+        COUNT_LE256.load(Ordering::Relaxed),
+        ALLOC_LE1K.load(Ordering::Relaxed),
+        COUNT_LE1K.load(Ordering::Relaxed),
+        ALLOC_LE4K.load(Ordering::Relaxed),
+        COUNT_LE4K.load(Ordering::Relaxed),
+        ALLOC_LE64K.load(Ordering::Relaxed),
+        COUNT_LE64K.load(Ordering::Relaxed),
+        ALLOC_BIG.load(Ordering::Relaxed),
+        COUNT_BIG.load(Ordering::Relaxed),
+    );
+}
 
 /// Per-process monotonic clock baseline.
 static MONO: OnceLock<Instant> = OnceLock::new();
@@ -77,6 +151,10 @@ enum HandleEntry {
     Net(NetData),
     #[allow(dead_code)]
     HostBuf(HostBufData),
+    /// File-backed buffered output sink for the self-hosted compiler emitter.
+    /// Opened and closed by the bootstrap launcher; only the `selfhost.compiler`
+    /// module is bound to the three output sink symbols.
+    Output(OutputSink),
 }
 
 #[allow(dead_code)]
@@ -106,6 +184,14 @@ struct HostBufData {
     cap: i64,
     heap: i64,
 }
+
+/// A file-backed buffered output sink. The writer is behind its own mutex so
+/// appends never hold the global runtime lock while writing to disk.
+struct OutputSink {
+    writer: Arc<Mutex<BufWriter<File>>>,
+}
+
+const OUTPUT_SINK_BUFFER_BYTES: usize = 64 * 1024;
 
 struct CapabilityData {
     rights: i64,
@@ -445,8 +531,112 @@ fn copy_out_bytes(bytes: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
 /// generation-scoped file/directory/directory-entry/network handles, flushes
 /// stdout/stderr, and returns `status & 0xFF`. Capabilities, tasks and module
 /// metadata are preserved. Idempotent.
+/// Opens a file-backed buffered output sink at `path`, truncating any existing
+/// file. Returns a positive handle, or -1 when the path is empty/invalid or the
+/// file cannot be created. The bootstrap launcher owns the path and lifecycle;
+/// only the `selfhost.compiler` module is bound to the append primitive.
+pub fn output_open_path(path: &[u8]) -> i64 {
+    if path.is_empty() || path.contains(&0) {
+        return -1;
+    }
+    let path = Path::new(OsStr::from_bytes(path));
+    let file = match OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)
+    {
+        Ok(file) => file,
+        Err(_) => return -1,
+    };
+    let sink = OutputSink {
+        writer: Arc::new(Mutex::new(BufWriter::with_capacity(
+            OUTPUT_SINK_BUFFER_BYTES,
+            file,
+        ))),
+    };
+    let mut rt = state();
+    let handle = rt.alloc_handle();
+    rt.handles.insert(handle, HandleEntry::Output(sink));
+    handle
+}
+
+/// Appends `bytes` to the live output sink `handle`. Returns 0 on success and 1
+/// for an unknown handle, a non-output handle, invalid bytes, or write failure.
+pub fn output_append(handle: i64, bytes: &[u8]) -> i32 {
+    let writer = {
+        let rt = state();
+        match rt.handles.get(&handle) {
+            Some(HandleEntry::Output(sink)) => sink.writer.clone(),
+            _ => return 1,
+        }
+    };
+    let mut writer = match writer.lock() {
+        Ok(guard) => guard,
+        Err(_) => return 1,
+    };
+    match writer.write_all(bytes) {
+        Ok(()) => 0,
+        Err(_) => 1,
+    }
+}
+
+/// Flushes and closes the output sink `handle`, removing it from the handle
+/// table. Returns 0 on success and 1 for an unknown/non-output handle or a
+/// flush failure.
+pub fn output_close(handle: i64) -> i32 {
+    maybe_report_alloc_stats();
+    let sink = {
+        let mut rt = state();
+        match rt.handles.remove(&handle) {
+            Some(HandleEntry::Output(sink)) => sink,
+            Some(other) => {
+                rt.handles.insert(handle, other);
+                return 1;
+            }
+            None => return 1,
+        }
+    };
+    let mut writer = match sink.writer.lock() {
+        Ok(guard) => guard,
+        Err(_) => return 1,
+    };
+    match writer.flush() {
+        Ok(()) => 0,
+        Err(_) => 1,
+    }
+}
+
+/// `themis_rt_output_open_path` (bootstrap self-host output sink): opens a
+/// buffered file sink for `path` (`Text` convention: ptr, len).
+#[no_mangle]
+pub extern "C" fn themis_rt_output_open_path(ptr: i64, len: i64) -> i64 {
+    match bytes_from_raw(ptr, len) {
+        Some(bytes) => output_open_path(bytes),
+        None => -1,
+    }
+}
+
+/// `themis_rt_output_append` (bootstrap self-host output sink): appends `data`
+/// (`Text` convention: ptr, len) to `handle`; returns 0 on success, 1 on error.
+#[no_mangle]
+pub extern "C" fn themis_rt_output_append(handle: i64, ptr: i64, len: i64) -> i32 {
+    match bytes_from_raw(ptr, len) {
+        Some(bytes) => output_append(handle, bytes),
+        None => 1,
+    }
+}
+
+/// `themis_rt_output_close` (bootstrap self-host output sink): flushes and
+/// closes `handle`; returns 0 on success, 1 on error.
+#[no_mangle]
+pub extern "C" fn themis_rt_output_close(handle: i64) -> i32 {
+    output_close(handle)
+}
+
 pub fn finish_runtime(status: i64) -> i32 {
     let mut released_buffers: Vec<HostBufData> = Vec::new();
+    let mut output_sinks: Vec<OutputSink> = Vec::new();
     {
         let mut rt = state();
         let release_handles: Vec<i64> = rt
@@ -459,6 +649,7 @@ pub fn finish_runtime(status: i64) -> i32 {
                 HandleEntry::DirEntry(_) => Some(*h),
                 HandleEntry::Net(_) => Some(*h),
                 HandleEntry::HostBuf(_) => Some(*h),
+                HandleEntry::Output(_) => Some(*h),
                 _ => None,
             })
             .collect();
@@ -466,6 +657,7 @@ pub fn finish_runtime(status: i64) -> i32 {
             match rt.handles.remove(&handle) {
                 Some(HandleEntry::Arena(data)) => dealloc_arena(data),
                 Some(HandleEntry::HostBuf(data)) => released_buffers.push(data),
+                Some(HandleEntry::Output(data)) => output_sinks.push(data),
                 Some(HandleEntry::File(_))
                 | Some(HandleEntry::Dir(_))
                 | Some(HandleEntry::DirEntry(_))
@@ -479,6 +671,11 @@ pub fn finish_runtime(status: i64) -> i32 {
     }
     for data in released_buffers {
         rt_free(data.heap, data.ptr, data.cap, 1);
+    }
+    for sink in output_sinks {
+        if let Ok(mut writer) = sink.writer.lock() {
+            let _ = writer.flush();
+        }
     }
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
@@ -509,6 +706,7 @@ pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
         if ptr.is_null() {
             0
         } else {
+            record_alloc(size);
             ptr as usize as i64
         }
     } else {
@@ -520,6 +718,7 @@ pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
                     return 0;
                 }
                 data.allocations.push((ptr as usize, layout));
+                record_alloc(size);
                 ptr as usize as i64
             }
             _ => 0,

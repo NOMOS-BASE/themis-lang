@@ -1,4 +1,4 @@
-# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1/R2/R3/R4 extension, THEMIS-SELFHOST-001 0.4.0 working record)
+# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1-R4, R5 post-V1 subset, R6.0-R6.2 checker; THEMIS-SELFHOST-001 0.5.0 working record)
 
 This directory holds the bootstrap test suite for the Themis-authored compiler
 in [`selfhost/compiler.themis`](../../selfhost/compiler.themis). The compiler
@@ -13,7 +13,7 @@ subsets and limits are stated in
 [docs/design/selfhost-bootstrap.md](../../docs/design/selfhost-bootstrap.md) and
 the normative companion artifact
 [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version
-0.4.0 working record; the construct-by-construct status and remaining gaps are published in
+0.5.0 working record; the construct-by-construct status and remaining gaps are published in
 [docs/design/selfhost-full-language-coverage.md](../../docs/design/selfhost-full-language-coverage.md).
 It is not a full V1 self-hosted compiler yet.
 
@@ -39,10 +39,24 @@ wall-clock time is printed to standard output only. A repeated run from an
 identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
 files; `--json` prints the same deterministic record on stdout.
 
-The working R4 records are **402 of 402 checks** in the canonical run at revision
-`7dcabe65c598a112e613fceb27febfe2c43d463b` (105 SB-0.1 checks + 296 R1-R4 corpus checks + one gate)
-and **296 checks** in the full-language gate at revision
-`38e320a20966902328220ef684ae89fc3dff1779` in `tests/selfhost/corpus/RESULTS.*`. Tracked records are deterministic
+The working R5 records are **445 checks** in the canonical run at revision
+`0bba555bb9225666086d01c07152e8907d940758` (105 SB-0.1 checks + 339 R1-R5 corpus checks + one gate) and
+**339 checks** in the full-language gate at revision `4b14953dac0bcaacf14deffb2a93f909018a3542` in
+`tests/selfhost/corpus/RESULTS.*`. R6 selfhost checker acceptance: 32 of 40 typecheck corpus
+cases pass (all 6 positives; 26/34 negatives); R6.3-R6.5 gaps are recorded in the coverage
+matrix section 11A. The previous working R4 records were 402/402 at `7dcabe6` and 296/296 at
+`38e320a`.
+
+Plan A memory guards: the compiler streams TIR sections to host-runtime file-backed
+sinks opened by the launcher, and the launcher enforces a default 3072 MiB peak-RSS
+watchdog and 600 s wall timeout (`THEMIS_SELFHOST_MEMORY_LIMIT_MB` /
+`THEMIS_SELFHOST_TIMEOUT_SEC` override; `THEMIS_SELFHOST_REPORT=1` prints peak RSS and
+elapsed). The recorded stage1 self-compile peaks at 1.65-1.93 GB RSS in 11-12 s; the
+stage1==stage2 TIR digest is `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439`
+and the stage2==stage3 object digest is
+`475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`.
+
+Tracked records are deterministic
 (no timestamps or elapsed times); elapsed time is printed to stdout only. A clean-tree
 re-anchor is required at the release freeze; refresh the recorded revisions whenever the
 compiler, corpus or runners change. The previous clean R2 records were 262/262 at

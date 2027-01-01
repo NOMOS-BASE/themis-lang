@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after rounds R1, R2, R3 and bounded R4, working toward THEMIS-SELFHOST-001 version 0.4.0 (MINOR additive R1-R4 extension for the next release; 0.3.0 was R1-R3; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.2 checker work, working toward THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). Not a full V1 self-hosted compiler and not yet a full type/borrow checker.
 **Date:** 1 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -438,6 +438,62 @@ emission, general capability linearity/scope-escape checks; `Region` values/esca
 slice operations; selfhost ownership/borrow/linearity checks; `export const`; `low_level`;
 `dispatch`/`load`/`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker,
 registered diagnostics, source spans/source maps. Full V1 self-hosting is **not** claimed.
+
+## 11A. R5 post-V1 subset and R6.0-R6.2 checker status (working record)
+
+**R5 landed (bounded, honest rejection):** `secret T`/`declassify e`/`refine T where expr`
+are accepted and erased to the underlying type in TIR, matching stage0, with
+`tests/selfhost/corpus/post_v1_ifc_refinement.themis` (TIR-check + native exit 42). The
+remaining post-V1 surface is honestly rejected in the selfhost front end and by the stage0
+lowerer:
+`negative_postv1/post_v1_effect_handler.themis`, `post_v1_dependent_fn.themis`,
+`post_v1_detached_task.themis`, `post_v1_special_impl.themis` (stage1 `ERROR:` + exit 1, no
+output; stage0 `themis-lower` exit != 0; stage0 `themis-check` accepts the post-V1 syntax).
+No handlers/perform/resume, dependent fn/arrays, detached-task or `impl special` TIR is
+claimed.
+
+**Gate and memory record (Plan A):** full-language corpus **339/339** checks at revision
+`4b14953dac0bcaacf14deffb2a93f909018a3542` (dirty tree; `tests/selfhost/corpus/RESULTS.*`), canonical suite **445/445**
+checks at `0bba555bb9225666086d01c07152e8907d940758` (dirty tree; 105 SB-0.1 + 339 corpus + 1 gate;
+`tests/selfhost/RESULTS.*`). Stage1 self-compile peaks at 1.65-1.93 GB RSS in 11-12 s
+with the 3072 MiB watchdog and 600 s wall guard; stage2 self-compile 1.08-1.93 GB /
+11.2 s; stage1==stage2 TIR sha256 `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` (22,568,207 bytes); stage2==stage3 object
+sha256 `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`. R6 checker acceptance remains **32/40** (all 6 positives; 26/34
+negatives) with R6.3-R6.5 gaps listed above.
+
+**R6.0-R6.2 in `selfhost/compiler.themis`:** added a separate `check_program` entry (the TIR
+`compile_program` path is unchanged), an env-prefixed declaration/type table pre-scan,
+span-carrying registered diagnostic JSON (`schema_version` 1.2, `diagnostic_codes`,
+`diagnostics` with code/category/severity and byte+line/col spans), and a JSON/CLI mode in
+`selfhost/launcher.c` (`--json --check FILE`). Type/mutability/record/array/enum/tuple/
+pattern/control checks, effect-set inclusion, `CAP-ABSENT`/`CAP-RIGHTS-WIDEN`/
+`CAP-SCOPE-ESCAPE`+`OWN-LINEAR-LEAK` scope-escape pair, and propagation/conversion
+diagnostics are implemented. The acceptance runner
+`tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <selfhost-check>`
+currently records **32 of 40 passing** (all 6 positives; 26 of 34 negatives). Remaining
+failures are declared gaps: R6.3 ownership/borrow (`OWN-USE-AFTER-MOVE`,
+`OWN-MOVE-OF-BORROWED`, `BRW-MUTABLE-ALIAS`, `BRW-ALIASING-VIOLATION`,
+`BRW-DANGLING-REFERENCE`), R6.4 data race (`SCP-DATA-RACE`), and two R6.2 items
+(`OWN-LINEAR-LEAK` for an unconsumed capability parameter and `CAP-RIGHT-ABSENT` for a
+same-capability insufficient-rights call, which currently reports `CAP-ABSENT`).
+R6.3-R6.5 are therefore **not** complete and no full checker claim is made.
+
+**Reviewer R4 fixes folded into this round:** (1) `scope_name` is now injected into the
+first block of every `scope` region regardless of control flow (`inject_scope_name`), with
+`scope_branch.themis` (if inside scope first and later) TIR-checked and executed at exit 42;
+(2) `capability_runtime_lib` returns a capability and the runner-generated C driver now
+embeds the object's `themis.module_meta.v1` bytes (extracted from the object), calls
+`themis_rt_init`/`themis_rt_process_init`, asserts the grant handle is non-zero and
+`themis_rt_capability_class(handle)==1`, and only then exits 42 — real runtime grant
+verification; (3) low_level call isolation is enforced (normal call rejected with
+`bad_low_level_call`, stage0 also rejects); (4) `bad_task_scope` rewritten to
+`scope s fail_fast do` hitting the unsupported-scope-header branch (stage0
+`SYN-MISSING-SCOPE-TIMEOUT`); (5) dispatch uses an export pre-scan, so forward-declared
+exported targets work (`dispatch_forward` exit 42); (6) coverage capabilities are documented
+as syntactic, obligations `absent` pending R6; `composite_ret`/`branch_derive` are now called
+from `themis_main` and execute 42; tracked TIR-only fixtures cover straight-line
+`capability_derive`+`capability_revoke` and `load`/`unload` markers; the conservative revoke
+policy is documented as "no control construct earlier".
 
 ## 12. R4 landing record and R4/R5/R6 plan and estimates
 

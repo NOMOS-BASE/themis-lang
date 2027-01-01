@@ -1,0 +1,20 @@
+module m id "selfhost.corpus.scope_branch" generation 1 aliasing tree_borrows do
+  fn first (x: Int) -> Int effects none do
+    let mut a: Int = 0
+    scope s do
+      a = if x gt 0 then 1 else 2
+    end
+    ret a add 40
+  end
+  fn second (x: Int) -> Int effects none do
+    let mut b: Int = 0
+    scope s do
+      b = 1
+      b = if x gt 0 then b add 1 else b
+    end
+    ret b
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret first(1) add second(1) sub 1
+  end
+end

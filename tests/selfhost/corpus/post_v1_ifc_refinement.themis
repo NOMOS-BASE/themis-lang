@@ -1,0 +1,10 @@
+module m id "selfhost.corpus.post_v1_ifc" generation 1 aliasing tree_borrows do
+  fn classify (x: secret Int, y: refine Int where it ge 0) -> secret Int effects none do
+    let z: secret Int = declassify x
+    ret z
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let v: Int = declassify classify(42, 1)
+    ret v
+  end
+end

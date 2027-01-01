@@ -1,25 +1,28 @@
-//! Closed host binding manifest loader and validator (THEMIS-ABI-001 0.3.0
+//! Closed host binding manifest loader and validator (THEMIS-ABI-001 0.6.0
 //! section 3.4).
 //!
 //! The manifest is a closed top-level JSON object with exactly the keys
 //! `schema` (`themis.host_bindings`), `schema_version` (`0.0.2`),
-//! `abi_artifact_version` (`0.3.0`) and `bindings` (array). Each binding is a
+//! `abi_artifact_version` (`0.6.0`) and `bindings` (array). Each binding is a
 //! closed object with exactly:
 //! - `module_id`: a published stdlib module id `std.<area>.<name>` where
 //!   `<area>` and `<name>` match `^[a-z][a-z0-9_]*$` (design choice: the
 //!   published module set is the closed naming surface, so a binding cannot
-//!   target an arbitrary module string);
+//!   target an arbitrary module string), or the bootstrap module id
+//!   `selfhost.compiler` whose only allowed symbols are the three output sink
+//!   primitives (no generic file write is exposed to language modules);
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the sixty-one C identifiers of ABI section 3.4 (0.5.0 symbol set)
-//!   without the Darwin leading underscore;
+//! - `host_symbol`: one of the 69 C identifiers of ABI section 3.4 (0.6.0 symbol set)
+//!   without the Darwin leading underscore; the three output sink symbols are
+//!   published ABI 0.6.0 rows but are bindable only to `selfhost.compiler`;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
 //!   where params are `i64`/`i32`/`text` and the result is `i64`/`i32`/`void`.
 //!   A `text` parameter expands to two i64 registers `(ptr, len)` per the ABI
 //!   0.3.0 text argument convention.
 //!
-//! The shape stays closed because the host runtime symbol set of ABI 0.3.0 is
+//! The shape stays closed because the host runtime symbol set of ABI 0.6.0 is
 //! closed and grows only by a MINOR ABI artifact version. Reopening condition:
 //! a future ABI artifact version that adds a host symbol, a new parameter or
 //! result scalar class, or a machine-readable manifest extension must update
@@ -58,10 +61,22 @@ use crate::LowerError;
 
 pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
 pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.2";
-pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.5.0";
+pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.6.0";
+/// The only non-stdlib module allowed in the host-binding manifest. Its
+/// bindings are restricted to the bootstrap output sink, so language modules
+/// still have no generic file write.
+pub const BOOTSTRAP_SELFHOST_MODULE_ID: &str = "selfhost.compiler";
+/// The three output sink symbols published in ABI 0.6.0. They are the only
+/// host symbols permitted for `BOOTSTRAP_SELFHOST_MODULE_ID` and are not
+/// available to any published stdlib module (no generic file-write exposure).
+pub const BOOTSTRAP_OUTPUT_SYMBOLS: [&str; 3] = [
+    "themis_rt_output_open_path",
+    "themis_rt_output_append",
+    "themis_rt_output_close",
+];
 
-/// Closed sixty-one C identifiers of ABI 0.5.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 61] = [
+/// Closed sixty-nine C identifiers of ABI 0.6.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 69] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -123,6 +138,14 @@ pub const HOST_SYMBOLS: [&str; 61] = [
     "themis_rt_buf_release",
     "themis_rt_task_set_deadline",
     "themis_rt_tls_loopback",
+    "themis_rt_alloc_checked",
+    "themis_rt_net_recv_into",
+    "themis_rt_net_udp_recv_into",
+    "themis_rt_net_resolve_addr_into",
+    "themis_rt_fs_dir_name_into",
+    "themis_rt_output_open_path",
+    "themis_rt_output_append",
+    "themis_rt_output_close",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +202,9 @@ fn is_lower_snake(text: &str) -> bool {
 }
 
 fn valid_module_id(text: &str) -> bool {
+    if text == BOOTSTRAP_SELFHOST_MODULE_ID {
+        return true;
+    }
     let mut parts = text.split('.');
     let first = parts.next();
     let area = parts.next();
@@ -377,16 +403,28 @@ fn parse_host_bindings_inner(
         }
         let host_symbol = string_field(map, "host_symbol", &context)?;
         let (params, result) = parse_signature(map.get("signature").unwrap(), &context)?;
-        if !HOST_SYMBOLS.contains(&host_symbol) {
+        let bootstrap_module = module_id == BOOTSTRAP_SELFHOST_MODULE_ID;
+        let bootstrap_symbol = BOOTSTRAP_OUTPUT_SYMBOLS.contains(&host_symbol);
+        if bootstrap_module {
+            if !bootstrap_symbol {
+                return Err(LowerError::new(
+                    "LLVM-E-BINDINGS-SYMBOL",
+                    format!(
+                        "{}: module {} may only bind the three bootstrap output sink symbols, found {}",
+                        context, BOOTSTRAP_SELFHOST_MODULE_ID, host_symbol
+                    ),
+                ));
+            }
+        } else if !HOST_SYMBOLS.contains(&host_symbol) || bootstrap_symbol {
             return Err(LowerError::new(
                 "LLVM-E-BINDINGS-SYMBOL",
                 format!(
-                    "{}: field host_symbol is not an ABI 0.3.0 host runtime symbol: {}",
+                    "{}: field host_symbol is not an ABI host runtime symbol available to stdlib modules: {}",
                     context, host_symbol
                 ),
             ));
         }
-        if !stdlib.contains(module_id) {
+        if !bootstrap_module && !stdlib.contains(module_id) {
             return Err(LowerError::new(
                 "LLVM-E-BINDINGS-MODULE",
                 format!(

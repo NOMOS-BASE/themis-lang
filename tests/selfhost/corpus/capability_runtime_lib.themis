@@ -1,7 +1,7 @@
 module m id "selfhost.corpus.capability_runtime" generation 1 aliasing tree_borrows do
   export version 1 capability fs filesystem
   grant fs at boundary main
-  export version 1 fn probe (grant c: capability fs requires read) -> Int effects filesystem do
-    ret 42
+  export version 1 fn probe (grant c: capability fs requires read) -> capability fs effects none do
+    ret c
   end
 end

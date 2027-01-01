@@ -55,7 +55,7 @@ impl Drop for TmpDir {
 
 fn manifest(bindings: &str) -> String {
     format!(
-        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.5.0\",\n  \"bindings\": [{}]\n}}\n",
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.6.0\",\n  \"bindings\": [{}]\n}}\n",
         bindings
     )
 }
@@ -425,10 +425,10 @@ fn host_symbol_table_matches_abi_spec_and_stdlib_count() {
     let live = abi_section_3_4_symbols(&abi_text);
     let live_list: Vec<&str> = live.iter().map(String::as_str).collect();
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| s.to_string()).collect();
-    assert_eq!(HOST_SYMBOLS.len(), 61);
+    assert_eq!(HOST_SYMBOLS.len(), 69);
     assert_eq!(
         live.len(),
-        61,
+        69,
         "live ABI section 3.4 symbols: {:?}",
         live_list
     );
@@ -540,7 +540,7 @@ fn host_runtime_archive_exports_exact_abi_names() {
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| format!("_{s}")).collect();
     assert_eq!(
         symbols.len(),
-        61,
+        69,
         "archive T symbols: {:?}\n{stdout}",
         live_list
     );

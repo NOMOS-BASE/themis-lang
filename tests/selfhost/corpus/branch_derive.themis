@@ -9,7 +9,7 @@ module m id "selfhost.corpus.branch_derive" generation 1 aliasing tree_borrows d
     use_cap(move d)
     ret 42
   end
-  export version 1 fn themis_main () -> Int effects none do
-    ret 42
+  export version 1 fn themis_main (grant c: capability fs requires read) -> Int effects filesystem do
+    ret branch(move c, true)
   end
 end

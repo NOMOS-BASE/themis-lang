@@ -1,0 +1,11 @@
+module m id "selfhost.corpus.neg_postv1_detached" generation 1 aliasing tree_borrows do
+  fn run () -> Unit effects none do
+    detached task bg do
+      ret unit
+    end
+    ret unit
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

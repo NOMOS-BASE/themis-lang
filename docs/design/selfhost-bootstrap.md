@@ -1,8 +1,8 @@
-# Self-hosted compiler bootstrap (SB-0.1 + R1/R2/R3/R4 full-language extension, THEMIS-SELFHOST-001 0.4.0 working record)
+# Self-hosted compiler bootstrap (SB-0.1 + R1-R4, R5 post-V1 subset, R6.0-R6.2 checker; THEMIS-SELFHOST-001 0.5.0 working record)
 
 **Status:** Implemented experiment and bootstrap gate; published as THEMIS-SELFHOST-001 version 0.2.0 for v0.3.0 and updated to version 0.3.0 for the next release; not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
-**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.4.0 working record (bounded R4 adds export const/low_level/dispatch/load-unload; 0.3.0 was R1-R3; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only).
+**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.5.0 working record (R5 post-V1 IFC/refinement subset + R6.0-R6.2 checker; 0.4.0 was R1-R4; 0.3.0 was R1-R3; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only).
 **Scope:** Themis-authored compiler front end for the declared bootstrap subset SB-0.1 plus
 the R1/R2/R3 full-language extensions (R1: Result, enums with payloads, general pattern
 matching, Float, general Option, Bytes; R2: field assignment, const evaluation, panic,
@@ -626,3 +626,48 @@ capability runtime grant (`capability_runtime_lib` library + C driver `probe` 42
 checks** (corpus) and **402 of 402 checks** (canonical) at revisions
 `38e320a20966902328220ef684ae89fc3dff1779` and `7dcabe65c598a112e613fceb27febfe2c43d463b` (dirty tree; clean-tree re-anchor pending). General traits/impls/generics, forward refs, nested patterns, scope tasks/cancel,
 native load/unload and R6 checks/diagnostics/spans remain open.
+
+## 13. R5 post-V1 subset and R6.0-R6.2 checker (working record for THEMIS-SELFHOST-001 0.5.0)
+
+**Status:** Working record; not a release and not full V1 self-hosting or a full checker.
+R5 accepts `secret`/`declassify`/`refine` (erased to the underlying TIR type; `post_v1_ifc_refinement`
+exits 42) and honestly rejects user effects/handlers, dependent fn/arrays, detached task and
+`impl special` (four `negative_postv1` fixtures; stage0 `themis-lower` rejects). R6.0-R6.2 adds
+a separate `check_program` entry and `--json --check` launcher mode in `selfhost/compiler.themis`
+(span-carrying registered diagnostic JSON, schema 1.2, env-prefixed declaration/type tables,
+type/mutability/record/array/enum/tuple/pattern checks, effect-set/capability/propagation/
+conversion checks). The 40-case typecheck acceptance runner currently passes **32 of 40**
+(all 6 positives; 26/34 negatives); R6.3 ownership/borrow, R6.4 data race, capability linear
+leak and CAP-RIGHT-ABSENT-vs-CAP-ABSENT remain open. Reviewer R4 fixes (scope_name injection,
+real runtime grant metadata init/class assertion, low_level isolation, corrected negatives,
+forward dispatch export prescan, executable composite/branch cases, TIR-only revoke/load-unload
+fixtures, conservative revoke/coverage wording) are recorded in the public matrix section 11A.
+R5 working gate: 339 corpus checks and 445 canonical checks at
+revisions `4b14953dac0bcaacf14deffb2a93f909018a3542`/`0bba555bb9225666086d01c07152e8907d940758` (dirty tree; refresh at freeze). Full V1
+self-hosting is not claimed.
+
+**Memory architecture and hard guards (Plan A):** the compiler no longer builds the full TIR
+`Text` in memory. The host runtime provides file-backed buffered output sinks
+(`themis_rt_output_open_path`/`themis_rt_output_append`/`themis_rt_output_close`, 64 KiB
+buffer), bound only to `selfhost.compiler`; the bootstrap launcher opens four temporary
+section files (head+conversion_relations, declarations+export_table, functions+module
+fields, runtime_checks+tail), passes opaque handles to
+`compile_program(source, heap, out_rel, out_decl, out_func, out_checks)`, flushes/closes
+them, concatenates the sections in canonical sorted-key order and renames the result
+atomically on success (temporary files are discarded on error). Functions, runtime checks,
+declarations and conversion relations are streamed; exports, per-function blocks/
+instructions and lookup tables stay bounded. Internal `u{22}` quotes make `q()` an
+identity, removing whole-fragment sentinel conversion. Hard guards default to 3072 MiB
+peak RSS and 600 s wall time: Linux sets `RLIMIT_AS` plus an RSS watchdog; macOS rejects
+finite `RLIMIT_AS`/`RLIMIT_RSS` with `EINVAL`, so a 20 ms `RUSAGE_SELF` watchdog exits 125
+with a clear diagnostic (SIGALRM exits 124). `THEMIS_SELFHOST_MEMORY_LIMIT_MB`,
+`THEMIS_SELFHOST_TIMEOUT_SEC` override the limits; `THEMIS_SELFHOST_REPORT=1` reports peak
+RSS and elapsed seconds; `THEMIS_SELFHOST_ALLOC_STATS=1` reports diagnostic allocator
+byte/bucket totals at output close. Runner stage1/stage2/stage3 builds pass
+`--host-bindings std/host-bindings.json`. Measured: stage1 self-compile 1.65-1.93 GB peak
+RSS / 11-12 s (down from ~27 GB+swap before the fix); stage2 self-compile 1.08-1.93 GB /
+11.2 s; stage1==stage2 TIR sha256 `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439`
+(22,568,207 bytes); stage2==stage3 object sha256
+`475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`; stage1 lowered TIR
+`bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030` (21,917,969 bytes);
+stage1 object `7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc`.

@@ -1,12 +1,12 @@
-# Themis Self-Hosted Compiler Bootstrap, version 0.4.0
+# Themis Self-Hosted Compiler Bootstrap, version 0.5.0
 
 ## Companion artifact: the SB-0.1 subset compiler plus the R1/R2/R3 full-language extension written in Themis, the stage0/stage1/stage2/stage3 bootstrap protocol, fixed-point checks, launcher boundary and declared limits
 
 **Document ID:** THEMIS-SELFHOST-001  
-**Version:** 0.4.0  
+**Version:** 0.5.0  
 **Status:** Normative companion artifact; additive post-V1 bounded self-hosted bootstrap path; the V1 non-self-hosted compiler is unchanged  
 **Date:** 1 January 2027  
-**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1/R2/R3/R4 full-language front-end extension: declared SB-0.1 fragment, R1/R2/R3/R4 extension (section 8), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
+**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1-R4 full-language front-end extension, R5 post-V1 IFC/refinement subset and R6.0-R6.2 checker working record: declared SB-0.1 fragment, R1-R4 extension (section 8.2-8.3), R5 post-V1 subset and R6.0-R6.2 checker (section 8.4), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)) bootstrap backend post-V1 track  
 **Companion artifacts:** [THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md) (bootstrap backend and TIR), [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) (source language), [THEMIS-GRAMMAR-001 v1.3](../grammar/themis-grammar-v1.md) (source syntax), [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) (TIR schema and canonical form 0.0.9), [THEMIS-ABI-001](../abi/themis-abi-arm64.md) (fat `Text` value, default heap handle and host runtime symbols)  
 **Decision records:** [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) (post-V1 expansion scope), [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (V1 compiler host and non-self-hosted V1 compiler)  
@@ -709,8 +709,8 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-SELFHOST-001` |
-| Artifact version | `0.4.0` |
-| Bootstrap subset | SB-0.1 plus additive R1/R2/R3/R4 full-language extension (section 8) |
+| Artifact version | `0.5.0` |
+| Bootstrap subset | SB-0.1 plus R1-R4 full-language extension, R5 post-V1 IFC/refinement subset, and R6.0-R6.2 checker working record |
 | Emitted TIR | TIR schema and canonical form `0.0.9` |
 | Compiler source module | `selfhost_compiler` (`selfhost.compiler`); exported `compile_program(Text, Allocator) -> Text` |
 | Launcher | `selfhost/launcher.c`; ABI fat `Text`; default heap handle 0 |
@@ -994,3 +994,61 @@ generics/monomorphization; forward type references; nested patterns and full mat
 scope `task`/cancel/`join`/`checkpoint`; native `load`/`unload`; post-V1 syntax; and the R6
 tier (selfhost type/borrow/linearity/effects/capabilities checks, registered diagnostics,
 source spans/source maps). Full V1 language self-hosting is not claimed.
+
+### 8.4 R5 post-V1 subset and R6.0-R6.2 checker (working record for version 0.5.0)
+
+**Status:** Working record; not a release and not full V1 self-hosting or a full checker.
+R5 accepts `secret T`/`declassify`/`refine T where expr` and erases them to the underlying
+TIR type (matching stage0; `post_v1_ifc_refinement` exits 42) and honestly rejects
+user effects/handlers, dependent fn/arrays, detached task and `impl special` (stage1 exit 1
+no output; stage0 `themis-lower` rejects; four `negative_postv1` fixtures). R6.0-R6.2 adds
+`check_program` in `selfhost/compiler.themis` with a separate checker state, env-prefixed
+declaration/type tables, span-carrying registered diagnostic JSON (schema 1.2), and a
+`--json --check FILE` launcher mode; type/mutability/records/arrays/enums/tuples/patterns,
+effect-set inclusion, capability attenuation/scope-escape and propagation/conversion checks
+are implemented. Acceptance gate: `run_typecheck_corpus.py --themis-check <selfhost-check>`
+currently passes **32 of 40** cases (all 6 positives; 26/34 negatives); R6.3 ownership/borrow
+(5 cases), R6.4 data race, R6.2 capability linear leak and CAP-RIGHT-ABSENT-vs-CAP-ABSENT
+remain open. Reviewer R4 fixes are recorded in the public coverage matrix section 11A
+(scope_name injection with `scope_branch`, real runtime grant init/class assertion in
+`capability_runtime_lib`, low_level call isolation, corrected negatives, dispatch export
+pre-scan with `dispatch_forward`, executable `composite_ret`/`branch_derive`, TIR-only
+revoke/load-unload fixtures, documented conservative revoke and coverage heuristic).
+
+**R5 evidence (working tree, 1 January 2027):** full-language gate 339
+checks, canonical suite 445 checks = 105 SB-0.1 + 339 corpus +
+1 gate; corpus revision `4b14953dac0bcaacf14deffb2a93f909018a3542`, canonical revision `0bba555bb9225666086d01c07152e8907d940758` (dirty
+tree; refresh at freeze). Full R5/R6 details and remaining gaps are in the public matrix
+sections 11A and 12.2.
+
+**Memory architecture and hard guards (Plan A):** the compiler no longer builds the full TIR
+`Text` in memory. The host runtime provides file-backed buffered output sinks
+(`themis_rt_output_open_path`/`themis_rt_output_append`/`themis_rt_output_close`, 64 KiB
+buffer), bound only to `selfhost.compiler`; the bootstrap launcher opens four temporary
+section files (head+conversion_relations, declarations+export_table, functions+module
+fields, runtime_checks+tail), passes opaque handles to
+`compile_program(source, heap, out_rel, out_decl, out_func, out_checks)`, flushes/closes
+them, concatenates the sections in canonical sorted-key order and renames the result
+atomically on success (temporary files are discarded on error). Functions, runtime checks,
+declarations and conversion relations are streamed; exports, per-function blocks/
+instructions and lookup tables stay bounded. Internal `u{22}` quotes make `q()` an
+identity, removing whole-fragment sentinel conversion. Hard guards default to 3072 MiB
+peak RSS and 600 s wall time: Linux sets `RLIMIT_AS` plus an RSS watchdog; macOS rejects
+finite `RLIMIT_AS`/`RLIMIT_RSS` with `EINVAL`, so a 20 ms `RUSAGE_SELF` watchdog exits 125
+with a clear diagnostic (SIGALRM exits 124). `THEMIS_SELFHOST_MEMORY_LIMIT_MB`,
+`THEMIS_SELFHOST_TIMEOUT_SEC` override the limits; `THEMIS_SELFHOST_REPORT=1` reports peak
+RSS and elapsed seconds; `THEMIS_SELFHOST_ALLOC_STATS=1` reports diagnostic allocator
+byte/bucket totals at output close. Runner stage1/stage2/stage3 builds pass
+`--host-bindings std/host-bindings.json`. Measured: stage1 self-compile 1.65-1.93 GB peak
+RSS / 11-12 s (down from ~27 GB+swap before the fix); stage2 self-compile 1.08-1.93 GB /
+11.2 s; stage1==stage2 TIR sha256 `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439`
+(22,568,207 bytes); stage2==stage3 object sha256
+`475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`; stage1 lowered TIR
+`bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030` (21,917,969 bytes);
+stage1 object `7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc`.
+
+**Declared gaps:** R6.3-R6.5 ownership/borrow/linear/atomic/scope/effects/capabilities/error
+model are not complete; full type/borrow checker, registered diagnostics parity and
+spans/source maps in TIR (stage0 Rust/LLVM changes) remain open; general traits/impls/
+generics, native load/unload, scope tasks/cancel/checkpoint and post-V1 runtime are not
+landed. Full V1 language self-hosting is not claimed.

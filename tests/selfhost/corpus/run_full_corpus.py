@@ -3,7 +3,7 @@
 """Self-hosted compiler full-language corpus runner (extension of SB-0.1).
 
 Builds the Themis-authored compiler in `selfhost/compiler.themis` through the
-stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1/R2/R3/R4 corpus in
+stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1/R2/R3/R4/R5 corpus in
 `tests/selfhost/corpus/`:
 
   * executable programs (`themis_main () -> Int`) are built by stage0 and by
@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -48,7 +49,17 @@ HOST_RUNTIME_SRC = "compiler/crates/host-runtime/src/lib.rs"
 CLANG = "/usr/bin/clang"
 TARGET = "arm64-apple-macosx14.0.0"
 BOOTSTRAP_RECURSION_BUDGET = 4000000
+HOST_BINDINGS = "std/host-bindings.json"
+MEMORY_LIMIT_MB = 3072
 TIMEOUT = 600
+REPORT_RE = re.compile(r"selfhost-launcher: peak_rss_bytes=(\d+) elapsed_seconds=([0-9.]+)")
+
+
+def strip_launcher_report(stderr):
+    return "\n".join(
+        line for line in (stderr or "").splitlines()
+        if not line.startswith("selfhost-launcher: peak_rss_bytes=")
+    )
 
 CORPUS = [
     {"path": "tests/selfhost/corpus/result_ok_err.themis", "kind": "exe", "expected_exit": 43},
@@ -78,12 +89,21 @@ CORPUS = [
     {"path": "tests/selfhost/corpus/export_const.themis", "kind": "exe", "expected_exit": 45},
     {"path": "tests/selfhost/corpus/low_level.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/dispatch_export.themis", "kind": "exe", "expected_exit": 42},
-    {"path": "tests/selfhost/corpus/capability_runtime_lib.themis", "kind": "lib", "export_name": "probe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/capability_runtime_lib.themis", "kind": "lib", "export_name": "probe", "expected_exit": 42, "driver": "capability"},
     {"path": "tests/selfhost/corpus/capability_audit.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/composite_ret.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/branch_derive.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/scope_branch.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/dispatch_forward.themis", "kind": "exe", "expected_exit": 42},
+    # R5 post-V1 IFC/refinement (secret/declassify/refine erase to i64 in TIR)
+    {"path": "tests/selfhost/corpus/post_v1_ifc_refinement.themis", "kind": "exe", "expected_exit": 42},
 ]
 NEGATIVE_DIR = "tests/selfhost/corpus/negative"
+NEG_POSTV1_DIR = "tests/selfhost/corpus/negative_postv1"
+TIR_ONLY = [
+    {"path": "tests/selfhost/corpus/tir_only/straight_unused.themis", "tokens": ["capability_derive", "capability_revoke"]},
+    {"path": "tests/selfhost/corpus/tir_only/load_unload.themis", "tokens": ["unsupported_construct", "load", "unload"]},
+]
 
 
 class Suite:
@@ -95,6 +115,8 @@ class Suite:
         self.artifacts = {}
         self.commands = []
         self.negative = []
+        self.negative_postv1 = []
+        self.tir_only = []
         self.elapsed = 0.0
         self._build_tools()
 
@@ -117,12 +139,12 @@ class Suite:
             text = text.replace(home, "$HOME")
         return text
 
-    def run(self, cmd, cwd=None, label=None, timeout=TIMEOUT):
+    def run(self, cmd, cwd=None, label=None, timeout=TIMEOUT, env=None):
         cmd = [str(c) for c in cmd]
         if label:
             self.commands.append(label + ": " + self.clean(" ".join(cmd)))
         try:
-            return subprocess.run(cmd, cwd=str(cwd or ROOT), capture_output=True, text=True, timeout=timeout)
+            return subprocess.run(cmd, cwd=str(cwd or ROOT), capture_output=True, text=True, timeout=timeout, env=env)
         except (OSError, subprocess.TimeoutExpired) as exc:
             class Failed:
                 returncode = 127
@@ -175,13 +197,101 @@ class Suite:
             + export_name.replace("_", "_x5f")
         )
 
-    def link_lib_driver(self, obj, out, symbol):
+    def extract_module_metadata(self, obj):
+        """Read the embedded themis.module_meta.v1 JSON bytes from a library object."""
+        nm = subprocess.run(["/usr/bin/nm", "-n", str(obj)], capture_output=True, text=True).stdout
+        addr = None
+        for line in nm.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and "l_themis_meta_" in parts[2]:
+                addr = int(parts[0], 16)
+                break
+        if addr is None:
+            raise RuntimeError("module metadata symbol not found in %s" % obj)
+        otool = subprocess.run(["/usr/bin/otool", "-l", str(obj)], capture_output=True, text=True).stdout
+        sections = []
+        cur = {}
+        for line in otool.splitlines():
+            line = line.strip()
+            m = re.match(r"sectname (\S+)", line)
+            if m:
+                cur = {"name": m.group(1)}
+            m = re.match(r"addr (0x[0-9a-f]+)", line)
+            if m and cur:
+                cur["addr"] = int(m.group(1), 16)
+            m = re.match(r"size (0x[0-9a-f]+)", line)
+            if m and cur:
+                cur["size"] = int(m.group(1), 16)
+            m = re.match(r"offset (\d+)", line)
+            if m and cur:
+                cur["off"] = int(m.group(1))
+                sections.append(cur)
+                cur = {}
+        data = obj.read_bytes()
+        start = None
+        for sec in sections:
+            if sec.get("addr", 0) <= addr < sec.get("addr", 0) + sec.get("size", 0):
+                start = sec["off"] + (addr - sec["addr"])
+                break
+        if start is None:
+            raise RuntimeError("module metadata section not found in %s" % obj)
+        i = start
+        depth = 0
+        in_str = False
+        esc = False
+        while i < len(data):
+            ch = chr(data[i])
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        i += 1
+                        break
+            i += 1
+        return data[start:i]
+
+    def link_lib_driver(self, obj, out, symbol, mode="int"):
         driver = self.work / (out.name + "_driver.c")
-        driver.write_text(
-            "#include <stdio.h>\n"
-            "extern long %s(long heap);\n"
-            "int main(void) { long r = %s(0); return (int)(r & 255); }\n" % (symbol, symbol)
-        )
+        if mode == "capability":
+            meta = self.extract_module_metadata(obj)
+            arr = ", ".join("0x%02x" % b for b in meta)
+            text = (
+                "#include <stdio.h>\n"
+                "extern int themis_rt_init(long, long);\n"
+                "extern int themis_rt_process_init(long, long);\n"
+                "extern int themis_rt_fini(long);\n"
+                "extern long themis_rt_capability_class(long);\n"
+                "extern long %s(long heap);\n"
+                "static const unsigned char themis_module_meta[] = {%s};\n"
+                "int main(int argc, char **argv) {\n"
+                "  if (themis_rt_init((long)themis_module_meta, (long)sizeof themis_module_meta) != 0) return 125;\n"
+                "  if (themis_rt_process_init((long)argc, (long)argv) != 0) return 125;\n"
+                "  long h = %s(0);\n"
+                "  long cls = themis_rt_capability_class(h);\n"
+                "  int rc = 42;\n"
+                "  if (h == 0) rc = 7; else if (cls != 1) rc = 8;\n"
+                "  themis_rt_fini(0);\n"
+                "  return rc;\n"
+                "}\n" % (symbol, arr, symbol)
+            )
+            driver.write_text(text)
+        else:
+            driver.write_text(
+                "#include <stdio.h>\n"
+                "extern long %s(long heap);\n"
+                "int main(void) { long r = %s(0); return (int)(r & 255); }\n" % (symbol, symbol)
+            )
         return self.run(
             [CLANG, "-target", TARGET, "-O0", driver, obj, self.archive, "-framework", "Security", "-framework", "CoreFoundation", "-o", out],
             label="link C driver " + out.name,
@@ -215,15 +325,25 @@ class Suite:
         boot = self.patch_budget(lowered, self.work / "stage1_boot.tir.json")
         self.artifacts["stage1_lowered_tir"] = {"sha256": self.sha256_file(lowered), "size": lowered.stat().st_size}
         obj = self.work / "stage1.o"
-        proc = self.run([self.build, "--lib", "--tir", boot, "-o", obj, "--source-root", ROOT], label="stage1 object")
+        proc = self.run([self.build, "--lib", "--tir", boot, "-o", obj, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS], label="stage1 object")
         self.check("stage1_object_built", proc.returncode == 0 and obj.is_file(), proc.stderr.strip()[-300:])
         self.artifacts["stage1_object"] = {"sha256": self.sha256_file(obj)}
         stage1 = self.work / "stage1"
         self.check("stage1_linked", self.link_stage(obj, stage1), self.clean(stage1))
         return stage1
 
-    def compile_stage(self, compiler, src, out, label):
-        proc = self.run([compiler, ROOT / src, out], label=label)
+    def compile_stage(self, compiler, src, out, label, report=False):
+        env = dict(os.environ)
+        env["THEMIS_SELFHOST_MEMORY_LIMIT_MB"] = str(MEMORY_LIMIT_MB)
+        env["THEMIS_SELFHOST_TIMEOUT_SEC"] = str(TIMEOUT)
+        if report:
+            env["THEMIS_SELFHOST_REPORT"] = "1"
+        proc = self.run([compiler, ROOT / src, out], label=label, env=env)
+        if report:
+            m = REPORT_RE.search(proc.stderr or "")
+            if m:
+                print("self_compile_memory label=%s peak_rss_bytes=%s elapsed_seconds=%s" % (label, m.group(1), m.group(2)))
+            proc.stderr = strip_launcher_report(proc.stderr)
         if proc.returncode != 0:
             return proc, None
         try:
@@ -244,7 +364,7 @@ class Suite:
         if proc.returncode != 0 or not obj.is_file():
             return proc.returncode, proc.stderr.strip()[-200:]
         symbol = self.native_symbol(self.module_id(src), row["export_name"])
-        link = self.link_lib_driver(obj, exe, symbol)
+        link = self.link_lib_driver(obj, exe, symbol, row.get("driver", "int"))
         if link.returncode != 0:
             return link.returncode, link.stderr.strip()[-200:]
         return self.run([exe]).returncode, ""
@@ -260,7 +380,7 @@ class Suite:
         if proc.returncode != 0 or not obj.is_file():
             return proc.returncode, proc.stderr.strip()[-200:]
         symbol = self.native_symbol(self.module_id(row["path"]), row["export_name"])
-        link = self.link_lib_driver(obj, exe, symbol)
+        link = self.link_lib_driver(obj, exe, symbol, row.get("driver", "int"))
         if link.returncode != 0:
             return link.returncode, link.stderr.strip()[-200:]
         return self.run([exe]).returncode, ""
@@ -313,7 +433,7 @@ class Suite:
     # -- self compile ----------------------------------------------------
     def run_self_compile(self, stage1, stage2, stage2_obj):
         self1 = self.work / "self_stage1.tir.json"
-        proc, doc = self.compile_stage(stage1, SELFHOST_SOURCE, self1, "stage1 self compile")
+        proc, doc = self.compile_stage(stage1, SELFHOST_SOURCE, self1, "stage1 self compile", report=True)
         self.check("stage1_self_compile", proc.returncode == 0 and doc is not None, proc.stderr.strip()[-300:])
         ok, detail = self.tir_ok(self1) if self1.is_file() else (False, "missing TIR")
         self.check("stage1_self_tir_check", ok, detail)
@@ -329,7 +449,7 @@ class Suite:
         if self2.is_file():
             boot3 = self.patch_budget(self2, self.work / "stage3_boot.tir.json")
             stage3_obj = self.work / "stage3.o"
-            proc = self.run([self.build, "--lib", "--tir", boot3, "-o", stage3_obj, "--source-root", ROOT], label="stage3 object")
+            proc = self.run([self.build, "--lib", "--tir", boot3, "-o", stage3_obj, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS], label="stage3 object")
             built = proc.returncode == 0 and stage3_obj.is_file() and stage2_obj.is_file()
             self.check("stage2_stage3_object_byte_identical", built and self.sha256_file(stage3_obj) == self.sha256_file(stage2_obj), "stage2=%s stage3=%s" % (self.sha256_file(stage2_obj) if stage2_obj.is_file() else "?", self.sha256_file(stage3_obj) if stage3_obj.is_file() else "?"))
             if stage3_obj.is_file():
@@ -347,6 +467,32 @@ class Suite:
             self.check("negative_stage0 :: " + rel, check_proc.returncode != 0, "stage0 check exit=%d" % check_proc.returncode)
             self.negative.append({"program": rel, "stage1_exit": proc.returncode, "output_exists": out.exists(), "stderr": proc.stderr.strip(), "stage0_check_exit": check_proc.returncode})
 
+    def run_negatives_postv1(self, stage1):
+        for path in sorted((ROOT / NEG_POSTV1_DIR).glob("*.themis")):
+            rel = str(path.relative_to(ROOT))
+            out = self.work / ("negpv1_" + path.stem + ".tir.json")
+            proc = self.run([stage1, ROOT / rel, out], label="stage1 postv1 negative " + rel)
+            rejected = proc.returncode != 0 and not out.exists() and "ERROR:" in proc.stderr
+            self.check("negative_postv1 :: " + rel, rejected, "exit=%d output_exists=%s stderr=%s" % (proc.returncode, out.exists(), proc.stderr.strip()[-160:]))
+            # stage0 themis-check accepts post-V1 syntax at check time; the stage0
+            # lowerer is the reference oracle for constructs with no V1 TIR form.
+            lower = self.run([self.lower, "--json", ROOT / rel], label="stage0 lower postv1 " + rel)
+            self.check("negative_postv1_stage0_lower :: " + rel, lower.returncode != 0, "stage0 lower exit=%d" % lower.returncode)
+            self.negative_postv1.append({"program": rel, "stage1_exit": proc.returncode, "output_exists": out.exists(), "stderr": proc.stderr.strip(), "stage0_lower_exit": lower.returncode, "stage0_check_accepts": True})
+
+    def run_tir_only(self, stage1):
+        for row in TIR_ONLY:
+            src = row["path"]
+            out = self.work / ("tir_only_" + Path(src).stem + ".tir.json")
+            proc, doc = self.compile_stage(stage1, src, out, "stage1 TIR-only compile " + src)
+            self.check("tir_only :: " + src + " :: stage1_compile", proc.returncode == 0 and doc is not None, proc.stderr.strip()[-160:])
+            ok, detail = self.tir_ok(out) if out.is_file() else (False, "missing TIR")
+            self.check("tir_only :: " + src + " :: tir_check", ok, detail)
+            text = out.read_text() if out.is_file() else ""
+            missing = [tok for tok in row["tokens"] if tok not in text]
+            self.check("tir_only :: " + src + " :: expected_tokens", not missing, "missing=%s" % missing)
+            self.tir_only.append({"program": src, "tokens": row["tokens"], "stage1_tir_bytes": out.stat().st_size if out.is_file() else 0})
+
     # -- main ------------------------------------------------------------
     def run_all(self):
         started = time.time()
@@ -361,7 +507,7 @@ class Suite:
         self.check("stage1_self_compile_for_stage2", proc.returncode == 0 and doc is not None, proc.stderr.strip()[-300:])
         boot2 = self.patch_budget(self1, self.work / "stage2_boot.tir.json")
         stage2_obj = self.work / "stage2.o"
-        proc = self.run([self.build, "--lib", "--tir", boot2, "-o", stage2_obj, "--source-root", ROOT], label="stage2 object")
+        proc = self.run([self.build, "--lib", "--tir", boot2, "-o", stage2_obj, "--source-root", ROOT, "--host-bindings", ROOT / HOST_BINDINGS], label="stage2 object")
         self.check("stage2_object_built", proc.returncode == 0 and stage2_obj.is_file(), proc.stderr.strip()[-300:])
         self.artifacts["stage2_object"] = {"sha256": self.sha256_file(stage2_obj)}
         stage2 = self.work / "stage2"
@@ -370,6 +516,8 @@ class Suite:
         self.run_corpus(stage1, stage2)
         self.run_self_compile(stage1, stage2, stage2_obj)
         self.run_negatives(stage1)
+        self.run_negatives_postv1(stage1)
+        self.run_tir_only(stage1)
         self.elapsed = round(time.time() - started, 2)
         return all(c["ok"] for c in self.checks)
 
@@ -382,10 +530,12 @@ def results_document(suite, ok):
         "suite": "tests/selfhost/corpus/run_full_corpus.py",
         "repository_revision": revision,
         "working_tree_dirty": bool(status),
-        "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+        "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4/R5 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
         "bootstrap_recursion_budget": BOOTSTRAP_RECURSION_BUDGET,
         "corpus": suite.rows,
         "negative": suite.negative,
+        "negative_postv1": suite.negative_postv1,
+        "tir_only": suite.tir_only,
         "artifacts": suite.artifacts,
         "checks": suite.checks,
         "check_count": len(suite.checks),
@@ -402,7 +552,7 @@ def write_results(suite, ok, out_dir):
     (out_dir / "RESULTS.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
 
     lines = []
-    lines.append("# Self-hosted compiler R1/R2/R3/R4 full-corpus results")
+    lines.append("# Self-hosted compiler R1/R2/R3/R4/R5 full-corpus results")
     lines.append("")
     revision = document["repository_revision"]
     status = document["working_tree_dirty"]
@@ -455,29 +605,28 @@ def write_results(suite, ok, out_dir):
     lines.append("")
     lines.append("## Scope")
     lines.append("")
-    lines.append("This corpus covers the R1, R2 and R3 extensions of the declared SB-0.1 subset: Result,")
-    lines.append("enums with payloads, general patterns, Float, general Option, Bytes (library + C")
-    lines.append("driver), field assignment, const declarations with bounded evaluation, panic with its")
-    lines.append("runtime-check record, general expression statements, multi-effect lists and coverage,")
-    lines.append("arena allocation and `alloc`, let/if inference, tuple and array construction; R3 adds")
-    lines.append("capability/grant declarations, grant parameters, capability attenuation and lexical")
-    lines.append("revocation, identity conversion relations with propagate/convert_to, linear/atomic/")
-    lines.append("borrow/slice/Region/fn/capability types, move and borrow expressions, atomic load/store/")
-    lines.append("cas, function values with fn_ref/call_indirect, simple scope regions and the module")
-    lines.append("termination clause (19 native executables + 2 library programs with generated C")
-    lines.append("drivers; 13 negatives). It is not the full V1 language; remaining constructs are tracked")
-    lines.append("in the published coverage matrix `docs/design/selfhost-full-language-coverage.md`.")
-    lines.append("Scope tasks/cancel/checkpoint, non-identity conversion execution (LLVM backend")
-    lines.append("limitation), general traits/impls/generics, capabilities beyond the landed subset and")
-    lines.append("the R4-R6 rows (type/borrow checker, diagnostics, spans) remain; the stage0 Rust")
-    lines.append("backend/runtime remain the trusted seed and backend.")
+    lines.append("This corpus covers the R1-R5 extensions of the declared SB-0.1 subset: R1 Result,")
+    lines.append("enums, patterns, Float, Option, Bytes; R2 field assignment, const, panic, expression")
+    lines.append("statements, effects/coverage, arena/alloc, let/if inference, tuple/array; R3")
+    lines.append("capabilities/grants/attenuation (conservative revoke), conversion relations with")
+    lines.append("propagate/convert_to, Region/slice/linear/atomic/borrow/fn types, move/borrow, atomic")
+    lines.append("load/store/cas, fn_ref/call_indirect, simple scope regions, termination abort; R4")
+    lines.append("export const, low_level, dispatch, exported/audited capability runtime and composite/")
+    lines.append("branch capability cases; R5 post-V1 IFC/refinement (`secret`/`declassify`/`refine`,")
+    lines.append("erased to i64) with honest rejection of user effects/handlers, dependent fn/arrays,")
+    lines.append("detached task and `impl special` (26 native executables + 3 library programs with")
+    lines.append("generated C drivers; 15 V1 negatives + 4 post-V1 negatives). It is not the full V1")
+    lines.append("language; remaining constructs are tracked in the published coverage matrix")
+    lines.append("`docs/design/selfhost-full-language-coverage.md`. Scope tasks/cancel/checkpoint,")
+    lines.append("non-identity conversion execution, general traits/impls/generics, native post-V1")
+    lines.append("runtime, and R6 checks/diagnostics/spans remain; stage0 Rust stays the trusted seed.")
     lines.append("")
     (out_dir / "RESULTS.md").write_text("\n".join(lines) + "\n")
     return document
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2/R3/R4 full-corpus runner")
+    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2/R3/R4/R5 full-corpus runner")
     parser.add_argument("--no-write", action="store_true")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--json", action="store_true")

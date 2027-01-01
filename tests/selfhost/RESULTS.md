@@ -6,8 +6,8 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `7dcabe65c598a112e613fceb27febfe2c43d463b` (working tree dirty: True)
-- Suite status: **pass** -- 402 of 402 checks passed, 0 failed
+- Repository revision: `0bba555bb9225666086d01c07152e8907d940758` (working tree dirty: True)
+- Suite status: **pass** -- 445 of 445 checks passed, 0 failed
 - Bootstrap tier: SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
 - Negative program: `examples/invalid.themis` -> exit 1, output file exists: False
@@ -16,26 +16,26 @@ files. Elapsed wall-clock time is printed to standard output only.
 
 | Program | Expected exit | stage0 exit | stage1 exit | stage2 exit | stage1 TIR bytes | stage1 TIR sha256 (prefix) |
 |---|---:|---:|---:|---:|---:|---|
-| `examples/hello.themis` | 42 | 42 | 42 | 42 | 2113 | `c4a23c027add3b51` |
-| `examples/add2.themis` | 42 | 42 | 42 | 42 | 3950 | `25b0db6875a539f5` |
-| `examples/counter.themis` | 42 | 42 | 42 | 42 | 4313 | `810aaa4853228bb5` |
-| `tests/selfhost/programs/cond_bool.themis` | 42 | 42 | 42 | 42 | 3450 | `429d2000420881f5` |
+| `examples/hello.themis` | 42 | 42 | 42 | 42 | 2139 | `ce77d7e781825cba` |
+| `examples/add2.themis` | 42 | 42 | 42 | 42 | 3976 | `7ef9017cfad685dc` |
+| `examples/counter.themis` | 42 | 42 | 42 | 42 | 4339 | `f4a195688db4cbd6` |
+| `tests/selfhost/programs/cond_bool.themis` | 42 | 42 | 42 | 42 | 3476 | `629e7f25be6b81af` |
 | `tests/selfhost/programs/text_match.themis` | 42 | 42 | 42 | 42 | 5245 | `b71077e27ec78228` |
 | `tests/selfhost/programs/text_ops.themis` | 42 | 42 | 42 | 42 | 6057 | `f477de8133ab1d8b` |
-| `tests/selfhost/programs/record_update.themis` | 40 | 40 | 40 | 40 | 7611 | `07f1387dae639fd2` |
-| `tests/selfhost/programs/recursion.themis` | 120 | 120 | 120 | 120 | 5704 | `bc0b582b3e94b86f` |
-| `tests/selfhost/programs/mut_assign.themis` | 42 | 42 | 42 | 42 | 2870 | `3e55782f0383f8b8` |
+| `tests/selfhost/programs/record_update.themis` | 40 | 40 | 40 | 40 | 7637 | `fb0fcf6197a1ec81` |
+| `tests/selfhost/programs/recursion.themis` | 120 | 120 | 120 | 120 | 5730 | `a334c599658012d1` |
+| `tests/selfhost/programs/mut_assign.themis` | 42 | 42 | 42 | 42 | 2896 | `83be16af1f010ddf` |
 
 ## Fixed point artifacts
 
 | Artifact | Bytes | sha256 |
 |---|---:|---|
-| stage1_object |  | `bdc086208fdd5bd3a5f8137add34f0b996cb701511d66c2fffc082799d4e2bab` |
-| stage1_lowered_tir | 13046965 | `54eaf8d1bc9a6acd6147c9cc7d845d470cbcd8bfffb597b3a11d0d891b5cf285` |
-| stage2_object |  | `fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823` |
-| stage3_object |  | `fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823` |
-| stage1_self_tir | 13462357 | `53c568e4864e7ceb22394887fd2405c585d7da12480e32a3802770dbd36180e8` |
-| stage2_self_tir | 13462357 | `53c568e4864e7ceb22394887fd2405c585d7da12480e32a3802770dbd36180e8` |
+| stage1_object |  | `7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc` |
+| stage1_lowered_tir | 21917969 | `bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030` |
+| stage2_object |  | `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12` |
+| stage3_object |  | `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12` |
+| stage1_self_tir | 22568207 | `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` |
+| stage2_self_tir | 22568207 | `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` |
 
 `stage1_self_tir` and `stage2_self_tir` are the TIR emitted by stage1 and stage2 for
 `selfhost/compiler.themis`; they are byte-identical. The stage2 object is built from
@@ -59,38 +59,41 @@ Invoked through `tests/selfhost/corpus/run_full_corpus.py --no-write --json`; it
 checks are appended below with an `full::` prefix. Its own tracked record is
 `tests/selfhost/corpus/RESULTS.json` / `RESULTS.md`.
 
-- Full-language corpus status: **pass** -- 296 of 296 checks passed
+- Full-language corpus status: **pass** -- 339 of 339 checks passed
 
 | Corpus program | Kind | Expected exit | stage0 exit | stage1 exit | stage2 exit | stage1 TIR bytes |
 |---|---|---:|---:|---:|---:|---:|
 | `tests/selfhost/corpus/result_ok_err.themis` | exe | 43 | 43 | 43 | 43 | 9283 |
-| `tests/selfhost/corpus/enums.themis` | exe | 44 | 44 | 44 | 44 | 8072 |
-| `tests/selfhost/corpus/patterns_themis.themis` | exe | 35 | 35 | 35 | 35 | 9283 |
-| `tests/selfhost/corpus/patterns_catchall.themis` | exe | 42 | 42 | 42 | 42 | 4471 |
-| `tests/selfhost/corpus/float_arith.themis` | exe | 42 | 42 | 42 | 42 | 4667 |
-| `tests/selfhost/corpus/option_general.themis` | exe | 42 | 42 | 42 | 42 | 7890 |
+| `tests/selfhost/corpus/enums.themis` | exe | 44 | 44 | 44 | 44 | 8098 |
+| `tests/selfhost/corpus/patterns_themis.themis` | exe | 35 | 35 | 35 | 35 | 9309 |
+| `tests/selfhost/corpus/patterns_catchall.themis` | exe | 42 | 42 | 42 | 42 | 4497 |
+| `tests/selfhost/corpus/float_arith.themis` | exe | 42 | 42 | 42 | 42 | 4693 |
+| `tests/selfhost/corpus/option_general.themis` | exe | 42 | 42 | 42 | 42 | 7916 |
 | `tests/selfhost/corpus/bytes_lib.themis` | lib | 42 | 42 | 42 | 42 | 8048 |
-| `tests/selfhost/corpus/field_assign.themis` | exe | 13 | 13 | 13 | 13 | 10152 |
-| `tests/selfhost/corpus/const_eval.themis` | exe | 42 | 42 | 42 | 42 | 3733 |
-| `tests/selfhost/corpus/panic_expr.themis` | exe | 42 | 42 | 42 | 42 | 4494 |
-| `tests/selfhost/corpus/effects_clock.themis` | exe | 42 | 42 | 42 | 42 | 3907 |
-| `tests/selfhost/corpus/arena_alloc_lib.themis` | lib | 42 | 42 | 42 | 42 | 2879 |
-| `tests/selfhost/corpus/let_infer.themis` | exe | 42 | 42 | 42 | 42 | 4775 |
-| `tests/selfhost/corpus/tuple_array.themis` | exe | 40 | 40 | 40 | 40 | 7051 |
-| `tests/selfhost/corpus/capability_grant.themis` | exe | 42 | 42 | 42 | 42 | 8576 |
+| `tests/selfhost/corpus/field_assign.themis` | exe | 13 | 13 | 13 | 13 | 10178 |
+| `tests/selfhost/corpus/const_eval.themis` | exe | 42 | 42 | 42 | 42 | 3759 |
+| `tests/selfhost/corpus/panic_expr.themis` | exe | 42 | 42 | 42 | 42 | 4520 |
+| `tests/selfhost/corpus/effects_clock.themis` | exe | 42 | 42 | 42 | 42 | 3933 |
+| `tests/selfhost/corpus/arena_alloc_lib.themis` | lib | 42 | 42 | 42 | 42 | 2905 |
+| `tests/selfhost/corpus/let_infer.themis` | exe | 42 | 42 | 42 | 42 | 4801 |
+| `tests/selfhost/corpus/tuple_array.themis` | exe | 40 | 40 | 40 | 40 | 7077 |
+| `tests/selfhost/corpus/capability_grant.themis` | exe | 42 | 42 | 42 | 42 | 8602 |
 | `tests/selfhost/corpus/conversion_identity.themis` | exe | 42 | 42 | 42 | 42 | 9787 |
-| `tests/selfhost/corpus/move_borrow_linear.themis` | exe | 42 | 42 | 42 | 42 | 7436 |
-| `tests/selfhost/corpus/atomic_ops.themis` | exe | 42 | 42 | 42 | 42 | 4572 |
-| `tests/selfhost/corpus/fn_values.themis` | exe | 42 | 42 | 42 | 42 | 10028 |
-| `tests/selfhost/corpus/scope_region.themis` | exe | 42 | 42 | 42 | 42 | 3876 |
-| `tests/selfhost/corpus/termination_clause.themis` | exe | 42 | 42 | 42 | 42 | 2200 |
-| `tests/selfhost/corpus/export_const.themis` | exe | 45 | 45 | 45 | 45 | 2430 |
-| `tests/selfhost/corpus/low_level.themis` | exe | 42 | 42 | 42 | 42 | 2862 |
-| `tests/selfhost/corpus/dispatch_export.themis` | exe | 42 | 42 | 42 | 42 | 4144 |
-| `tests/selfhost/corpus/capability_runtime_lib.themis` | lib | 42 | 42 | 42 | 42 | 2811 |
-| `tests/selfhost/corpus/capability_audit.themis` | exe | 42 | 42 | 42 | 42 | 4107 |
-| `tests/selfhost/corpus/composite_ret.themis` | exe | 42 | 42 | 42 | 42 | 4020 |
-| `tests/selfhost/corpus/branch_derive.themis` | exe | 42 | 42 | 42 | 42 | 5817 |
+| `tests/selfhost/corpus/move_borrow_linear.themis` | exe | 42 | 42 | 42 | 42 | 7462 |
+| `tests/selfhost/corpus/atomic_ops.themis` | exe | 42 | 42 | 42 | 42 | 4598 |
+| `tests/selfhost/corpus/fn_values.themis` | exe | 42 | 42 | 42 | 42 | 10054 |
+| `tests/selfhost/corpus/scope_region.themis` | exe | 42 | 42 | 42 | 42 | 3902 |
+| `tests/selfhost/corpus/termination_clause.themis` | exe | 42 | 42 | 42 | 42 | 2226 |
+| `tests/selfhost/corpus/export_const.themis` | exe | 45 | 45 | 45 | 45 | 2456 |
+| `tests/selfhost/corpus/low_level.themis` | exe | 42 | 42 | 42 | 42 | 2888 |
+| `tests/selfhost/corpus/dispatch_export.themis` | exe | 42 | 42 | 42 | 42 | 4170 |
+| `tests/selfhost/corpus/capability_runtime_lib.themis` | lib | 42 | 42 | 42 | 42 | 2802 |
+| `tests/selfhost/corpus/capability_audit.themis` | exe | 42 | 42 | 42 | 42 | 4133 |
+| `tests/selfhost/corpus/composite_ret.themis` | exe | 42 | 42 | 42 | 42 | 4669 |
+| `tests/selfhost/corpus/branch_derive.themis` | exe | 42 | 42 | 42 | 42 | 6309 |
+| `tests/selfhost/corpus/scope_branch.themis` | exe | 42 | 42 | 42 | 42 | 9433 |
+| `tests/selfhost/corpus/dispatch_forward.themis` | exe | 42 | 42 | 42 | 42 | 4002 |
+| `tests/selfhost/corpus/post_v1_ifc_refinement.themis` | exe | 42 | 42 | 42 | 42 | 3633 |
 
 | Negative program | stage1 exit | output exists | stage1 stderr | stage0 checker exit |
 |---|---:|---|---|---:|
@@ -105,9 +108,10 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | `tests/selfhost/corpus/negative/bad_enum_syntax.themis` | 1 | False | `ERROR: SYN: expected identifier at 111` | 1 |
 | `tests/selfhost/corpus/negative/bad_export_const_type.themis` | 1 | False | `ERROR: TYP: const value type mismatch for public_days at 134` | 1 |
 | `tests/selfhost/corpus/negative/bad_field_assign.themis` | 1 | False | `ERROR: TYP: field assignment requires a bound record and a known field` | 1 |
+| `tests/selfhost/corpus/negative/bad_low_level_call.themis` | 1 | False | `ERROR: TYP: low_level function is not callable from normal code` | 1 |
 | `tests/selfhost/corpus/negative/bad_panic_class.themis` | 1 | False | `ERROR: TYP: unknown panic class` | 1 |
 | `tests/selfhost/corpus/negative/bad_pattern_syntax.themis` | 1 | False | `ERROR: SYN: expected pattern at 189` | 1 |
-| `tests/selfhost/corpus/negative/bad_task_scope.themis` | 1 | False | `ERROR: TYP: unknown name task at 144` | 1 |
+| `tests/selfhost/corpus/negative/bad_task_scope.themis` | 1 | False | `ERROR: TYP: scope tasks/cancel/checkpoint not supported` | 1 |
 | `tests/selfhost/corpus/negative/unknown_type.themis` | 1 | False | `ERROR: TYP: unknown type Missing at 103` | 1 |
 
 ## Checks
@@ -120,14 +124,14 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | stage1_object_built | pass |  |
 | stage1_linked | pass | $WORK/stage1 |
 | stage1_self_compile | pass |  |
-| stage1_self_compile_produces_tir | pass | bytes=13462357 |
+| stage1_self_compile_produces_tir | pass | bytes=22568207 |
 | stage2_object_built | pass |  |
 | stage2_linked | pass | $WORK/stage2 |
 | examples/hello.themis :: stage0_lower | pass |  |
 | examples/hello.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344" |
 | examples/hello.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | examples/hello.themis :: stage1_compile | pass |  |
-| examples/hello.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"3e432116e4ab70e2642ae2dcdc24276216595c70c4c4be0559f061e3cd9a4881" |
+| examples/hello.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"277e195a6f3984b79605d8876f047a8003b57755a11135ad97117f897b453a76" |
 | examples/hello.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | examples/hello.themis :: stage0_stage1_projection_equal | pass |  |
 | examples/hello.themis :: stage2_compile | pass |  |
@@ -137,7 +141,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | examples/add2.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"a37ff82c5884e710ffffbb13988eb495968b6b2652ffc7e928f7e0b3f3576776" |
 | examples/add2.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | examples/add2.themis :: stage1_compile | pass |  |
-| examples/add2.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"4dabbaccb6662d39aa935f6d174796ddaca01e97e86cf1b936e187257b793e4e" |
+| examples/add2.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"6be8a0a3af387478848c1cb537bfbcb78b1e80ed33d8f717d0cbd9ea3143d43d" |
 | examples/add2.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | examples/add2.themis :: stage0_stage1_projection_equal | pass |  |
 | examples/add2.themis :: stage2_compile | pass |  |
@@ -147,7 +151,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | examples/counter.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"7703b924a170d1350db6e3b7f9ae5c99232afd172dcc3291e837af8432e6fce7" |
 | examples/counter.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | examples/counter.themis :: stage1_compile | pass |  |
-| examples/counter.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"2cf296f5d68f85a56031c9457ed4ecde5c33deb46e33aaa17ba9de289be61924" |
+| examples/counter.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"3714fe58aeea253b91db98a9a1dfc109a34bf420fb0a73bc407f37ed2d2da19c" |
 | examples/counter.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | examples/counter.themis :: stage0_stage1_projection_equal | pass |  |
 | examples/counter.themis :: stage2_compile | pass |  |
@@ -157,7 +161,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/cond_bool.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"cf24fc8a706f2e1347da523a01a03722685a8ea999287cfe1f43edbabdf96ff5" |
 | tests/selfhost/programs/cond_bool.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | tests/selfhost/programs/cond_bool.themis :: stage1_compile | pass |  |
-| tests/selfhost/programs/cond_bool.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"ae591110760f4d022ac8735641f09779e70d0d91ce5f9e1367f6e7aaa5c1355d" |
+| tests/selfhost/programs/cond_bool.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"d1f4eae7e3972f9df444fa82106b7d6e31cd0ab012e3137dc06f221a2a01ac8f" |
 | tests/selfhost/programs/cond_bool.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | tests/selfhost/programs/cond_bool.themis :: stage0_stage1_projection_equal | pass |  |
 | tests/selfhost/programs/cond_bool.themis :: stage2_compile | pass |  |
@@ -187,7 +191,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/record_update.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"03f851c530647381700ad3ad7f228c0b0abe6548366b7d3610c8a9e9edc46b0f" |
 | tests/selfhost/programs/record_update.themis :: stage0_exit | pass | stage0 exit=40 expected=40 |
 | tests/selfhost/programs/record_update.themis :: stage1_compile | pass |  |
-| tests/selfhost/programs/record_update.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"b8f07b69e479f9e60e289ec2b497f61545628a26e2c52b670e008dd7da261122" |
+| tests/selfhost/programs/record_update.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"b615155b5544151188a7225901c911d78cbc6e6e521defa23c5e218cb24126c3" |
 | tests/selfhost/programs/record_update.themis :: stage1_exit | pass | stage1 exit=40 expected=40 |
 | tests/selfhost/programs/record_update.themis :: stage0_stage1_projection_equal | pass |  |
 | tests/selfhost/programs/record_update.themis :: stage2_compile | pass |  |
@@ -197,7 +201,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/recursion.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"4b4181fa4d66af784b3be7110d512dc0d4fafe6caa911f44258073d4c10a1c27" |
 | tests/selfhost/programs/recursion.themis :: stage0_exit | pass | stage0 exit=120 expected=120 |
 | tests/selfhost/programs/recursion.themis :: stage1_compile | pass |  |
-| tests/selfhost/programs/recursion.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"6111ed213baf53d9d89e87ba5b3ac30736cb7e222c1a8c400a8234278e147829" |
+| tests/selfhost/programs/recursion.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"2086282de31cbec920fa289c00dd0f99e527a93b4d62697796cef0019c2ea10c" |
 | tests/selfhost/programs/recursion.themis :: stage1_exit | pass | stage1 exit=120 expected=120 |
 | tests/selfhost/programs/recursion.themis :: stage0_stage1_projection_equal | pass |  |
 | tests/selfhost/programs/recursion.themis :: stage2_compile | pass |  |
@@ -207,19 +211,19 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/mut_assign.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"d1ffe778a6c9685a949268cd8cfb45f8c28526e23f7faa5947e1d9895bc9fec0" |
 | tests/selfhost/programs/mut_assign.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | tests/selfhost/programs/mut_assign.themis :: stage1_compile | pass |  |
-| tests/selfhost/programs/mut_assign.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"95eb8265d5754994088c733e6becbcbcf9e479c35446832b55baa80bbaf67248" |
+| tests/selfhost/programs/mut_assign.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"6125e8b30feee220707b09f6d3ec2fe54c7fe85484f433a23e0232fa88be7c3c" |
 | tests/selfhost/programs/mut_assign.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | tests/selfhost/programs/mut_assign.themis :: stage0_stage1_projection_equal | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_compile | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_exit | pass | stage2 exit=42 expected=42 |
-| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"5072718d66c9a465c649703c37cc598b689f98ef09ce2ab15a0fa1387d7e0d18" |
+| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"eb8be05c67c033b4391b249045f6b7210865c964ce7a75405a2680a16fdb7927" |
 | stage2_self_compile | pass |  |
 | stage1_stage2_self_tir_byte_identical | pass |  |
-| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"5072718d66c9a465c649703c37cc598b689f98ef09ce2ab15a0fa1387d7e0d18" |
-| stage2_stage3_object_byte_identical | pass | stage2=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823 stage3=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823 |
+| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"eb8be05c67c033b4391b249045f6b7210865c964ce7a75405a2680a16fdb7927" |
+| stage2_stage3_object_byte_identical | pass | stage2=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 stage3=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 |
 | negative_program_rejected | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146 |
-| full_language_corpus_suite | pass | checks=296/296 |
+| full_language_corpus_suite | pass | checks=339/339 |
 | full::toolchain_binaries_present | pass | themis-lower, themis-build, tir-check, themis-check |
 | full::host_runtime_archive_built | pass |  |
 | full::stage1_lowered_by_stage0 | pass |  |
@@ -480,12 +484,39 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | full::tests/selfhost/corpus/branch_derive.themis :: stage2_compile | pass |  |
 | full::tests/selfhost/corpus/branch_derive.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | full::tests/selfhost/corpus/branch_derive.themis :: stage2_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage0_lower | pass |  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage0_tir_check | pass | ok |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage0_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage1_compile | pass |  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage1_tir_check | pass | ok |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage1_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage2_compile | pass |  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| full::tests/selfhost/corpus/scope_branch.themis :: stage2_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage0_lower | pass |  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage0_tir_check | pass | ok |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage0_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage1_compile | pass |  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage1_tir_check | pass | ok |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage1_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage2_compile | pass |  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| full::tests/selfhost/corpus/dispatch_forward.themis :: stage2_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_lower | pass |  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_tir_check | pass | ok |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_compile | pass |  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_tir_check | pass | ok |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_exit | pass | exit=42 expected=42  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage2_compile | pass |  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| full::tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage2_exit | pass | exit=42 expected=42  |
 | full::stage1_self_compile | pass |  |
 | full::stage1_self_tir_check | pass | ok |
 | full::stage2_self_compile | pass |  |
 | full::stage1_stage2_self_tir_byte_identical | pass |  |
 | full::stage2_self_tir_check | pass | ok |
-| full::stage2_stage3_object_byte_identical | pass | stage2=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823 stage3=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823 |
+| full::stage2_stage3_object_byte_identical | pass | stage2=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 stage3=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 |
 | full::negative :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: array literal type or size mismatch |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_atomic_place.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown place |
@@ -508,14 +539,30 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_export_const_type.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_field_assign.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: field assignment requires a bound record and a known field |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_field_assign.themis | pass | stage0 check exit=1 |
+| full::negative :: tests/selfhost/corpus/negative/bad_low_level_call.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: low_level function is not callable from normal code |
+| full::negative_stage0 :: tests/selfhost/corpus/negative/bad_low_level_call.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_panic_class.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown panic class |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_panic_class.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected pattern at 189 |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis | pass | stage0 check exit=1 |
-| full::negative :: tests/selfhost/corpus/negative/bad_task_scope.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown name task at 144 |
+| full::negative :: tests/selfhost/corpus/negative/bad_task_scope.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: scope tasks/cancel/checkpoint not supported |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_task_scope.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/unknown_type.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown type Missing at 103 |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/unknown_type.themis | pass | stage0 check exit=1 |
+| full::negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 dependent fn/arrays at 91 |
+| full::negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis | pass | stage0 lower exit=2 |
+| full::negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 detached task |
+| full::negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis | pass | stage0 lower exit=2 |
+| full::negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unsupported effect state at 223 |
+| full::negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis | pass | stage0 lower exit=2 |
+| full::negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 impl special |
+| full::negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis | pass | stage0 lower exit=2 |
+| full::tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: stage1_compile | pass |  |
+| full::tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: tir_check | pass | ok |
+| full::tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: expected_tokens | pass | missing=[] |
+| full::tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: stage1_compile | pass |  |
+| full::tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: tir_check | pass | ok |
+| full::tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: expected_tokens | pass | missing=[] |
 
 ## Exact commands
 
@@ -528,10 +575,10 @@ The suite ran the following commands (paths under the temporary work directory):
 ```text
 host runtime archive: $HOME/.cargo/bin/rustc --crate-name themis_host_runtime --edition 2021 --crate-type staticlib -C opt-level=0 -o $WORK/libthemis_host_runtime.a ./compiler/crates/host-runtime/src/lib.rs
 stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis
-stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root .
+stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1
 stage1 self compile: $WORK/stage1 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json
-stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root .
+stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2
 stage0 lower examples/hello.themis: ./compiler/target/release/themis-lower --json ./examples/hello.themis
 stage0 build examples/hello.themis: ./compiler/target/release/themis-build ./examples/hello.themis -o $WORK/corpus_0_stage0_exe --source-root .
@@ -588,7 +635,7 @@ stage1 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/re
 stage2 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage2 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .
 stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json
-stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .
+stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root . --host-bindings ./std/host-bindings.json
 stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json
 Full-language corpus suite (R1 + R2 + R3 + R4): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json
 ```

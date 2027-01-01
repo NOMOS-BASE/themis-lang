@@ -1,0 +1,8 @@
+module m id "selfhost.corpus.neg_postv1_dependent" generation 1 aliasing tree_borrows do
+  dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do
+    ret xs
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

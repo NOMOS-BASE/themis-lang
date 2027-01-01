@@ -1,30 +1,30 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "54eaf8d1bc9a6acd6147c9cc7d845d470cbcd8bfffb597b3a11d0d891b5cf285",
-      "size": 13046965
+      "sha256": "bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030",
+      "size": 21917969
     },
     "stage1_object": {
-      "sha256": "bdc086208fdd5bd3a5f8137add34f0b996cb701511d66c2fffc082799d4e2bab"
+      "sha256": "7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc"
     },
     "stage1_self_tir": {
-      "sha256": "53c568e4864e7ceb22394887fd2405c585d7da12480e32a3802770dbd36180e8",
-      "size": 13462357
+      "sha256": "e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439",
+      "size": 22568207
     },
     "stage2_object": {
-      "sha256": "fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823"
+      "sha256": "475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12"
     },
     "stage2_self_tir": {
-      "sha256": "53c568e4864e7ceb22394887fd2405c585d7da12480e32a3802770dbd36180e8",
-      "size": 13462357
+      "sha256": "e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439",
+      "size": 22568207
     },
     "stage3_object": {
-      "sha256": "fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823"
+      "sha256": "475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12"
     }
   },
   "bootstrap_recursion_budget": 4000000,
-  "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
-  "check_count": 296,
+  "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4/R5 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+  "check_count": 339,
   "checks": [
     {
       "detail": "themis-lower, themis-build, tir-check, themis-check",
@@ -1328,6 +1328,141 @@
     },
     {
       "detail": "",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/scope_branch.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/dispatch_forward.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/post_v1_ifc_refinement.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
       "name": "stage1_self_compile",
       "ok": true
     },
@@ -1352,7 +1487,7 @@
       "ok": true
     },
     {
-      "detail": "stage2=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823 stage3=fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823",
+      "detail": "stage2=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 stage3=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -1467,6 +1602,16 @@
       "ok": true
     },
     {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: low_level function is not callable from normal code",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_low_level_call.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_low_level_call.themis",
+      "ok": true
+    },
+    {
       "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unknown panic class",
       "name": "negative :: tests/selfhost/corpus/negative/bad_panic_class.themis",
       "ok": true
@@ -1487,7 +1632,7 @@
       "ok": true
     },
     {
-      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unknown name task at 144",
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: scope tasks/cancel/checkpoint not supported",
       "name": "negative :: tests/selfhost/corpus/negative/bad_task_scope.themis",
       "ok": true
     },
@@ -1505,15 +1650,85 @@
       "detail": "stage0 check exit=1",
       "name": "negative_stage0 :: tests/selfhost/corpus/negative/unknown_type.themis",
       "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 dependent fn/arrays at 91",
+      "name": "negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 lower exit=2",
+      "name": "negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 detached task",
+      "name": "negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 lower exit=2",
+      "name": "negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unsupported effect state at 223",
+      "name": "negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 lower exit=2",
+      "name": "negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unsupported post-V1 impl special",
+      "name": "negative_postv1 :: tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 lower exit=2",
+      "name": "negative_postv1_stage0_lower :: tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: tir_check",
+      "ok": true
+    },
+    {
+      "detail": "missing=[]",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/straight_unused.themis :: expected_tokens",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: tir_check",
+      "ok": true
+    },
+    {
+      "detail": "missing=[]",
+      "name": "tir_only :: tests/selfhost/corpus/tir_only/load_unload.themis :: expected_tokens",
+      "ok": true
     }
   ],
   "commands": [
     "host runtime archive: $HOME/.cargo/bin/rustc --crate-name themis_host_runtime --edition 2021 --crate-type staticlib -C opt-level=0 -o $WORK/libthemis_host_runtime.a ./compiler/crates/host-runtime/src/lib.rs",
     "stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis",
-    "stage1 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root .",
+    "stage1 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root . --host-bindings ./std/host-bindings.json",
     "link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1",
     "stage1 self compile for stage2: $WORK/stage1 ./selfhost/compiler.themis $WORK/self_stage1.tir.json",
-    "stage2 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root .",
+    "stage2 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root . --host-bindings ./std/host-bindings.json",
     "link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2",
     "stage0 lower tests/selfhost/corpus/result_ok_err.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/result_ok_err.themis",
     "stage0 build tests/selfhost/corpus/result_ok_err.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/result_ok_err.themis -o $WORK/corpus_0_stage0_exe --source-root .",
@@ -1692,9 +1907,27 @@
     "TIR build corpus_27_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_27_stage1.tir.json -o $WORK/corpus_27_stage1_exe --source-root .",
     "stage2 compile tests/selfhost/corpus/branch_derive.themis: $WORK/stage2 ./tests/selfhost/corpus/branch_derive.themis $WORK/corpus_27_stage2.tir.json",
     "TIR build corpus_27_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_27_stage2.tir.json -o $WORK/corpus_27_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/scope_branch.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/scope_branch.themis",
+    "stage0 build tests/selfhost/corpus/scope_branch.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/scope_branch.themis -o $WORK/corpus_28_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/scope_branch.themis: $WORK/stage1 ./tests/selfhost/corpus/scope_branch.themis $WORK/corpus_28_stage1.tir.json",
+    "TIR build corpus_28_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_28_stage1.tir.json -o $WORK/corpus_28_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/scope_branch.themis: $WORK/stage2 ./tests/selfhost/corpus/scope_branch.themis $WORK/corpus_28_stage2.tir.json",
+    "TIR build corpus_28_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_28_stage2.tir.json -o $WORK/corpus_28_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/dispatch_forward.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/dispatch_forward.themis",
+    "stage0 build tests/selfhost/corpus/dispatch_forward.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/dispatch_forward.themis -o $WORK/corpus_29_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/dispatch_forward.themis: $WORK/stage1 ./tests/selfhost/corpus/dispatch_forward.themis $WORK/corpus_29_stage1.tir.json",
+    "TIR build corpus_29_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_29_stage1.tir.json -o $WORK/corpus_29_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/dispatch_forward.themis: $WORK/stage2 ./tests/selfhost/corpus/dispatch_forward.themis $WORK/corpus_29_stage2.tir.json",
+    "TIR build corpus_29_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_29_stage2.tir.json -o $WORK/corpus_29_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/post_v1_ifc_refinement.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/post_v1_ifc_refinement.themis",
+    "stage0 build tests/selfhost/corpus/post_v1_ifc_refinement.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/post_v1_ifc_refinement.themis -o $WORK/corpus_30_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/post_v1_ifc_refinement.themis: $WORK/stage1 ./tests/selfhost/corpus/post_v1_ifc_refinement.themis $WORK/corpus_30_stage1.tir.json",
+    "TIR build corpus_30_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_30_stage1.tir.json -o $WORK/corpus_30_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/post_v1_ifc_refinement.themis: $WORK/stage2 ./tests/selfhost/corpus/post_v1_ifc_refinement.themis $WORK/corpus_30_stage2.tir.json",
+    "TIR build corpus_30_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_30_stage2.tir.json -o $WORK/corpus_30_stage2_exe --source-root .",
     "stage1 self compile: $WORK/stage1 ./selfhost/compiler.themis $WORK/self_stage1.tir.json",
     "stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/self_stage2.tir.json",
-    "stage3 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .",
+    "stage3 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root . --host-bindings ./std/host-bindings.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_array_size.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_array_size.themis $WORK/neg_bad_array_size.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_atomic_place.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_atomic_place.themis $WORK/neg_bad_atomic_place.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_attenuate_unbound.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_attenuate_unbound.themis $WORK/neg_bad_attenuate_unbound.tir.json",
@@ -1706,10 +1939,21 @@
     "stage1 negative tests/selfhost/corpus/negative/bad_enum_syntax.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_enum_syntax.themis $WORK/neg_bad_enum_syntax.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_export_const_type.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_export_const_type.themis $WORK/neg_bad_export_const_type.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_field_assign.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_field_assign.themis $WORK/neg_bad_field_assign.tir.json",
+    "stage1 negative tests/selfhost/corpus/negative/bad_low_level_call.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_low_level_call.themis $WORK/neg_bad_low_level_call.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_panic_class.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_panic_class.themis $WORK/neg_bad_panic_class.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_pattern_syntax.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_pattern_syntax.themis $WORK/neg_bad_pattern_syntax.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_task_scope.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_task_scope.themis $WORK/neg_bad_task_scope.tir.json",
-    "stage1 negative tests/selfhost/corpus/negative/unknown_type.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/unknown_type.themis $WORK/neg_unknown_type.tir.json"
+    "stage1 negative tests/selfhost/corpus/negative/unknown_type.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/unknown_type.themis $WORK/neg_unknown_type.tir.json",
+    "stage1 postv1 negative tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis: $WORK/stage1 ./tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis $WORK/negpv1_post_v1_dependent_fn.tir.json",
+    "stage0 lower postv1 tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis",
+    "stage1 postv1 negative tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis: $WORK/stage1 ./tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis $WORK/negpv1_post_v1_detached_task.tir.json",
+    "stage0 lower postv1 tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis",
+    "stage1 postv1 negative tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis: $WORK/stage1 ./tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis $WORK/negpv1_post_v1_effect_handler.tir.json",
+    "stage0 lower postv1 tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis",
+    "stage1 postv1 negative tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis: $WORK/stage1 ./tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis $WORK/negpv1_post_v1_special_impl.tir.json",
+    "stage0 lower postv1 tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis",
+    "stage1 TIR-only compile tests/selfhost/corpus/tir_only/straight_unused.themis: $WORK/stage1 ./tests/selfhost/corpus/tir_only/straight_unused.themis $WORK/tir_only_straight_unused.tir.json",
+    "stage1 TIR-only compile tests/selfhost/corpus/tir_only/load_unload.themis: $WORK/stage1 ./tests/selfhost/corpus/tir_only/load_unload.themis $WORK/tir_only_load_unload.tir.json"
   ],
   "corpus": [
     {
@@ -1768,12 +2012,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 8072,
+      "stage1_tir_bytes": 8098,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "89da0685f5142af3d4b8242a797c833aadc8545f41b87ce26a36ed0703cfeffe",
+      "stage1_tir_sha256": "d2b6000da2b3780ac75b4200b57131fb134f32b1807874850483de097698a9a1",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -1802,12 +2046,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 9283,
+      "stage1_tir_bytes": 9309,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "ddad0193c424b832ec27eb9a802c83ece96cb4a58f93cf10e812fd5d809c2974",
+      "stage1_tir_sha256": "a4d286833f477db6a5c68ecd63062ae7cc106291e89efbfcebe7630595ddeccd",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -1836,12 +2080,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4471,
+      "stage1_tir_bytes": 4497,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "23ddf8f659752de17db1310039ecb9dc455d92521eff538448b0167c03607353",
+      "stage1_tir_sha256": "a0ffaabe2215d5afd1688980c9bd204d1a8c19f6a5a318fa8ea1f34e79b66a96",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -1870,12 +2114,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4667,
+      "stage1_tir_bytes": 4693,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "0edce88a81a9d9f3cf0ce81ab4ff9d4d2da3945d1d780602a91f1a420e513398",
+      "stage1_tir_sha256": "a006611f8ce5ddcf611bb215a07f451dd0546f34806b8094954c69317783e87f",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -1904,12 +2148,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 7890,
+      "stage1_tir_bytes": 7916,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "90668e157384cf940f9356eeefc361305ece5ee78b23050f688354aa029b8dd3",
+      "stage1_tir_sha256": "03cb8caaa028cc4f2df35cdbcabd5520d9c4fe6e76ce698ad12ca95d100ef7b9",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -1972,12 +2216,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 10152,
+      "stage1_tir_bytes": 10178,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "887c866089db032aa93767e962259f49b95c40e723b7341abaa63953e5ecb227",
+      "stage1_tir_sha256": "60e3a199603b7063fe51658fb833bfa7d7442e1ea192077d5386cdab12ba0d4f",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2006,12 +2250,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 3733,
+      "stage1_tir_bytes": 3759,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "af2ffec8de8cf02b181851f5237e8d63a0427131a64e8b287b5a41f132e29e6f",
+      "stage1_tir_sha256": "824c0085079faf828c02be16f16cbbdeaa591ce6210b14b092c221924b441fa6",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2040,12 +2284,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4494,
+      "stage1_tir_bytes": 4520,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "05d7c2b5cf9313d1d9897b154a351cbdbb9476f5678197ad7a7dd3e04a0f3684",
+      "stage1_tir_sha256": "fa8627b248530d1ab5c14e17acef3f847182088fa3fc6b14bcc18961b702adfc",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2074,12 +2318,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 3907,
+      "stage1_tir_bytes": 3933,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "13b4ece3283cfb329f839f59aae4ed3f9662fee403b8800f243a5ce1280691e9",
+      "stage1_tir_sha256": "6a0ac933f6d0eaba33a752dd04b5fb7b8305bd6e94692116b1839589ac62fe65",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2108,12 +2352,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 2879,
+      "stage1_tir_bytes": 2905,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "cb7f270d929004207dffe576251811f08eb6cc38c226929699a3d32771d10c3d",
+      "stage1_tir_sha256": "bc628ef5d4ac675a4ef2ec6c765f629c86a4b4576092399a5938156904676613",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2142,12 +2386,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4775,
+      "stage1_tir_bytes": 4801,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "edc56a9738ee7bc29718020d32a16832c089b11ad5e75d6fd0bfef791a3fdd84",
+      "stage1_tir_sha256": "ef33450132fba2b0b60d7940161eff0f3c437cfe2cbef1038d8fcb2d6e3e0ea0",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2176,12 +2420,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 7051,
+      "stage1_tir_bytes": 7077,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "0bd6fb627ddcb9ae67a895255cc97110358047c33984a521f0d9671baa80c08a",
+      "stage1_tir_sha256": "7ed2d357f465aef19d12e35b54d98291a1f6b6d68bf3c6cfbdb195327c1afdc5",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2210,12 +2454,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 8576,
+      "stage1_tir_bytes": 8602,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "606ab5f6c4ab7cf82989412d4eed02f05f907c6f0de4e39e37657c63a261a1f4",
+      "stage1_tir_sha256": "bb71694e4fd56f009427ee6baf1dee1bf1b1fb716c48d8ef65a8912aad35c776",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2278,12 +2522,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 7436,
+      "stage1_tir_bytes": 7462,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "aa7df9c1074311dcbbfa4c192fe44382da764afc2af3aac6ee651002d31fbfdb",
+      "stage1_tir_sha256": "edbbea82dc27e01eb440e24c3e89c52bf8a882b7694e7b7bebdf19a0f3361318",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2312,12 +2556,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4572,
+      "stage1_tir_bytes": 4598,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "bfeb8f6d2530b1511cbb4db572817e69255ed58a546ae4d48c6536538055d613",
+      "stage1_tir_sha256": "5fea1fccd37c9f48e7665fce3f1ff29011d0a05311af970e726d25ef925a2499",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2346,12 +2590,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 10028,
+      "stage1_tir_bytes": 10054,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "643036a1a17ab1fdc905fcb55cdeba5cb1beafd941bc853b09b42a6e959c2d08",
+      "stage1_tir_sha256": "6949c227d1423231cfd443c6f2a5a7b4c89c9630ed94da55758a93c7f94ae0c4",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2380,12 +2624,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 3876,
+      "stage1_tir_bytes": 3902,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "ee38a4797ddd58a652ec59e65c171819e5ef23c2b4ef2e4c56bcaa31d5a58041",
+      "stage1_tir_sha256": "854aef6b4a9017bb34dff24e6e21cada37a944f12a56a917ec9a4e981ec6ae32",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2414,12 +2658,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 2200,
+      "stage1_tir_bytes": 2226,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "5c54c4bd5bbf74e47faedcc949825680435bc3120024ea1b7c89e039b7f884bc",
+      "stage1_tir_sha256": "92748283767552e659017e61d9b176156bf146951c3a5d63f079a0cd41f759c9",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2448,12 +2692,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 2430,
+      "stage1_tir_bytes": 2456,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "97cba20bcf25babf4942945e8368bcd49feb2b545781b3248527a2ba60eb6321",
+      "stage1_tir_sha256": "903e71a6c3118fd08adffcb4ae51891f9a5c358482b75e5908d47f9ce3e225cb",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2482,12 +2726,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 2862,
+      "stage1_tir_bytes": 2888,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "b7d1367c650cd44001606aa0c094340781897eb9beef83ee404703261703849a",
+      "stage1_tir_sha256": "ab2e65bb05bca2369949c7ff744527f451ec3f0fdef6b78ea3271ec98a167c38",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2516,12 +2760,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4144,
+      "stage1_tir_bytes": 4170,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "b0f5acbc12e0393823ca5e5f42bf92926ebd4434dbc75a1b530ce079b992928e",
+      "stage1_tir_sha256": "569244e96cf5decb030430940ea7f55d0bd082dd47c642380365db1c6bcf7548",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2550,12 +2794,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 2811,
+      "stage1_tir_bytes": 2802,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "5c1cd47cdaa546c2e423526507c3ca4b023c86abf7398a5c64a2d2ed77a74ea6",
+      "stage1_tir_sha256": "88cc4a0d29060aea37e31f33e6ad134a9986a9cbabc5da35ec5c6f0323351278",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2584,12 +2828,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4107,
+      "stage1_tir_bytes": 4133,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "153e79c28478693d3668c9b7e777dacfd548728d0d1a75da7eee9363f256efda",
+      "stage1_tir_sha256": "7b4262cc5b9aa30f795189cd62f195386df577c20014fcf823965a61451736e4",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2618,12 +2862,12 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 4020,
+      "stage1_tir_bytes": 4669,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "63a7e563c8f13569efd094f696077fd5b9fa47f54d0afada61af354dfe7cd6e4",
+      "stage1_tir_sha256": "bb1c0a4f127abfac097a4b4337d3269fd0ccbe8987c87d4089a1943dca2e2e96",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2652,12 +2896,114 @@
         "detail": "",
         "ok": true
       },
-      "stage1_tir_bytes": 5817,
+      "stage1_tir_bytes": 6309,
       "stage1_tir_check": {
         "detail": "ok",
         "ok": true
       },
-      "stage1_tir_sha256": "28f50f1f1ccad84fbf6670444275a19508d3c9c1ed4372456808f83ebf29b376",
+      "stage1_tir_sha256": "64926675126ca60000797add1611f5c9f5ef847c2951bce7ef91736915365aab",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/scope_branch.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 9433,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "dc0f55c8899f3752369c2e338876e312045fc2461b5691e30ec758517dad9ff8",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/dispatch_forward.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 4002,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "de9846c5d2b13aadfbe6e34430654dbebfd8c5983bf895aa4cb65838a5862259",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/post_v1_ifc_refinement.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 3633,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "f99bf93b5ba3d733879c12cd423c52e399fb82bd6ffe6ee81b99732ea68accdc",
       "stage2_compile": {
         "detail": "",
         "ok": true
@@ -2746,6 +3092,13 @@
     },
     {
       "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_low_level_call.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: low_level function is not callable from normal code"
+    },
+    {
+      "output_exists": false,
       "program": "tests/selfhost/corpus/negative/bad_panic_class.themis",
       "stage0_check_exit": 1,
       "stage1_exit": 1,
@@ -2763,7 +3116,7 @@
       "program": "tests/selfhost/corpus/negative/bad_task_scope.themis",
       "stage0_check_exit": 1,
       "stage1_exit": 1,
-      "stderr": "ERROR: TYP: unknown name task at 144"
+      "stderr": "ERROR: TYP: scope tasks/cancel/checkpoint not supported"
     },
     {
       "output_exists": false,
@@ -2773,10 +3126,63 @@
       "stderr": "ERROR: TYP: unknown type Missing at 103"
     }
   ],
-  "passed_count": 296,
-  "repository_revision": "38e320a20966902328220ef684ae89fc3dff1779",
+  "negative_postv1": [
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative_postv1/post_v1_dependent_fn.themis",
+      "stage0_check_accepts": true,
+      "stage0_lower_exit": 2,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unsupported post-V1 dependent fn/arrays at 91"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative_postv1/post_v1_detached_task.themis",
+      "stage0_check_accepts": true,
+      "stage0_lower_exit": 2,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unsupported post-V1 detached task"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative_postv1/post_v1_effect_handler.themis",
+      "stage0_check_accepts": true,
+      "stage0_lower_exit": 2,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unsupported effect state at 223"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative_postv1/post_v1_special_impl.themis",
+      "stage0_check_accepts": true,
+      "stage0_lower_exit": 2,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unsupported post-V1 impl special"
+    }
+  ],
+  "passed_count": 339,
+  "repository_revision": "4b14953dac0bcaacf14deffb2a93f909018a3542",
   "schema": "themis.selfhost_full_corpus_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/corpus/run_full_corpus.py",
+  "tir_only": [
+    {
+      "program": "tests/selfhost/corpus/tir_only/straight_unused.themis",
+      "stage1_tir_bytes": 3958,
+      "tokens": [
+        "capability_derive",
+        "capability_revoke"
+      ]
+    },
+    {
+      "program": "tests/selfhost/corpus/tir_only/load_unload.themis",
+      "stage1_tir_bytes": 3535,
+      "tokens": [
+        "unsupported_construct",
+        "load",
+        "unload"
+      ]
+    }
+  ],
   "working_tree_dirty": true
 }

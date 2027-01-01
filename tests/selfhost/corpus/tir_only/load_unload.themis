@@ -1,0 +1,10 @@
+module m id "selfhost.corpus.load_unload" generation 1 aliasing tree_borrows do
+  fn f () -> Unit effects environment do
+    load "themis.ext.mod"
+    unload ext_mod
+    ret unit
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

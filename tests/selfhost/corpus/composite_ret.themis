@@ -5,7 +5,8 @@ module m id "selfhost.corpus.composite_ret" generation 1 aliasing tree_borrows d
     let d: capability fs = attenuate c { read }
     ret some(move d)
   end
-  export version 1 fn themis_main () -> Int effects none do
+  export version 1 fn themis_main (grant c: capability fs requires read) -> Int effects filesystem do
+    let o: Option <capability fs> = make(move c)
     ret 42
   end
 end

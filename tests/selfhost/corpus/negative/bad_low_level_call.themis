@@ -1,0 +1,10 @@
+module m id "selfhost.corpus.neg_low_level_call" generation 1 aliasing tree_borrows do
+  low_level do
+    fn raw (x: Int) -> Int effects memory_mutate do
+      ret x
+    end
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret raw(42)
+  end
+end
