@@ -497,15 +497,15 @@ class Suite:
         self.check("negative_program_rejected", ok, detail)
         return {"program": src_rel, "expected_diagnostic_byte_offset": byte_offset, "exit": proc.returncode, "output_exists": out.exists(), "stderr": proc.stderr.strip()}
 
-    # -- Full-language corpus (R1 + R2 + R3; invoked as a separate gate) --------
+    # -- Full-language corpus (R1 + R2 + R3 + R4; invoked as a separate gate) --------
     def run_full_language_corpus(self):
         """Invoke tests/selfhost/corpus/run_full_corpus.py and merge its checks.
 
-        The full-language (R1 + R2 + R3) corpus runner builds its own stage1/stage2/stage3 from the
+        The full-language (R1 + R2 + R3 + R4) corpus runner builds its own stage1/stage2/stage3 from the
         same compiler source and checks the extended language corpus
         (Result, enums, patterns, Float, general Option, Bytes library) plus
         its negative programs. Its checks are appended to this suite's check
-        list with a `full::` prefix so the canonical record covers R1 + R2 + R3; its
+        list with a `full::` prefix so the canonical record covers R1 + R2 + R3 + R4; its
         tracked RESULTS live in tests/selfhost/corpus/.
         """
         runner = ROOT / "tests" / "selfhost" / "corpus" / "run_full_corpus.py"
@@ -514,7 +514,7 @@ class Suite:
             self.check("full_language_corpus_suite", False, "missing tests/selfhost/corpus/run_full_corpus.py")
             return
         cmd = [sys.executable, str(runner), "--no-write", "--json"]
-        self.commands.append("Full-language corpus suite (R1 + R2 + R3): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json")
+        self.commands.append("Full-language corpus suite (R1 + R2 + R3 + R4): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json")
         try:
             proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TIMEOUT * 2)
             code, stdout, stderr = proc.returncode, proc.stdout, proc.stderr
@@ -580,7 +580,7 @@ def write_results(suite, ok, out_dir):
         "suite": "tests/selfhost/run_selfhost_suite.py",
         "repository_revision": revision,
         "working_tree_dirty": bool(status),
-        "bootstrap_tier": "SB-0.1 + R1/R2/R3 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+        "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
         "projection_equivalence": (
             "stage0_stage1_projection_equal compares a declared structural projection, not bytes: "
             "records (fields with record-alias names/args stripped), exports, and per function name, "
@@ -664,7 +664,7 @@ def write_results(suite, ok, out_dir):
     lines.append("or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-for-byte.")
     lines.append("")
     full = getattr(suite, "full", None) or {}
-    lines.append("## Full-language extension corpus (R1 + R2 + R3)")
+    lines.append("## Full-language extension corpus (R1 + R2 + R3 + R4)")
     lines.append("")
     lines.append("Invoked through `tests/selfhost/corpus/run_full_corpus.py --no-write --json`; its")
     lines.append("checks are appended below with an `full::` prefix. Its own tracked record is")
@@ -711,7 +711,7 @@ def write_results(suite, ok, out_dir):
     lines.append("")
     lines.append("The self-hosted compiler implements the declared SB-0.1 bootstrap subset plus the R1")
     lines.append("full-language extension (Result, enums with payloads, general patterns, Float, general")
-    lines.append("Option, Bytes, field assignment, const, panic, effect lists, arena/alloc, let inference, tuple/array, and the R3 capabilities/conversion/move/borrow/atomic/fn-value/scope extensions checked by the full-language corpus runner); see")
+    lines.append("Option, Bytes, field assignment, const, panic, effect lists, arena/alloc, let inference, tuple/array, the R3 capabilities/conversion/move/borrow/atomic/fn-value/scope extensions and R4 export const/low_level/dispatch/capability-audit/composite/branch cases checked by the full-language corpus runner); see")
     lines.append("`docs/design/selfhost-bootstrap.md` and the selfhost full-language coverage matrix (working tracking record). It is not")
     lines.append("a full self-hosted Themis compiler; R3-R5 rows and later rounds (type/borrow checking, diagnostics, spans) remain open.")
     lines.append("The C launcher (`selfhost/launcher.c`) performs only file I/O around the exported")

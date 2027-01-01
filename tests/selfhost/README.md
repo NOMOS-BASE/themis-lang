@@ -1,4 +1,4 @@
-# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1/R2/R3 extension, THEMIS-SELFHOST-001 0.3.0)
+# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1/R2/R3/R4 extension, THEMIS-SELFHOST-001 0.4.0 working record)
 
 This directory holds the bootstrap test suite for the Themis-authored compiler
 in [`selfhost/compiler.themis`](../../selfhost/compiler.themis). The compiler
@@ -13,7 +13,7 @@ subsets and limits are stated in
 [docs/design/selfhost-bootstrap.md](../../docs/design/selfhost-bootstrap.md) and
 the normative companion artifact
 [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version
-0.3.0; the construct-by-construct status and remaining gaps are published in
+0.4.0 working record; the construct-by-construct status and remaining gaps are published in
 [docs/design/selfhost-full-language-coverage.md](../../docs/design/selfhost-full-language-coverage.md).
 It is not a full V1 self-hosted compiler yet.
 
@@ -39,10 +39,10 @@ wall-clock time is printed to standard output only. A repeated run from an
 identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
 files; `--json` prints the same deterministic record on stdout.
 
-The working R3 records are **335 of 335 checks** in the canonical run at revision
-`a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` (105 SB-0.1 checks + 229 R1 + R2 + R3 corpus checks + one
-gate) and **229 checks** in the full-language gate at revision
-`a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` in `tests/selfhost/corpus/RESULTS.*`. Tracked records are deterministic
+The working R4 records are **402 of 402 checks** in the canonical run at revision
+`7dcabe65c598a112e613fceb27febfe2c43d463b` (105 SB-0.1 checks + 296 R1-R4 corpus checks + one gate)
+and **296 checks** in the full-language gate at revision
+`38e320a20966902328220ef684ae89fc3dff1779` in `tests/selfhost/corpus/RESULTS.*`. Tracked records are deterministic
 (no timestamps or elapsed times); elapsed time is printed to stdout only. A clean-tree
 re-anchor is required at the release freeze; refresh the recorded revisions whenever the
 compiler, corpus or runners change. The previous clean R2 records were 262/262 at
@@ -80,9 +80,9 @@ that is removed at the end; no tracked file other than `RESULTS.json` /
 - the **full-language corpus (R1 + R2 + R3)** is invoked from this suite via
   `tests/selfhost/corpus/run_full_corpus.py --no-write --json` and its checks are
   merged with a `full::` prefix (plus one `full_language_corpus_suite` gate
-  check). The corpus has 21 positive programs (19 native executables and two
-  library programs linked with generated C drivers: `bytes_lib` and
-  `arena_alloc_lib`) and 13 negative programs; the gate and its tracked record
+  check). The corpus has 28 positive programs (25 native executables and three
+  library programs linked with generated C drivers: `bytes_lib`,
+  `arena_alloc_lib` and `capability_runtime_lib`) and 15 negative programs; the gate and its tracked record
   live under `tests/selfhost/corpus/`.
 
 The compiler's own build uses a raised declared recursion budget written to the
@@ -96,7 +96,7 @@ programs emitted by the compiler keep the default budget.
 |---|---|
 | `run_selfhost_suite.py` | Suite runner and gate (exit 0 only when all checks pass). |
 | `programs/*.themis` | Corpus programs in the SB-0.1 subset (nine-program baseline with `examples/`). |
-| `corpus/*.themis`, `corpus/negative/*.themis` | R1 + R2 + R3 full-language corpus: 19 native programs, two library programs (`bytes_lib`, `arena_alloc_lib`), thirteen negatives. |
+| `corpus/*.themis`, `corpus/negative/*.themis` | R1 + R2 + R3 + R4 full-language corpus: 25 native programs, three library programs (`bytes_lib`, `arena_alloc_lib`, `capability_runtime_lib`), fifteen negatives. |
 | `corpus/run_full_corpus.py` | Deterministic full-language gate; builds its own stage0 -> stage1 -> stage2 -> stage3 and checks canonical TIR, exits, byte-identical stage1/stage2 TIR and stage2/stage3 object identity. |
 | `corpus/RESULTS.json`, `corpus/RESULTS.md` | Recorded R1 + R2 baseline (see the file for the current check count). |
 | `RESULTS.json`, `RESULTS.md` | Deterministic canonical record from the last default run: 105 SB-0.1 checks + full-language corpus checks + one gate check (see the file for the current count); no timestamp or elapsed time in tracked bytes. |

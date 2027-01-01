@@ -8,7 +8,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
 
   record pstate { src: Text, pos: Int, heap: Allocator }
   record estate { instr: Text, blocks: Text, cur: Text, params: Text, nval: Int, nblk: Int, last: Text, ty: Text, rgn: Text, rkind: Text, r0: Text, eff: Text, fn_id: Text, res: Text, num: Int }
-  record mstate { env: Text, recs: Text, recfields: Text, decls: Text, exports: Text, funcs: Text, checks: Text, rels: Text, check_ids: Text, fns: Text, mname: Text, mid: Text, nrel: Int, npath: Int, nfn: Int, ncheck: Int, nrec: Int, nenum: Int, nconst: Int, ncap: Int, ngrant: Int, nreg: Int, term: Text, rty: Text, caps: Text, derived: Text, reltbl: Text, extras: Text, grantp: Text, err: Text }
+  record mstate { env: Text, recs: Text, recfields: Text, decls: Text, exports: Text, funcs: Text, checks: Text, rels: Text, check_ids: Text, fns: Text, mname: Text, mid: Text, nrel: Int, npath: Int, nfn: Int, ncheck: Int, nrec: Int, nenum: Int, nconst: Int, ncap: Int, ngrant: Int, nreg: Int, term: Text, rty: Text, caps: Text, derived: Text, reltbl: Text, extras: Text, grantp: Text, ll: Text, llmod: Text, disp: Text, ctrl: Text, err: Text }
   record st { p: pstate, e: estate, m: mstate }
 
   // ---- byte and text helpers ----
@@ -204,111 +204,171 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: t, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_env (s: st, t: Text) -> st effects none do
-    ret st_m(s, { env: t, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: t, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_err (s: st, t: Text) -> st effects none do
-    ret if s.m.err eq "" then st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: t }) else s
+    ret if s.m.err eq "" then st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: t }) else s
   end
   fn set_check_ids (s: st, t: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: t, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: t, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_ncheck (s: st, n: Int) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: n, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: n, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_module (s: st, name: Text, idv: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: name, mid: idv, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: name, mid: idv, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_decl (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: if s.m.decls eq "" then entry else c4(s.m.decls, ",", entry, "", s.p.heap), exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: if s.m.decls eq "" then entry else c4(s.m.decls, ",", entry, "", s.p.heap), exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_export (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: if s.m.exports eq "" then entry else c4(s.m.exports, ",", entry, "", s.p.heap), funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: if s.m.exports eq "" then entry else c4(s.m.exports, ",", entry, "", s.p.heap), funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_func (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: if s.m.funcs eq "" then entry else c4(s.m.funcs, ",", entry, "", s.p.heap), checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: if s.m.funcs eq "" then entry else c4(s.m.funcs, ",", entry, "", s.p.heap), checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_checks (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_rels (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_fn (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: c4(s.m.fns, entry, "", "", s.p.heap), mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: c4(s.m.fns, entry, "", "", s.p.heap), mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_rec (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: c4(s.m.recs, entry, "", "", s.p.heap), recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: c4(s.m.recs, entry, "", "", s.p.heap), recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_recfield (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: c4(s.m.recfields, entry, "", "", s.p.heap), decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: c4(s.m.recfields, entry, "", "", s.p.heap), decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_check (s: st, entry: Text, cid: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: if s.m.check_ids eq "" then c2("u{1}", c2(cid, "u{1}", s.p.heap), s.p.heap) else c4(s.m.check_ids, ",u{1}", cid, "u{1}", s.p.heap), fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck add 1, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: if s.m.check_ids eq "" then c2("u{1}", c2(cid, "u{1}", s.p.heap), s.p.heap) else c4(s.m.check_ids, ",u{1}", cid, "u{1}", s.p.heap), fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck add 1, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_rel (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn add_path (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath add 1, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath add 1, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_nfn (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn add 1, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn add 1, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_nrec (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec add 1, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec add 1, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   // ---- end helpers ----
 
   // ---- low-level source scanning ----
   fn inc_nenum (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum add 1, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum add 1, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_nconst (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst add 1, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst add 1, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_ncap (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap add 1, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap add 1, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_ngrant (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant add 1, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant add 1, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn inc_nreg (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg add 1, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg add 1, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_term (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: VAL, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: VAL, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_rty (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: VAL, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: VAL, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_caps (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: VAL, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: VAL, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_derived (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: VAL, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: VAL, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_grantp (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: VAL, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: VAL, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_extras (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: VAL, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: VAL, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_nreg (s: st, VAL: Int) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: VAL, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: VAL, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn set_reltbl (s: st, VAL: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: VAL, extras: s.m.extras, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: VAL, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
+  end
+  fn set_ll (s: st, VAL: Text) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: VAL, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
+  end
+  fn set_llmod (s: st, VAL: Text) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: VAL, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
+  end
+  fn set_disp (s: st, VAL: Text) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: VAL, ctrl: s.m.ctrl, err: s.m.err })
+  end
+  fn set_ctrl (s: st, VAL: Text) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: VAL, err: s.m.err })
   end
   fn add_derived (s: st, vid: Text) -> st effects memory_mutate do
-    let d: Text = c2(vid, ";", s.p.heap)
+    let stv: Text = if s.m.ctrl eq "" then "1" else "0"
+    let d: Text = c7(vid, "|", vid, "|", stv, ";", "", s.p.heap)
     ret set_derived(s, c2(s.m.derived, d, s.p.heap))
+  end
+  fn derived_alias (s0: st, src: Text, nw: Text) -> st effects memory_mutate do
+    ret derived_alias_rest(s0, s0.m.derived, "", src, nw, s0.p.heap)
+  end
+  fn derived_alias_rest (s0: st, rest: Text, acc: Text, src: Text, nw: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if rest eq "" then set_derived(s0, acc) else derived_alias_entry(s0, rest, acc, src, nw, heap, find_semi(rest, 0, text_len(rest)))
+  end
+  fn derived_alias_entry (s0: st, rest: Text, acc: Text, src: Text, nw: Text, allocator heap: Allocator, e: Int) -> st effects memory_mutate do
+    let entry: Text = sl(rest, 0, e, heap)
+    let p1: Int = bar_pos(entry, 0, text_len(entry))
+    let dv: Text = sl(entry, 0, p1, heap)
+    let rest1: Text = sl(entry, p1 add 1, text_len(entry), heap)
+    let p2: Int = bar_pos(rest1, 0, text_len(rest1))
+    let al: Text = sl(rest1, 0, p2, heap)
+    let stv: Text = sl(rest1, p2 add 1, text_len(rest1), heap)
+    let al2: Text = if (dv eq src) or (al eq src) then nw else al
+    let item: Text = c7(dv, "|", al2, "|", stv, ";", "", heap)
+    let acc2: Text = c2(acc, item, heap)
+    let next: Text = sl(rest, e add 1, text_len(rest), heap)
+    ret derived_alias_rest(s0, next, acc2, src, nw, heap)
+  end
+  fn mark_derived_used (s0: st, vid: Text) -> st effects memory_mutate do
+    ret if s0.m.derived eq "" then s0 else mark_derived_rest(s0, s0.m.derived, "", vid, s0.p.heap)
+  end
+  fn mark_derived_rest (s0: st, rest: Text, acc: Text, vid: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if rest eq "" then set_derived(s0, acc) else mark_derived_entry(s0, rest, acc, vid, heap, find_semi(rest, 0, text_len(rest)))
+  end
+  fn mark_derived_entry (s0: st, rest: Text, acc: Text, vid: Text, allocator heap: Allocator, e: Int) -> st effects memory_mutate do
+    let entry: Text = sl(rest, 0, e, heap)
+    let p1: Int = bar_pos(entry, 0, text_len(entry))
+    let dv: Text = sl(entry, 0, p1, heap)
+    let rest1: Text = sl(entry, p1 add 1, text_len(entry), heap)
+    let p2: Int = bar_pos(rest1, 0, text_len(rest1))
+    let al: Text = sl(rest1, 0, p2, heap)
+    let stv: Text = sl(rest1, p2 add 1, text_len(rest1), heap)
+    let stv2: Text = if (dv eq vid) or (al eq vid) then "0" else stv
+    let item: Text = c7(dv, "|", al, "|", stv2, ";", "", heap)
+    let acc2: Text = c2(acc, item, heap)
+    let next: Text = sl(rest, e add 1, text_len(rest), heap)
+    ret mark_derived_rest(s0, next, acc2, vid, heap)
+  end
+  fn ident_load (s0: st, def: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let u: st = mark_derived_used(s0, before_bar(def, heap))
+    ret set_val(u, before_bar(def, heap), after_bar(def, heap))
+  end
+  fn is_primitive_rty (c: Text) -> Bool effects none do
+    ret (c eq "i64") or (c eq "f64") or (c eq "bool") or (c eq "text") or (c eq "bytes") or (c eq "unit")
   end
   fn add_grantp (s: st, entry: Text) -> st effects memory_mutate do
     ret set_grantp(s, c3(s.m.grantp, entry, ";", s.p.heap))
   end
   fn add_extra (s: st, reg: Text) -> st effects memory_mutate do
     let e: Text = if s.m.extras eq "" then reg else c4(s.m.extras, ",", reg, "", s.p.heap)
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: e, grantp: s.m.grantp, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: e, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err })
   end
   fn match_at (src: Text, i: Int, lit: Text, k: Int, n: Int) -> Bool effects none do
     ret if k ge n then true else if byte_at(src, i add k) eq byte_at(lit, k) then match_at(src, i, lit, k add 1, n) else false
@@ -1082,6 +1142,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let mut s: st = set_pos(s0, s0.p.pos add 4)
     s = parse_postfix(s, "")
     let op: Text = s.e.last
+    s = mark_derived_used(s, op)
     let code: Text = s.e.ty
     let heap: Allocator = s.p.heap
     let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
@@ -1248,6 +1309,73 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
   fn rel_lookup (s: st, fromc: Text, toc: Text) -> Text effects memory_mutate do
     ret env_lookup(s.m.reltbl, c3(fromc, "|", toc, s.p.heap), s.p.heap)
+  end
+  fn emit_dispatch (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 8)
+    s = skip_ws(s)
+    s = read_ident(s)
+    let name: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let sig: Text = tbl_get(s.m.fns, name, heap)
+    let p1: Int = bar_pos(sig, 0, text_len(sig))
+    let p2: Int = bar_pos(sig, p1 add 1, text_len(sig))
+    let params: Text = if sig eq "" then "" else sl(sig, p1 add 1, p2, heap)
+    let rty: Text = if sig eq "" then "" else sl(sig, p2 add 1, text_len(sig), heap)
+    let pat: Text = c3(q("u{1}export_nameu{1}:u{1}", heap), name, q("u{1}", heap), heap)
+    let expok: Bool = find_sub(s.m.exports, pat, 0, text_len(s.m.exports)) ge 0
+    let s1: st = if sig eq "" then set_err(s, "TYP: unknown dispatch target") else if expok then set_disp(s, "1") else set_err(s, "TYP: dispatch target is not exported")
+    s = expect_char(s1, 40)
+    ret parse_disp_args(s, name, params, rty, "", 0)
+  end
+  fn parse_disp_args (s0: st, name: Text, params: Text, rty: Text, argsq: Text, k: Int) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 41 then emit_disp_call(set_pos(s, s.p.pos add 1), name, argsq, rty) else parse_disp_arg(s, name, params, rty, argsq, k)
+  end
+  fn parse_disp_arg (s0: st, name: Text, params: Text, rty: Text, argsq: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    let pc: Text = param_at(params, k, heap)
+    let s1: st = if pc eq "" then set_err(s, "TYP: too many dispatch arguments") else parse_expr(s, pc)
+    let q2: Text = if k eq 0 then c3("u{1}", s1.e.last, "u{1}", heap) else c4(argsq, ",u{1}", s1.e.last, "u{1}", heap)
+    s = skip_ws(s1)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret parse_disp_args(s2, name, params, rty, q2, k add 1)
+  end
+  fn emit_disp_call (s0: st, name: Text, argsq: Text, rty: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, vid, rty)
+    let tj: Text = type_json(rty, s.m.recs, heap)
+    let a: Text = c11("{u{1}argumentsu{1}:[", argsq, "],u{1}calleeu{1}:u{1}", name, "u{1},u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}dispatchu{1},u{1}typeu{1}:", tj, "}", "", "", heap)
+    ret append_instr(s, q(a, heap))
+  end
+  fn emit_load_stmt (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 4)
+    s = skip_ws(s)
+    s = read_string(s)
+    let path: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let src: Text = c3("load \u{1}", path, "\u{1}", heap)
+    let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, vid, "unit")
+    let a: Text = c9("{u{1}constructu{1}:u{1}loadu{1},u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}unsupported_constructu{1},u{1}source_textu{1}:u{1}", src, "u{1},u{1}typeu{1}:{u{1}kindu{1}:u{1}unitu{1}}}", "", "", "", "", heap)
+    ret append_instr(s, q(a, heap))
+  end
+  fn emit_unload_stmt (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 6)
+    s = skip_ws(s)
+    s = read_ident(s)
+    let nm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let src: Text = c3("unload ", nm, "", heap)
+    let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, vid, "unit")
+    let a: Text = c9("{u{1}constructu{1}:u{1}unloadu{1},u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}unsupported_constructu{1},u{1}source_textu{1}:u{1}", src, "u{1},u{1}typeu{1}:{u{1}kindu{1}:u{1}unitu{1}}}", "", "", "", "", heap)
+    ret append_instr(s, q(a, heap))
   end
   fn emit_convert (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = set_pos(s0, s0.p.pos add 10)
@@ -1451,7 +1579,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn atom_word (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
-    ret if at_kw(s, "true") then emit_const(set_pos(s, s.p.pos add 4), "bool", "true") else if at_kw(s, "false") then emit_const(set_pos(s, s.p.pos add 5), "bool", "false") else if at_kw(s, "unit") then emit_const(set_pos(s, s.p.pos add 4), "unit", "null") else if at_kw(s, "none") then (if prefix_is(ety, "opt(") then emit_none(set_pos(s, s.p.pos add 4), ety) else set_err(s, "TYP: none needs an Option type")) else if at_kw(s, "if") then emit_if(s, ety) else if at_kw(s, "match") then emit_match(s, ety) else if at_kw(s, "panic") then emit_panic(s, ety) else if at_kw(s, "alloc") then emit_alloc(s, ety) else if at_kw(s, "array") then atom_array(s, ety) else if at_kw(s, "move") then emit_move(s, ety) else if at_kw(s, "borrow") then emit_borrow(s, ety) else if at_kw(s, "attenuate") then emit_attenuate(s, ety) else if at_kw(s, "atomic") then emit_atomic(s, ety) else if at_kw(s, "load") then emit_load(s, ety) else if at_kw(s, "cas") then emit_cas(s, ety) else if at_kw(s, "convert_to") then emit_convert(s, ety) else atom_ident(s, ety)
+    ret if at_kw(s, "true") then emit_const(set_pos(s, s.p.pos add 4), "bool", "true") else if at_kw(s, "false") then emit_const(set_pos(s, s.p.pos add 5), "bool", "false") else if at_kw(s, "unit") then emit_const(set_pos(s, s.p.pos add 4), "unit", "null") else if at_kw(s, "none") then (if prefix_is(ety, "opt(") then emit_none(set_pos(s, s.p.pos add 4), ety) else set_err(s, "TYP: none needs an Option type")) else if at_kw(s, "if") then emit_if(s, ety) else if at_kw(s, "match") then emit_match(s, ety) else if at_kw(s, "panic") then emit_panic(s, ety) else if at_kw(s, "alloc") then emit_alloc(s, ety) else if at_kw(s, "array") then atom_array(s, ety) else if at_kw(s, "move") then emit_move(s, ety) else if at_kw(s, "borrow") then emit_borrow(s, ety) else if at_kw(s, "attenuate") then emit_attenuate(s, ety) else if at_kw(s, "atomic") then emit_atomic(s, ety) else if at_kw(s, "load") then emit_load(s, ety) else if at_kw(s, "cas") then emit_cas(s, ety) else if at_kw(s, "convert_to") then emit_convert(s, ety) else if at_kw(s, "dispatch") then emit_dispatch(s, ety) else atom_ident(s, ety)
   end
   fn emit_alloc (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = eat(s0, "alloc")
@@ -1485,7 +1613,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let vinfo: Text = tbl_get(s.m.recfields, c2("variant:", name, heap), heap)
     let cdef: Text = tbl_get(s.m.recfields, c2("const:", name, heap), heap)
     let fentry: Text = tbl_get(s.m.fns, name, heap)
-    ret if def ne "" then set_val(s, before_bar(def, heap), after_bar(def, heap)) else if vinfo ne "" then ident_variant(s, name, vinfo) else if cdef ne "" then emit_const_ref(s, before_bar(cdef, heap), after_bar(cdef, heap)) else if fentry ne "" then emit_fn_ref(s, name, fentry, "") else set_err(s, c5("TYP: unknown name ", name, " at ", int_text(s.p.pos, heap), "", heap))
+    ret if def ne "" then ident_load(s, def, heap) else if vinfo ne "" then ident_variant(s, name, vinfo) else if cdef ne "" then emit_const_ref(s, before_bar(cdef, heap), after_bar(cdef, heap)) else if fentry ne "" then emit_fn_ref(s, name, fentry, "") else set_err(s, c5("TYP: unknown name ", name, " at ", int_text(s.p.pos, heap), "", heap))
   end
   fn ident_variant (s0: st, name: Text, vinfo: Text) -> st effects memory_mutate do
     let mut s: st = s0
@@ -1550,7 +1678,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret if fs eq "" then set_err(s, "TYP: record literal needs a record type") else parse_rec_lit(s, ety, fs, "", 0)
   end
   fn emit_if (s0: st, ety: Text) -> st effects memory_mutate do
-    let mut s: st = eat(s0, "if")
+    let mut s: st = set_ctrl(eat(s0, "if"), "1")
     s = parse_expr(s, "bool")
     let cond: Text = s.e.last
     s = eat(s, "then")
@@ -1580,7 +1708,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret set_val(s, jvid, bty)
   end
   fn emit_match (s0: st, ety: Text) -> st effects memory_mutate do
-    let mut s: st = eat(s0, "match")
+    let mut s: st = set_ctrl(eat(s0, "match"), "1")
     s = parse_expr(s, "")
     let scrut: Text = s.e.last
     let stype: Text = s.e.ty
@@ -2147,7 +2275,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let a: Text = c5("{u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}const_refu{1},u{1}symbolu{1}:u{1}", sym, "u{1},u{1}typeu{1}:", heap)
     ret append_instr(s, q(c3(a, tj, "}", heap), heap))
   end
-  fn parse_const (s0: st) -> st effects memory_mutate do
+  fn parse_const (s0: st, exported: Bool) -> st effects memory_mutate do
     let mut s: st = eat(s0, "const")
     s = read_ident(s)
     let name: Text = s.e.res
@@ -2171,7 +2299,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let frag: Text = c3(b, valjson, "}", heap)
     s = add_decl(s, q(frag, heap))
     s = add_recfield(s, c4("const:", name, "=", c4(sym, "|", code, ";", heap), heap))
-    ret inc_nconst(s)
+    let s2: st = inc_nconst(s)
+    let ex: Text = c7("{u{1}export_nameu{1}:u{1}", name, "u{1},u{1}kindu{1}:u{1}constu{1},u{1}symbol_idu{1}:u{1}", sym, "u{1},u{1}versionu{1}:1}", "", "", heap)
+    ret if exported then add_export(s2, q(ex, heap)) else s2
   end
   // ---- predeclared builtins (text/bytes primitives and int bitwise ops) ----
   fn is_builtin (name: Text) -> Bool effects none do
@@ -2403,7 +2533,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   // ---- statement parsing ----
   fn parse_stmts (s0: st, rty: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "let") then parse_stmts(parse_let(s), rty) else if at_kw(s, "ret") then parse_ret(s, rty) else if (at_kw(s, "region")) or (at_kw(s, "arena")) then parse_region(s, rty) else if at_kw(s, "scope") then parse_stmts(parse_scope(s, rty), rty) else if at_kw(s, "store") then parse_stmts(emit_store(s), rty) else if is_ident_start(byte_at(s.p.src, s.p.pos)) then (if stmt_is_assignment(s) then parse_stmts(parse_assign(s), rty) else parse_stmts(parse_expr_stmt(s), rty)) else parse_stmts(parse_expr_stmt(s), rty)
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "let") then parse_stmts(parse_let(s), rty) else if at_kw(s, "ret") then parse_ret(s, rty) else if (at_kw(s, "region")) or (at_kw(s, "arena")) then parse_region(s, rty) else if at_kw(s, "scope") then parse_stmts(parse_scope(s, rty), rty) else if at_kw(s, "store") then parse_stmts(emit_store(s), rty) else if at_kw(s, "load") then parse_stmts(emit_load_stmt(s), rty) else if at_kw(s, "unload") then parse_stmts(emit_unload_stmt(s), rty) else if is_ident_start(byte_at(s.p.src, s.p.pos)) then (if stmt_is_assignment(s) then parse_stmts(parse_assign(s), rty) else parse_stmts(parse_expr_stmt(s), rty)) else parse_stmts(parse_expr_stmt(s), rty)
   end
   fn parse_let (s0: st) -> st effects memory_mutate do
     let mut s: st = eat(s0, "let")
@@ -2419,8 +2549,10 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s4: st = if s3.m.err ne "" then s3 else parse_expr(s3, dcode)
     let code: Text = if dcode eq "" then s4.e.ty else dcode
     let s5: st = if (s4.m.err eq "") and (code eq "") then set_err(s4, "TYP: cannot infer let type; add an annotation") else s4
+    let srcv: Text = s5.e.last
     let s6: st = if s5.m.err ne "" then s5 else emit_let(s5, name, code, s5.e.last)
-    ret if s6.m.err ne "" then s6 else set_env(s6, env_bind(s6.m.env, name, c3(s6.e.last, "|", code, s6.p.heap), s6.p.heap))
+    let s7: st = if s6.m.err ne "" then s6 else derived_alias(s6, srcv, s6.e.last)
+    ret if s7.m.err ne "" then s7 else set_env(s7, env_bind(s7.m.env, name, c3(s7.e.last, "|", code, s7.p.heap), s7.p.heap))
   end
   fn parse_assign (s0: st) -> st effects memory_mutate do
     let mut s: st = read_ident(s0)
@@ -2511,23 +2643,32 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn emit_revokes_step (s0: st, rest: Text, e: Int) -> st effects memory_mutate do
     let mut s: st = s0
     let heap: Allocator = s.p.heap
-    let pvid: Text = sl(rest, 0, e, heap)
+    let entry: Text = sl(rest, 0, e, heap)
+    let p1: Int = bar_pos(entry, 0, text_len(entry))
+    let dv: Text = sl(entry, 0, p1, heap)
+    let rest1: Text = sl(entry, p1 add 1, text_len(entry), heap)
+    let p2: Int = bar_pos(rest1, 0, text_len(rest1))
+    let stv: Text = sl(rest1, p2 add 1, text_len(rest1), heap)
+    let s_emit: st = if stv eq "1" then emit_revoke_one(s, dv, heap) else s
+    let next: Text = sl(rest, e add 1, text_len(rest), heap)
+    ret emit_revokes(s_emit, next)
+  end
+  fn emit_revoke_one (s0: st, pvid: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = s0
     let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
     s = set_nval(s, s.e.nval add 1)
     let a: Text = c5("{u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}capability_revokeu{1},u{1}typeu{1}:{u{1}kindu{1}:u{1}unitu{1}},u{1}valueu{1}:u{1}", pvid, "u{1}}", heap)
-    s = append_instr(s, q(a, heap))
-    let next: Text = sl(rest, e add 1, text_len(rest), heap)
-    ret emit_revokes(s, next)
+    ret append_instr(s, q(a, heap))
   end
   fn parse_ret (s0: st, rty: Text) -> st effects memory_mutate do
     let mut s: st = eat(s0, "ret")
     s = parse_expr(s, rty)
-    let s1: st = if (prefix_is(rty, "cap(") eq false) and (s.m.derived ne "") then emit_revokes(s, s.m.derived) else s
+    let s1: st = if (s.m.ctrl eq "") and is_primitive_rty(rty) and (s.m.derived ne "") then emit_revokes(s, s.m.derived) else s
     ret finish_block(s1, c4("{u{1}kindu{1}:u{1}returnu{1},u{1}valueu{1}:u{1}", s1.e.last, "u{1}}", "", s1.p.heap))
   end
   fn parse_region (s0: st, rty: Text) -> st effects memory_mutate do
     let isar: Bool = at_kw(s0, "arena")
-    let mut s: st = if isar then eat(s0, "arena") else eat(s0, "region")
+    let mut s: st = set_ctrl(if isar then eat(s0, "arena") else eat(s0, "region"), "1")
     s = read_ident(s)
     let rname: Text = s.e.res
     s = eat(s, "alloc")
@@ -2568,7 +2709,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret set_cur_state(s, s.e.cur, "", s.e.params)
   end
   fn parse_scope (s0: st, rty: Text) -> st effects memory_mutate do
-    let mut s: st = eat(s0, "scope")
+    let mut s: st = set_ctrl(eat(s0, "scope"), "1")
     s = read_ident(s)
     let sname: Text = s.e.res
     s = skip_ws(s)
@@ -2600,7 +2741,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   // ---- module item parsing ----
   fn parse_items_step (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "record") then parse_record(s) else if at_kw(s, "enum") then parse_enum(s) else if at_kw(s, "const") then parse_const(s) else if at_kw(s, "export") then parse_export(s) else if at_kw(s, "fn") then parse_fn(s, false) else if at_kw(s, "capability") then parse_capability(s, false) else if at_kw(s, "grant") then parse_grant(s) else if at_kw(s, "trait") then parse_trait(s) else if at_kw(s, "impl") then parse_impl(s) else err_pos(s, "SYN: unexpected item")
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "record") then parse_record(s) else if at_kw(s, "enum") then parse_enum(s) else if at_kw(s, "const") then parse_const(s, false) else if at_kw(s, "export") then parse_export(s) else if at_kw(s, "fn") then parse_fn(s, false) else if at_kw(s, "capability") then parse_capability(s, false) else if at_kw(s, "grant") then parse_grant(s) else if at_kw(s, "trait") then parse_trait(s) else if at_kw(s, "impl") then parse_impl(s) else if at_kw(s, "low_level") then parse_low_level(s) else err_pos(s, "SYN: unexpected item")
   end
   fn parse_items (s0: st) -> st effects memory_mutate do
     let mut s: st = s0
@@ -2627,7 +2768,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = eat(s, "version")
     s = read_int(s)
     let s1: st = if s.e.num eq 1 then s else set_err(s, "TYP: unsupported export version")
-    ret if at_kw(s1, "capability") then parse_capability(s1, true) else parse_fn(s1, true)
+    let s2: st = skip_ws(s1)
+    ret if at_kw(s2, "capability") then parse_capability(s2, true) else if at_kw(s2, "const") then parse_const(s2, true) else parse_fn(s2, true)
   end
   fn cap_class (s: st) -> Text effects none do
     ret if at_kw(s, "filesystem") then "filesystem" else if at_kw(s, "network") then "network" else if at_kw(s, "process_control") then "process_control" else if at_kw(s, "ffi") then "ffi" else if at_kw(s, "device") then "device" else ""
@@ -2659,14 +2801,31 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = read_ident(s)
     let bnd: Text = s.e.res
     s = skip_ws(s)
-    let s1: st = if at_kw(s, "audit") then set_pos(s, s.p.pos add 5) else s
+    let isaud: Bool = at_kw(s, "audit")
+    let s1: st = if isaud then set_pos(s, s.p.pos add 5) else s
+    let audv: Text = if isaud then "true" else "false"
     let heap: Allocator = s1.p.heap
     let sid: Text = c5(s1.m.mid, "/grant#", int_text(s1.m.ngrant, heap), "", "", heap)
-    let da: Text = c5("{u{1}boundaryu{1}:u{1}", bnd, "u{1},u{1}capabilityu{1}:u{1}", cap, "u{1},u{1}", heap)
+    let a0: Text = if isaud then q("u{1}auditu{1}:true,", heap) else ""
+    let da: Text = c7("{", a0, "u{1}boundaryu{1}:u{1}", bnd, "u{1},u{1}capabilityu{1}:u{1}", cap, "u{1},u{1}", heap)
     let db: Text = c7(da, "kindu{1}:u{1}grantu{1},u{1}nameu{1}:u{1}", cap, "u{1},u{1}symbol_idu{1}:u{1}", sid, "u{1}}", "", heap)
     let dbq: Text = q(db, heap)
     s = add_decl(s1, dbq)
+    let gm: Text = c5("grant:", cap, "=", c3(bnd, "|", audv, heap), ";", heap)
+    s = add_recfield(s, gm)
     ret inc_ngrant(s)
+  end
+  fn parse_low_level (s0: st) -> st effects memory_mutate do
+    let mut s: st = eat(s0, "low_level")
+    s = eat(s, "do")
+    s = set_ll(s, "1")
+    s = set_llmod(s, "1")
+    s = parse_low_level_items(s)
+    ret set_ll(s, "")
+  end
+  fn parse_low_level_items (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then parse_low_level_items(parse_fn(s, false)) else err_pos(s, "SYN: unexpected low_level item")
   end
   fn parse_trait (s0: st) -> st effects memory_mutate do
     let mut s: st = eat(s0, "trait")
@@ -2841,14 +3000,16 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn emit_grantp_setup (s0: st, k: Int, code: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let gvid: Text = c2("v", int_text(k add 1, heap), heap)
     let cap: Text = cap_inner(code, heap)
+    let gm: Text = tbl_get(s0.m.recfields, c2("grant:", cap, heap), heap)
+    let bnd: Text = if gm eq "" then "main" else before_bar(gm, heap)
+    let aud: Text = if gm eq "" then "false" else after_bar(gm, heap)
     let s1: st = if prefix_is(code, "cap(") then set_caps(s0, "1") else s0
-    ret add_grantp(s1, c4(gvid, "|", cap, "", heap))
+    ret add_grantp(s1, c7(gvid, "|", cap, "|", bnd, "|", aud, heap))
   end
   fn coverage_text (eff: Text, hasreg: Bool, hascap: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
-    let any: Bool = (eff ne "[]") or hasreg or hascap
     let capv: Text = if hascap then "present" else "absent"
     let effv: Text = if eff eq "[]" then "absent" else "present"
-    let obv: Text = if any then "proven" else "absent"
+    let obv: Text = "absent"
     let regv: Text = if hasreg then "present" else "absent"
     let a: Text = c5("{u{1}capabilitiesu{1}:u{1}", capv, "u{1},u{1}effectsu{1}:u{1}", effv, "u{1},u{1}obligationsu{1}:u{1}", heap)
     ret c4(a, obv, "u{1},u{1}regionsu{1}:u{1}", c2(regv, "u{1}}", heap), heap)
@@ -2932,10 +3093,16 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let mut s: st = s0
     let heap: Allocator = s.p.heap
     let entry: Text = sl(rest, 0, e, heap)
-    let gvid: Text = sl(entry, 0, bar_pos(entry, 0, text_len(entry)), heap)
-    let cap: Text = after_bar(entry, heap)
+    let p1: Int = bar_pos(entry, 0, text_len(entry))
+    let gvid: Text = sl(entry, 0, p1, heap)
+    let r1: Text = sl(entry, p1 add 1, text_len(entry), heap)
+    let p2: Int = bar_pos(r1, 0, text_len(r1))
+    let cap: Text = sl(r1, 0, p2, heap)
+    let r2: Text = sl(r1, p2 add 1, text_len(r1), heap)
+    let p3: Int = bar_pos(r2, 0, text_len(r2))
+    let bnd: Text = sl(r2, 0, p3, heap)
     let typej: Text = type_json(c3("cap(", cap, ")", heap), s.m.recs, heap)
-    let frag: Text = c9("{u{1}boundaryu{1}:u{1}mainu{1},u{1}capabilityu{1}:u{1}", cap, "u{1},u{1}idu{1}:u{1}", gvid, "u{1},u{1}kindu{1}:u{1}capability_grantu{1},u{1}typeu{1}:", typej, "}", "", "", heap)
+    let frag: Text = c9("{u{1}boundaryu{1}:u{1}", bnd, "u{1},u{1}capabilityu{1}:u{1}", cap, "u{1},u{1}idu{1}:u{1}", gvid, "u{1},u{1}kindu{1}:u{1}capability_grantu{1},u{1}typeu{1}:", typej, "}", heap)
     s = append_instr(s, q(frag, heap))
     let next: Text = sl(rest, e add 1, text_len(rest), heap)
     ret emit_grantp(s, next)
@@ -2946,7 +3113,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s3: st = set_grantp(s2, "")
     let s4: st = set_extras(s3, "")
     let s5: st = set_nreg(s4, 1)
-    ret set_rty(s5, "")
+    let s6: st = set_rty(s5, "")
+    let s7: st = set_disp(s6, "")
+    ret set_ctrl(s7, "")
   end
   fn parse_fn (s0: st, exported: Bool) -> st effects memory_mutate do
     let mut s: st = eat(s0, "fn")
@@ -2990,14 +3159,14 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = set_res(s, "")
     s = set_num(s, 0)
     s = emit_grantp(s, s.m.grantp)
-    s = add_quota(s)
+    s = if s.m.ll ne "" then s else add_quota(s)
     s = parse_stmts(s, rty)
     s = eat(s, "end")
     let heap2: Allocator = s.p.heap
     let hasreg: Bool = s.e.rgn ne ""
     let hasextra: Bool = s.m.extras ne ""
     let hascap: Bool = (s.m.caps ne "") or (prefix_is(rty, "cap("))
-    let cov: Text = coverage_text(eff, hasreg or hasextra, hascap, heap2)
+    let cov: Text = if s.m.ll ne "" then q("{u{1}capabilitiesu{1}:u{1}incompleteu{1},u{1}effectsu{1}:u{1}incompleteu{1},u{1}regionsu{1}:u{1}incompleteu{1}}", heap2) else if s.m.disp ne "" then q("{u{1}capabilitiesu{1}:u{1}incompleteu{1},u{1}effectsu{1}:u{1}incompleteu{1},u{1}obligationsu{1}:u{1}absentu{1},u{1}regionsu{1}:u{1}absentu{1}}", heap2) else coverage_text(eff, hasreg or hasextra, hascap, heap2)
     let rcov: Text = q("{u{1}capabilitiesu{1}:u{1}incompleteu{1},u{1}effectsu{1}:u{1}incompleteu{1}}", heap2)
     let sig: Text = c5("{u{1}paramsu{1}:[", sigt, "],u{1}resultu{1}:", type_json(rty, s.m.recs, heap2), "}", heap2)
     let blocks0: Text = if hasreg then s.e.r0 else s.e.blocks
@@ -3011,13 +3180,16 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let regmid2: Text = c3(regmid, extra, "", heap2)
     let regions: Text = if hasreg then c4(regmid2, ",", reg1, "]", heap2) else c3(regmid2, "]", "", heap2)
     let fa: Text = c7("{u{1}argumentsu{1}:[", argt, "],u{1}coverageu{1}:", cov, ",u{1}display_nameu{1}:u{1}", fname, "u{1},u{1}effectsu{1}:", heap2)
-    let fb: Text = c9(fa, eff, ",u{1}entry_blocku{1}:u{1}b0u{1},u{1}generic_paramsu{1}:[],u{1}idu{1}:u{1}", fid, "u{1},u{1}lifetime_paramsu{1}:", lifes, ",u{1}regionsu{1}:", regions, ",u{1}runtime_check_idsu{1}:[", heap2)
+    let lf: Text = if s.m.ll ne "" then q(",u{1}low_levelu{1}:true", heap2) else ""
+    let lifes2: Text = c2(lifes, lf, heap2)
+    let fb: Text = c9(fa, eff, ",u{1}entry_blocku{1}:u{1}b0u{1},u{1}generic_paramsu{1}:[],u{1}idu{1}:u{1}", fid, "u{1},u{1}lifetime_paramsu{1}:", lifes2, ",u{1}regionsu{1}:", regions, ",u{1}runtime_check_idsu{1}:[", heap2)
     let fb2: Text = c5(fb, s.m.check_ids, "],u{1}signatureu{1}:", "", "", heap2)
-    let fc: Text = c9(fb2, sig, ",u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1},u{1}visibilityu{1}:u{1}", if exported then "public" else "private", "u{1}}", heap2)
+    let sid: Text = if s.m.ll ne "" then c3("sym.low_level.", fname, "", heap2) else c5(s.m.mid, "/fn#", int_text(fidx, heap2), "", "", heap2)
+    let fc: Text = if s.m.ll ne "" then c7(fb2, sig, ",u{1}symbol_idu{1}:u{1}", sid, "u{1},u{1}visibilityu{1}:u{1}privateu{1}}", "", "", heap2) else c9(fb2, sig, ",u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1},u{1}visibilityu{1}:u{1}", if exported then "public" else "private", "u{1}}", heap2)
     s = add_func(s, q(fc, heap2))
-    let decl: Text = c9("{u{1}function_idu{1}:u{1}", fid, "u{1},u{1}kindu{1}:u{1}fnu{1},u{1}nameu{1}:u{1}", fname, "u{1},u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1}}", heap2)
+    let decl: Text = if s.m.ll ne "" then c7("{u{1}function_idu{1}:u{1}", fid, "u{1},u{1}kindu{1}:u{1}fnu{1},u{1}nameu{1}:u{1}", fname, "u{1},u{1}symbol_idu{1}:u{1}", sid, "u{1}}", heap2) else c9("{u{1}function_idu{1}:u{1}", fid, "u{1},u{1}kindu{1}:u{1}fnu{1},u{1}nameu{1}:u{1}", fname, "u{1},u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1}}", heap2)
     s = add_decl(s, q(decl, heap2))
-    ret if exported then add_export(s, q(c9("{u{1}export_nameu{1}:u{1}", fname, "u{1},u{1}kindu{1}:u{1}fnu{1},u{1}signatureu{1}:", sig, ",u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1},u{1}versionu{1}:1}", heap2), heap2)) else s
+    ret if (exported and (s.m.ll eq "")) then add_export(s, q(c9("{u{1}export_nameu{1}:u{1}", fname, "u{1},u{1}kindu{1}:u{1}fnu{1},u{1}signatureu{1}:", sig, ",u{1}symbol_idu{1}:u{1}", s.m.mid, "/fn#", int_text(fidx, heap2), "u{1},u{1}versionu{1}:1}", heap2), heap2)) else s
   end
   fn parse_header (s0: st) -> st effects memory_mutate do
     let mut s: st = eat(s0, "module")
@@ -3053,7 +3225,10 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let rels: Text = if m.rels eq "" then "" else c4(q("u{1}conversion_relationsu{1}:[", heap), m.rels, q("],", heap), "", heap)
     let a1: Text = q("u{1}aliasingu{1}:u{1}tree_borrowsu{1},", heap)
     let d1: Text = c5(q("u{1}declarationsu{1}:[", heap), m.decls, q("],u{1}export_tableu{1}:{u{1}exportsu{1}:[", heap), m.exports, q("],u{1}schema_versionu{1}:u{1}0.0.9u{1}},u{1}functionsu{1}:[", heap), heap)
-    let d2: Text = c5(d1, m.funcs, q("],u{1}generation_idu{1}:u{1}1u{1},u{1}metadatau{1}:", heap), metadata_text(heap), q(",u{1}module_idu{1}:u{1}", heap), heap)
+    let llf: Text = if m.llmod ne "" then q(",u{1}low_levelu{1}:true", heap) else ""
+    let d2a: Text = c3(d1, m.funcs, q("],u{1}generation_idu{1}:u{1}1u{1}", heap), heap)
+    let d2b: Text = c2(d2a, llf, heap)
+    let d2: Text = c5(d2b, q(",u{1}metadatau{1}:", heap), metadata_text(heap), q(",u{1}module_idu{1}:u{1}", heap), "", heap)
     let d3: Text = c3(d2, m.mid, q("u{1},u{1}module_nameu{1}:u{1}", heap), heap)
     let d4: Text = c3(d3, m.mname, q("u{1}", heap), heap)
     let d5: Text = if m.checks eq "" then d4 else c4(d4, q(",u{1}runtime_checksu{1}:[", heap), m.checks, q("]", heap), heap)
@@ -3066,13 +3241,13 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn init_state (source: Text, allocator heap: Allocator) -> st effects none do
     let p: pstate = { src: source, pos: 0, heap: heap }
     let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", err: "" }
+    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "" }
     ret { p: p, e: e, m: m }
   end
   fn reset_main (s0: st) -> st effects none do
     let p: pstate = { src: s0.p.src, pos: 0, heap: s0.p.heap }
     let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", err: "" }
+    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "" }
     ret { p: p, e: e, m: m }
   end
 

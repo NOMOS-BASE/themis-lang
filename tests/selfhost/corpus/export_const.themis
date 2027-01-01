@@ -1,0 +1,6 @@
+module m id "selfhost.corpus.export_const" generation 1 aliasing tree_borrows do
+  export version 1 const public_days: Int = 45 budget 6
+  export version 1 fn themis_main () -> Int effects none do
+    ret public_days
+  end
+end

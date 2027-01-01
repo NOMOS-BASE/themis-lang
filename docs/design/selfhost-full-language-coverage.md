@@ -1,14 +1,16 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after rounds R1, R2 and R3, published with THEMIS-SELFHOST-001 version 0.3.0 (MINOR additive R1/R2/R3 extension for the v0.4.0 release; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
+**Status:** Coverage record after rounds R1, R2, R3 and bounded R4, working toward THEMIS-SELFHOST-001 version 0.4.0 (MINOR additive R1-R4 extension for the next release; 0.3.0 was R1-R3; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
 const, field assignment, panic, effect lists, arena/alloc, let inference, tuple/array constructors
 and more corpus/negatives; R3 adds capabilities/grants/attenuation, conversion relations with
 propagate/convert_to, move/borrow/linear/atomic/slice/Region types and operations, fn values/
-call_indirect, simple scope regions and the module termination clause; see the R1, R2 and R3
-landing records below.
+call_indirect, simple scope regions and the module termination clause; bounded R4 adds
+`export const`, `low_level` blocks/module flags and `dispatch`, with `load`/`unload` TIR
+markers (native backend does not execute them); see the R1-R4 landing records below and the
+R4/R5/R6 plan in section 12.
 **Authority for "full V1 language":** `spec/language/themis-language-design-spec.md` section 19.1
 (DR-LDS-O14 closed V1 supported subset), `spec/grammar/themis-grammar-v1.ebnf` (grammar v1.3,
 including the post-V1 syntax surface), `spec/tir/themis-tir-schema.md` (TIR 0.0.9) and
@@ -50,14 +52,14 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `termination unwind` | same | partial (R3) | parsed/emitted as module `termination: unwind`; native backend still rejects unwind (`LLVM-E-UNSUPPORTED`), so TIR-only. | backend rejects |
 | `fn` (private) | `fn_decl` | yes (R1/R2/R3) | general types, effect lists, record/capability/linear/borrow/atomic/fn params; R2 multi-effect lists/const refs/tuple-array expressions; R3 lifetime params `[region r]`, `move`/`grant` modifiers, capability coverage. Params remain value/record/allocator/capability; no effect polymorphism. |  |
 | `export version N fn` | `export_decl` | yes | version 1 only; exports verified by tests/selfhost corpus. | version other than 1 rejected by stage0 typeck |
-| `export version N const` | `export_decl` | no (planned R4) | const declarations are private; exported const not implemented. |  |
-| `export version N capability` | `export_decl` | yes (R3) | `export version 1 capability NAME [class]` emits capability declaration and export_table entry kind capability; tested `capability_grant`. | entry grants metadata |
+| `export version N const` | `export_decl` | yes (R4) | exported const declaration + export_table entry kind const (symbol `<module>/const#N`); tested `export_const` (45); wrong type rejected (`bad_export_const_type`). |  |
+| `export version N capability` | `export_decl` | yes (R3/R4) | `export version 1 capability NAME [class]` emits capability declaration and export_table entry kind capability; `parse_export` skips whitespace before the keyword (R4 fix); executed runtime grant via `capability_runtime_lib` and `capability_audit`. | entry grants metadata not emitted |
 | `record` | `record_decl` | yes (R1) | record declarations without generics/lifetimes; field assignment R2 single-level. |  |
 | `enum` + variants with payload types | `enum_decl` | yes (R1) | enum declaration, symbol `enum#N`, enum type, variant constructors, `variant` instruction, `variant_payload` binders in match. | stage0 builds/runs enums with payload |
 | `const NAME: type = expr budget N` | `const_decl` | yes (R2, bounded) | bounded const evaluator: Int/Bool/Text literals; `not`/`and`/`or`; i64 add/sub/mul/div/rem; i64 comparisons; text/bool eq/ne; parentheses. Emits declaration (`<module>/const#N`, value JSON) and `const_ref`; const names usable as expressions. Float const expressions rejected (stage0 also rejects them). | stage0 evaluates and emits `const_ref`; native builds/runs |
-| `low_level do ... end` (low-level module items) | `low_level_decl` | no (planned R4) | module/function `low_level` flag; TIR `low_level`; unsupported boundary. | stage0 supports low_level TIR |
+| `low_level do ... end` (low-level module items) | `low_level_decl` | partial (R4) | `low_level do fn ... end end` emits module `low_level:true` and function `low_level:true` with `sym.low_level.<name>` symbols and incomplete coverage; low-level functions are not callable from normal code (stage0 boundary); tested `low_level` (42). | stage0 supports low_level TIR |
 | `capability NAME CLASS?` | `capability_decl` | yes (R3) | capability declarations with closed class set (`filesystem/network/process_control/ffi/device`), optional class, export capability, symbol `<module>/capability#N`, capability table; tested `capability_grant`. | stdlib modules use capabilities |
-| `grant NAME at boundary B audit?` | `grant_decl` | partial (R3) | grant declaration emitted (`boundary`,`capability`,`kind:grant`,`symbol_id`); grant parameters emit `capability_grant` and `requires` rights; `audit` is parsed but not emitted and module `entry_grants` metadata is not emitted. | stage0 supports; exact metadata shape needed |
+| `grant NAME at boundary B audit?` | `grant_decl` | partial (R3/R4) | grant declaration emitted with declared `boundary` and `audit:true` when audited; grant parameters emit `capability_grant` using the declared grant boundary and `requires` rights; exported capability + runtime grant path exercised by `capability_runtime_lib` (C driver `probe` 42) and `capability_audit` (`edge` boundary, audited `process_control`, TIR-valid). Module `entry_grants` metadata is not emitted (stage0 uses export_table); general grant/attenuable semantics remain R6 gaps. | stage0 supports; exported capability/grant runtime verified |
 | `trait NAME do ... end` signatures | `trait_decl` | no (planned R4) | parse; TIR trait declaration; checking boundary. | typeck/coherence stays stage0-owned |
 | `impl [special] [generics] Trait for Type do ... end` | `impl_decl` | no (planned R4) | parse; TIR impl methods; monomorphization needed for call selection. |  |
 | `effect NAME do ... end` (post-V1) | `effect_decl` | no (planned R5) | syntax only; TIR/lowering unsupported in stage0 for user effects. | post-V1 extension, not V1 |
@@ -112,8 +114,8 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `scope NAME fail_fast | collect_all timeout N unit cancel TOKEN do task ... join end` | partial (R3) | simple `scope NAME do ... end` emits region kind `scope` (`fail_fast`, 1 ms timeout) and executes (`scope_region` 42); scope headers with tasks, cancel tokens, checkpoints or `join` are not supported. | verify stage0 native support for task_spawn/task_join |
 | `task NAME do ... end` | `task_stmt` | no (R3 partial) | not implemented; task regions/task_spawn/task_join are not emitted. |  |
 | `detached task` (post-V1) | stmt | no (planned R5) | parse; not V1. | out of V1 |
-| `load "path"` | `load_stmt` | no (planned R4) | TIR `unsupported_construct` fill or load; probe needed. |  |
-| `unload NAME` | `unload_stmt` | no (planned R4) | TIR `unsupported_construct` marker; probe backend. |  |
+| `load "path"` | `load_stmt` | partial (R4) | emits `unsupported_construct` TIR construct `load` with `source_text` and unit type; TIR-checked only (native backend does not execute unsupported_construct). | backend rejects unsupported_construct |
+| `unload NAME` | `unload_stmt` | partial (R4) | emits `unsupported_construct` TIR construct `unload` with `source_text` and unit type; TIR-checked only. | backend rejects unsupported_construct |
 | `checkpoint TOKEN` | `checkpoint_stmt` | no (R3 partial) | not implemented; task/cancel scopes are not supported. |  |
 | expression statement (e.g. `panic ...`, calls) | `expr_stmt` | yes (R2) | general expression statement: parse expression with expected `unit`; `panic`, calls and `if` statements supported. Tested: `panic_expr` exit 42. | panic probe via tests/errors |
 | `move x`, `borrow r x`, `borrow r mut x` expressions | unary | partial (R3) | `move` and `borrow r [mut]` expressions emit move/borrow TIR; no selfhost ownership or borrow checking. |  |
@@ -146,12 +148,12 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | comparisons `eq ne lt le gt ge` | binary | yes (R1/R2) | Int/Text/Bool via binop; f64 comparisons; Bytes `eq/ne` emits `bytes_eq`; const evaluator supports i64 comparisons and text/bool eq/ne. |  |
 | `add sub mul div rem` | binary | yes (R1/R2) | Int, f64 arithmetic, i64 const folding; i64 overflow checks only add/sub/mul. |  |
 | `alloc IDENT type` | atom | yes (R2, heap) | `alloc heap T` inside arena/region: TIR `alloc` with `allocator: heap`, region name, type; tested by `arena_alloc_lib` (TIR + C driver export `probe` 42). Allocation region binding and non-heap allocators not supported. |  |
-| `attenuate NAME { rights }` | atom | yes (R3) | emits `capability_derive` with closed rights (`bad_capability_right` rejected; unbound parent rejected); lexical `capability_revoke` is emitted for derived capabilities at `ret` when the function does not return a capability; tested `capability_grant`. |  |
+| `attenuate NAME { rights }` | atom | partial (R3/R4) | emits `capability_derive` with closed rights (`bad_capability_right` rejected; unbound parent rejected). Conservative `capability_revoke` policy (reviewer fix): auto-revoke only straight-line, non-composite, never-referenced derived handles at `ret` of primitive-returning functions; no revoke for composites (`composite_ret`), branch/scope-derived handles (`branch_derive`), moved/forwarded/accessed handles. Straight-line unused-handle revoke probe is TIR-valid; `capability_grant`/`composite_ret`/`branch_derive` execute 42 with no unsound revoke. Capability linearity checks are an R6 gap. |  |
 | `convert_to TYPE (expr)` | atom | partial (R3) | emits `convert` with declared conversion relation; identity relations execute; non-identity backend limitation. |  |
 | `panic CLASS expr` | atom | yes (R2) | panic expression/statement; closed classes invariant_violation/resource_exhaustion/explicit_abort; emits `panic` TIR and `external_condition` runtime check (`panic_record`, termination abort, program point); tested invariant_violation (`panic_expr` 42); stage0 native builds/runs dead-branch explicit_abort/resource_exhaustion probes. | backend supports panic |
 | `atomic(expr)` | atom | yes (R3) | emits `atomic` instruction with atomic type; tested `atomic_ops`. |  |
 | `atomic TIER load/store/cas place` | atom | yes (R3) | `load`, `store`, `cas` with tier/place; tested `atomic_ops` (42). |  |
-| `dispatch IDENT(args)` | atom | no (planned R4) | TIR dispatch; needs export table/dispatch metadata. | backend supports dispatch; probe needed |
+| `dispatch IDENT(args)` | atom | partial (R4) | `dispatch name(args)` emits `dispatch` TIR with export name callee, argument conversion and incomplete coverage; target must be exported (`bad_dispatch_non_exported`); tested `dispatch_export` (42). | native backend supports dispatch |
 | `handler`/`perform`/`resume` (post-V1) | atom | no (planned R5) | out of V1; separate post runtime. | out of V1 |
 
 ## 5. Patterns
@@ -201,7 +203,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | **R1** | General type encoding; enums with payloads; Result/Option constructors; Float; Bytes; general patterns; match block ordering | complete; see §9 | 7 positive + 3 negative corpus; `run_full_corpus.py` 83/83 at R1; canonical suite 189/189 at R1 |
 | **R2** | `const` bounded evaluation; `let`/`if` inference; multi-effect lists + coverage; `arena`/`alloc`; field assignment (single-level); panic + runtime-check record; general expression statements; tuple/array constructors; negatives | complete; see §10 | 14 positive (12 native executables + 2 library programs with C drivers) + 8 negatives; self-compile fixed point; see R2 record |
 | **R3** | Capabilities/grants (`capability`, `grant`, grant params, `attenuate`, `capability_derive`/`capability_grant`, lexical `capability_revoke`); `propagate`/`convert_to` with identity conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`/`fn`/capability types; `move`/`borrow` expressions; atomic load/store/cas; fn values/`call_indirect`; simple `scope` regions; module `termination abort` | complete (declared partials); see §11 | 7 new native corpus programs + 5 negatives; clean gate and canonical records in §11; self-compile fixed point |
-| **R4** | Generics + traits/impls + monomorphization (bounded: explicit generic params, impl method selection for local types, no specialization); `low_level`; `dispatch`/`load`/`unload`; `fn` types; const forward refs; forward type declarations; nested record patterns; full match forms | planned | corpus; matrix updated; gaps stated |
+| **R4** | Bounded R4 landed: `export const`, `low_level` blocks/flags, `dispatch` with exported-target validation, `load`/`unload` TIR markers; reviewer fixes for conservative capability revoke, grant boundary/audit propagation, exported capability runtime grant, coverage obligations `absent`, corrected negatives. Still planned: general traits/impls/generics + monomorphization, forward refs, nested patterns/full match forms, scope task/cancel/checkpoint, native load/unload | bounded complete (declared partials); see §12 | 7 new positives (including `capability_runtime_lib` + C driver) + 2 negatives; corpus 296 checks, canonical 402 checks; R4 working records in §12.1 |
 | **R5** | Post-V1 syntax surface (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, `detached task`, `impl special`) to the extent stage0 typeck/TIR/backend supports; else parse-only with honest rejection; full stdlib compile attempt and gap report | planned | separate post-V1 rows; no full-language claim until complete |
 | **R6** (beyond R5) | Type/borrow checker for the selfhost front end; registered diagnostics with codes and spans; source spans/source maps; then a genuine full-language self-compile and fixed point | planned | required before any full compiler claim |
 
@@ -336,8 +338,10 @@ object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.
   (`panic_record`, termination `abort`, program point); general expression statements parse an
   expression with expected `unit`; `panic_expr.themis` exits 42.
 - **Multi-effect lists and coverage**: `effects none` or a comma list of closed V1 effect names;
-  coverage matches stage0 (`effects: present`, `obligations: proven`, `regions: absent`; arena
-  regions add `memory_mutate` and `regions: present`); `effects_clock.themis` exits 42.
+  coverage reports `effects: present` when effects are declared, `capabilities: present` when a
+  capability is used, and `regions: present` with region/scope regions; after the R4 reviewer
+  fix `obligations` is emitted `absent` because the selfhost has no checker yet (stage0 emits
+  `proven`; declared difference until R6); `effects_clock.themis` exits 42.
 - **Arena and `alloc`**: `arena NAME alloc heap do ... end` emits region `kind: arena`; `alloc
   heap T` emits `alloc` with `allocator: heap`, region name and type; `arena_alloc_lib.themis` is a
   library export `probe` tested with a generated C driver (exit 42).
@@ -380,9 +384,10 @@ at release freeze).
 - **Capabilities/grants/attenuation/revocation**: `capability NAME [class]` and exported
   capability declarations; `grant NAME at boundary B [audit]`; `grant`/`move`/`allocator`
   parameters with `requires` rights; `capability_grant` at function entry for grant params;
-  `capability_derive` for `attenuate NAME { rights }` with the closed rights set; lexical
-  `capability_revoke` for derived capabilities at `ret` when the function does not return a
-  capability; capability coverage.
+  `capability_derive` for `attenuate NAME { rights }` with the closed rights set; conservative
+  `capability_revoke` only for straight-line, non-composite, never-referenced derived handles
+  at `ret` of primitive-returning functions (reviewer fix: no revoke for composites, branch/
+  scope-derived, or moved/forwarded/accessed handles); capability coverage.
 - **Conversion relations and propagation**: minimal `trait Convert [t]` / `impl Convert for
   TYPE` relation registration; `propagate` and `convert_to` emit conversion instructions with
   relation id and path id. Identity relations execute natively; non-identity relations emit
@@ -397,8 +402,17 @@ at release freeze).
   `move_borrow_linear`, `atomic_ops`, `fn_values`, `scope_region`, `termination_clause`,
   each expected exit 42) and five negatives (`bad_capability_right`, `bad_conversion_missing`,
   `bad_attenuate_unbound`, `bad_atomic_place`, `bad_task_scope`), rejected by stage1
-  (`ERROR:` + exit 1, no output) and by the stage0 checker. Totals: 21 positive (19 native
-  executables + 2 libraries with generated C drivers) and 13 negatives.
+  (`ERROR:` + exit 1, no output) and by the stage0 checker. R4 reviewer fixes update the two
+  negatives to exercise intended semantics: `bad_task_scope` rejects `task` inside a simple
+  scope (stage0 `SYN-TASK-OUTSIDE-SCOPE`; stage1 `TYP: unknown name task`) and
+  `bad_atomic_place` rejects an unbound atomic place `missing` (stage0 `TYP-UNKNOWN-NAME`;
+  stage1 `TYP: unknown place`). Honest boundaries: `capability_grant`/`capability_audit`
+  exported `probe` functions are not called from their executables (the runtime path is
+  exercised by `capability_runtime_lib` via C driver); `termination_clause` emits the module
+  clause but does not take an abort path at runtime; conversion uses selfhost-only relation
+  ids and does not emit Convert trait/impl declarations (stage0 TIR parity is not claimed);
+  cap linearity is not checked (R6 gap). Totals: 21 positive (19 native executables + 2
+  libraries with generated C drivers) and 13 negatives at R3 landing.
 
 **R3 evidence and recorded run (working tree, 1 January 2027):**
 
@@ -425,7 +439,64 @@ slice operations; selfhost ownership/borrow/linearity checks; `export const`; `l
 `dispatch`/`load`/`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker,
 registered diagnostics, source spans/source maps. Full V1 self-hosting is **not** claimed.
 
-## 12. Beyond R5: what a full compiler claim requires
+## 12. R4 landing record and R4/R5/R6 plan and estimates
+
+### 12.1 R4 bounded landing record (1 January 2027)
+
+**Scope landed:** `export version 1 const` (declaration + export_table entry, tested
+`export_const` exit 45; `bad_export_const_type` rejected by stage1 and stage0); `low_level
+do fn ... end end` module/function flags with `sym.low_level.<name>` symbols (tested
+`low_level` exit 42); `dispatch IDENT(args)` with exported-target validation and incomplete
+coverage (tested `dispatch_export` exit 42; `bad_dispatch_non_exported` rejected); and
+`load`/`unload` statements emitting `unsupported_construct` TIR markers (TIR-checked;
+native backend rejects/does not execute them).
+
+**R4 reviewer fixes folded in:** conservative capability revoke policy (no revoke for
+composite returns, branch/scope-derived handles, moved/forwarded/accessed handles; straight-
+line unused-handle revoke probe TIR-valid) with `composite_ret` and `branch_derive` corpus;
+grant declaration `audit:true`/declared-boundary propagation into `capability_grant` (fixed
+hardcoded `main`) with `capability_audit` (`edge`, audited `process_control`); exported
+capability parse whitespace fix + executed runtime grant via `capability_runtime_lib`
+(library + C driver `probe` 42); coverage `obligations` now emitted `absent` until a real
+checker; corrected `bad_task_scope` and `bad_atomic_place` to exercise intended semantics.
+R4 adds seven positives (`export_const`, `low_level`, `dispatch_export`, `capability_audit`,
+`composite_ret`, `branch_derive`, `capability_runtime_lib` library) and two negatives
+(`bad_export_const_type`, `bad_dispatch_non_exported`); corpus totals: 28 positive (25
+native + 3 libraries) and 15 negatives. R4 working evidence below.
+
+**R4 working evidence (revision `38e320a20966902328220ef684ae89fc3dff1779`/`7dcabe65c598a112e613fceb27febfe2c43d463b`, dirty tree):**
+full-language gate **296 checks**; canonical suite **402 of 402
+checks** = 105 SB-0.1 + 296 corpus + 1 gate; stage1_lowered 13,046,965
+bytes sha256 `54eaf8d1bc9a6acd6147c9cc7d845d470cbcd8bfffb597b3a11d0d891b5cf285`; stage1 object `bdc086208fdd5bd3a5f8137add34f0b996cb701511d66c2fffc082799d4e2bab`; stage1==stage2 self TIR
+13,462,357 bytes sha256 `53c568e4864e7ceb22394887fd2405c585d7da12480e32a3802770dbd36180e8`; stage2==stage3 object `fe52624cee70e869ce8462a5bec1a0d09be2b9cc63479a16e9098cb2b59ea823`.
+
+### 12.2 R4/R5/R6 concrete plan and feasibility
+
+Estimates are implementation effort after this landing; "stage0 change" means a Rust
+change in the trusted stage0 toolchain/backend/runtime, which is in scope for the objective
+and must be flagged rather than treated as permanently blocked.
+
+| Item | Feasible in selfhost alone? | Requires stage0 Rust change? | Estimate / exit |
+|---|---|---|---|
+| R4 general traits/impls + method tables | Partial: selfhost can parse/emit trait/impl declarations and simple method functions; coherence, method resolution and generics need type information | No for parse/emit; yes for full typechecking/monomorphization (`themis-lower` typeck/monomorphizer currently owns it) | 2-3 days selfhost parse/emit + corpus; full semantics needs stage0 typeck interface |
+| R4 generics/monomorphization (bounded explicit params) | Partial: selfhost can emit `generic_params` and specialized call callee syntax `fn#N[type]`; full instantiation is stage0 monomorphizer work | Yes for end-to-end monomorphization if selfhost must select/instantiate; stage0 already emits specialized callees | 2-4 days; start with generic `fn same [t]`/generic record TIR passthrough + tests |
+| R4 forward type refs / nested patterns / full match forms | Yes: two-pass pre-scan for record/enum declarations and nested pattern emitter in selfhost | No (stage0 grammar/validator already support nested record/enum patterns) | 1-2 days each; no stage0 change required |
+| R4 R3 scope gaps: task regions/cancel/checkpoint/join | Partial: selfhost can emit `scope`/`task` regions, `task_spawn`, `task_join`, `scope_join`, `cancel` (`checkpoint`) TIR; host runtime already has task/cancel support | Verify native support; likely no stage0 change for TIR emission, may need host-runtime/LLVM fixes for execution | 2-3 days; emitted TIR + TIR-check first, native where runtime supports |
+| R4 load/unload native execution | No: TIR emits `unsupported_construct` markers by design | Yes: backend/loader support to execute dynamic modules; out of current V1 boundary | TIR-only until stage0 decision; flag as stage0/architecture item |
+| R5 post-V1 syntax (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, detached task, impl special) | Partial: selfhost can parse and emit TIR only where stage0 grammar/typeck/TIR already supports; handlers/perform/resume and detached tasks run on the separate post-V1 runtime, not TIR native | Yes for full typecheck/TIR/runtime support; stage0 already supports some post-V1 syntax in grammar/typeck/TIR (`secret`/`declassify`, refinement, dependent) | 3-5 days for parse/TIR subset where stage0 supports; honest rejection elsewhere; no full V1/post-V1 claim |
+| R6 selfhost type checker (types, mutability, field kinds, effect sets, capability requirements) | Yes: implement a checking pass before TIR emission in `selfhost/compiler.themis`; stage0 `themis-check` remains reference | No for selfhost checks; shared diagnostics registry (below) needs stage0 integration | 4-6 days for a sound subset covering the corpus + negative fixtures |
+| R6 ownership/borrow/linearity/atomic/slice/capability-scope checking | Partial: selfhost can check local move/borrow/linearity/capability-rights rules; full region/borrow analysis is large | No for local checks; full analysis parity with stage0 may need stage0 analysis APIs | 4-7 days; start with linear/capability/borrow-local checks |
+| R6 registered diagnostics (codes/categories/spans) | Partial: selfhost can emit registered `SYN-*`/`TYP-*` style codes; registry itself is shared | Yes: diagnostics registry/schema and span representation in TIR/CLI are stage0 toolchain changes | 2-4 days once registry/span contract is agreed |
+| R6 source spans/source maps | No: current selfhost TIR has no span table; TIR schema/validator and build metadata need span fields | Yes: TIR span table/backend/source-map emission (stage0 Rust/LLVM/toolchain) | 3-5 days; cannot be real from selfhost alone |
+| R6 full self-compile through richer front end | Yes after the above front-end features/checkers are implemented in the selfhost source fragment | Possibly stage0 for richer self-host bootstrap grammar if self-source uses new features | 3-5 days after R4/R5/R6 front-end coverage |
+
+**Ordering/exit criteria:** finish R4 remaining items (forward refs/nested patterns, general
+trait/impl/generic bounded subset, scope task/cancel) → continue R5 parse/TIR subset with
+honest rejection → implement R6 selfhost checker/diagnostics pass, then stage0 registries and
+spans (flag Rust changes) → only then claim full-language self-hosting and a full stdlib
+front-end result. Every round keeps the previous clean gates green and adds corpus/negatives.
+
+## 13. Beyond R5: what a full compiler claim requires
 
 1. **Selfhost type and borrow checker.** The stage0 Rust type/borrow checker remains authoritative
    for the trusted seed; a selfhost front end that claims full-language coverage must check the
@@ -438,10 +509,10 @@ registered diagnostics, source spans/source maps. Full V1 self-hosting is **not*
    fragment) with stage1==stage2 TIR and stage2==stage3 object byte-identical.
 4. **Clean-tree evidence.** Keep clean-tree records for the canonical selfhost suite and the
    full-language corpus runner current with any compiler, corpus or runner change, updating
-   recorded revisions, hashes and counts. The R2 clean records were corpus
+   recorded revisions, hashes and counts. R2 clean records were corpus
    `eb688c745bc1b2e98f20b610c0fa198e910485c8` (156/156) and canonical
-   `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262); R3 records are in §11 and later
-   R4-R6 rounds and the final freeze must refresh them.
+   `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262); R3 is in §11 and R4 working records
+   are in §12.1; later R4-R6 rounds and the final freeze must refresh them.
 
 Until all four are real, this record claims only the declared SB-0.1 subset plus the landed
 R1/R2 extensions, verified by the corpus and fixed-point checks.

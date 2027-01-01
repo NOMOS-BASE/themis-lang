@@ -1,0 +1,3 @@
+module m id "selfhost.corpus.neg_export_const" generation 1 aliasing tree_borrows do
+  export version 1 const public_days: Int = "no" budget 5
+end

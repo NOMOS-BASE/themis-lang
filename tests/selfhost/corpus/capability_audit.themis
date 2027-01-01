@@ -1,0 +1,10 @@
+module m id "selfhost.corpus.capability_audit" generation 1 aliasing tree_borrows do
+  export version 1 capability pc process_control
+  grant pc at boundary edge audit
+  export version 1 fn probe (grant c: capability pc requires call) -> Int effects process_control do
+    ret 7
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

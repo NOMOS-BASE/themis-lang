@@ -1,0 +1,8 @@
+module m id "selfhost.corpus.neg_dispatch" generation 1 aliasing tree_borrows do
+  fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret dispatch target(1)
+  end
+end

@@ -3,7 +3,7 @@
 """Self-hosted compiler full-language corpus runner (extension of SB-0.1).
 
 Builds the Themis-authored compiler in `selfhost/compiler.themis` through the
-stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1/R2/R3 corpus in
+stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1/R2/R3/R4 corpus in
 `tests/selfhost/corpus/`:
 
   * executable programs (`themis_main () -> Int`) are built by stage0 and by
@@ -74,6 +74,14 @@ CORPUS = [
     {"path": "tests/selfhost/corpus/fn_values.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/scope_region.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/termination_clause.themis", "kind": "exe", "expected_exit": 42},
+    # R4 extension (bounded)
+    {"path": "tests/selfhost/corpus/export_const.themis", "kind": "exe", "expected_exit": 45},
+    {"path": "tests/selfhost/corpus/low_level.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/dispatch_export.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/capability_runtime_lib.themis", "kind": "lib", "export_name": "probe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/capability_audit.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/composite_ret.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/branch_derive.themis", "kind": "exe", "expected_exit": 42},
 ]
 NEGATIVE_DIR = "tests/selfhost/corpus/negative"
 
@@ -374,7 +382,7 @@ def results_document(suite, ok):
         "suite": "tests/selfhost/corpus/run_full_corpus.py",
         "repository_revision": revision,
         "working_tree_dirty": bool(status),
-        "bootstrap_tier": "SB-0.1 + R1/R2/R3 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+        "bootstrap_tier": "SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
         "bootstrap_recursion_budget": BOOTSTRAP_RECURSION_BUDGET,
         "corpus": suite.rows,
         "negative": suite.negative,
@@ -394,7 +402,7 @@ def write_results(suite, ok, out_dir):
     (out_dir / "RESULTS.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
 
     lines = []
-    lines.append("# Self-hosted compiler R1/R2/R3 full-corpus results")
+    lines.append("# Self-hosted compiler R1/R2/R3/R4 full-corpus results")
     lines.append("")
     revision = document["repository_revision"]
     status = document["working_tree_dirty"]
@@ -469,7 +477,7 @@ def write_results(suite, ok, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2/R3 full-corpus runner")
+    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2/R3/R4 full-corpus runner")
     parser.add_argument("--no-write", action="store_true")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--json", action="store_true")

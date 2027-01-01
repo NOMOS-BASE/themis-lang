@@ -1,8 +1,8 @@
-# Self-hosted compiler bootstrap (SB-0.1 + R1/R2/R3 full-language extension, THEMIS-SELFHOST-001 0.3.0)
+# Self-hosted compiler bootstrap (SB-0.1 + R1/R2/R3/R4 full-language extension, THEMIS-SELFHOST-001 0.4.0 working record)
 
 **Status:** Implemented experiment and bootstrap gate; published as THEMIS-SELFHOST-001 version 0.2.0 for v0.3.0 and updated to version 0.3.0 for the next release; not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
-**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.3.0 (MINOR additive R1/R2/R3 extension; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only).
+**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.4.0 working record (bounded R4 adds export const/low_level/dispatch/load-unload; 0.3.0 was R1-R3; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only).
 **Scope:** Themis-authored compiler front end for the declared bootstrap subset SB-0.1 plus
 the R1/R2/R3 full-language extensions (R1: Result, enums with payloads, general pattern
 matching, Float, general Option, Bytes; R2: field assignment, const evaluation, panic,
@@ -341,7 +341,7 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 | [`selfhost/launcher.c`](../../selfhost/launcher.c) | C I/O shim: source file -> exported `Text` call -> TIR file. |
 | [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py) | Bootstrap gate and corpus runner; writes `RESULTS.json`/`RESULTS.md`. |
 | [`tests/selfhost/programs/`](../../tests/selfhost/programs) | SB-0.1 corpus programs (nine-program baseline with `examples/`). |
-| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2/R3 full-language corpus (21 positive, 13 negative) and deterministic full-language runner/results. |
+| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2/R3/R4 full-language corpus (28 positive, 15 negative) and deterministic full-language runner/results. |
 | [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md) | Published construct-by-construct coverage matrix, staged plan and R1/R2 landing records. |
 | [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json), [`RESULTS.md`](../../tests/selfhost/RESULTS.md) | Recorded baseline and exact commands. |
 | [`tests/selfhost/README.md`](../../tests/selfhost/README.md) | Suite usage and check list. |
@@ -489,8 +489,7 @@ R1/R2 landing records are published in
   (`panic_record`, termination `abort`, program point); general expression statements parse an
   expression with expected type `unit`.
 - **Multi-effect lists and coverage**: `effects none` or a comma list of closed V1 effect names;
-  coverage matches stage0 (`effects: present`, `obligations: proven`, `regions: absent`; arena
-  regions add `memory_mutate` and `regions: present`).
+  coverage reports `effects: present` when effects are declared, `capabilities: present` when a capability is used, and `regions: present` with region/scope regions; `obligations` is `absent` (selfhost has no checker yet; stage0 emits `proven`, a declared difference until R6).
 - **Arena and `alloc`**: `arena NAME alloc heap do ... end` emits region `kind: arena`; `alloc
   heap T` emits `alloc` with `allocator: heap`, region name and type. Arena programs are library
   modules linked with a generated C driver.
@@ -555,8 +554,9 @@ Construct-by-construct status and declared gaps:
   exported capability declarations; `grant NAME at boundary B [audit]`; plain/`move`/`grant`/
   `allocator` parameters with `requires` rights on grant parameters; `capability_grant` at
   function entry; `capability_derive` for `attenuate NAME { rights }` with the closed rights
-  set; lexical `capability_revoke` for derived capabilities at `ret` when the function does
-  not return a capability; capability coverage (`capabilities: present`) when relevant.
+  set; conservative `capability_revoke` only for straight-line, non-composite,
+  never-referenced derived handles at `ret` of primitive-returning functions (reviewer fix);
+  capability coverage (`capabilities: present`) when relevant.
 - **Conversion relations and propagation**: minimal `trait Convert [t]` /
   `impl Convert for TYPE` conversion-relation registration; `propagate` and `convert_to`
   emit conversion instructions with relation id and path id. Identity relations execute
@@ -574,7 +574,12 @@ Construct-by-construct status and declared gaps:
   `move_borrow_linear`, `atomic_ops`, `fn_values`, `scope_region`, `termination_clause`;
   expected exit 42) and five negatives (`bad_capability_right`, `bad_conversion_missing`,
   `bad_attenuate_unbound`, `bad_atomic_place`, `bad_task_scope`), rejected by stage1
-  (`ERROR:` + exit 1, no output) and by the stage0 checker.
+  (`ERROR:` + exit 1, no output) and by the stage0 checker. R4 reviewer fixes correct the two
+  negatives to exercise intended semantics and record honest partials: exported `probe`
+  functions in `capability_grant`/`capability_audit` are not invoked by their executables
+  (runtime grant is exercised by `capability_runtime_lib`), `termination_clause` does not
+  take an abort path at runtime, conversion uses selfhost-only relation ids/omits Convert
+  declarations (no stage0 TIR parity claim), and cap linearity is an R6 gap.
 
 ### 11.2 R3 corpus and gates
 
@@ -601,3 +606,23 @@ linearity/scope-escape checks; `Region` values and escape checks; slice operatio
 selfhost ownership/borrow/linearity checks; `export const`; `low_level`; `dispatch`/`load`/
 `unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker, registered
 diagnostics, source spans/source maps. Full V1 self-hosting is not claimed.
+
+## 12. Bounded R4 extension (working record for THEMIS-SELFHOST-001 0.4.0)
+
+**Status:** Bounded R4 working record; not a release and not full V1 self-hosting. R4 lands
+`export version 1 const`, `low_level do ... end` blocks/module flags, `dispatch name(args)`
+with exported-target validation, and `load`/`unload` `unsupported_construct` TIR markers
+(TIR-checked only). The concrete R4/R5/R6 plan, feasibility split between selfhost and
+stage0 Rust changes, and estimates are in
+[`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md)
+section 12.2. R4 also folds in reviewer fixes: conservative capability revoke (no revoke for composite
+returns, branch/scope-derived, moved/forwarded/accessed handles; `composite_ret` and
+`branch_derive` corpus), grant `audit:true`/declared-boundary propagation into grant decl and
+`capability_grant` (`capability_audit`, `edge`, audited `process_control`), exported
+capability runtime grant (`capability_runtime_lib` library + C driver `probe` 42), coverage
+`obligations` emitted `absent` until a real checker, and corrected `bad_task_scope`/
+`bad_atomic_place`. R4 adds seven positives and two negatives (corpus totals: 28 positive =
+25 native + 3 libraries; 15 negatives). The working gate records are **296
+checks** (corpus) and **402 of 402 checks** (canonical) at revisions
+`38e320a20966902328220ef684ae89fc3dff1779` and `7dcabe65c598a112e613fceb27febfe2c43d463b` (dirty tree; clean-tree re-anchor pending). General traits/impls/generics, forward refs, nested patterns, scope tasks/cancel,
+native load/unload and R6 checks/diagnostics/spans remain open.

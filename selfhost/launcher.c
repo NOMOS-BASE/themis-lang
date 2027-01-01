@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 
 struct text { const char *ptr; long len; };
 
@@ -38,6 +39,18 @@ static unsigned char *read_file(const char *path, long *len_out) {
   return buf;
 }
 
+struct run_args {
+  const unsigned char *src;
+  long len;
+  struct text out;
+};
+
+static void *run_compile(void *arg) {
+  struct run_args *r = (struct run_args *)arg;
+  r->out = themis_selfhost_x2ecompiler__compile_x5fprogram((const char *)r->src, r->len, 0);
+  return NULL;
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "usage: %s <source.themis> <out.tir.json>\n", argv[0]);
@@ -49,7 +62,29 @@ int main(int argc, char **argv) {
     fprintf(stderr, "selfhost-launcher: cannot read %s\n", argv[1]);
     return 2;
   }
-  struct text out = themis_selfhost_x2ecompiler__compile_x5fprogram((const char *)src, len, 0);
+  /* The recursive-descent compiler uses a large native stack on the full
+   * self-source; run it on a worker thread with a 64 MiB stack so the
+   * host process does not exhaust the main-thread stack. */
+  struct run_args args;
+  args.src = src;
+  args.len = len;
+  args.out.ptr = NULL;
+  args.out.len = 0;
+  pthread_t thr;
+  pthread_attr_t attr;
+  int ran_on_thread = 0;
+  if (pthread_attr_init(&attr) == 0) {
+    if (pthread_attr_setstacksize(&attr, (size_t)64 * 1024 * 1024) == 0 &&
+        pthread_create(&thr, &attr, run_compile, &args) == 0) {
+      ran_on_thread = 1;
+      pthread_join(thr, NULL);
+    }
+    pthread_attr_destroy(&attr);
+  }
+  if (!ran_on_thread) {
+    run_compile(&args);
+  }
+  struct text out = args.out;
   if (out.len >= 7 && strncmp(out.ptr, "ERROR: ", 7) == 0) {
     fwrite(out.ptr, 1, (size_t)out.len, stderr);
     fputc('\n', stderr);
