@@ -1,25 +1,25 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d",
-      "size": 22259585
+      "sha256": "9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd",
+      "size": 24100669
     },
     "stage1_object": {
-      "sha256": "5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169"
+      "sha256": "81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391"
     },
     "stage1_self_tir": {
-      "sha256": "adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d",
-      "size": 22917571
+      "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+      "size": 24810615
     },
     "stage2_object": {
-      "sha256": "d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6"
+      "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
     },
     "stage2_self_tir": {
-      "sha256": "adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d",
-      "size": 22917571
+      "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+      "size": 24810615
     },
     "stage3_object": {
-      "sha256": "d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6"
+      "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
     }
   },
   "bootstrap_recursion_budget": 4000000,
@@ -32,7 +32,7 @@
       "ok": true
     },
     {
-      "detail": "build_selfhost: ok (check) bytes=321855 sha256=12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7 fragments=6",
+      "detail": "build_selfhost: ok (check) bytes=369295 sha256=7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5 fragments=7",
       "name": "selfhost_source_generation_check",
       "ok": true
     },
@@ -62,7 +62,7 @@
       "ok": true
     },
     {
-      "detail": "bytes=22917571",
+      "detail": "bytes=24810615",
       "name": "stage1_self_compile_produces_tir",
       "ok": true
     },
@@ -527,7 +527,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"6dbd4227f844e3e8c84b8c95f0a752c4535d871010ca927948b8b8c18d9c1de8\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"dff2e9d18ef48da193e1a7fa8f5e813aa41b3c27745d7c61f9722e063508816d\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage1_self_tir_tir_check",
       "ok": true
     },
@@ -542,12 +542,12 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"6dbd4227f844e3e8c84b8c95f0a752c4535d871010ca927948b8b8c18d9c1de8\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"dff2e9d18ef48da193e1a7fa8f5e813aa41b3c27745d7c61f9722e063508816d\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage2_self_tir_check",
       "ok": true
     },
     {
-      "detail": "stage2=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 stage3=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6",
+      "detail": "stage2=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 stage3=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -567,7 +567,7 @@
       "ok": true
     },
     {
-      "detail": "build_selfhost: ok (check) bytes=321855 sha256=12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7 fragments=6",
+      "detail": "build_selfhost: ok (check) bytes=369295 sha256=7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5 fragments=7",
       "name": "full::selfhost_source_generation_check",
       "ok": true
     },
@@ -2027,7 +2027,7 @@
       "ok": true
     },
     {
-      "detail": "stage2=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 stage3=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6",
+      "detail": "stage2=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 stage3=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8",
       "name": "full::stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -2885,25 +2885,25 @@
   "full_language_corpus": {
     "artifacts": {
       "stage1_lowered_tir": {
-        "sha256": "232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d",
-        "size": 22259585
+        "sha256": "9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd",
+        "size": 24100669
       },
       "stage1_object": {
-        "sha256": "5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169"
+        "sha256": "81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391"
       },
       "stage1_self_tir": {
-        "sha256": "adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d",
-        "size": 22917571
+        "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+        "size": 24810615
       },
       "stage2_object": {
-        "sha256": "d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6"
+        "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
       },
       "stage2_self_tir": {
-        "sha256": "adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d",
-        "size": 22917571
+        "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
+        "size": 24810615
       },
       "stage3_object": {
-        "sha256": "d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6"
+        "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
       }
     },
     "check_count": 340,
@@ -4090,9 +4090,9 @@
   },
   "passed_count": 447,
   "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
-  "repository_revision": "c2818d63fd896131c14b44b5a0bb612e51291602",
+  "repository_revision": "f9b935e987ca49cc007803231638bec5d066f997",
   "schema": "themis.selfhost_bootstrap_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_selfhost_suite.py",
-  "working_tree_dirty": true
+  "working_tree_dirty": false
 }
