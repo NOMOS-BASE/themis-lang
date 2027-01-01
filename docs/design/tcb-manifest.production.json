@@ -122,7 +122,7 @@
   },
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "digest": "a57cea559866264c1ca388f1c2d345393645f815f5fd2f5dda4948332cb4f135",
+    "digest": "98dae805c52086bbc7b8d3d0711263a5ae9e40242ed66a103446e6468949410a",
     "hash_algorithm": "sha-256"
   },
   "manifest_id": "TCB-MAN-PRD-WP13-001",
@@ -224,7 +224,7 @@
       "component_kind": "llvm_lowering",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "f5149862c8e4dcf76948d2aca2e7a889d698117b3b26700a90d6c79e4bfb728a",
+        "digest": "64d600875ea9f83dd4e5a8bc07d8c4abf4045a8bc2a40c2374d091604a5ffaf2",
         "hash_algorithm": "sha-256"
       },
       "coverage": "uncovered",
@@ -245,7 +245,7 @@
       "component_kind": "llvm_pass",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "f5149862c8e4dcf76948d2aca2e7a889d698117b3b26700a90d6c79e4bfb728a",
+        "digest": "64d600875ea9f83dd4e5a8bc07d8c4abf4045a8bc2a40c2374d091604a5ffaf2",
         "hash_algorithm": "sha-256"
       },
       "coverage": "uncovered",
