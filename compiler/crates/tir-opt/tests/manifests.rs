@@ -592,7 +592,7 @@ fn source_hash_bound_to_manifest() {
 
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let (count, digest) = source_digest(&repo_root, "compiler/crates/tir-opt", false);
-    assert_eq!(count, 7);
+    assert_eq!(count, 8);
     assert_eq!(recorded, digest);
 }
 

@@ -122,7 +122,7 @@
   },
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "digest": "516c66d1d9b03baa6661fc5dc54ee9cb7405801bfc12681b3ab9a0527a422a4f",
+    "digest": "ce099f9912cf0931293119fadc409f7e174b8a36a3d823a7ce8dc21a3ed22917",
     "hash_algorithm": "sha-256"
   },
   "manifest_id": "TCB-MAN-PRD-WP13-001",
@@ -468,7 +468,7 @@
       "component_kind": "compiler_tir_pass",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "7383de69a82564e329508db1bfe8e7e4f7ee6f9cb60c915150fa0d5445aa9108",
+        "digest": "e3dd3eaae3d8474ba170a4ce90281c140319c7936bbe178d821069bf3b5e66fc",
         "hash_algorithm": "sha-256"
       },
       "coverage": "validated",

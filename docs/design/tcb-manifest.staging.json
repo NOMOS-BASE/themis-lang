@@ -114,7 +114,7 @@
   "independent_reviewer": null,
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "digest": "c31d86862dda2e3362f31e44c8a930c67d6df884d76bfa0a2f476690f8c9d796",
+    "digest": "a09207864ac8e3b26d365bd75d45419a6a51863cd514862e5351f9d0c38e0ddf",
     "hash_algorithm": "sha-256"
   },
   "manifest_id": "TCB-MAN-STG-WP13-001",
@@ -460,7 +460,7 @@
       "component_kind": "compiler_tir_pass",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "7383de69a82564e329508db1bfe8e7e4f7ee6f9cb60c915150fa0d5445aa9108",
+        "digest": "e3dd3eaae3d8474ba170a4ce90281c140319c7936bbe178d821069bf3b5e66fc",
         "hash_algorithm": "sha-256"
       },
       "coverage": "validated",
