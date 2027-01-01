@@ -538,13 +538,20 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
    bump and will update the release-doc, post-v1 and ABI-count pins at
    freeze. Exact pins known at design time:
    - `compiler/crates/llvm/src/host_bindings.rs`: `BINDINGS_ABI_ARTIFACT_VERSION`
-     `0.5.0` -> `0.6.0`; `HOST_SYMBOLS` adds the four symbols (the bootstrap
-     three stay separate).
+     `0.5.0` -> `0.6.0`; `HOST_SYMBOLS` goes from 64 entries (61 published + 3
+     bootstrap) to 69 entries (66 published + 3 bootstrap): the four
+     direct-into symbols and `_themis_rt_alloc_checked` are added and the
+     bootstrap three stay separate. lang-runtime-dev plans to make this bump
+     (and the matching `std/host-bindings.json` header) in the first
+     host-runtime slot; the zero-copy rebase adds the read bindings on top.
    - `std/host-bindings.json`: header `abi_artifact_version` `0.5.0` -> `0.6.0`;
      new binding entries.
    - `tests/stdlib/harness/tests/harness_integration.rs`: ABI symbol count
-     assertion already moved to 65; synthetic host-bindings manifest version
-     string moves to `0.6.0` with the implementation.
+     assertion already moved to 66; the one synthetic host-bindings manifest
+     literal (`abi_artifact_version: "0.5.0"`, used by the call-mode host
+     binding tests) must move to `0.6.0` in the same change that bumps
+     `BINDINGS_ABI_ARTIFACT_VERSION` (lang-runtime-dev's first host-runtime
+     slot, or the zero-copy rebase immediately after).
    - `tests/post-v1/run_post_v1_suite.py`: `EXPECTED_ABI_SYMBOLS = 61` and the
      `**Version:** 0.5.0` / `abi_artifact_version == "0.5.0"` checks; owned by
      the lead at freeze.
