@@ -190,6 +190,33 @@ fn push_proven(
     });
 }
 
+/// A call or dispatch target that does not resolve to a declared module
+/// function is a structural violation (TIR-22); `VR-STRUCT` rejects it before
+/// semantic evaluation on the canonical `verify_bytes` path. On the public
+/// `evaluate` entry point the semantic rules report it as a failed structural
+/// claim rather than an unknown semantic obligation.
+fn push_unresolved_callee_failure(
+    claims: &mut Vec<Claim>,
+    function: &str,
+    kind: &str,
+    callee: &str,
+    loc: Location,
+    reason: String,
+) {
+    push_failed(
+        claims,
+        "VR-STRUCT",
+        "structural",
+        "TIR-22",
+        format!(
+            "Every {} callee {} in function {} resolves to a declared module function",
+            kind, callee, function
+        ),
+        loc,
+        reason,
+    );
+}
+
 pub(crate) fn finalize(mut claims: Vec<Claim>, tir_hash: Option<&str>) -> ObligationReport {
     claims.sort_by(|a, b| {
         a.obligation_id
@@ -427,7 +454,6 @@ impl<'a> FnModel<'a> {
 }
 
 struct ModuleCtx {
-    low_level: bool,
     aliasing: String,
     termination: String,
     capabilities: BTreeMap<String, Option<String>>,
@@ -499,10 +525,6 @@ fn build_module<'a>(module: &'a Value) -> (ModuleCtx, Vec<&'a Value>) {
         .and_then(Value::as_array)
         .map(|items| items.iter().collect())
         .unwrap_or_default();
-    let low_level = module
-        .get("low_level")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
     let aliasing = str_field(module, "aliasing").unwrap_or("").to_string();
     let termination = str_field(module, "termination")
         .unwrap_or("abort")
@@ -663,7 +685,6 @@ fn build_module<'a>(module: &'a Value) -> (ModuleCtx, Vec<&'a Value>) {
         );
     }
     let ctx = ModuleCtx {
-        low_level,
         aliasing,
         termination,
         capabilities,
@@ -1205,12 +1226,11 @@ fn eval_life(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
     }
 }
 
-fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
-    let unsupported = module.low_level
-        || model
-            .instructions
-            .iter()
-            .any(|instr| instr.kind == "unsupported_construct");
+fn eval_rgn(model: &FnModel, _module: &ModuleCtx, claims: &mut Vec<Claim>) {
+    let unsupported = model
+        .instructions
+        .iter()
+        .any(|instr| instr.kind == "unsupported_construct");
     if unsupported {
         push_unknown(
             claims,
@@ -1218,11 +1238,11 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
             "region",
             "RGN-LOWLEVEL-UNKNOWN",
             format!(
-                "Region behavior of function {} is analyzed without low-level or unsupported constructs",
+                "Region behavior of function {} is analyzed without unsupported constructs",
                 model.id
             ),
             function_location(&model.id),
-            "module is low_level or function contains unsupported_construct",
+            "function contains unsupported_construct",
         );
         return;
     }
@@ -2258,8 +2278,11 @@ fn compute_fn_conc_summary(
         if matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect") {
             let (targets, unresolved) =
                 call_like_targets(model, module, models, &instr.kind, &instr.value);
-            if unresolved {
-                summary.unresolved = true;
+            if unresolved && instr.kind == "call_indirect" {
+                let callee_value = str_field(instr.value, "callee").unwrap_or("");
+                if fn_ref_target(model, callee_value).is_none() {
+                    summary.unresolved = true;
+                }
             }
             let Some(arguments) = instr.value.get("arguments").and_then(Value::as_array) else {
                 continue;
@@ -2671,6 +2694,46 @@ fn eval_conc(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &m
             .instructions
             .iter()
             .any(|instr| instr.kind == "task_spawn");
+    let mut structural_failure = false;
+    for instr in &model.instructions {
+        if !matches!(instr.kind.as_str(), "call" | "dispatch" | "call_indirect") {
+            continue;
+        }
+        let (targets, unresolved) =
+            call_like_targets(model, module, models, &instr.kind, &instr.value);
+        let _ = targets;
+        if unresolved && instr.kind != "call_indirect" {
+            structural_failure = true;
+            let callee = str_field(instr.value, "callee").unwrap_or("");
+            push_unresolved_callee_failure(
+                claims,
+                &model.id,
+                &instr.kind,
+                callee,
+                instr.loc.clone(),
+                format!(
+                    "{} callee {} does not resolve to a declared module function",
+                    instr.kind, callee
+                ),
+            );
+        } else if unresolved && instr.kind == "call_indirect" {
+            let callee_value = str_field(instr.value, "callee").unwrap_or("");
+            if let Some(target) = fn_ref_target(model, callee_value) {
+                structural_failure = true;
+                push_unresolved_callee_failure(
+                    claims,
+                    &model.id,
+                    "call_indirect",
+                    &target,
+                    instr.loc.clone(),
+                    format!(
+                        "fn_ref target {} does not resolve to a module function",
+                        target
+                    ),
+                );
+            }
+        }
+    }
     let summaries = build_conc_summaries(models, module);
     let unresolved = summaries
         .get(&model.id)
@@ -2687,7 +2750,7 @@ fn eval_conc(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &m
                 model.id
             ),
             function_location(&model.id),
-            "a call, dispatch or call_indirect target has no statically matching module function while tasks may run",
+            "indirect call callee has a statically known fn type matching no module function while tasks may run; no closed-world V1 fn_ref can supply such a value (out-of-fragment)",
         );
         return;
     }
@@ -2855,7 +2918,7 @@ fn eval_conc(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &m
             }
         }
     }
-    if !failed {
+    if !failed && !structural_failure {
         push_proven(
             claims,
             "VR-CONC",
@@ -3053,15 +3116,14 @@ fn fn_ref_target(model: &FnModel, value_id: &str) -> Option<String> {
 fn eval_eff(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mut Vec<Claim>) {
     // Coverage markers are compiler metadata. The verifier re-derives effects
     // from canonical TIR: an `incomplete` marker does not by itself block the
-    // analysis. Low-level and unsupported constructs are outside the modeled
-    // fragment and remain unknown.
-    let low_level = module.low_level
-        || model.fval.get("low_level") == Some(&Value::Bool(true))
-        || model
-            .instructions
-            .iter()
-            .any(|instr| instr.kind == "unsupported_construct");
-    if low_level {
+    // analysis, and a `low_level` function is analyzed with the same rules as
+    // any other function. Only `unsupported_construct` (load/unload, outside
+    // the checked-code fragment) makes the analysis incomplete.
+    let unsupported = model
+        .instructions
+        .iter()
+        .any(|instr| instr.kind == "unsupported_construct");
+    if unsupported {
         push_unknown(
             claims,
             "VR-EFF",
@@ -3069,30 +3131,27 @@ fn eval_eff(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
             "EFF-ANALYSIS-INCOMPLETE",
             format!("Effects of function {} are fully analyzed", model.id),
             function_location(&model.id),
-            "module or function is low_level or contains unsupported_construct",
+            "function contains unsupported_construct",
         );
         return;
     }
     let mut failed = false;
     let mut unknown = false;
+    let mut structural_failure = false;
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     let check_target = |target: &str,
                         loc: &Location,
                         failed: &mut bool,
-                        unknown: &mut bool,
+                        structural_failure: &mut bool,
                         seen: &mut BTreeSet<(String, String)>,
                         claims: &mut Vec<Claim>| {
         let Some(effects) = resolve_callee_effects(module, target) else {
-            *unknown = true;
-            push_unknown(
+            *structural_failure = true;
+            push_unresolved_callee_failure(
                 claims,
-                "VR-EFF",
-                "effect",
-                "EFF-DISPATCH-UNKNOWN",
-                format!(
-                    "Effects of dynamic dispatch and indirect calls in function {} are known",
-                    model.id
-                ),
+                &model.id,
+                "call",
+                target,
                 loc.clone(),
                 format!(
                     "effects of callee {} are not declared in the module",
@@ -3132,24 +3191,23 @@ fn eval_eff(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                         &target,
                         &instr.loc,
                         &mut failed,
-                        &mut unknown,
+                        &mut structural_failure,
                         &mut seen,
                         claims,
                     ),
                     None => {
-                        unknown = true;
-                        push_unknown(
+                        structural_failure = true;
+                        push_unresolved_callee_failure(
                             claims,
-                            "VR-EFF",
-                            "effect",
-                            "EFF-DISPATCH-UNKNOWN",
-                            format!(
-                                "Effects of dynamic dispatch and indirect calls in function {} are known",
-                                model.id
-                            ),
+                            &model.id,
+                            "call",
+                            callee,
                             instr.loc.clone(),
-                            format!("call callee {} does not resolve to a module function", callee),
-                        );
+                            format!(
+                                "call callee {} does not resolve to a module function",
+                                callee
+                            ),
+                        )
                     }
                 }
             }
@@ -3160,67 +3218,85 @@ fn eval_eff(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                         &target,
                         &instr.loc,
                         &mut failed,
-                        &mut unknown,
+                        &mut structural_failure,
                         &mut seen,
                         claims,
                     ),
                     None => {
-                        unknown = true;
-                        push_unknown(
+                        structural_failure = true;
+                        push_unresolved_callee_failure(
                             claims,
-                            "VR-EFF",
-                            "effect",
-                            "EFF-DISPATCH-UNKNOWN",
-                            format!(
-                                "Effects of dynamic dispatch and indirect calls in function {} are known",
-                                model.id
-                            ),
+                            &model.id,
+                            "dispatch",
+                            callee,
                             instr.loc.clone(),
                             format!(
                                 "dispatch callee {} does not resolve to an exported function",
                                 callee
                             ),
-                        );
+                        )
                     }
                 }
             }
             "call_indirect" => {
                 let callee_value = str_field(instr.value, "callee").unwrap_or("");
-                let targets: Vec<String> = match fn_ref_target(model, callee_value) {
-                    Some(target) if module.function_infos.contains_key(&target) => vec![target],
-                    Some(_) => Vec::new(),
-                    None => model
-                        .value_type(callee_value)
-                        .map(|fn_type| candidate_functions_for_fn_type(models, fn_type))
-                        .unwrap_or_default(),
-                };
-                if targets.is_empty() {
-                    unknown = true;
-                    push_unknown(
+                match fn_ref_target(model, callee_value) {
+                    Some(target) if module.function_infos.contains_key(&target) => check_target(
+                        &target,
+                        &instr.loc,
+                        &mut failed,
+                        &mut structural_failure,
+                        &mut seen,
                         claims,
-                        "VR-EFF",
-                        "effect",
-                        "EFF-DISPATCH-UNKNOWN",
-                        format!(
-                            "Effects of dynamic dispatch and indirect calls in function {} are known",
-                            model.id
-                        ),
-                        instr.loc.clone(),
-                        format!(
-                            "indirect call callee value {} has no statically matching module function",
-                            callee_value
-                        ),
-                    );
-                } else {
-                    for target in targets {
-                        check_target(
-                            &target,
-                            &instr.loc,
-                            &mut failed,
-                            &mut unknown,
-                            &mut seen,
+                    ),
+                    Some(target) => {
+                        structural_failure = true;
+                        push_unresolved_callee_failure(
                             claims,
-                        );
+                            &model.id,
+                            "call_indirect",
+                            &target,
+                            instr.loc.clone(),
+                            format!(
+                                "fn_ref target {} does not resolve to a module function",
+                                target
+                            ),
+                        )
+                    }
+                    None => {
+                        let targets = model
+                            .value_type(callee_value)
+                            .map(|fn_type| candidate_functions_for_fn_type(models, fn_type))
+                            .unwrap_or_default();
+                        if targets.is_empty() {
+                            unknown = true;
+                            push_unknown(
+                                claims,
+                                "VR-EFF",
+                                "effect",
+                                "EFF-DISPATCH-UNKNOWN",
+                                format!(
+                                    "Effects of dynamic dispatch and indirect calls in function {} are known",
+                                    model.id
+                                ),
+                                instr.loc.clone(),
+                                format!(
+                                    "indirect call callee value {} has a statically known fn type matching no module function; no closed-world V1 fn_ref can supply such a value (out-of-fragment)",
+                                    callee_value
+                                ),
+                            );
+                        } else {
+                            for target in targets {
+                                check_target(
+                                    &target,
+                                    &instr.loc,
+                                    &mut failed,
+                                    &mut structural_failure,
+                                    &mut seen,
+                                    claims,
+                                );
+                            }
+                        }
                     }
                 }
             }
@@ -3259,7 +3335,7 @@ fn eval_eff(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
             }
         }
     }
-    if !failed && !unknown {
+    if !failed && !unknown && !structural_failure {
         push_proven(
             claims,
             "VR-EFF",
@@ -3289,13 +3365,146 @@ fn all_rights() -> BTreeSet<String> {
         .collect()
 }
 
-/// Rights statically carried by a capability value in canonical TIR: grant
-/// arguments carry their declared `requires` set (or the legacy full set when
-/// absent), derives carry their attenuation rights, and root grants carry the
-/// rights of the grant parameter of the same capability (or the legacy full
-/// set for a boundary grant with no local grant parameter).
-fn rights_of_value(model: &FnModel, value_id: &str) -> Option<BTreeSet<String>> {
-    rights_of_value_inner(model, value_id, &mut BTreeSet::new())
+/// Component selector used to recover the rights of a capability carried
+/// inside a composite value.
+#[derive(Clone)]
+enum ComponentStep {
+    Field(String),
+    Payload(String),
+    VariantPayload(usize),
+}
+
+fn composite_capability_note(model: &FnModel, value_id: &str) -> Option<String> {
+    let value_type = model.value_type(value_id)?;
+    if type_kind(value_type) == Some("capability") {
+        return None;
+    }
+    if type_contains_capability(value_type) {
+        Some(format!(
+            "capability component of composite value {} is not recorded in canonical TIR (composite-carried capability is outside the declared V1 capability flow)",
+            value_id
+        ))
+    } else {
+        None
+    }
+}
+
+/// Explain an unrecoverable capability-rights query when the value is a
+/// capability component selected from a composite argument or composite call
+/// result. Local composite construction is followed by `rights_of_value`, so
+/// reaching here from a selection instruction means the component's source
+/// composite has no rights record in canonical TIR.
+fn composite_extraction_note(model: &FnModel, value_id: &str) -> Option<String> {
+    if let Some(note) = composite_capability_note(model, value_id) {
+        return Some(note);
+    }
+    let mut current = value_id.to_string();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    while seen.insert(current.clone()) {
+        let def = model.defs.get(&current)?;
+        let DefKind::Instruction { kind } = &def.kind else {
+            return composite_capability_note(model, &current);
+        };
+        let instr = model.instruction(&current)?;
+        match kind.as_str() {
+            "let" | "move" | "borrow" => {
+                current = str_field(instr.value, "value")?.to_string();
+            }
+            "field" | "payload" | "variant_payload" | "scrutinee_field" | "propagate"
+            | "convert" => {
+                let base = str_field(instr.value, "base")
+                    .or_else(|| str_field(instr.value, "scrutinee"))
+                    .or_else(|| str_field(instr.value, "operand"));
+                if let Some(base) = base {
+                    let mut source = base.to_string();
+                    let mut guard: BTreeSet<String> = BTreeSet::new();
+                    while guard.insert(source.clone()) {
+                        let Some(source_def) = model.defs.get(&source) else {
+                            break;
+                        };
+                        match &source_def.kind {
+                            DefKind::Argument { .. } => {
+                                if composite_capability_note(model, &source).is_some() {
+                                    return Some(format!(
+                                        "capability value {} is selected from a composite argument or call result whose component rights are not recorded in canonical TIR (composite-carried capability is outside the declared V1 capability flow)",
+                                        value_id
+                                    ));
+                                }
+                                break;
+                            }
+                            DefKind::Instruction { kind: source_kind }
+                                if matches!(source_kind.as_str(), "let" | "move" | "borrow") =>
+                            {
+                                let Some(source_instr) = model.instruction(&source) else {
+                                    break;
+                                };
+                                let Some(next) = str_field(source_instr.value, "value") else {
+                                    break;
+                                };
+                                source = next.to_string();
+                            }
+                            DefKind::Instruction { kind: source_kind }
+                                if matches!(
+                                    source_kind.as_str(),
+                                    "call" | "dispatch" | "call_indirect"
+                                ) =>
+                            {
+                                let composite_return = model
+                                    .value_type(&source)
+                                    .map(|value_type| {
+                                        type_kind(value_type) != Some("capability")
+                                            && type_contains_capability(value_type)
+                                    })
+                                    .unwrap_or(false);
+                                if composite_return {
+                                    return Some(format!(
+                                        "capability value {} is selected from a composite argument or call result whose component rights are not recorded in canonical TIR (composite-carried capability is outside the declared V1 capability flow)",
+                                        value_id
+                                    ));
+                                }
+                                break;
+                            }
+                            _ => break,
+                        }
+                    }
+                }
+                current = base?.to_string();
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Rights statically carried by a capability value in canonical TIR:
+/// - grant arguments carry their declared `requires` set (or the legacy full
+///   set when absent), plain capability arguments are full-rights origins,
+///   derives carry their attenuation rights, and root grants carry the rights
+///   of the grant parameter of the same capability (or the legacy full set for
+///   a boundary grant with no local grant parameter);
+/// - `let`, `move` and block parameters preserve rights (a block parameter
+///   intersects the rights of every incoming edge);
+/// - a capability returned by a call/dispatch/indirect call carries the
+///   intersection of the rights returned by every matching callee, computed
+///   from the callee's `return` instructions;
+/// - a capability selected from a composite is followed when the composite is
+///   constructed locally (`record_literal`, `ok`/`err`/`some`, `variant`);
+///   component rights of a composite argument or composite call result are not
+///   recorded in canonical TIR and yield unknown.
+fn rights_of_value(
+    model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
+    value_id: &str,
+) -> Option<BTreeSet<String>> {
+    rights_of_value_inner(
+        model,
+        module,
+        models,
+        value_id,
+        &mut BTreeSet::new(),
+        &mut BTreeSet::new(),
+    )
 }
 
 fn block_param_edges<'a>(terminator: &'a Value) -> Vec<&'a Value> {
@@ -3366,13 +3575,282 @@ fn block_param_incoming_values(model: &FnModel, param_id: &str) -> Vec<String> {
     Vec::new()
 }
 
-fn rights_of_value_inner(
+fn intersect_rights(current: Option<BTreeSet<String>>, next: BTreeSet<String>) -> BTreeSet<String> {
+    match current {
+        None => next,
+        Some(previous) => previous.intersection(&next).cloned().collect(),
+    }
+}
+
+fn returned_capability_rights(
+    module: &ModuleCtx,
+    models: &[FnModel],
+    target_id: &str,
+    fn_visiting: &mut BTreeSet<String>,
+) -> Option<BTreeSet<String>> {
+    if !fn_visiting.insert(target_id.to_string()) {
+        // Greatest fixed point: a recursive capability-returning call adds no
+        // rights constraint beyond the non-recursive return paths.
+        return Some(all_rights());
+    }
+    let result = (|| {
+        let target = models.iter().find(|model| model.id == target_id)?;
+        let return_type = target.result_type.as_ref()?;
+        if type_kind(return_type) != Some("capability") {
+            return None;
+        }
+        let mut rights: Option<BTreeSet<String>> = None;
+        for block in &target.blocks {
+            let Some(terminator) = block.terminator else {
+                continue;
+            };
+            if str_field(terminator, "kind") != Some("return") {
+                continue;
+            }
+            let value_id = str_field(terminator, "value")?;
+            let value_rights = rights_of_value_inner(
+                target,
+                module,
+                models,
+                value_id,
+                &mut BTreeSet::new(),
+                fn_visiting,
+            )?;
+            rights = Some(intersect_rights(rights, value_rights));
+        }
+        rights
+    })();
+    fn_visiting.remove(target_id);
+    result
+}
+
+fn call_result_capability_rights(
     model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
+    instr: &Instr,
+    fn_visiting: &mut BTreeSet<String>,
+) -> Option<BTreeSet<String>> {
+    let result_type = model.value_type(&instr.id)?;
+    if type_kind(result_type) != Some("capability") {
+        return None;
+    }
+    let (targets, unresolved) = call_like_targets(model, module, models, &instr.kind, &instr.value);
+    if unresolved || targets.is_empty() {
+        return None;
+    }
+    let mut rights: Option<BTreeSet<String>> = None;
+    for target in targets {
+        let target_rights = returned_capability_rights(module, models, &target, fn_visiting)?;
+        rights = Some(intersect_rights(rights, target_rights));
+    }
+    rights
+}
+
+fn component_rights(
+    model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
     value_id: &str,
+    step: &ComponentStep,
     visiting: &mut BTreeSet<String>,
+    fn_visiting: &mut BTreeSet<String>,
 ) -> Option<BTreeSet<String>> {
     if !visiting.insert(value_id.to_string()) {
-        return None;
+        // Block-parameter loops contribute no additional rights constraint;
+        // intersect the rights of the non-cyclic incoming edges.
+        return Some(all_rights());
+    }
+    let result = (|| {
+        let mut current = value_id.to_string();
+        loop {
+            let def = model.defs.get(&current)?;
+            match &def.kind {
+                DefKind::BlockParam => {
+                    let incoming = block_param_incoming_values(model, &current);
+                    if incoming.is_empty() {
+                        return Some(all_rights());
+                    }
+                    let mut rights: Option<BTreeSet<String>> = None;
+                    for argument in incoming {
+                        let carried = component_rights(
+                            model,
+                            module,
+                            models,
+                            &argument,
+                            step,
+                            visiting,
+                            fn_visiting,
+                        )?;
+                        rights = Some(intersect_rights(rights, carried));
+                    }
+                    return rights;
+                }
+                DefKind::Argument { .. } => return None,
+                DefKind::Instruction { kind } => {
+                    let instr = model.instruction(&current)?;
+                    match kind.as_str() {
+                        "let" | "move" | "borrow" => {
+                            current = str_field(instr.value, "value")?.to_string();
+                        }
+                        "record_literal" => {
+                            let ComponentStep::Field(name) = step else {
+                                return None;
+                            };
+                            let fields = instr.value.get("fields")?.as_array()?;
+                            let field = fields
+                                .iter()
+                                .find(|field| str_field(field, "name") == Some(name.as_str()))?;
+                            let value = str_field(field, "value")?;
+                            return rights_of_value_inner(
+                                model,
+                                module,
+                                models,
+                                value,
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "ok" | "err" | "some" => {
+                            let ComponentStep::Payload(case) = step else {
+                                return None;
+                            };
+                            let produced = match kind.as_str() {
+                                "ok" => "ok",
+                                "err" => "err",
+                                _ => "some",
+                            };
+                            if case != produced {
+                                return None;
+                            }
+                            let value = str_field(instr.value, "value")?;
+                            return rights_of_value_inner(
+                                model,
+                                module,
+                                models,
+                                value,
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "variant" => {
+                            let ComponentStep::VariantPayload(index) = step else {
+                                return None;
+                            };
+                            let payload = instr.value.get("payload")?.as_array()?;
+                            let value = payload.get(*index)?.as_str()?;
+                            return rights_of_value_inner(
+                                model,
+                                module,
+                                models,
+                                value,
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        _ => return None,
+                    }
+                }
+            }
+        }
+    })();
+    visiting.remove(value_id);
+    result
+}
+
+fn scrutinee_path_rights(
+    model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
+    value_id: &str,
+    path: &[String],
+    visiting: &mut BTreeSet<String>,
+    fn_visiting: &mut BTreeSet<String>,
+) -> Option<BTreeSet<String>> {
+    if path.is_empty() {
+        return rights_of_value_inner(model, module, models, value_id, visiting, fn_visiting);
+    }
+    let mut current = value_id.to_string();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    loop {
+        if !seen.insert(current.clone()) {
+            return None;
+        }
+        let def = model.defs.get(&current)?;
+        match &def.kind {
+            DefKind::BlockParam => {
+                let incoming = block_param_incoming_values(model, &current);
+                if incoming.is_empty() {
+                    return Some(all_rights());
+                }
+                let mut rights: Option<BTreeSet<String>> = None;
+                for argument in incoming {
+                    let carried = scrutinee_path_rights(
+                        model,
+                        module,
+                        models,
+                        &argument,
+                        path,
+                        visiting,
+                        fn_visiting,
+                    )?;
+                    rights = Some(intersect_rights(rights, carried));
+                }
+                return rights;
+            }
+            DefKind::Argument { .. } => return None,
+            DefKind::Instruction { kind } => {
+                let instr = model.instruction(&current)?;
+                match kind.as_str() {
+                    "let" | "move" | "borrow" => {
+                        current = str_field(instr.value, "value")?.to_string();
+                    }
+                    "record_literal" => {
+                        let first = path.first()?;
+                        let fields = instr.value.get("fields")?.as_array()?;
+                        let field = fields
+                            .iter()
+                            .find(|field| str_field(field, "name") == Some(first.as_str()))?;
+                        let value = str_field(field, "value")?;
+                        if path.len() == 1 {
+                            return rights_of_value_inner(
+                                model,
+                                module,
+                                models,
+                                value,
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        return scrutinee_path_rights(
+                            model,
+                            module,
+                            models,
+                            value,
+                            &path[1..],
+                            visiting,
+                            fn_visiting,
+                        );
+                    }
+                    _ => return None,
+                }
+            }
+        }
+    }
+}
+
+fn rights_of_value_inner(
+    model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
+    value_id: &str,
+    visiting: &mut BTreeSet<String>,
+    fn_visiting: &mut BTreeSet<String>,
+) -> Option<BTreeSet<String>> {
+    if !visiting.insert(value_id.to_string()) {
+        // Block-parameter loops contribute no additional rights constraint;
+        // intersect the rights of the non-cyclic incoming edges.
+        return Some(all_rights());
     }
     let result = (|| {
         let mut current = value_id.to_string();
@@ -3393,19 +3871,26 @@ fn rights_of_value_inner(
                 DefKind::BlockParam => {
                     let incoming = block_param_incoming_values(model, &current);
                     if incoming.is_empty() {
-                        return None;
+                        return Some(all_rights());
                     }
-                    let mut rights = all_rights();
+                    let mut rights: Option<BTreeSet<String>> = None;
                     for argument in incoming {
-                        let carried = rights_of_value_inner(model, &argument, visiting)?;
-                        rights = rights.intersection(&carried).cloned().collect();
+                        let carried = rights_of_value_inner(
+                            model,
+                            module,
+                            models,
+                            &argument,
+                            visiting,
+                            fn_visiting,
+                        )?;
+                        rights = Some(intersect_rights(rights, carried));
                     }
-                    return Some(rights);
+                    return rights;
                 }
                 DefKind::Instruction { kind } => {
                     let instr = model.instruction(&current)?;
                     match kind.as_str() {
-                        "let" => {
+                        "let" | "move" | "borrow" => {
                             current = str_field(instr.value, "value")?.to_string();
                         }
                         "capability_derive" => {
@@ -3440,6 +3925,106 @@ fn rights_of_value_inner(
                             }
                             return Some(rights);
                         }
+                        "call" | "dispatch" | "call_indirect" => {
+                            return call_result_capability_rights(
+                                model,
+                                module,
+                                models,
+                                instr,
+                                fn_visiting,
+                            );
+                        }
+                        "field" => {
+                            let base = str_field(instr.value, "base")?;
+                            let field = str_field(instr.value, "field")?;
+                            return component_rights(
+                                model,
+                                module,
+                                models,
+                                base,
+                                &ComponentStep::Field(field.to_string()),
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "payload" => {
+                            let scrutinee = str_field(instr.value, "scrutinee")?;
+                            let case = str_field(instr.value, "case")?;
+                            return component_rights(
+                                model,
+                                module,
+                                models,
+                                scrutinee,
+                                &ComponentStep::Payload(case.to_string()),
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "variant_payload" => {
+                            let scrutinee = str_field(instr.value, "scrutinee")?;
+                            let index = instr.value.get("index").and_then(Value::as_i64)?;
+                            if index < 0 {
+                                return None;
+                            }
+                            return component_rights(
+                                model,
+                                module,
+                                models,
+                                scrutinee,
+                                &ComponentStep::VariantPayload(index as usize),
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "scrutinee_field" => {
+                            let scrutinee = str_field(instr.value, "scrutinee")?;
+                            let path: Vec<String> = instr
+                                .value
+                                .get("path")
+                                .and_then(Value::as_array)?
+                                .iter()
+                                .map(|item| item.as_str().map(str::to_string))
+                                .collect::<Option<Vec<String>>>()?;
+                            return scrutinee_path_rights(
+                                model,
+                                module,
+                                models,
+                                scrutinee,
+                                &path,
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "propagate" => {
+                            let operand = str_field(instr.value, "operand")?;
+                            let operand_type = model.value_type(operand)?;
+                            let case = if type_kind(operand_type) == Some("result") {
+                                "ok"
+                            } else {
+                                "some"
+                            };
+                            return component_rights(
+                                model,
+                                module,
+                                models,
+                                operand,
+                                &ComponentStep::Payload(case.to_string()),
+                                visiting,
+                                fn_visiting,
+                            );
+                        }
+                        "convert" => {
+                            let operand = str_field(instr.value, "operand")?;
+                            current = operand.to_string();
+                        }
+                        "atomic" => {
+                            let value = str_field(instr.value, "value")?;
+                            current = value.to_string();
+                        }
+                        "load_atomic" => {
+                            let place = str_field(instr.value, "place")?;
+                            current = place.to_string();
+                        }
                         _ => return None,
                     }
                 }
@@ -3450,14 +4035,195 @@ fn rights_of_value_inner(
     result
 }
 
+/// Whether a capability-bearing value has an allowed origin for
+/// `CAP-AMBIENT`: an argument, boundary grant, derive of an allowed parent,
+/// a checked callee's capability result, or a composite constructed from
+/// allowed values. `None` means the provenance is not derivable (unknown).
+fn capability_origin_allowed(
+    model: &FnModel,
+    module: &ModuleCtx,
+    models: &[FnModel],
+    value_id: &str,
+    visiting: &mut BTreeSet<String>,
+    fn_visiting: &mut BTreeSet<String>,
+) -> Option<bool> {
+    if !visiting.insert(value_id.to_string()) {
+        // Greatest fixed point: a capability loop adds no new origin.
+        return Some(true);
+    }
+    let result = (|| {
+        let value_type = model.value_type(value_id)?;
+        if !type_contains_capability(value_type) {
+            return Some(false);
+        }
+        let def = model.defs.get(value_id)?;
+        match &def.kind {
+            DefKind::Argument { .. } => Some(true),
+            DefKind::BlockParam => {
+                let incoming = block_param_incoming_values(model, value_id);
+                if incoming.is_empty() {
+                    return Some(true);
+                }
+                for argument in incoming {
+                    if !capability_origin_allowed(
+                        model,
+                        module,
+                        models,
+                        &argument,
+                        visiting,
+                        fn_visiting,
+                    )? {
+                        return Some(false);
+                    }
+                }
+                Some(true)
+            }
+            DefKind::Instruction { kind } => {
+                let instr = model.instruction(value_id)?;
+                match kind.as_str() {
+                    "capability_grant" => Some(true),
+                    "capability_derive" => {
+                        let parent = str_field(instr.value, "parent")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            parent,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "let" | "move" | "borrow" => {
+                        let value = str_field(instr.value, "value")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            value,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "call" | "dispatch" | "call_indirect" => Some(true),
+                    "field" => {
+                        let base = str_field(instr.value, "base")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            base,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "payload" | "variant_payload" | "scrutinee_field" => {
+                        let scrutinee = str_field(instr.value, "scrutinee")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            scrutinee,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "propagate" | "convert" => {
+                        let operand = str_field(instr.value, "operand")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            operand,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "tuple" | "record_literal" | "array_literal" | "variant" | "ok" | "err"
+                    | "some" | "none" => {
+                        let mut operands = Vec::new();
+                        collect_capability_operands(model, instr.value, &mut operands);
+                        for operand in operands {
+                            if !capability_origin_allowed(
+                                model,
+                                module,
+                                models,
+                                &operand,
+                                visiting,
+                                fn_visiting,
+                            )? {
+                                return Some(false);
+                            }
+                        }
+                        Some(true)
+                    }
+                    "atomic" => {
+                        let value = str_field(instr.value, "value")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            value,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    "load_atomic" => {
+                        let place = str_field(instr.value, "place")?;
+                        capability_origin_allowed(
+                            model,
+                            module,
+                            models,
+                            place,
+                            visiting,
+                            fn_visiting,
+                        )
+                    }
+                    _ => None,
+                }
+            }
+        }
+    })();
+    visiting.remove(value_id);
+    result
+}
+
+fn collect_capability_operands(model: &FnModel, value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::String(text) => {
+            if model
+                .value_type(text)
+                .map(type_contains_capability)
+                .unwrap_or(false)
+            {
+                out.push(text.clone());
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_capability_operands(model, item, out);
+            }
+        }
+        Value::Object(map) => {
+            for (key, item) in map {
+                if key == "id" || key == "type" {
+                    continue;
+                }
+                collect_capability_operands(model, item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mut Vec<Claim>) {
-    let low_level = module.low_level
-        || model.fval.get("low_level") == Some(&Value::Bool(true))
-        || model
-            .instructions
-            .iter()
-            .any(|instr| instr.kind == "unsupported_construct");
-    if low_level {
+    // A `low_level` function is analyzed with the same canonical-TIR rules as
+    // any other function; only `unsupported_construct` leaves the analysis
+    // incomplete.
+    let unsupported = model
+        .instructions
+        .iter()
+        .any(|instr| instr.kind == "unsupported_construct");
+    if unsupported {
         push_unknown(
             claims,
             "VR-CAP",
@@ -3468,12 +4234,13 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                 model.id
             ),
             function_location(&model.id),
-            "module or function is low_level or contains unsupported_construct",
+            "function contains unsupported_construct",
         );
         return;
     }
     let mut failed = false;
     let mut incomplete = false;
+    let mut structural_failure = false;
     if let Some(arguments) = model.fval.get("arguments").and_then(Value::as_array) {
         for argument in arguments {
             let Some(requires_value) = argument.get("requires") else {
@@ -3597,34 +4364,53 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                 } else {
                     str_field(instr.value, "value").unwrap_or("")
                 };
-                let allowed = model
-                    .defs
-                    .get(operand_id)
-                    .map(|def| match &def.kind {
-                        DefKind::Argument { .. } => true,
-                        DefKind::Instruction { kind } => {
-                            kind == "capability_grant" || kind == "capability_derive"
-                        }
-                        DefKind::BlockParam => false,
-                    })
-                    .unwrap_or(false);
-                if !allowed {
-                    failed = true;
-                    push_failed(
-                        claims,
-                        "VR-CAP",
-                        "capability",
-                        "CAP-AMBIENT",
-                        format!(
-                            "Capability operand of instruction {} in function {} is not ambient",
-                            instr.id, model.id
-                        ),
-                        instr.loc.clone(),
-                        format!(
-                            "capability value {} is not defined by an argument, grant or derive",
-                            operand_id
-                        ),
-                    );
+                match capability_origin_allowed(
+                    model,
+                    module,
+                    models,
+                    operand_id,
+                    &mut BTreeSet::new(),
+                    &mut BTreeSet::new(),
+                ) {
+                    Some(true) => {}
+                    Some(false) => {
+                        failed = true;
+                        push_failed(
+                            claims,
+                            "VR-CAP",
+                            "capability",
+                            "CAP-AMBIENT",
+                            format!(
+                                "Capability operand of instruction {} in function {} is not ambient",
+                                instr.id, model.id
+                            ),
+                            instr.loc.clone(),
+                            format!(
+                                "capability value {} does not trace to an argument, grant, derive, checked call result or locally constructed composite",
+                                operand_id
+                            ),
+                        );
+                    }
+                    None => {
+                        incomplete = true;
+                        push_unknown(
+                            claims,
+                            "VR-CAP",
+                            "capability",
+                            "CAP-AMBIENT",
+                            format!(
+                                "Capability operand of instruction {} in function {} is not ambient",
+                                instr.id, model.id
+                            ),
+                            instr.loc.clone(),
+                            composite_extraction_note(model, operand_id).unwrap_or_else(|| {
+                                format!(
+                                    "capability provenance of value {} cannot be established from canonical TIR",
+                                    operand_id
+                                )
+                            }),
+                        );
+                    }
                 }
                 if instr.kind == "capability_derive" {
                     let rights_values = instr.value.get("rights").and_then(Value::as_array);
@@ -3681,7 +4467,7 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                     }
                     let parent_id = str_field(instr.value, "parent").unwrap_or("");
                     if rights_valid {
-                        match rights_of_value(model, parent_id) {
+                        match rights_of_value(model, module, models, parent_id) {
                             Some(parent_rights) => {
                                 if !child_rights.is_subset(&parent_rights) {
                                     failed = true;
@@ -3714,10 +4500,12 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                                         instr.id, model.id
                                     ),
                                     instr.loc.clone(),
-                                    format!(
-                                        "parent rights of capability value {} cannot be established from canonical TIR",
-                                        parent_id
-                                    ),
+                                    composite_extraction_note(model, parent_id).unwrap_or_else(|| {
+                                        format!(
+                                            "parent rights of capability value {} cannot be established from canonical TIR",
+                                            parent_id
+                                        )
+                                    }),
                                 );
                             }
                         }
@@ -3734,23 +4522,58 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
         let (targets, unresolved) =
             call_like_targets(model, module, models, &instr.kind, &instr.value);
         if unresolved {
-            incomplete = true;
-            let callee_label = str_field(instr.value, "callee").unwrap_or("");
-            push_unknown(
-                claims,
-                "VR-CAP",
-                "capability",
-                "CAP-ANALYSIS-INCOMPLETE",
-                format!(
-                    "Capability discipline of function {} is fully analyzed",
-                    model.id
-                ),
-                function_location(&model.id),
-                format!(
-                    "callee {} has no statically matching module function",
-                    callee_label
-                ),
-            );
+            match instr.kind.as_str() {
+                "call" | "dispatch" => {
+                    structural_failure = true;
+                    let callee = str_field(instr.value, "callee").unwrap_or("");
+                    push_unresolved_callee_failure(
+                        claims,
+                        &model.id,
+                        &instr.kind,
+                        callee,
+                        instr.loc.clone(),
+                        format!(
+                            "{} callee {} does not resolve to a declared module function",
+                            instr.kind, callee
+                        ),
+                    );
+                }
+                "call_indirect" => {
+                    let callee_value = str_field(instr.value, "callee").unwrap_or("");
+                    if let Some(target) = fn_ref_target(model, callee_value) {
+                        structural_failure = true;
+                        push_unresolved_callee_failure(
+                            claims,
+                            &model.id,
+                            "call_indirect",
+                            &target,
+                            instr.loc.clone(),
+                            format!(
+                                "fn_ref target {} does not resolve to a module function",
+                                target
+                            ),
+                        );
+                    } else {
+                        incomplete = true;
+                        push_unknown(
+                            claims,
+                            "VR-CAP",
+                            "capability",
+                            "CAP-ANALYSIS-INCOMPLETE",
+                            format!(
+                                "Capability discipline of function {} is fully analyzed",
+                                model.id
+                            ),
+                            function_location(&model.id),
+                            format!(
+                                "indirect call callee value {} has a statically known fn type matching no module function; no closed-world V1 fn_ref can supply such a value (out-of-fragment)",
+                                callee_value
+                            ),
+                        );
+                    }
+                }
+                _ => {}
+            }
             continue;
         }
         let callee_label = if targets.len() == 1 {
@@ -3786,7 +4609,7 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
             let Some(argument_value) = arguments.get(index).and_then(Value::as_str) else {
                 continue;
             };
-            match rights_of_value(model, argument_value) {
+            match rights_of_value(model, module, models, argument_value) {
                 Some(held) => {
                     let missing: Vec<&String> = requires
                         .iter()
@@ -3823,10 +4646,12 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
                             callee_label, model.id
                         ),
                         instr.loc.clone(),
-                        format!(
-                            "required rights of capability value {} cannot be established from canonical TIR",
-                            argument_value
-                        ),
+                        composite_extraction_note(model, argument_value).unwrap_or_else(|| {
+                            format!(
+                                "required rights of capability value {} cannot be established from canonical TIR",
+                                argument_value
+                            )
+                        }),
                     );
                 }
             }
@@ -3865,7 +4690,7 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
             );
         }
     }
-    if !failed && !incomplete {
+    if !failed && !incomplete && !structural_failure {
         push_proven(
             claims,
             "VR-CAP",
@@ -3883,11 +4708,10 @@ fn eval_cap(model: &FnModel, module: &ModuleCtx, models: &[FnModel], claims: &mu
 }
 
 fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
-    let unsupported = module.low_level
-        || model
-            .instructions
-            .iter()
-            .any(|instr| instr.kind == "unsupported_construct");
+    let unsupported = model
+        .instructions
+        .iter()
+        .any(|instr| instr.kind == "unsupported_construct");
     if unsupported {
         push_unknown(
             claims,
@@ -3895,11 +4719,11 @@ fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
             "error",
             "ERR-LOWLEVEL-UNKNOWN",
             format!(
-                "Error model of function {} is analyzed without low-level or unsupported constructs",
+                "Error model of function {} is analyzed without unsupported constructs",
                 model.id
             ),
             function_location(&model.id),
-            "module is low_level or function contains unsupported_construct",
+            "function contains unsupported_construct",
         );
         return;
     }

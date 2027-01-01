@@ -519,13 +519,143 @@
     },
     {
       "checks": [
+        "ok: V29 exit code is 0 for verdict pass",
+        "ok: V29 output is byte-identical across two runs",
+        "ok: V29 verdict is pass",
+        "ok: V29 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V29 claims and evidence have equal length",
+        "ok: V29 claims/evidence shape and proof presence are coherent",
+        "ok: V29 obligation statuses match (VR-ABI=pass, VR-CAP=pass, VR-EFF=pass, VR-ERR=pass, VR-EXH=pass, VR-RGN=pass, VR-STRUCT=pass)",
+        "ok: V29 failed rule set matches",
+        "ok: V29 unknown rule set matches",
+        "ok: V29 carries proven claims RGN-REGION-DISCIPLINE, EFF-INCLUSION, CAP-DISCIPLINE, ERR-MODEL-DISCIPLINE"
+      ],
+      "failure": null,
+      "id": "V29",
+      "passed": true,
+      "spec": "THEMIS-TIR-SCHEMA-001 1.8 low_level; WP-32 pass 3",
+      "title": "low_level functions with modeled instructions are analyzed (VR-RGN/EFF/CAP/ERR)"
+    },
+    {
+      "checks": [
+        "ok: V30 exit code is 0 for verdict pass",
+        "ok: V30 output is byte-identical across two runs",
+        "ok: V30 verdict is pass",
+        "ok: V30 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V30 claims and evidence have equal length",
+        "ok: V30 claims/evidence shape and proof presence are coherent",
+        "ok: V30 obligation statuses match (VR-CAP=unknown, VR-EFF=unknown, VR-ERR=unknown, VR-EXH=pass, VR-RGN=unknown, VR-STRUCT=pass)",
+        "ok: V30 failed rule set matches",
+        "ok: V30 unknown rule set matches",
+        "ok: V30 carries proven claims EXH-MATCH-DISCIPLINE"
+      ],
+      "failure": null,
+      "id": "V30",
+      "passed": true,
+      "spec": "THEMIS-TIR-SCHEMA-001 1.6 unsupported_construct; WP-32 pass 3",
+      "title": "low_level with unsupported_construct stays unknown (VR RGN/EFF/CAP/ERR)"
+    },
+    {
+      "checks": [
+        "ok: V31 exit code is 0 for verdict pass",
+        "ok: V31 output is byte-identical across two runs",
+        "ok: V31 verdict is pass",
+        "ok: V31 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V31 claims and evidence have equal length",
+        "ok: V31 claims/evidence shape and proof presence are coherent",
+        "ok: V31 obligation statuses match (VR-ABI=pass, VR-CAP=pass, VR-EFF=pass, VR-STRUCT=pass)",
+        "ok: V31 failed rule set matches",
+        "ok: V31 unknown rule set matches",
+        "ok: V31 carries proven claims CAP-DISCIPLINE, EFF-INCLUSION"
+      ],
+      "failure": null,
+      "id": "V31",
+      "passed": true,
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability returned from a call keeps its rights (VR-CAP)"
+    },
+    {
+      "checks": [
+        "ok: V32 exit code is 1 for verdict fail(CAP-REQUIRED-RIGHT)",
+        "ok: V32 output is byte-identical across two runs",
+        "ok: V32 verdict is fail(CAP-REQUIRED-RIGHT)",
+        "ok: V32 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V32 claims and evidence have equal length",
+        "ok: V32 claims/evidence shape and proof presence are coherent",
+        "ok: V32 obligation statuses match (VR-CAP=fail(CAP-REQUIRED-RIGHT), VR-EFF=pass, VR-STRUCT=pass)",
+        "ok: V32 failed rule set matches",
+        "ok: V32 unknown rule set matches"
+      ],
+      "failure": null,
+      "id": "V32",
+      "passed": true,
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability narrowed by a callee return cannot satisfy a write requirement (VR-CAP)"
+    },
+    {
+      "checks": [
+        "ok: V33 exit code is 1 for verdict fail(CAP-ATTENUATION)",
+        "ok: V33 output is byte-identical across two runs",
+        "ok: V33 verdict is fail(CAP-ATTENUATION)",
+        "ok: V33 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V33 claims and evidence have equal length",
+        "ok: V33 claims/evidence shape and proof presence are coherent",
+        "ok: V33 obligation statuses match (VR-CAP=fail(CAP-ATTENUATION), VR-STRUCT=pass)",
+        "ok: V33 failed rule set matches",
+        "ok: V33 unknown rule set matches"
+      ],
+      "failure": null,
+      "id": "V33",
+      "passed": true,
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability narrowed by a callee return cannot be widened by attenuation (VR-CAP)"
+    },
+    {
+      "checks": [
+        "ok: V34 exit code is 0 for verdict pass",
+        "ok: V34 output is byte-identical across two runs",
+        "ok: V34 verdict is pass",
+        "ok: V34 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V34 claims and evidence have equal length",
+        "ok: V34 claims/evidence shape and proof presence are coherent",
+        "ok: V34 obligation statuses match (VR-CAP=unknown, VR-EFF=pass, VR-STRUCT=pass)",
+        "ok: V34 failed rule set matches",
+        "ok: V34 unknown rule set matches"
+      ],
+      "failure": null,
+      "id": "V34",
+      "passed": true,
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability extracted from a composite argument is an explicit out-of-subset unknown (VR-CAP)"
+    },
+    {
+      "checks": [
+        "ok: V35 exit code is 0 for verdict pass",
+        "ok: V35 output is byte-identical across two runs",
+        "ok: V35 verdict is pass",
+        "ok: V35 report identity is ruleset v3 / TIR 0.0.9",
+        "ok: V35 claims and evidence have equal length",
+        "ok: V35 claims/evidence shape and proof presence are coherent",
+        "ok: V35 obligation statuses match (VR-CAP=unknown, VR-CONC=unknown, VR-EFF=unknown, VR-STRUCT=pass)",
+        "ok: V35 failed rule set matches",
+        "ok: V35 unknown rule set matches",
+        "ok: V35 carries proven claims EXH-MATCH-DISCIPLINE"
+      ],
+      "failure": null,
+      "id": "V35",
+      "passed": true,
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 call_indirect; WP-32 pass 3",
+      "title": "call_indirect with an uninhabited fn type is out-of-fragment unknown (VR-CONC/EFF/CAP)"
+    },
+    {
+      "checks": [
         "ok: corpus contains 81 fixtures (49 positive, 32 negative)",
         "ok: all 81 corpus records carry 11 obligations, no absent, ruleset v3 and agree",
         "ok: every positive fixture is pass and reports VR-EXH=pass VR-ABI=pass",
         "ok: every negative fixture rejects with the recorded stable code on both sides"
       ],
       "failure": null,
-      "id": "V29",
+      "id": "V36",
       "passed": true,
       "spec": "THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
       "title": "Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass"
@@ -541,7 +671,7 @@
         "ok: fuzz report is canonical JSON"
       ],
       "failure": null,
-      "id": "V30",
+      "id": "V37",
       "passed": true,
       "spec": "THEMIS-ASSURANCE-SPEC-001 15; docs/design/verifier-fuzz-report.md",
       "title": "Seeded fuzz run is deterministic with zero crashes and zero hangs"
@@ -553,18 +683,18 @@
         "ok: mode-parity report identity is ruleset v3 / TIR 0.0.9"
       ],
       "failure": null,
-      "id": "V31",
+      "id": "V38",
       "passed": true,
       "spec": "THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
       "title": "--claims and --json report modes agree byte-for-byte"
     }
   ],
   "failed": 0,
-  "passed": 31,
+  "passed": 38,
   "ruleset": "themis-verify.obligations.v3",
   "ruleset_version": "0.2.0",
   "suite": "themis-verify conformance",
   "tir_schema_version": "0.0.9",
-  "total": 31,
+  "total": 38,
   "verifier_version": "0.1.0"
 }

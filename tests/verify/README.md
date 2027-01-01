@@ -23,7 +23,7 @@ python3 tests/verify/run_verify_suite.py
 
 The runner builds `tir-verify` in `compiler/target/debug` (`cargo build
 --quiet -p themis-verify --bin tir-verify`), runs every case, prints one line
-per case and `ALL 31 CASES PASS`. Any failure prints the failing case and
+per case and `ALL 38 CASES PASS`. Any failure prints the failing case and
 exits 1. Python 3 standard library only; every tracked file is ASCII.
 `RESULTS.json` and `RESULTS.md` are deterministic (no timestamps, durations,
 absolute paths or process ids); two consecutive runs produce byte-identical
@@ -56,7 +56,7 @@ Each manifest case runs `tir-verify --json <fixture>` twice and checks:
 
 ## Cases
 
-Twenty-eight fixture cases, V01-V28:
+Thirty-five fixture cases, V01-V35:
 
 - V01-V02: `OWN-USE-AFTER-MOVE` negative; moved result used once proven
   (`VR-OWN`).
@@ -76,8 +76,7 @@ Twenty-eight fixture cases, V01-V28:
 - V14-V16: `bytes_from_text`/`text_from_bytes`/`byte_text` in a declared
   region proven; allocator mismatch rejected with `RGN-ALLOCATOR-MISMATCH`;
   value used outside its region rejected with `RGN-ESCAPE` (`VR-RGN`).
-- V17: `bytes_eq` accepted with both operands `bytes` (`VR-STRUCT`; malformed
-  operand types are rejected by the same rule in `coverage_v3.rs`).
+- V17: `bytes_eq` accepted with both operands `bytes` (`VR-STRUCT`).
 - V18-V19: `call_indirect` through a direct `fn_ref` includes the target
   function effects; target effect outside the declared set rejected with
   `EFF-OUTSIDE-SET` (`VR-EFF`).
@@ -94,23 +93,39 @@ Twenty-eight fixture cases, V01-V28:
   rejected with `CONC-DATA-RACE` (`VR-CONC`).
 - V26: a scope timeout in `seconds` is modeled and proven
   (`SCP-STRUCTURED-DISCIPLINE`).
-- V27: a host-provisioned boundary `capability_grant` inside an effects-none
-  function is allowed (`VR-EFF` pass, `CAP-DISCIPLINE` proven).
-- V28: `capability_derive` without the capability class effect is still
-  rejected with `EFF-OUTSIDE-SET`.
+- V27-V28: a host-provisioned boundary `capability_grant` inside an
+  effects-none function is allowed; `capability_derive` without its class
+  effect is still rejected with `EFF-OUTSIDE-SET`.
+- V29-V30: a `low_level` function with modeled instructions is analyzed with
+  the same rules and proven (`VR-RGN/EFF/CAP/ERR`); a `low_level` function
+  containing `unsupported_construct` remains `unknown` for those obligations.
+- V31-V33: a capability returned from a call keeps the rights of the callee's
+  returned value; a callee that returns a capability narrowed to `read` cannot
+  satisfy a `write` requirement (`CAP-REQUIRED-RIGHT`) and cannot be widened
+  by attenuation (`CAP-ATTENUATION`).
+- V34: a capability component selected from a composite argument has no
+  recorded rights in canonical TIR; reported as the explicit out-of-subset
+  `CAP-ATTENUATION` `unknown` (no failed CAP claim).
+- V35: a `call_indirect` whose statically known `fn` type matches no module
+  function is an uninhabited closed-world type; reported as explicit
+  out-of-fragment `unknown` (`CONC-INTERPROCEDURAL-UNKNOWN`,
+  `EFF-DISPATCH-UNKNOWN`, `CAP-ANALYSIS-INCOMPLETE`) with the function verdict
+  `pass`.
 
 Three suite-level cases:
 
-- V29: runs `tir-verify spec/tir/fixtures` (directory differential mode) over
+- V36: runs `tir-verify spec/tir/fixtures` (directory differential mode) over
   all 81 canonical fixtures (49 positive `TIR-01`..`TIR-49`, 32 negative
   `TIR-N01`..`TIR-N32`); every record carries the 11 obligations, none
   `absent`, compiler and verifier agree, every positive is `pass` with
   `VR-EXH=pass` and `VR-ABI=pass`, and every negative rejects with its
-  recorded stable code on both sides.
-- V30: `tir-verify --fuzz 200 --seed 1 --fixtures spec/tir/fixtures` is
+  recorded stable code on both sides. TIR-49 (`low_level` module) is `pass`
+  for `VR-RGN`, `VR-EFF`, `VR-CAP` and `VR-ERR`; TIR-23/TIR-24
+  (`unsupported_construct`) remain `unknown` for those four.
+- V37: `tir-verify --fuzz 200 --seed 1 --fixtures spec/tir/fixtures` is
   deterministic in its counters with zero crashes and zero hangs, and emits
   one canonical JSON line.
-- V31: `--claims` output is byte-identical to `--json` output on a passing
+- V38: `--claims` output is byte-identical to `--json` output on a passing
   fixture.
 
 ## Observed behaviour and known limitations
@@ -119,56 +134,87 @@ Locked by this suite (evidence in `RESULTS.md`):
 
 - `VR-EXH` and `VR-ABI` are defect-checked fragments with proven summary
   claims (`EXH-MATCH-DISCIPLINE`, `ABI-CONTRACT-DISCIPLINE`) instead of
-  `unsupported`; the corpus case V29 asserts `pass` on all 49 positive
+  `unsupported`; the corpus case V36 asserts `pass` on all 49 positive
   fixtures.
 - `VR-EXH`'s closed-coverage, default-disposition, arm-uniqueness and
-  pattern-kind rules re-derive facts that `VR-STRUCT` also enforces (TIR-22).
-  A document that violates them is therefore rejected by `VR-STRUCT` before
-  semantic evaluation through `tir-verify`; V05 exercises the payload
-  attribution rule end to end, and the remaining negative paths are exercised
-  at the `evaluate` level in `coverage_v3.rs`. A closed match with a `default`
-  fallback is accepted when a value is otherwise uncovered; `EXH-CLOSED-COVERAGE`
-  fails only when the value has neither a catch-all arm nor a `default`, and
-  `EXH-DEFAULT-DISPOSITION` rejects a redundant `default` on an exhaustive or
-  catch-all match.
+  pattern-kind rules re-derive facts that `VR-STRUCT` also enforces (TIR-22);
+  the semantic-only payload-attribution rule is exercised end to end by V05.
+  A closed match with a `default` fallback is accepted when a value is
+  otherwise uncovered; `EXH-DEFAULT-DISPOSITION` rejects a redundant
+  `default` on an exhaustive or catch-all match.
 - `VR-ABI`'s export-resolution, dispatch-target and module-contract rules
   likewise overlap `VR-STRUCT` (TIR-21/TIR-22); V06-V11 exercise the
   semantic-only ABI rules end to end, and the overlapping negatives are
   exercised at the `evaluate` level in `coverage_v3.rs`.
+- `low_level` is no longer a blanket unknown: `VR-RGN`, `VR-EFF`, `VR-CAP` and
+  `VR-ERR` analyze a `low_level` function with the same canonical-TIR rules.
+  Only `unsupported_construct` (the `load`/`unload` low-level boundary
+  construct, by definition outside the checked-code subset) makes them
+  `unknown`. TIR-49 is `pass`; TIR-23/TIR-24 remain `unknown` for the four
+  obligations.
 - Coverage markers are not trusted as evidence: `VR-EFF` and `VR-CAP`
   re-derive the analysis from canonical TIR. An `incomplete` marker alone does
-  not force `unknown`; only `low_level`/`unsupported_construct` or an
-  unresolved call target does.
+  not force `unknown`.
 - `VR-EFF` resolves `dispatch` targets through the export table and
   `call_indirect` through a direct `fn_ref`/`let` alias or every module
-  function whose signature equals the callee's statically known `fn` type. A
-  `fn` type with no matching module function reports
-  `EFF-DISPATCH-UNKNOWN` `unknown`.
+  function whose signature equals the callee's statically known `fn` type.
+  A `call` or `dispatch` target that does not resolve is a structural
+  violation: `VR-STRUCT` rejects it with TIR-22 before semantic evaluation,
+  and `evaluate` reports a failed `VR-STRUCT`/TIR-22 claim (never a semantic
+  `unknown`). A `call_indirect` whose `fn` type matches zero module functions
+  is the only remaining EFF/CAP/CONC indirect-target unknown, classified
+  out-of-fragment (V35).
 - `VR-CONC` builds per-function parameter access summaries over direct calls,
   export-table dispatch and fn-type candidates. A callee write through a
-  shared argument is attributed to the caller's place (V25). A call-like
-  target with no statically matching module function while tasks may run keeps
-  `CONC-INTERPROCEDURAL-UNKNOWN` `unknown`; the document verdict stays `pass`
-  because unknown claims do not fail verification.
-- `VR-EFF` exempts a host-provisioned boundary `capability_grant` from the
-  capability-class effect rule: it is not a host access (THEMIS-STDLIB-001
-  §14.4). `capability_derive` and `capability_revoke` still require the
-  declared class effect.
-- `VR-CAP` follows canonical TIR capability provenance including block
-  parameters (rights intersected over all incoming edges); direct calls,
-  dispatches and indirect calls check callee grant `requires` against the
-  actual argument values, with the union of required rights over all fn-type
-  candidates for an indirect call. A capability value whose rights cannot be
-  derived from those forms reports the rule as `unknown`, not `pass`.
-  `CAP-ATTENUATION` re-checks derived rights against the parent's rights for
-  the same provenance forms, so a `requires` grant boundary cannot be widened
-  by attenuation.
+  shared argument is attributed to the caller's place (V25). An uninhabited
+  `call_indirect` fn type while tasks may run keeps
+  `CONC-INTERPROCEDURAL-UNKNOWN` `unknown` (V35); the document verdict stays
+  `pass` because unknown claims do not fail verification.
+- `VR-CAP` follows canonical TIR capability provenance through grant and
+  plain arguments, `capability_grant`, `capability_derive`, `let`, `move`,
+  block parameters (rights intersected over all incoming edges), locally
+  constructed composites (`record_literal`, `ok`/`err`/`some`, `variant`),
+  and capabilities returned by calls (the intersection of the rights returned
+  by every matching callee, computed from the callee's `return`
+  instructions). Direct calls, dispatches and indirect calls check callee
+  grant `requires` against the actual argument values (union of required
+  rights over fn-type candidates); `CAP-ATTENUATION` re-checks derived rights
+  against the parent's rights. A capability component selected from a
+  composite argument or composite call result has no rights record in
+  canonical TIR: that is the explicit out-of-subset `CAP-ATTENUATION` /
+  `CAP-REQUIRED-RIGHT` `unknown` (V34). `CAP-AMBIENT` accepts the same
+  provenance forms and keeps `unknown` only when provenance cannot be derived
+  (no incoming producer, a cycle, or an unmodeled instruction kind).
+  `CAP-ATTENUATION` re-checks derived rights against parent rights for the
+  same provenance forms, so a `requires` grant boundary cannot be widened.
 - `VR-SCP` models both `milliseconds` and `seconds` timeout units; it does not
   compare timeout values with a runtime budget.
 - `VR-CONC` checks atomic place typing, the closed `seq`/`relaxed` tier set,
   atomic operand and result typing (`CONC-ATOMIC-OPERAND-TYPE`) and
   non-atomic crossing direct or through resolved callees. The RC11 axioms and
-  the low-level-only policy for `relaxed` accesses are not model-checked.
+  the low-level-only policy for `relaxed` accesses are not model-checked; that
+  is an accepted verification-depth limitation, not an unknown trigger.
+- `proof_rejected:<code>` is an internal proof-checker rejection: every
+  `proven_static` claim is produced by `build_proof` in the closed
+  `themis-proof.v1` format and accepted by `check_proof` for every supported
+  V1 obligation claim (crate test
+  `supported_v1_proofs_are_accepted_by_the_proof_checker` over all tracked
+  fixtures, and the 49-fixture corpus loop). If the checker ever rejects a
+  generated proof, the claim becomes `unknown` with reason
+  `proof_rejected:<code>` and is never reported `proven_static`; this is an
+  internal consistency failure, not a V1 semantic unknown.
+- Explicit out-of-subset classification: non-`tree_borrows` aliasing
+  (`LIFE-ALIASING-UNSUPPORTED`); `unsupported_construct`
+  (`RGN-LOWLEVEL-UNKNOWN`, `EFF-ANALYSIS-INCOMPLETE`,
+  `CAP-ANALYSIS-INCOMPLETE`, `ERR-LOWLEVEL-UNKNOWN`); composite-carried
+  capability component rights (`CAP-ATTENUATION`, `CAP-REQUIRED-RIGHT`,
+  `CAP-AMBIENT`); an uninhabited `call_indirect` fn type
+  (`EFF-DISPATCH-UNKNOWN`, `CAP-ANALYSIS-INCOMPLETE`,
+  `CONC-INTERPROCEDURAL-UNKNOWN`); and unmodeled capability provenance
+  (unreachable/cyclic block producer, unmodeled instruction kind). ABI
+  object-file `LOAD-01`/symbol binding, the external proof kernel and full
+  RC11 model checking are accepted out-of-fragment or verification-depth
+  limitations.
 - Structural and compatibility limits of the v3 release are recorded in
   `docs/design/verifier-release-record.md`; fuzz details are in
   `docs/design/verifier-fuzz-report.md`.

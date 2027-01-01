@@ -143,10 +143,6 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
             "VR-ERR",
         ] {
             let expected = match (name.as_str(), id) {
-                ("TIR-49.json", "VR-EFF")
-                | ("TIR-49.json", "VR-CAP")
-                | ("TIR-49.json", "VR-RGN")
-                | ("TIR-49.json", "VR-ERR") => "unknown",
                 ("TIR-23.json", "VR-EFF")
                 | ("TIR-23.json", "VR-CAP")
                 | ("TIR-24.json", "VR-EFF")

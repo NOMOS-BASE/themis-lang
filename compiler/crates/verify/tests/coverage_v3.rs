@@ -7,15 +7,24 @@ use std::fs;
 use std::path::PathBuf;
 
 use themis_tir::{canonical_json, parse_json_strict, Value};
-use themis_verify::{evaluate, verify_bytes, Verdict, VerificationReport};
+use themis_verify::{check_proof, evaluate, verify_bytes, Verdict, VerificationReport};
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../spec/tir/fixtures")
 }
 
+fn verify_fixtures_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/verify/fixtures")
+}
+
 fn load_fixture(name: &str) -> Value {
     let bytes = fs::read(fixtures_dir().join(name)).expect("fixture bytes");
     parse_json_strict(&bytes).expect("fixture parses")
+}
+
+fn load_verify_fixture(name: &str) -> Value {
+    let bytes = fs::read(verify_fixtures_dir().join(name)).expect("verify fixture bytes");
+    parse_json_strict(&bytes).expect("verify fixture parses")
 }
 
 fn to_bytes(document: &Value) -> Vec<u8> {
@@ -132,6 +141,22 @@ fn assert_eval_fail(document: &Value, expected: &str) {
             .any(|claim| claim.verdict == "failed" && claim.rule_id == expected),
         "expected failed {} in {:?}",
         expected,
+        report.claims
+    );
+}
+
+fn assert_obligation_unknown(report: &VerificationReport, obligation: &str, rule: &str) {
+    assert_eq!(report.obligation_status(obligation), Some("unknown"));
+    assert!(
+        report.claims.iter().any(|claim| {
+            claim.obligation_id == obligation
+                && claim.rule_id == rule
+                && claim.verdict == "unknown"
+                && claim.reason.is_some()
+        }),
+        "expected unknown {}/{} in {:?}",
+        obligation,
+        rule,
         report.claims
     );
 }
@@ -715,7 +740,7 @@ fn eff_dispatch_target_effect_outside_set_fails() {
 }
 
 #[test]
-fn eff_dispatch_unresolved_target_is_unknown() {
+fn unresolved_dispatch_is_a_structural_failure() {
     let mut document = load_fixture("TIR-19.json");
     let functions = arr_mut(
         obj_mut(module_mut(&mut document))
@@ -746,8 +771,21 @@ fn eff_dispatch_unresolved_target_is_unknown() {
         }
     }
     assert!(mutated, "TIR-19 has a dispatch instruction");
-    let report = evaluate(&document, None);
-    assert!(report
+    // Structural validation rejects the unresolved dispatch with TIR-22.
+    let report = report_for(&document);
+    assert_eq!(
+        report.verdict,
+        Verdict::Fail {
+            code: "TIR-22".to_string()
+        }
+    );
+    // On the public evaluate entry point it is a failed structural claim, not
+    // an unknown semantic obligation.
+    let evaluated = evaluate(&document, None);
+    assert!(evaluated.claims.iter().any(|claim| {
+        claim.obligation_id == "VR-STRUCT" && claim.rule_id == "TIR-22" && claim.verdict == "failed"
+    }));
+    assert!(!evaluated
         .claims
         .iter()
         .any(|claim| { claim.rule_id == "EFF-DISPATCH-UNKNOWN" && claim.verdict == "unknown" }));
@@ -946,4 +984,176 @@ fn eff_boundary_capability_grant_is_not_a_host_effect() {
 #[test]
 fn eff_capability_derive_still_requires_its_class_effect() {
     assert_fail(&cap_derive_without_effect_document(), "EFF-OUTSIDE-SET");
+}
+
+// --- Pass 3: low_level analysis, capability provenance, unresolved targets
+
+#[test]
+fn lowlevel_modeled_obligations_are_proven() {
+    let report = report_for(&load_verify_fixture("lowlevel-modeled.json"));
+    assert_proven(&report, "VR-RGN", "RGN-REGION-DISCIPLINE");
+    assert_proven(&report, "VR-EFF", "EFF-INCLUSION");
+    assert_proven(&report, "VR-CAP", "CAP-DISCIPLINE");
+    assert_proven(&report, "VR-ERR", "ERR-MODEL-DISCIPLINE");
+}
+
+#[test]
+fn lowlevel_unsupported_construct_remains_unknown() {
+    let report = report_for(&load_verify_fixture("lowlevel-unsupported.json"));
+    assert_eq!(report.verdict, Verdict::Pass);
+    assert_obligation_unknown(&report, "VR-RGN", "RGN-LOWLEVEL-UNKNOWN");
+    assert_obligation_unknown(&report, "VR-EFF", "EFF-ANALYSIS-INCOMPLETE");
+    assert_obligation_unknown(&report, "VR-CAP", "CAP-ANALYSIS-INCOMPLETE");
+    assert_obligation_unknown(&report, "VR-ERR", "ERR-LOWLEVEL-UNKNOWN");
+}
+
+#[test]
+fn capability_returned_from_call_keeps_its_rights() {
+    let positive = report_for(&load_verify_fixture("cap-return-positive.json"));
+    assert_proven(&positive, "VR-CAP", "CAP-DISCIPLINE");
+
+    assert_fail(
+        &load_verify_fixture("cap-return-negative.json"),
+        "CAP-REQUIRED-RIGHT",
+    );
+    assert_fail(
+        &load_verify_fixture("cap-return-attenuation.json"),
+        "CAP-ATTENUATION",
+    );
+}
+
+#[test]
+fn capability_extracted_from_composite_argument_is_explicit_unknown() {
+    let report = report_for(&load_verify_fixture("cap-composite-unknown.json"));
+    assert_eq!(report.verdict, Verdict::Pass);
+    assert_obligation_unknown(&report, "VR-CAP", "CAP-ATTENUATION");
+    assert!(report.claims.iter().any(|claim| {
+        claim.rule_id == "CAP-ATTENUATION"
+            && claim.verdict == "unknown"
+            && claim
+                .reason
+                .as_deref()
+                .map(|reason| reason.contains("composite-carried capability is outside"))
+                .unwrap_or(false)
+    }));
+    assert!(!report
+        .claims
+        .iter()
+        .any(|claim| claim.obligation_id == "VR-CAP" && claim.verdict == "failed"));
+}
+
+fn cap_block_param_derive_document(branch_two_rights: &str, derive_rights: &str) -> Value {
+    let mut document = cap_rights_document(r#"["read","write"]"#);
+    let caller = func_mut(&mut document, 0);
+    let blocks = r#"[
+      {"id":"b0","params":[],"instructions":[
+        {"id":"v1","kind":"capability_grant","capability":"fs","boundary":"entry","type":{"kind":"capability","name":"fs"}},
+        {"id":"v10","kind":"const","type":{"kind":"bool"},"value":true}
+      ],"terminator":{"kind":"cond_br","cond":"v10","then":{"target":"b1","args":[]},"else":{"target":"b2","args":[]}}},
+      {"id":"b1","params":[],"instructions":[
+        {"id":"v21","kind":"capability_derive","parent":"v1","capability":"fs","rights":["read","write"],"type":{"kind":"capability","name":"fs"}}
+      ],"terminator":{"kind":"br","target":"b3","args":["v21"]}},
+      {"id":"b2","params":[],"instructions":[
+        {"id":"v22","kind":"capability_derive","parent":"v1","capability":"fs","rights":BRANCH_RIGHTS,"type":{"kind":"capability","name":"fs"}}
+      ],"terminator":{"kind":"br","target":"b3","args":["v22"]}},
+      {"id":"b3","params":[{"id":"v20","type":{"kind":"capability","name":"fs"}}],"instructions":[
+        {"id":"v23","kind":"capability_derive","parent":"v20","capability":"fs","rights":DERIVE_RIGHTS,"type":{"kind":"capability","name":"fs"}},
+        {"id":"v24","kind":"capability_revoke","value":"v23","type":{"kind":"unit"}},
+        {"id":"v25","kind":"const","type":{"kind":"i64"},"value":0}
+      ],"terminator":{"kind":"return","value":"v25"}}
+    ]"#
+    .replace("BRANCH_RIGHTS", branch_two_rights)
+    .replace("DERIVE_RIGHTS", derive_rights);
+    let region = region_mut(caller, 0);
+    obj_mut(region).insert("blocks".to_string(), parse_value(&blocks));
+    document
+}
+
+#[test]
+fn capability_through_block_parameter_is_ambient_and_rights_preserving() {
+    let positive = report_for(&cap_block_param_derive_document(
+        r#"["read","write"]"#,
+        r#"["read"]"#,
+    ));
+    assert_proven(&positive, "VR-CAP", "CAP-DISCIPLINE");
+    let negative = report_for(&cap_block_param_derive_document(
+        r#"["read"]"#,
+        r#"["read","write"]"#,
+    ));
+    assert_eq!(
+        negative.verdict,
+        Verdict::Fail {
+            code: "CAP-ATTENUATION".to_string()
+        }
+    );
+}
+
+#[test]
+fn unresolved_call_is_a_structural_failure() {
+    let mut document = load_fixture("TIR-03.json");
+    let function = func_mut(&mut document, 0);
+    let instructions = instructions_mut(function, 0, 0);
+    let call = instructions
+        .iter_mut()
+        .find(|instruction| instruction.get("kind").and_then(Value::as_str) == Some("call"))
+        .expect("TIR-03 has a call instruction");
+    obj_mut(call).insert("callee".to_string(), Value::String("f9".to_string()));
+    assert_fail(&document, "TIR-22");
+    let evaluated = evaluate(&document, None);
+    assert!(evaluated.claims.iter().any(|claim| {
+        claim.obligation_id == "VR-STRUCT" && claim.rule_id == "TIR-22" && claim.verdict == "failed"
+    }));
+    assert!(!evaluated
+        .claims
+        .iter()
+        .any(|claim| { claim.rule_id == "EFF-DISPATCH-UNKNOWN" && claim.verdict == "unknown" }));
+}
+
+#[test]
+fn call_indirect_with_uninhabited_fn_type_is_out_of_fragment_unknown() {
+    let report = report_for(&load_verify_fixture("call-indirect-zero-candidates.json"));
+    assert_eq!(report.verdict, Verdict::Pass);
+    assert_obligation_unknown(&report, "VR-EFF", "EFF-DISPATCH-UNKNOWN");
+    assert_obligation_unknown(&report, "VR-CAP", "CAP-ANALYSIS-INCOMPLETE");
+    assert_obligation_unknown(&report, "VR-CONC", "CONC-INTERPROCEDURAL-UNKNOWN");
+    assert!(report.claims.iter().any(|claim| {
+        claim.rule_id == "CONC-INTERPROCEDURAL-UNKNOWN"
+            && claim
+                .reason
+                .as_deref()
+                .map(|reason| reason.contains("out-of-fragment"))
+                .unwrap_or(false)
+    }));
+}
+
+#[test]
+fn supported_v1_proofs_are_accepted_by_the_proof_checker() {
+    let mut checked = 0usize;
+    for entry in fs::read_dir(verify_fixtures_dir()).expect("verify fixtures dir") {
+        let path = entry.expect("dir entry").path();
+        let name = path.file_name().and_then(|name| name.to_str());
+        if name == Some("manifest.json")
+            || path.extension().and_then(|e| e.to_str()) != Some("json")
+        {
+            continue;
+        }
+        let bytes = fs::read(&path).expect("fixture bytes");
+        let report = verify_bytes(&bytes);
+        for claim in report
+            .claims
+            .iter()
+            .filter(|claim| claim.verdict == "proven_static")
+        {
+            let proof = claim.proof.as_ref().expect("proven claim has proof");
+            assert_eq!(
+                check_proof(proof, &claim.proposition),
+                Ok(()),
+                "{} {:?}",
+                path.display(),
+                claim.rule_id
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no supported V1 proofs were checked");
 }

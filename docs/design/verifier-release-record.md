@@ -23,11 +23,18 @@ Status: non-normative design and release record.
   the differential record uses the same ruleset identity).
 - Report JSON identity: `verifier: "themis-verify"`, `verifier_version: "0.1.0"`, `ruleset: "themis-verify.obligations.v3"`, `ruleset_version: "0.2.0"`.
 - Proof format: `themis-proof.v1` (WP-10 proof-object format v1, closed key set `checker_id`, `checker_version`, `conclusion`, `format`, `logic`, `logic_version`, `premises`, `proposition`, `rule_id`).
-- Related decisions: [DR-ASR-D03](../decisions/DR-ASR-D03.md) (independent verifier obligation split; compiler and verifier are independently implemented and the verifier result is authoritative for its fragment) and [DR-ASR-D17](../decisions/DR-ASR-D17.md) (proof-carrying split; small checker against a fixed logic; `proven_static` requires a checked proof object).
+- Related decisions: [DR-ASR-D03](../decisions/DR-ASR-D03.md) (independent verifier obligation split; compiler and verifier are independently implemented and the verifier result is authoritative for its fragment), [DR-ASR-D17](../decisions/DR-ASR-D17.md) (proof-carrying split; small checker against a fixed logic; `proven_static` requires a checked proof object), [DR-LDS-O13](../decisions/DR-LDS-O13.md) (capability and authority model) and [DR-LDS-O14](../decisions/DR-LDS-O14.md) (closed V1 supported subset: one Tree Borrows aliasing model; low-level boundary constructs are outside the checked subset).
+- WP-32 pass-3 closure identity: `VR-EXH` and `VR-ABI` are defect-checked
+  fragments; `low_level` functions are analyzed with the same canonical-TIR
+  rules as any other function, and only `unsupported_construct` (the
+  `load`/`unload` low-level boundary construct) remains `unknown`; every
+  remaining `unknown` trigger is explicitly classified as out-of-subset,
+  out-of-fragment, or an internal proof-checker consistency failure (see
+  "Explicit out-of-subset and out-of-fragment classification").
 - WP-32 TIR 0.0.9 surface accepted by the structural schema and the obligation
   rules: `requires` on `grant` capability arguments (non-empty, unique, closed
   rights in canonical order `read`, `write`, `call`, `attenuate`),
-  `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, and
+  `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`,
   `call_indirect`, plus the allocating one-byte constructor `byte_text`
   (53 closed instruction kinds; 47 in 0.0.8). The TIR schema
   still has 22 type kinds, 11 switch pattern kinds, 5 terminator kinds and 7
@@ -43,13 +50,16 @@ The verifier reports all 11 obligation ids and never reports `absent`:
   check, own v0.0.9 implementation, not `themis_tir::validate_document`),
   `VR-OWN`, `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`,
   `VR-ERR`, `VR-EXH` and `VR-ABI`.
-- v3 change: `VR-EXH` and `VR-ABI` are no longer structural-only `unsupported`
-  obligations. They are independently re-derived from canonical TIR and emit
-  per-function/per-module proven summary claims (`EXH-MATCH-DISCIPLINE`,
+- `VR-EXH` and `VR-ABI` are independently re-derived from canonical TIR and
+  emit per-function/per-module proven summary claims (`EXH-MATCH-DISCIPLINE`,
   `ABI-CONTRACT-DISCIPLINE`) or failed/unknown claims with rule ids.
 - `VR-STRUCT` is the structural/canonical gate; its proven claim uses rule
   `STRUCT-CANONICAL` and its rejection claim uses the rejecting code
   (`TIR-18`, `TIR-20`, `TIR-21`, `TIR-22`, or a `VR-DECODE-*` code).
+- An unresolved `call` or `dispatch` target is a structural violation:
+  `VR-STRUCT` rejects it with `TIR-22` before semantic evaluation. On the
+  public `evaluate` entry point the semantic rules report it as a failed
+  `VR-STRUCT`/`TIR-22` claim, never as a semantic `unknown`.
 
 Every claim carries `claim_id` (`clm_000001` sequential in deterministic sorted
 order), `evidence_id` (`evd_000001` matching one-to-one evidence), `location`,
@@ -78,7 +88,7 @@ the stable parametric proposition templates recorded beside the rule.
 | `LIFE-BORROW-RESULT-TYPE` | `VR-LIFE` | lifetime | Borrow result type of instruction `<id>` in function `<f>` matches region, mutability and borrowed value |
 | `LIFE-BORROW-AFTER-MOVE` | `VR-LIFE` | lifetime | Borrow of value `<v>` in function `<f>` is formed after the value was moved |
 | `LIFE-TREE-BORROWS-SUBSET` | `VR-LIFE` | lifetime | Borrows of function `<f>` respect declared named regions and are not formed on moved values under the declared Tree Borrows subset |
-| `RGN-LOWLEVEL-UNKNOWN` | `VR-RGN` | region | Region behavior of function `<f>` is analyzed without low-level or unsupported constructs |
+| `RGN-LOWLEVEL-UNKNOWN` | `VR-RGN` | region | Region behavior of function `<f>` is analyzed without unsupported constructs |
 | `RGN-ALLOCATOR-MISMATCH` | `VR-RGN` | region | Allocation instruction `<id>` in function `<f>` uses the declared allocator of region `<r>` / `<kind> instruction <id>` in function `<f>` uses the declared allocator of region `<r>` |
 | `RGN-REGION-UNKNOWN` | `VR-RGN` | region | Allocation instruction `<id>` in function `<f>` names known region `<r>` / Region declaration instruction `<id>` in function `<f>` matches a declared region_alloc region |
 | `RGN-ESCAPE` | `VR-RGN` | region | Allocated value `<v>` does not escape region `<r>` in function `<f>` |
@@ -89,8 +99,8 @@ the stable parametric proposition templates recorded beside the rule.
 | `SCP-STRUCTURED-DISCIPLINE` | `VR-SCP` | scope | Structured scope and task regions of function `<f>` declare policy, timeout, cancel token and parent scope and every task is spawned and joined |
 | `CONC-INTERPROCEDURAL-UNKNOWN` | `VR-CONC` | concurrency | Concurrency of function `<f>` is analyzed with resolved call, dispatch and indirect call targets while tasks may run |
 | `CONC-ATOMIC-PLACE-TYPE` | `VR-CONC` | concurrency | Atomic place of instruction `<id>` in function `<f>` has atomic type / Atomic tier of instruction `<id>` in function `<f>` is seq or relaxed / Atomic result type of instruction `<id>` in function `<f>` wraps the value type |
-| `CONC-DATA-RACE` | `VR-CONC` | concurrency | Shared mutable value `<v>` does not cross task boundaries in function `<f>` |
 | `CONC-ATOMIC-OPERAND-TYPE` | `VR-CONC` | concurrency | Atomic operands of instruction `<id>` in function `<f>` match its atomic place element type and declared result type |
+| `CONC-DATA-RACE` | `VR-CONC` | concurrency | Shared mutable value `<v>` does not cross task boundaries in function `<f>` / Non-atomic shared place `<p>` is not ordered by a synchronization edge in function `<f>` |
 | `CONC-DR-SUBSET` | `VR-CONC` | concurrency | Atomic accesses of function `<f>` are on declared atomic places with declared tiers and no non-atomic shared mutable value crosses a task boundary directly or through resolved calls under the declared DRF-SC subset |
 | `EFF-ANALYSIS-INCOMPLETE` | `VR-EFF` | effect | Effects of function `<f>` are fully analyzed |
 | `EFF-DISPATCH-UNKNOWN` | `VR-EFF` | effect | Effects of dynamic dispatch and indirect calls in function `<f>` are known |
@@ -103,7 +113,7 @@ the stable parametric proposition templates recorded beside the rule.
 | `CAP-REQUIRED-RIGHT` | `VR-CAP` | capability | Grant capability argument `<a>` of function `<f>` declares non-empty, unique, closed required rights / Call to `<callee>` in function `<f>` passes a capability value holding every right required by the grant parameter |
 | `CAP-LINEAR-TWICE` | `VR-CAP` | capability | Capability value `<v>` is used at most once in function `<f>` |
 | `CAP-DISCIPLINE` | `VR-CAP` | capability | Capabilities in function `<f>` are granted at declared boundaries, derive only attenuated rights, are not ambient, satisfy required rights at calls and are consumed linearly |
-| `ERR-LOWLEVEL-UNKNOWN` | `VR-ERR` | error | Error model of function `<f>` is analyzed without low-level or unsupported constructs |
+| `ERR-LOWLEVEL-UNKNOWN` | `VR-ERR` | error | Error model of function `<f>` is analyzed without unsupported constructs |
 | `ERR-PROPAGATE-OPERAND` | `VR-ERR` | error | Propagate operand of instruction `<id>` in function `<f>` is a Result or Option / Propagate result type of instruction `<id>` in function `<f>` is the success element type / Propagate return type of function `<f>` matches the operand type |
 | `ERR-CONVERSION-RELATION` | `VR-ERR` | error | Propagate conversion relation of instruction `<id>` in function `<f>` resolves / Propagate conversion relation of instruction `<id>` in function `<f>` maps the error types / Convert conversion relation of instruction `<id>` in function `<f>` resolves / Convert conversion relation of instruction `<id>` in function `<f>` maps operand to result |
 | `ERR-PANIC-SITE` | `VR-ERR` | error | Panic class of instruction `<id>` in function `<f>` is declared / Panic termination of instruction `<id>` in function `<f>` matches the module termination / Panic runtime check of instruction `<id>` in function `<f>` is attributed to the function |
@@ -131,30 +141,122 @@ Structural rejection rules use the rejecting code directly as the failed
 A valid JSON document using a JSON float literal is rejected as canonical
 projection failure `TIR-18` (the compiler diagnostic pipeline also reports
 `TIR-18`); a standalone malformed byte stream is `VR-DECODE-JSON`.
+In addition to the rule ids above, an unresolved `call` or `dispatch` callee is
+reported by `evaluate` as a failed `VR-STRUCT`/`TIR-22` claim; on the canonical
+`verify_bytes` path `VR-STRUCT` rejects the document first.
 
 ## Unknown criteria and reasons
 
 Unknown claims do not make the document verdict fail; they make the obligation
 status `unknown` and suppress the summary claim for that function. If a proof
 checker rejects an emitted proof, the claim becomes `unknown` with reason
-`proof_rejected:<code>` and never remains `proven_static`. `VR-EXH` and
-`VR-ABI` have no unknown triggers under the v3 ruleset: both re-derive every
-claim from canonical TIR, and an unresolvable enum declaration or stale export
-table version is a failed rule on the `evaluate` path (on the `verify_bytes`
-path `VR-STRUCT` rejects the document first).
+`proof_rejected:<code>` and never remains `proven_static`.
 
-| Rule id | Unknown trigger | Reason |
+A `low_level` module or function is **not** an unknown trigger. `VR-RGN`,
+`VR-EFF`, `VR-CAP` and `VR-ERR` analyze a `low_level` function with the same
+canonical-TIR rules as any other function; only the `load`/`unload`
+`unsupported_construct` instruction (`construct` in the closed set `load`,
+`unload`) leaves those four analyses incomplete. The rule ids
+`RGN-LOWLEVEL-UNKNOWN` and `ERR-LOWLEVEL-UNKNOWN` are retained for stability;
+their single trigger is `unsupported_construct`.
+
+| Rule id | Unknown trigger | Reason | Classification |
+|---|---|---|---|
+| `LIFE-ALIASING-UNSUPPORTED` | module `aliasing` != `tree_borrows` | `aliasing model outside declared Tree Borrows subset` | out-of-subset (DR-LDS-O14 fixes exactly one aliasing model `tree_borrows`) |
+| `RGN-LOWLEVEL-UNKNOWN` | function contains `unsupported_construct` | `function contains unsupported_construct` | out-of-subset (`unsupported_construct` is the `load`/`unload` low-level boundary, outside checked code) |
+| `EFF-ANALYSIS-INCOMPLETE` | function contains `unsupported_construct` | `function contains unsupported_construct` | out-of-subset |
+| `CAP-ANALYSIS-INCOMPLETE` | function contains `unsupported_construct`; or a `call_indirect` callee's statically known `fn` type matches zero module functions | `function contains unsupported_construct` / `indirect call callee value <v> has a statically known fn type matching no module function; no closed-world V1 fn_ref can supply such a value (out-of-fragment)` | first out-of-subset; second out-of-fragment (uninhabited fn type) |
+| `CONC-INTERPROCEDURAL-UNKNOWN` | a `call_indirect` whose statically known `fn` type matches zero module functions while the function may run tasks | `indirect call callee has a statically known fn type matching no module function while tasks may run; no closed-world V1 fn_ref can supply such a value (out-of-fragment)` | out-of-fragment (uninhabited fn type) |
+| `EFF-DISPATCH-UNKNOWN` | a `call_indirect` whose statically known `fn` type matches zero module functions (a direct `call`/`dispatch` target that does not resolve is structural `TIR-22`, not unknown) | `indirect call callee value <v> has a statically known fn type matching no module function; no closed-world V1 fn_ref can supply such a value (out-of-fragment)` | out-of-fragment (uninhabited fn type) |
+| `CAP-AMBIENT` | a capability operand's origin cannot be derived from grant/argument/derive/`let`/`move`/block-parameter/checked-call-result/locally-constructed-composite provenance | `capability provenance of value <v> cannot be established from canonical TIR` | unrecoverable provenance (no incoming capability producer, unmodeled instruction kind) |
+| `CAP-ATTENUATION` | the parent capability's rights cannot be derived, or a capability component is selected from a composite argument or composite call result | `capability value <v> is selected from a composite argument or call result whose component rights are not recorded in canonical TIR (composite-carried capability is outside the declared V1 capability flow)` / `parent rights of capability value <v> cannot be established from canonical TIR` | out-of-subset (composite-carried capability) / unrecoverable provenance (unmodeled carrier) |
+| `CAP-REQUIRED-RIGHT` | the argument capability's rights cannot be derived, or a capability component is selected from a composite argument or composite call result | `capability value <v> is selected from a composite argument or call result whose component rights are not recorded in canonical TIR (composite-carried capability is outside the declared V1 capability flow)` / `required rights of capability value <v> cannot be established from canonical TIR` | out-of-subset (composite-carried capability) / unrecoverable provenance (unmodeled carrier) |
+| `ERR-LOWLEVEL-UNKNOWN` | function contains `unsupported_construct` | `function contains unsupported_construct` | out-of-subset |
+| proof rejection | `check_proof` returns `Err(code)` for a proof emitted by `build_proof` | `proof_rejected:<code>` (`PROOF-MALFORMED`, `PROOF-WRONG-LOGIC`, `PROOF-WRONG-FORMAT`, `PROOF-WRONG-PROPOSITION`, `PROOF-EMPTY`) | internal proof-checker consistency failure, not a V1 semantic unknown |
+
+### Explicit out-of-subset and out-of-fragment classification
+
+The following are outside the V1 closure criterion, not residual V1 unknowns:
+
+1. **Non-`tree_borrows` aliasing** (`LIFE-ALIASING-UNSUPPORTED`): DR-LDS-O14
+   fixes exactly one declared aliasing model, `tree_borrows`, and excludes
+   alternatives from the V1 subset.
+2. **`unsupported_construct`** (`RGN-LOWLEVEL-UNKNOWN`,
+   `EFF-ANALYSIS-INCOMPLETE`, `CAP-ANALYSIS-INCOMPLETE`, `ERR-LOWLEVEL-UNKNOWN`):
+   the `load`/`unload` construct is the declared low-level boundary and is by
+   definition outside the checked-code subset. `low_level` functions using
+   modeled instructions are fully analyzed (TIR-49 is `pass`).
+3. **Composite-carried capability components** (`CAP-ATTENUATION`,
+   `CAP-REQUIRED-RIGHT`, and `CAP-AMBIENT` where provenance is unmodeled):
+   canonical TIR records parent/rights only for capability-typed SSA values
+   (`capability_grant`, `capability_derive`, grant arguments with `requires`).
+   A capability selected from a composite argument or composite call result
+   has no rights record; this is outside the declared V1 capability flow
+   (DR-LDS-O13) and is reported as an explicit `unknown` with the exact
+   composite reason. Locally constructed composites (`record_literal`,
+   `ok`/`err`/`some`, `variant`) are followed precisely.
+4. **Uninhabited `fn` type** (`EFF-DISPATCH-UNKNOWN`,
+   `CAP-ANALYSIS-INCOMPLETE`, `CONC-INTERPROCEDURAL-UNKNOWN`): in a closed V1
+   module every `fn` value originates from a `fn_ref`, and `fn_ref` must name a
+   module function whose signature matches the `fn` type. A statically known
+   `fn` type matching zero module functions therefore cannot be supplied by
+   any closed-world V1 program; no ABI-level external function-pointer value is
+   defined. It is reported as out-of-fragment `unknown` with the exact
+   condition.
+5. **ABI object-file contract** (`LOAD-01` object metadata, symbol binding,
+   dispatch slots, native symbol naming): outside the TIR verifier fragment;
+   `VR-ABI` re-derives only the canonical-TIR export table, entry signature,
+   visibility, capability grant boundary and module contract.
+6. **External proof kernel** (E25) and **full RC11 model checking**: the
+   in-crate `themis-proof.v1` checker is used; RC11 axioms, full atomic
+   ordering model checking and the low-level-only policy for `relaxed`
+   accesses are accepted verification-depth limitations, not unknown triggers.
+   `relaxed` is accepted as a declared tier because TIR-18/TIR-40 are positive
+   canonical fixtures.
+
+`VR-SCP`, `VR-EXH` and `VR-ABI` have no unknown triggers.
+
+### Unknown trigger closure (pass 3 before/after)
+
+| Area | Before pass 3 | After pass 3 |
 |---|---|---|
-| `LIFE-ALIASING-UNSUPPORTED` | module `aliasing` != `tree_borrows` | `aliasing model outside declared Tree Borrows subset` |
-| `RGN-LOWLEVEL-UNKNOWN` | module `low_level` is true or function contains `unsupported_construct` | `module is low_level or function contains unsupported_construct` |
-| `CONC-INTERPROCEDURAL-UNKNOWN` | a `call`, `dispatch` or `call_indirect` target has no statically matching module function while the function may run tasks | `a call, dispatch or call_indirect target has no statically matching module function while tasks may run` |
-| `EFF-ANALYSIS-INCOMPLETE` | module or function is `low_level` or contains `unsupported_construct` (an `incomplete` coverage marker alone is re-derived, not trusted) | `module or function is low_level or contains unsupported_construct` |
-| `EFF-DISPATCH-UNKNOWN` | a `call` does not resolve to a module function; a `dispatch` target does not resolve to an exported function; a `call_indirect` callee's `fn` type matches no module function (and the callee value is not a direct `fn_ref`/`let` alias); or resolved callee effects are absent | `call callee <c> does not resolve to a module function` / `dispatch callee <c> does not resolve to an exported function` / `indirect call callee value <v> has no statically matching module function` / `effects of callee <t> are not declared in the module` |
-| `CAP-ANALYSIS-INCOMPLETE` | module or function is `low_level` or contains `unsupported_construct`; or a call/dispatch/call_indirect target has no statically matching module function (an `incomplete` coverage marker alone is re-derived, not trusted) | `module or function is low_level or contains unsupported_construct` / `callee <c> has no statically matching module function` |
-| `CAP-ATTENUATION` | a `capability_derive` parent value whose rights cannot be derived from grant/argument/derive/`let`/block-parameter provenance | `parent rights of capability value <v> cannot be established from canonical TIR` |
-| `CAP-REQUIRED-RIGHT` | a call, dispatch or indirect call passes a value to a grant parameter whose `requires` set is non-empty and the rights of the argument value cannot be derived from grant/argument/derive/`let`/block-parameter provenance | `required rights of capability value <v> cannot be established from canonical TIR` |
-| `ERR-LOWLEVEL-UNKNOWN` | module `low_level` is true or function contains `unsupported_construct` | `module is low_level or function contains unsupported_construct` |
-| proof rejection | `check_proof` returns `Err(code)` | `proof_rejected:<code>` (`PROOF-MALFORMED`, `PROOF-WRONG-LOGIC`, `PROOF-WRONG-FORMAT`, `PROOF-WRONG-PROPOSITION`, `PROOF-EMPTY`) |
+| `low_level` | blanket unknown in `VR-RGN`, `VR-EFF`, `VR-CAP`, `VR-ERR` for module/function `low_level` | removed; `low_level` analyzed with the same rules; only `unsupported_construct` remains unknown |
+| unresolved `call` / `dispatch` | `EFF-DISPATCH-UNKNOWN` / `CAP-ANALYSIS-INCOMPLETE` / `CONC-INTERPROCEDURAL-UNKNOWN` unknown | structural `VR-STRUCT`/TIR-22 rejection; on `evaluate` a failed `VR-STRUCT`/TIR-22 claim, no semantic unknown |
+| `call_indirect` with known `fn` type | direct `fn_ref` only; otherwise `EFF-DISPATCH-UNKNOWN` | all module functions matching the `fn` type are candidates for EFF (union of effects), CAP (union of required rights) and CONC (union of access summaries); zero matching functions is the explicit out-of-fragment unknown |
+| capability provenance | grant/argument/derive/`let`/block param; `move`, call results, composites unknown or failed; CAP-AMBIENT rejected block params and `let` | provenance through `move`, block params, capability-returning calls (callee return-rights fixed point), local composites and field/payload extraction; CAP-AMBIENT accepts the same origins; composite argument/return components are the explicit out-of-subset unknown |
+| scope timeout seconds | `SCP-TIMEOUT-UNIT-UNKNOWN` (removed in pass 2) | both units modeled; no unknown trigger |
+| coverage markers | `incomplete` marker alone yielded `EFF-ANALYSIS-INCOMPLETE`/`CAP-ANALYSIS-INCOMPLETE` | markers re-derived; only `unsupported_construct` or an uninhabited `fn` type triggers these |
+| proof rejection | defensive `proof_rejected:<code>` | retained and documented as an internal proof-checker consistency failure; every supported V1 proof is checked accepted by the in-crate checker (150-test crate suite + conformance fixtures) |
+
+### Exact remaining unknown triggers
+
+For a canonical, structurally valid V1 module (all `low_level` functions with
+modeled instructions, no `unsupported_construct`, `aliasing: tree_borrows`,
+non-composite-carried capabilities, and `call_indirect` callees with a
+supplied closed-world `fn` value), **no V1-in-scope unknown remains** for
+`VR-OWN`, `VR-LIFE` (within the declared Tree Borrows subset), `VR-RGN`,
+`VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`, `VR-EXH` or `VR-ABI`.
+The complete list of conditions that still produce `unknown` is:
+
+1. `aliasing != tree_borrows` -> `LIFE-ALIASING-UNSUPPORTED` (out-of-subset).
+2. `unsupported_construct` -> `RGN-LOWLEVEL-UNKNOWN`,
+   `EFF-ANALYSIS-INCOMPLETE`, `CAP-ANALYSIS-INCOMPLETE`,
+   `ERR-LOWLEVEL-UNKNOWN` (out-of-subset).
+3. `call_indirect` callee `fn` type matching zero module functions ->
+   `EFF-DISPATCH-UNKNOWN`, `CAP-ANALYSIS-INCOMPLETE`, and
+   `CONC-INTERPROCEDURAL-UNKNOWN` (when tasks may run) (out-of-fragment
+   uninhabited `fn` type).
+4. Capability component selected from a composite argument or composite call
+   result -> `CAP-ATTENUATION` / `CAP-REQUIRED-RIGHT` (out-of-subset
+   composite-carried capability); `CAP-AMBIENT` if the provenance chain is
+   otherwise unmodeled.
+5. Capability provenance through an instruction kind not in the provenance
+   model (no reachable V1 instruction kind currently: all capability-producing
+   V1 instructions are followed; `atomic<T>` with a capability element is
+   outside the ABI atomic profile and yields the same unmodeled-carrier
+   unknown).
+6. Internal proof-checker rejection -> `unknown` with `proof_rejected:<code>`
+   (never reported `proven_static`; not a semantic unknown).
 
 ## Decoder bounds
 
@@ -198,7 +300,7 @@ Actual run from `compiler/`:
 
 ```
 cargo run -q --release -p themis-verify --bin tir-verify -- --fuzz 1000 --seed 1 --fixtures ../spec/tir/fixtures
-{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":15,"hangs":0,"mutations":2131,"random":149,"seed":1}
+{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":11,"hangs":0,"mutations":2131,"random":149,"seed":1}
 ```
 
 The corpus is 81 fixtures: 49 positive `TIR-01`..`TIR-49` and 32 negative
@@ -207,7 +309,7 @@ The corpus is 81 fixtures: 49 positive `TIR-01`..`TIR-49` and 32 negative
 Defects found: none (crashes 0, hangs 0). Seeded deterministic xorshift64* PRNG
 with seed 1; see [verifier-fuzz-report.md](verifier-fuzz-report.md) for the full
 report. The tracked conformance suite adds a 200-case deterministic fuzz case
-(V30) with the same corpus.
+(V37) with the same corpus.
 
 ## Coverage matrix (WP-32)
 
@@ -218,17 +320,17 @@ Legend: **P** = proven summary claim on pass, **F** = failed claim rule,
 
 | Obligation | Rules | P | F cases (suite / crate) | U triggers | Residual gap |
 |---|---|---|---|---|---|
-| `VR-STRUCT` | `STRUCT-CANONICAL`, rejecting `TIR-*`/`VR-DECODE-*` codes | `STRUCT-CANONICAL` | suite V17, V29 (`byte_text` and 53 kinds), V30, V31; crate `verify.rs`, `primitive_instructions.rs` | none (structural rejection is `fail`) | independent v0.0.9 implementation shares the `themis-tir` JSON/canonical/hash TCB and `themis-diag` registry; canonical projection is strict (a trailing newline is `TIR-18`) |
-| `VR-OWN` | `OWN-LINEAR-USE-TWICE`, `OWN-PANIC-LIVE-LINEAR`, `OWN-USE-AFTER-MOVE`, `OWN-LINEAR-DISCIPLINE` | `OWN-LINEAR-DISCIPLINE` | suite V01 (use after move), V02; crate `coverage_v3.rs` `own_*`, `obligations.rs` `own_*` | none | linear-value analysis is per-function SSA use counting, not a CFG dataflow; moved values are checked in program order |
-| `VR-LIFE` | `LIFE-ALIASING-UNSUPPORTED` (U), `LIFE-BORROW-REGION-UNDECLARED`, `LIFE-BORROW-RESULT-TYPE`, `LIFE-BORROW-AFTER-MOVE`, `LIFE-TREE-BORROWS-SUBSET` | `LIFE-TREE-BORROWS-SUBSET` | suite V29; crate `obligations.rs` `life_*` | module `aliasing` != `tree_borrows` | named-region and moved-value Tree Borrows subset only; no alias-model state machine, no impl lifetime parameter inheritance |
-| `VR-RGN` | `RGN-LOWLEVEL-UNKNOWN` (U), `RGN-ALLOCATOR-MISMATCH`, `RGN-REGION-UNKNOWN`, `RGN-ESCAPE`, `RGN-REGION-DISCIPLINE` | `RGN-REGION-DISCIPLINE` | suite V14-V16 (new `bytes_from_text`/`text_from_bytes`/`byte_text`), V29; crate `coverage_v3.rs` `rgn_*`, `obligations.rs` `rgn_*` | `low_level` module or `unsupported_construct` in function | escape is a use-site region membership check; no nested-region liveness or allocator semantics beyond the declaration match |
-| `VR-SCP` | `SCP-SCOPE-REGION-FIELDS`, `SCP-JOIN-MISSING`, `SCP-CANCEL-MISUSE`, `SCP-STRUCTURED-DISCIPLINE` | `SCP-STRUCTURED-DISCIPLINE` | suite V26 (timeout in seconds proven), V29; crate `obligations.rs` `scp_*`, `coverage_v3.rs` `scp_seconds_timeout_is_proven` | none | milliseconds and seconds are both modeled declarations; timeout values are not compared with a clock budget |
-| `VR-CONC` | `CONC-INTERPROCEDURAL-UNKNOWN` (U), `CONC-ATOMIC-PLACE-TYPE`, `CONC-ATOMIC-OPERAND-TYPE`, `CONC-DATA-RACE`, `CONC-DR-SUBSET` | `CONC-DR-SUBSET` | suite V20 (`call_indirect` in task analyzed), V25 (interprocedural callee write race), V29; crate `coverage_v3.rs` `conc_*`, `obligations.rs` `conc_*` | unresolved call/dispatch/indirect target while tasks may run | interprocedural access summaries over direct calls, export-table dispatch and fn-type candidates; block-order DRF-SC subset; RC11 axioms are not model-checked |
-| `VR-EFF` | `EFF-ANALYSIS-INCOMPLETE` (U), `EFF-DISPATCH-UNKNOWN` (U), `EFF-OUTSIDE-SET`, `EFF-INCLUSION` | `EFF-INCLUSION` | suite V18, V19 (direct `fn_ref`), V21 (dispatch resolved via export table), V22 (dispatch effect outside set), V23 (fn-type candidate effect), V27 (boundary grant exempt), V28 (derive still requires class effect), V29; crate `coverage_v3.rs` `eff_*`, `obligations.rs` `eff_*` | `low_level`/`unsupported_construct`; unresolved call/dispatch/indirect target | `incomplete` coverage markers are re-derived rather than trusted; dispatch targets resolve through the export table; indirect effects resolve through a direct `fn_ref`/`let` alias or every module function matching the callee's `fn` type |
-| `VR-CAP` | `CAP-ANALYSIS-INCOMPLETE` (U), `CAP-GRANT-DECLARED`, `CAP-AMBIENT`, `CAP-ATTENUATION` (F/U), `CAP-REQUIRED-RIGHT` (F/U), `CAP-LINEAR-TWICE`, `CAP-DISCIPLINE` | `CAP-DISCIPLINE` | suite V12, V13 (`requires` rights), V24 (block-parameter join intersection), V29; crate `coverage_v3.rs` `cap_*`, `obligations.rs` `cap_*` | `low_level`/`unsupported_construct`; unresolved target; rights provenance unavailable | authority flow follows TIR capability provenance (`capability_grant`, grant arguments, `capability_derive`, `let`, and block parameters intersected over incoming edges); no class fallback beyond the TIR values |
-| `VR-ERR` | `ERR-LOWLEVEL-UNKNOWN` (U), `ERR-PROPAGATE-OPERAND`, `ERR-CONVERSION-RELATION`, `ERR-PANIC-SITE`, `ERR-FAILURE-PATH`, `ERR-MODEL-DISCIPLINE` | `ERR-MODEL-DISCIPLINE` | suite V29; crate `obligations.rs` `err_*` | `low_level` module or `unsupported_construct` in function | failure-path node pairing is checked as declared category/exit-kind/node/relation coherence, not full path enumeration |
-| `VR-EXH` | `EXH-PATTERN-KIND`, `EXH-CLOSED-COVERAGE`, `EXH-DEFAULT-DISPOSITION`, `EXH-ARM-UNIQUE`, `EXH-PAYLOAD-ATTRIBUTION`, `EXH-MATCH-DISCIPLINE` | `EXH-MATCH-DISCIPLINE` | suite V03, V04, V05 (payload attribution through `tir-verify`), V20, V29; crate `coverage_v3.rs` `exh_*` (evaluate-level negatives for the TIR-22-overlapping rules) | none | closed coverage, default disposition, arm uniqueness and pattern kind overlap `VR-STRUCT`'s TIR-22 rules; they are only reachable through `evaluate` on a structurally invalid document and provide independent defense in depth |
-| `VR-ABI` | `ABI-ENTRY-SIGNATURE`, `ABI-ENTRY-SHAPE`, `ABI-EXPORT-VISIBILITY`, `ABI-EXPORT-RESOLUTION`, `ABI-CAPABILITY-GRANT`, `ABI-DISPATCH-TARGET`, `ABI-MODULE-CONTRACT`, `ABI-CONTRACT-DISCIPLINE` | `ABI-CONTRACT-DISCIPLINE` | suite V06-V11, V29; crate `coverage_v3.rs` `abi_*` (evaluate-level negatives for export resolution, dispatch target and module contract) | none | export resolution, dispatch target and module contract overlap TIR-21/TIR-22; semantic-only rules are the `themis_main` `() -> i64` entry contract, entry export kind, exported-function visibility and exported-capability grant boundary. Object-file symbol binding (`LOAD-01`) is outside the TIR verifier fragment |
+| `VR-STRUCT` | `STRUCT-CANONICAL`, rejecting `TIR-*`/`VR-DECODE-*` codes | `STRUCT-CANONICAL` | suite V17, V29-V35, V36, V37, V38; crate `verify.rs`, `primitive_instructions.rs`, `coverage_v3.rs` (structural failures) | none (structural rejection is `fail`) | independent v0.0.9 implementation shares the `themis-tir` JSON/canonical/hash TCB and `themis-diag` registry; canonical projection is strict (a trailing newline is `TIR-18`) |
+| `VR-OWN` | `OWN-LINEAR-USE-TWICE`, `OWN-PANIC-LIVE-LINEAR`, `OWN-USE-AFTER-MOVE`, `OWN-LINEAR-DISCIPLINE` | `OWN-LINEAR-DISCIPLINE` | V01, V02, V36; crate `coverage_v3.rs` `own_*`, `obligations.rs` `own_*` | none | linear-value analysis is per-function SSA use counting, not a CFG dataflow; moved values are checked in program order |
+| `VR-LIFE` | `LIFE-ALIASING-UNSUPPORTED` (U), `LIFE-BORROW-REGION-UNDECLARED`, `LIFE-BORROW-RESULT-TYPE`, `LIFE-BORROW-AFTER-MOVE`, `LIFE-TREE-BORROWS-SUBSET` | `LIFE-TREE-BORROWS-SUBSET` | V36; crate `obligations.rs` `life_*` | module `aliasing` != `tree_borrows` (out-of-subset) | named-region and moved-value Tree Borrows subset only; no alias-model state machine, no impl lifetime parameter inheritance |
+| `VR-RGN` | `RGN-LOWLEVEL-UNKNOWN` (U), `RGN-ALLOCATOR-MISMATCH`, `RGN-REGION-UNKNOWN`, `RGN-ESCAPE`, `RGN-REGION-DISCIPLINE` | `RGN-REGION-DISCIPLINE` | V14-V16, V29, V30, V36; crate `coverage_v3.rs` `rgn_*`, `lowlevel_*`, `obligations.rs` `rgn_*` | `unsupported_construct` in function (out-of-subset); `low_level` is analyzed | escape is a use-site region membership check; no nested-region liveness or allocator semantics beyond the declaration match |
+| `VR-SCP` | `SCP-SCOPE-REGION-FIELDS`, `SCP-JOIN-MISSING`, `SCP-CANCEL-MISUSE`, `SCP-STRUCTURED-DISCIPLINE` | `SCP-STRUCTURED-DISCIPLINE` | V26, V36; crate `obligations.rs` `scp_*`, `coverage_v3.rs` `scp_seconds_timeout_is_proven` | none | milliseconds and seconds are both modeled declarations; timeout values are not compared with a clock budget |
+| `VR-CONC` | `CONC-INTERPROCEDURAL-UNKNOWN` (U), `CONC-ATOMIC-PLACE-TYPE`, `CONC-ATOMIC-OPERAND-TYPE`, `CONC-DATA-RACE`, `CONC-DR-SUBSET` | `CONC-DR-SUBSET` | V20, V25, V35, V36; crate `coverage_v3.rs` `conc_*` | uninhabited `call_indirect` `fn` type while tasks may run (out-of-fragment) | interprocedural access summaries over direct calls, export-table dispatch and fn-type candidates; block-order DRF-SC subset; RC11 axioms and relaxed low-level policy are accepted verification-depth limitations |
+| `VR-EFF` | `EFF-ANALYSIS-INCOMPLETE` (U), `EFF-DISPATCH-UNKNOWN` (U), `EFF-OUTSIDE-SET`, `EFF-INCLUSION` | `EFF-INCLUSION` | V18, V19, V21, V22, V23, V27-V31, V34, V35, V36; crate `coverage_v3.rs` `eff_*`, `lowlevel_*` | `unsupported_construct` (out-of-subset); uninhabited `call_indirect` `fn` type (out-of-fragment); unresolved `call`/`dispatch` is structural TIR-22 | `incomplete` coverage markers are re-derived; boundary `capability_grant` is not a host effect; dispatch targets resolve through the export table; indirect effects use direct `fn_ref`/`let` alias or all matching module functions |
+| `VR-CAP` | `CAP-ANALYSIS-INCOMPLETE` (U), `CAP-GRANT-DECLARED`, `CAP-AMBIENT` (F/U), `CAP-ATTENUATION` (F/U), `CAP-REQUIRED-RIGHT` (F/U), `CAP-LINEAR-TWICE`, `CAP-DISCIPLINE` | `CAP-DISCIPLINE` | V12, V13, V24, V27-V35, V36; crate `coverage_v3.rs` `cap_*`, `lowlevel_*` | `unsupported_construct`; uninhabited `call_indirect` `fn` type; composite-carried capability component rights; unmodeled capability carrier (out-of-subset/out-of-fragment) | authority flow follows grant/plain arguments, grant, derive, `let`, `move`, block parameters (intersected), local composites and capability-returning calls (callee return-rights fixed point); composite argument/return component rights have no TIR record; no class fallback beyond TIR values |
+| `VR-ERR` | `ERR-LOWLEVEL-UNKNOWN` (U), `ERR-PROPAGATE-OPERAND`, `ERR-CONVERSION-RELATION`, `ERR-PANIC-SITE`, `ERR-FAILURE-PATH`, `ERR-MODEL-DISCIPLINE` | `ERR-MODEL-DISCIPLINE` | V29, V30, V36; crate `coverage_v3.rs` `lowlevel_*`, `obligations.rs` `err_*` | `unsupported_construct` (out-of-subset); `low_level` is analyzed | failure-path node pairing is checked as declared category/exit-kind/node/relation coherence, not full path enumeration |
+| `VR-EXH` | `EXH-PATTERN-KIND`, `EXH-CLOSED-COVERAGE`, `EXH-DEFAULT-DISPOSITION`, `EXH-ARM-UNIQUE`, `EXH-PAYLOAD-ATTRIBUTION`, `EXH-MATCH-DISCIPLINE` | `EXH-MATCH-DISCIPLINE` | V03, V04, V05, V20, V30, V35, V36; crate `coverage_v3.rs` `exh_*` | none | closed coverage, default disposition, arm uniqueness and pattern kind overlap `VR-STRUCT`'s TIR-22 rules; they are only reachable through `evaluate` on a structurally invalid document and provide independent defense in depth |
+| `VR-ABI` | `ABI-ENTRY-SIGNATURE`, `ABI-ENTRY-SHAPE`, `ABI-EXPORT-VISIBILITY`, `ABI-EXPORT-RESOLUTION`, `ABI-CAPABILITY-GRANT`, `ABI-DISPATCH-TARGET`, `ABI-MODULE-CONTRACT`, `ABI-CONTRACT-DISCIPLINE` | `ABI-CONTRACT-DISCIPLINE` | V06-V11, V29, V31, V36; crate `coverage_v3.rs` `abi_*` | none | export resolution, dispatch target and module contract overlap TIR-21/TIR-22; semantic-only rules are the `themis_main` `() -> i64` entry contract, entry export kind, exported-function visibility and exported-capability grant boundary. Object-file symbol binding (`LOAD-01`) is outside the TIR verifier fragment |
 
 ### Additional coverage notes
 
@@ -236,57 +338,59 @@ Legend: **P** = proven summary claim on pass, **F** = failed claim rule,
   the closed/unique/canonical-order rule, and `CAP-REQUIRED-RIGHT` re-checks it
   on the `evaluate` path (crate test
   `cap_requires_declaration_order_is_rechecked`).
-- A host-provisioned boundary `capability_grant` is exempt from the
-  capability-class effect requirement: it performs no host access
-  (THEMIS-STDLIB-001 14.4). `capability_derive` and `capability_revoke` remain
-  capability operations and still require the declared class effect. V27/V28
-  and the `eff_boundary_capability_grant_is_not_a_host_effect` /
-  `eff_capability_derive_still_requires_its_class_effect` crate tests lock this.
 - Coverage markers are compiler metadata: `eval_eff` and `eval_cap` re-derive
-  the analysis from canonical TIR and ignore an `incomplete` marker unless the
-  module/function is `low_level` or contains `unsupported_construct`. TIR-06
-  and TIR-19 therefore report `VR-EFF=pass` and `VR-CAP=pass`; TIR-49 remains
-  `unknown` for both because it is a `low_level` module.
-- `dispatch` effects resolve through the export table (`export_name` ->
-  `symbol_id` -> function -> declared effect set); all exported fn signatures
-  are checked by `VR-ABI` and all dispatch arguments/types by `VR-STRUCT`.
-- `call_indirect` effect resolution uses a direct `fn_ref`/`let` alias when
-  present; otherwise every module function whose signature equals the callee's
-  statically known `fn` type is a possible target and the union of their
-  declared effects must be included in the caller's declared set.
+  the analysis from canonical TIR and ignore an `incomplete` marker. A
+  `low_level` function is analyzed with the same rules (TIR-49 is `pass`);
+  only `unsupported_construct` yields `EFF-ANALYSIS-INCOMPLETE` /
+  `CAP-ANALYSIS-INCOMPLETE` / `RGN-LOWLEVEL-UNKNOWN` / `ERR-LOWLEVEL-UNKNOWN`.
+- `dispatch` effects resolve through the export table; all exported fn
+  signatures are checked by `VR-ABI` and all dispatch arguments/types by
+  `VR-STRUCT`. A `call` or `dispatch` target that does not resolve is rejected
+  structurally with TIR-22; `evaluate` emits a failed `VR-STRUCT`/TIR-22 claim.
+- `call_indirect` effect/capability/concurrency resolution uses a direct
+  `fn_ref`/`let` alias when present; otherwise every module function whose
+  signature equals the callee's statically known `fn` type is a possible
+  target (union of effects, union of required rights, union of access
+  summaries). Zero matching module functions is the explicit out-of-fragment
+  uninhabited-`fn`-type unknown.
 - Interprocedural concurrency: a summary per function records, for each
   parameter, whether the function or its transitive callees read or write
-  through it. Calls, dispatches and indirect calls inside task regions map the
-  summary onto the caller's shared place through the actual argument value;
-  child writes therefore race with parent or sibling accesses even when the
-  call instruction itself only reads the argument. A call-like target with no
-  statically matching module function while tasks may run is
-  `CONC-INTERPROCEDURAL-UNKNOWN`.
-- `CAP-REQUIRED-RIGHT` and `CAP-ATTENUATION` intersect rights across block
-  parameter incoming edges, so a capability value that flows through an
-  `if`/`match` join holds only the rights common to all incoming paths.
-- `VR-SCP` models both `milliseconds` and `seconds` timeout units; the timeout
-  value is checked to be an integer >= 1 and no clock comparison is performed.
-- The 81-fixture canonical corpus and the 28 tracked rule fixtures all report
-  all 11 obligation ids with no `absent` status; the corpus case V29 asserts
+  through it; calls, dispatches and indirect calls map the summary onto the
+  caller's shared place through the actual argument value. A callee write
+  through a shared argument races a parent or sibling access (V25).
+- Capability provenance: `let`, `move`, block parameters (rights intersected
+  over incoming edges; loops contribute no extra constraint), locally
+  constructed composites (`record_literal`, `ok`/`err`/`some`, `variant`), and
+  capability-returning calls (intersection of every matching callee's returned
+  rights, computed from its `return` instructions; a recursive call cycle
+  contributes the greatest-fixed-point top, i.e. no extra constraint beyond
+  the non-recursive return paths). `CAP-AMBIENT` accepts the same origin forms.
+  A capability component selected from a composite argument or composite call
+  result has no rights record; that is the explicit out-of-subset unknown.
+- `VR-SCP` models both `milliseconds` and `seconds` timeout units and checks
+  timeout value >= 1 and unit shape; no clock comparison is performed.
+- The 81-fixture canonical corpus and the 35 tracked rule fixtures all report
+  all 11 obligation ids with no `absent` status; the corpus case V36 asserts
   `VR-EXH=pass` and `VR-ABI=pass` on all 49 positive fixtures.
 
 ## Verification commands and limitations
 
-Verified with `cargo test -q -p themis-verify` (141 tests: 9 in
-`tests/verify.rs`, 45 in `tests/coverage_v3.rs`, 71 in
+Verified with `cargo test -q -p themis-verify` (150 tests: 9 in
+`tests/verify.rs`, 53 in `tests/coverage_v3.rs`, 72 in
 `tests/obligations.rs`, 7 in `tests/primitive_instructions.rs` and 9 in
 `tests/change_class.rs`), the tracked conformance suite
-`python3 tests/verify/run_verify_suite.py` (31 cases: 28 rule fixtures, the
+`python3 tests/verify/run_verify_suite.py` (38 cases: 35 rule fixtures, the
 81-fixture corpus differential, the 200-case fuzz determinism case and the
 `--claims` mode-parity case), the CLI `--json` and `--claims` modes, the
 release `--fuzz` mode, `cargo fmt -p themis-verify -- --check`, and
 `scripts/check-docs.py`. All 12 native TIR fixtures under `tests/native/`
 (10 pre-existing plus `wp27/bytes_conversion` and `wp27/call_indirect`) were
-run through `tir-verify --json`; all report `pass` under ruleset v3. The
-canonical projection stays strict: a trailing newline is rejected as
-non-canonical `TIR-18` (the two wp27 fixtures were stripped to canonical bytes
-by their owner).
+run through `tir-verify --json`; all report `pass` under ruleset v3. The eight
+`tests/stdlib/modules/std.agent.{policy,tool}/reloadable/load_05/*.tir.json`
+documents report `pass`, and `--pair` reports `rejected TIR-CHANGE-CLASS-01
+export` for the export pair and `allowed` for the control pair. The canonical
+projection stays strict: a trailing newline is rejected as non-canonical
+`TIR-18`.
 
 Limitations of this WP-32 release, by design of the closed declared rule set:
 
@@ -312,55 +416,57 @@ Limitations of this WP-32 release, by design of the closed declared rule set:
   is omitted (function lifetime parameters are checked directly).
 - Concurrency checking is a block-order DRF-SC subset with interprocedural
   summaries over direct calls, export-table dispatch and fn-type candidates.
-  A call-like target with no statically matching module function while tasks
-  may run is `CONC-INTERPROCEDURAL-UNKNOWN` `unknown`. The RC11 axioms and
-  atomic ordering model are not model-checked; what is checked statically is
-  atomic place typing, the closed `seq`/`relaxed` tier set, atomic operand and
-  result typing (`CONC-ATOMIC-OPERAND-TYPE`) and non-atomic crossing direct or
-  through resolved callees. `relaxed` is accepted as a declared tier because
+  An uninhabited `call_indirect` `fn` type while tasks may run is
+  `CONC-INTERPROCEDURAL-UNKNOWN` `unknown`. The RC11 axioms and atomic ordering
+  model are not model-checked; what is checked statically is atomic place
+  typing, the closed `seq`/`relaxed` tier set, atomic operand and result typing
+  (`CONC-ATOMIC-OPERAND-TYPE`) and non-atomic crossing direct or through
+  resolved callees. `relaxed` is accepted as a declared tier because
   TIR-18/TIR-40 are positive canonical fixtures; the V1 low-level-only policy
-  for relaxed accesses is not enforced from TIR alone.
+  for relaxed accesses is not enforced from TIR alone (accepted
+  verification-depth limitation).
 - Interprocedural effects: a host-provisioned boundary `capability_grant` is
   exempt from class-effect coverage (it is not a host access);
   `capability_derive`/`capability_revoke` still require the class effect.
-  `dispatch` targets resolve through the export table
-  and `call_indirect` through a direct `fn_ref`/`let` alias or all module
-  functions matching the callee's `fn` type. A `fn` type with no matching
-  module function, or a dispatch target outside the export table, is
-  `EFF-DISPATCH-UNKNOWN` `unknown`. `incomplete` coverage markers are
-  re-derived rather than trusted; only `low_level`/`unsupported_construct`
-  force `EFF-ANALYSIS-INCOMPLETE`.
+  `dispatch` targets resolve through the export table and `call_indirect`
+  through a direct `fn_ref`/`let` alias or all module functions matching the
+  callee's `fn` type. A `fn` type with no matching module function is the
+  out-of-fragment `EFF-DISPATCH-UNKNOWN` `unknown`; unresolved `call`/`dispatch`
+  is structural TIR-22. `incomplete` coverage markers are re-derived; only
+  `unsupported_construct` forces `EFF-ANALYSIS-INCOMPLETE`.
 - `VR-CAP` required-rights checking follows canonical TIR value provenance:
-  `capability_grant`, grant/plain capability arguments, `capability_derive`,
-  `let` aliases and block parameters (rights intersected over all incoming
-  edges). A capability value whose rights cannot be derived from those forms
-  reports `CAP-REQUIRED-RIGHT`/`CAP-ATTENUATION` `unknown`. Direct calls,
-  dispatches and indirect calls check the callee grant parameters' `requires`
-  against the actual argument values; for a fn-type indirect call the required
-  rights are the union over all matching candidate functions. The rule checks
-  the capability argument actually passed in TIR; it does not reconstruct the
-  source-level class-based fallback of the type checker.
-- `VR-RGN` reports `unknown` for `low_level` modules and functions containing
-  `unsupported_construct`; `VR-SCP` models both `milliseconds` and `seconds`
-  timeout units and does not compare timeout values with a runtime budget.
+  grant/plain arguments, `capability_grant`, `capability_derive`, `let`,
+  `move`, block parameters (rights intersected over incoming edges), locally
+  constructed composites and capability-returning calls (intersection of
+  matching callees' returned rights with a greatest-fixed-point treatment of
+  recursive calls). A capability selected from a composite argument or
+  composite call result has no rights record in canonical TIR; it is the
+  explicit out-of-subset unknown. Direct calls, dispatches and indirect calls
+  check callee grant `requires` against the actual argument values; for a
+  fn-type indirect call the required rights are the union over all matching
+  candidate functions. The rule checks the capability argument actually passed
+  in TIR; it does not reconstruct the source-level class-based fallback of the
+  type checker. `CAP-AMBIENT` accepts the same origin forms and remains
+  `unknown` only for unmodeled provenance.
+- `VR-RGN` reports `unknown` only for functions containing `unsupported_construct`;
+  `low_level` modules/functions are analyzed with the same rules.
+- `VR-SCP` models both `milliseconds` and `seconds` timeout units and does not
+  compare timeout values with a runtime budget.
 - The proof checker is the in-crate small `themis-proof.v1` checker with
   negative-proof tests (`PROOF-MALFORMED`, `PROOF-WRONG-LOGIC`,
   `PROOF-WRONG-FORMAT`, `PROOF-WRONG-PROPOSITION`, `PROOF-EMPTY`); external
-  kernel selection (E25) is not done yet.
+  kernel selection (E25) is not done yet. `build_proof` emits the closed
+  format and every supported V1 proven claim is checked accepted by
+  `check_proof` (crate tests `proof_present_iff_proven_static_and_checks_on_all_fixtures`
+  and `supported_v1_proofs_are_accepted_by_the_proof_checker`); a checker
+  rejection would become `unknown` with reason `proof_rejected:<code>` and is
+  an internal consistency failure, never reported `proven_static`.
 - The `proven_static` label is emitted per the WP-10 proof-object format v1 and
   requires a checked proof object; no stronger external kernel claim is made.
 - Structural schema checking is independent of `themis_tir::validate_document`
   but shares the `themis-tir` Value/canonical JSON/hash TCB and the `themis-diag`
   diagnostic registry; `themis_tir::check_bytes` is called only by the
-  differential harness (`--json`/directory mode and V29).
-
-Exact remaining unknown triggers after pass 2: non-`tree_borrows` aliasing
-(`LIFE-ALIASING-UNSUPPORTED`); `low_level` or `unsupported_construct`
-(`RGN-LOWLEVEL-UNKNOWN`, `EFF-ANALYSIS-INCOMPLETE`, `CAP-ANALYSIS-INCOMPLETE`,
-`ERR-LOWLEVEL-UNKNOWN`); a call/dispatch/indirect target with no statically
-matching module function while tasks may run (`CONC-INTERPROCEDURAL-UNKNOWN`,
-`EFF-DISPATCH-UNKNOWN`, `CAP-ANALYSIS-INCOMPLETE`); capability rights or
-derive-parent rights provenance not derivable from canonical TIR
-(`CAP-REQUIRED-RIGHT`, `CAP-ATTENUATION`); and proof rejection
-(`proof_rejected:<code>`). `VR-SCP` and `VR-EXH` have no unknown triggers;
-`VR-ABI` has none.
+  differential harness (`--json`/directory mode and V36).
+- V1-in-scope unknown count after pass 3: zero. Every remaining unknown reason
+  is listed in "Exact remaining unknown triggers" and classified as
+  out-of-subset, out-of-fragment, or internal proof-checker consistency.

@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 31
-- Passed: 31
+- Total: 38
+- Passed: 38
 - Failed: 0
 - Ruleset: `themis-verify.obligations.v3` 0.2.0
 - TIR schema: `0.0.9` (canonical form `0.0.9`)
@@ -38,9 +38,16 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | V26 | Scope timeout in seconds is modeled (VR-SCP) | PASS | 10 | THEMIS-TIR-SCHEMA-001 1.5 timeout seconds; WP-32 pass 2 |
 | V27 | Host-provisioned boundary capability_grant is exempt from class effects (VR-EFF) | PASS | 10 | THEMIS-STDLIB-001 14.4; WP-32 grant exemption |
 | V28 | capability_derive still requires its class effect (VR-EFF) | PASS | 9 | THEMIS-STDLIB-001 14.4; WP-32 grant exemption |
-| V29 | Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass | PASS | 4 | THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
-| V30 | Seeded fuzz run is deterministic with zero crashes and zero hangs | PASS | 7 | THEMIS-ASSURANCE-SPEC-001 15; docs/design/verifier-fuzz-report.md |
-| V31 | --claims and --json report modes agree byte-for-byte | PASS | 3 | THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
+| V29 | low_level functions with modeled instructions are analyzed (VR-RGN/EFF/CAP/ERR) | PASS | 10 | THEMIS-TIR-SCHEMA-001 1.8 low_level; WP-32 pass 3 |
+| V30 | low_level with unsupported_construct stays unknown (VR RGN/EFF/CAP/ERR) | PASS | 10 | THEMIS-TIR-SCHEMA-001 1.6 unsupported_construct; WP-32 pass 3 |
+| V31 | Capability returned from a call keeps its rights (VR-CAP) | PASS | 10 | DR-LDS-O13; WP-32 pass 3 |
+| V32 | Capability narrowed by a callee return cannot satisfy a write requirement (VR-CAP) | PASS | 9 | DR-LDS-O13; WP-32 pass 3 |
+| V33 | Capability narrowed by a callee return cannot be widened by attenuation (VR-CAP) | PASS | 9 | DR-LDS-O13; WP-32 pass 3 |
+| V34 | Capability extracted from a composite argument is an explicit out-of-subset unknown (VR-CAP) | PASS | 9 | DR-LDS-O13; WP-32 pass 3 |
+| V35 | call_indirect with an uninhabited fn type is out-of-fragment unknown (VR-CONC/EFF/CAP) | PASS | 10 | THEMIS-TIR-SCHEMA-001 0.0.9 call_indirect; WP-32 pass 3 |
+| V36 | Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass | PASS | 4 | THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
+| V37 | Seeded fuzz run is deterministic with zero crashes and zero hangs | PASS | 7 | THEMIS-ASSURANCE-SPEC-001 15; docs/design/verifier-fuzz-report.md |
+| V38 | --claims and --json report modes agree byte-for-byte | PASS | 3 | THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
 
 Observed behaviour and known limits are recorded in README.md and
 FEATURE-MAP.md beside this file.

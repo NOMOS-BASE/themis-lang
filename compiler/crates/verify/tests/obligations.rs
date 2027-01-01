@@ -976,8 +976,28 @@ fn unknown_life_aliasing_model() {
 }
 
 #[test]
-fn unknown_rgn_low_level() {
+fn low_level_with_modeled_instructions_is_analyzed() {
     let mut document = load_spec_value("TIR-20.json");
+    set_field(module_mut(&mut document), "low_level", Value::Bool(true));
+    let function = func_mut(&mut document, 0);
+    set_field(function, "low_level", Value::Bool(true));
+    set_field(
+        function,
+        "coverage",
+        parse_value(
+            r#"{"capabilities":"incomplete","effects":"incomplete","regions":"incomplete"}"#,
+        ),
+    );
+    let report = report_for(&document);
+    assert_proven(&report, "VR-RGN", "RGN-REGION-DISCIPLINE");
+    assert_proven(&report, "VR-ERR", "ERR-MODEL-DISCIPLINE");
+    assert_proven(&report, "VR-EFF", "EFF-INCLUSION");
+    assert_proven(&report, "VR-CAP", "CAP-DISCIPLINE");
+}
+
+#[test]
+fn low_level_with_unsupported_construct_is_unknown() {
+    let mut document = load_spec_value("TIR-23.json");
     set_field(module_mut(&mut document), "low_level", Value::Bool(true));
     let function = func_mut(&mut document, 0);
     set_field(function, "low_level", Value::Bool(true));
@@ -991,6 +1011,8 @@ fn unknown_rgn_low_level() {
     let report = report_for(&document);
     assert_unknown(&report, "VR-RGN", "RGN-LOWLEVEL-UNKNOWN");
     assert_unknown(&report, "VR-ERR", "ERR-LOWLEVEL-UNKNOWN");
+    assert_unknown(&report, "VR-EFF", "EFF-ANALYSIS-INCOMPLETE");
+    assert_unknown(&report, "VR-CAP", "CAP-ANALYSIS-INCOMPLETE");
 }
 
 #[test]
@@ -1017,13 +1039,13 @@ fn conc_call_inside_task_region_is_analyzed() {
 
 #[test]
 fn unknown_eff_analysis_incomplete() {
-    let report = verify_bytes(&read_spec_bytes("TIR-49.json"));
+    let report = verify_bytes(&read_spec_bytes("TIR-23.json"));
     assert_unknown(&report, "VR-EFF", "EFF-ANALYSIS-INCOMPLETE");
 }
 
 #[test]
 fn unknown_cap_analysis_incomplete() {
-    let report = verify_bytes(&read_spec_bytes("TIR-49.json"));
+    let report = verify_bytes(&read_spec_bytes("TIR-23.json"));
     assert_unknown(&report, "VR-CAP", "CAP-ANALYSIS-INCOMPLETE");
 }
 
@@ -1330,7 +1352,7 @@ fn proof_checker_rejects_empty_and_duplicate_premises() {
 
 #[test]
 fn proof_present_iff_proven_static_and_checks_on_all_fixtures() {
-    for index in 1..=44 {
+    for index in 1..=49 {
         let name = format!("TIR-{:02}.json", index);
         let report = verify_bytes(&read_spec_bytes(&name));
         assert_eq!(report.claims.len(), report.evidence.len(), "{}", name);

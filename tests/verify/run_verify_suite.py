@@ -468,19 +468,19 @@ def main() -> int:
         )
 
     record(
-        "V29",
+        "V36",
         "Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass",
         "THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
         run_corpus_case,
     )
     record(
-        "V30",
+        "V37",
         "Seeded fuzz run is deterministic with zero crashes and zero hangs",
         "THEMIS-ASSURANCE-SPEC-001 15; docs/design/verifier-fuzz-report.md",
         run_fuzz_case,
     )
     record(
-        "V31",
+        "V38",
         "--claims and --json report modes agree byte-for-byte",
         "THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
         run_mode_parity_case,

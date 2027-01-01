@@ -469,6 +469,146 @@
       "title": "capability_derive still requires its class effect (VR-EFF)",
       "unknown_rules": [],
       "verdict": "fail(EFF-OUTSIDE-SET)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "lowlevel-modeled.json",
+      "id": "V29",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-CAP": "pass",
+        "VR-EFF": "pass",
+        "VR-ERR": "pass",
+        "VR-EXH": "pass",
+        "VR-RGN": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "RGN-REGION-DISCIPLINE",
+        "EFF-INCLUSION",
+        "CAP-DISCIPLINE",
+        "ERR-MODEL-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.8 low_level; WP-32 pass 3",
+      "title": "low_level functions with modeled instructions are analyzed (VR-RGN/EFF/CAP/ERR)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "lowlevel-unsupported.json",
+      "id": "V30",
+      "obligations": {
+        "VR-CAP": "unknown",
+        "VR-EFF": "unknown",
+        "VR-ERR": "unknown",
+        "VR-EXH": "pass",
+        "VR-RGN": "unknown",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EXH-MATCH-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.6 unsupported_construct; WP-32 pass 3",
+      "title": "low_level with unsupported_construct stays unknown (VR RGN/EFF/CAP/ERR)",
+      "unknown_rules": [
+        "RGN-LOWLEVEL-UNKNOWN",
+        "EFF-ANALYSIS-INCOMPLETE",
+        "CAP-ANALYSIS-INCOMPLETE",
+        "ERR-LOWLEVEL-UNKNOWN"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "cap-return-positive.json",
+      "id": "V31",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-CAP": "pass",
+        "VR-EFF": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "CAP-DISCIPLINE",
+        "EFF-INCLUSION"
+      ],
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability returned from a call keeps its rights (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "CAP-REQUIRED-RIGHT"
+      ],
+      "fixture": "cap-return-negative.json",
+      "id": "V32",
+      "obligations": {
+        "VR-CAP": "fail(CAP-REQUIRED-RIGHT)",
+        "VR-EFF": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability narrowed by a callee return cannot satisfy a write requirement (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "fail(CAP-REQUIRED-RIGHT)"
+    },
+    {
+      "failed_rules": [
+        "CAP-ATTENUATION"
+      ],
+      "fixture": "cap-return-attenuation.json",
+      "id": "V33",
+      "obligations": {
+        "VR-CAP": "fail(CAP-ATTENUATION)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability narrowed by a callee return cannot be widened by attenuation (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "fail(CAP-ATTENUATION)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "cap-composite-unknown.json",
+      "id": "V34",
+      "obligations": {
+        "VR-CAP": "unknown",
+        "VR-EFF": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "DR-LDS-O13; WP-32 pass 3",
+      "title": "Capability extracted from a composite argument is an explicit out-of-subset unknown (VR-CAP)",
+      "unknown_rules": [
+        "CAP-ATTENUATION"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "call-indirect-zero-candidates.json",
+      "id": "V35",
+      "obligations": {
+        "VR-CAP": "unknown",
+        "VR-CONC": "unknown",
+        "VR-EFF": "unknown",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EXH-MATCH-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 call_indirect; WP-32 pass 3",
+      "title": "call_indirect with an uninhabited fn type is out-of-fragment unknown (VR-CONC/EFF/CAP)",
+      "unknown_rules": [
+        "CONC-INTERPROCEDURAL-UNKNOWN",
+        "EFF-DISPATCH-UNKNOWN",
+        "CAP-ANALYSIS-INCOMPLETE"
+      ],
+      "verdict": "pass"
     }
   ],
   "ruleset": "themis-verify.obligations.v3",

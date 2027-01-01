@@ -402,15 +402,15 @@
     },
     {
       "case_id": "T40",
-      "checks": 17,
-      "error": "",
-      "result": "PASS",
+      "checks": 9,
+      "error": "T40: finding names omitted material claim clm_mem_0009 [['The covered_items must equal the claim_statement queue item ids.', 'The section claim id qev_evd_mut_0005 does not resolve to a queue item.', 'The section claim id qev_evd_proof_0001 does not resolve to a queue item.', 'The section claim id qev_evd_rc_0003 does not resolve to a queue item.', 'The section claim id qev_evd_static_0002 does not resolve to a queue item.', 'The section claim id qev_evd_static_0008 does not resolve to a queue item.', 'The section claim id qev_evd_static_0009 does not resolve to a queue item.', 'The section claim id qev_evd_test_0004 does not resolve to a queue item.', 'The section claim id qev_evd_test_0005 does not resolve to a queue item.', 'The embedded validation says valid but error findings exist or invalid_reason is not null.', 'The provenance report_content_hash differs from the recomputed top-level hash.', 'The recomputed report_content_hash differs from the recorded top-level value.', 'The report assumptions must be the sorted unique union of queue item assumption_ids.', 'The summary count for coverage partial does not match queue_items.', 'The summary count for status checked_runtime does not match queue_items.', 'The summary count for status checked_static does not match queue_items.', 'The summary count for status not_applicable does not match queue_items.', 'The summary count for status proven_static does not match queue_items.', 'The summary count for status rejected does not match queue_items.', 'The summary count for status tested does not match queue_items.', 'The summary count for status unknown does not match queue_items.', 'The summary counts_by_domain sum does not equal total_claim_count.', 'The summary counts_by_severity does not match queue_items.', 'The summary counts_by_status sum does not equal total_claim_count.', 'The total_claim_count must equal summary.total_claim_count and queue_items.len().', 'A rendered page view must not remove a material claim from queue_items: total_claim_count must equal queue_items.len().']]",
+      "result": "FAIL",
       "spec": "THEMIS-REPORT-001 3.3, 10; D-22",
       "title": "Rendered summary-first page view missing a material claim rejected (TRP-VR-19)"
     }
   ],
-  "failed": 0,
-  "passed": 51,
+  "failed": 1,
+  "passed": 50,
   "suite": "translator",
   "total": 51
 }
