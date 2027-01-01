@@ -8,7 +8,12 @@
     {"name": "call2", "source": "programs/call2.themis", "expected_exit": 26, "supported": true},
     {"name": "fib", "source": "programs/fib.themis", "expected_exit": 55, "supported": true},
     {"name": "negative", "source": "programs/negative.themis", "expected_exit": 251, "supported": true},
-    {"name": "unsupported_text", "source": "programs/unsupported_text.themis", "supported": false,
-     "note": "Text/allocator TIR is outside the current subset; emission must fail closed without an artifact"}
+    {"name": "text_len", "source": "programs/text_len.themis", "expected_exit": 2, "supported": true},
+    {"name": "hello_write", "source": "programs/hello_write.themis", "expected_exit": 12, "expected_stdout": "hello themis", "supported": true},
+    {"name": "text_concat", "source": "programs/text_concat.themis", "expected_exit": 4, "expected_stdout": "abcd", "supported": true},
+    {"name": "alloc_arena", "source": "programs/alloc_arena.themis", "expected_exit": 4, "expected_stdout": "abcd", "supported": true},
+    {"name": "argv", "source": "programs/argv.themis", "expected_exit": 2, "expected_stdout": "hello-arg", "run_args": ["hello-arg"], "supported": true},
+    {"name": "unsupported_record", "source": "programs/unsupported_record.themis", "supported": false,
+     "note": "record/enum/array/match TIR is outside the current subset; emission must fail closed without an artifact"}
   ]
 }

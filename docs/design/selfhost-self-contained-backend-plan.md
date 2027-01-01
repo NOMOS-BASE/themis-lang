@@ -1,7 +1,7 @@
 # Self-hosted compiler self-contained backend plan
 
-**Status:** Prototype implemented (S2/S3 spike) with declared limits; S1/S4/S5 remain a plan. **Date:** 1 January 2027.
-Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`); the current TIR subset covers const/let/arithmetic/comparisons/`not`/local calls/branches/block params/return, plus template mode. The bootstrap C harness (`selfhost/backend/macho_driver.c`) only writes returned bytes, and building the emitter still uses the stage0 seed + clang. There is no Themis source→file driver, no syscall-only allocator/Text runtime, no `C1 -> C2 -> C3` fixed point and no clean-environment compile path; R9.1-R9.3 are not complete.
+**Status:** Prototype implemented (S2/S3 spike) with a syscall-only target runtime and a Themis-owned bootstrap driver; S1/S4/S5 remain a plan. **Date:** 2 January 2027.
+Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`). Targets now carry direct Darwin syscall helpers (write/exit/mmap + startup/argv + Text allocator/output) and the TIR subset grew to text string pools, `text_len`, `text_concat`, `alloc`/`region_alloc`, `unreachable`, multi-region blocks, and runtime `rt_write`/`rt_alloc`/`rt_text_concat`/`rt_argc`/`rt_argv`/`rt_exit` calls. `scripts/build_backend_driver.py` builds a Themis-owned bootstrap driver (`emit_tir_program` + argv/file loop) linked against the syscall-only runtime assembly; driver outputs are byte-identical to the C-harness path. Stage0 themis-lower/themis-build + clang still build the driver/emitter bootstrap objects and ld64 links libSystem into the bootstrap driver tool; targets remain clean. There is no `C1 -> C2 -> C3` fixed point and no clean-environment compile path; R9.1-R9.3 are not complete.
 **Related:** [selfhost bootstrap](selfhost-bootstrap.md),
 [module import resolution](module-import-resolution.md),
 [selfhost typecheck plan](selfhost-typecheck-plan.md),
@@ -112,6 +112,68 @@ Themis source CLI writing the output file, no syscall-only allocator/Text
 runtime or real stdout in TIR mode, and no `C1 -> C2 -> C3` fixed point or
 clean-environment compile-path evidence. Next: runtime core (allocator/Text/
 write), then a Themis driver and C1-C3. See `selfhost/backend/README.md`.
+
+### S2/S3 runtime and driver milestone (2 January 2027)
+
+**Target runtime core (in target image, syscall-only):** slot 0 startup captures
+`argc`/`argv` from the LC_MAIN entry (`x0`/`x1`) into a 4 KiB stack state page,
+calls `themis_main`, and exits with raw syscall; slots 1-6 are ARM64 helpers:
+`rt_write` (Darwin write x16=4, looping), `rt_alloc` (mmap x16=197,
+MAP_PRIVATE|MAP_ANON RW page-rounded), `rt_text_concat` (mmap+byte copy),
+`rt_argc`, `rt_argv` (scan argv bytes for length), `rt_exit` (x16=1). No
+libSystem/host-runtime symbol is referenced. TIR-mode image is 66,560 bytes
+(64 KiB `__TEXT`: code at 0x400..0xBC00, string pool at 0xC000; `__LINKEDIT`
+at 0x10000; 16-page SHA-256 ad-hoc signature, 1024-byte SuperBlob).
+
+**TIR subset grown:** string constants/string pool, `text_len`,
+`text_concat`, `alloc` (mmap; allocator handle ignored), `region_alloc`
+(accepted marker), `unreachable` (trap word), multiple regions/blocks emitted
+in numeric order, and reserved runtime calls `rt_write(fd, Text)`,
+`rt_alloc(size)`, `rt_text_concat(a,b)`, `rt_argc()`, `rt_argv(i)`,
+`rt_exit(code)`. Value slots are 16 bytes (`v*16`), frame 8192; functions start
+at slot 16. Unsupported TIR fails closed (no artifact).
+
+**Themis-owned driver:** `selfhost/backend/driver_fragment.themis` (Themis)
+implements argv/file I/O and calls `emit_tir_program`; `driver_entry.s` is the
+`_main` hook; `driver_bindings.json` maps four `drv_*` names to runtime symbols
+using the seed's closed ABI validation; `driver_runtime.s` implements
+`themis_rt_alloc`, arena create/destroy, panic, argv count/bytes and file
+read/write via syscalls. `scripts/build_backend_driver.py` combines emitter +
+fragment, lowers via stage0, patches the emitter bootstrap recursion budget to
+4,000,000, builds the object, assembles entry/runtime and links
+`themis-driver`. The driver executable is a bootstrap tool linked with
+libSystem by ld64 policy (not called by the driver; `nm -u` empty); targets are
+unaffected. Observed driver `themis-driver` 477,088 bytes sha256
+`8ad11e3c7f3d8c2fca676ba9ea6acde7d8de85e3695dd64478833a9bded256ca`; emitted
+target hashes are identical to the C-harness path for all 12 supported
+fixtures (`tests/selfcontained/DRIVER-RESULTS.json`).
+
+**Recorded artifacts/tests:** `tests/selfcontained/run_backend_subset.py`
+(13 cases: 12 supported + 1 fail-closed record; 8 output/argv/alloc cases;
+template mode; independent audit over 13 artifacts) and
+`tests/selfcontained/run_driver_test.py` (builds driver, 13 cases, compares
+target hashes with C-harness RESULTS, independent audit over 12 artifacts) both
+pass. Current TIR hashes: ret42 `647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278`;
+text_len `b2509d1f90eeb09c7256c1f4823d385139b349d75971922bde4df6ecac0e683b`;
+hello_write `5ad2657c7831c5c111ae504aec9a91b5e0f4f20c6dfd934aeb6b4acf9bcfa5a8`;
+text_concat `cd73e6bfe65899718376f833a6fa4c42e540a0557787f28ddbb2d070567c84fd`;
+alloc_arena `25e0bfb329f1b27195a257497c4e286e3d491eb9a114f230c3a445b1bc3bed6e`;
+argv `2c81bba8feffc7a02251828c7969f74237d5b1af212035ec051b81dd5fd8f0a7`.
+Template mode remains 16,640 bytes sha256
+`54b6982b366bb507173d7c13d698c9c01110d3a5c81f4c1ee75e57e08723c934` at exit 42.
+All targets pass `otool -L` empty, `nm -u` no symbols, `codesign --verify
+--strict`, determinism, tamper kill (137/-9), and independent audit with 0
+source findings.
+
+**Residual / not yet done:** no Themis source→file driver built without stage0
+and clang (driver is stage0-built); no C1/C2/C3 fixed point or clean-env
+compile path; TIR mode lacks `text_slice`/`text_byte_at`, bytes, records,
+enums, arrays, match/switch, imports and external calls; allocator is
+mmap-per-allocation (no free/reuse); driver reads up to 1 MiB TIR; normal
+functions accept integer args only (Text flows through runtime calls/values).
+Next: port remaining emitter features to the self-contained runtime, build C1
+from the stage0 seed, then C2/C3 and clean-environment audit. See
+`selfhost/backend/README.md`.
 
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:

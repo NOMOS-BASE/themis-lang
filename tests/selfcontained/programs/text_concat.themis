@@ -1,0 +1,14 @@
+module m id "probe.text_concat" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_text_concat (a: Text, b: Text) -> Text effects memory_mutate do
+    ret ""
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let t: Text = rt_text_concat("ab", "cd")
+    let n: Int = text_len(t)
+    let w: Int = rt_write(1, t)
+    ret n
+  end
+end

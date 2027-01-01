@@ -1,4 +1,4 @@
-module m id "probe.unsupported_text" generation 1 aliasing tree_borrows do
+module m id "probe.text_len" generation 1 aliasing tree_borrows do
   export version 1 fn themis_main () -> Int effects none do
     let t: Text = "hi"
     ret text_len(t)

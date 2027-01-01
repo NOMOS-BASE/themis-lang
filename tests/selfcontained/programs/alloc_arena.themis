@@ -1,0 +1,14 @@
+module m id "probe.alloc_arena" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = alloc heap Int
+      let t: Text = text_concat("ab", "cd", heap)
+      let n: Int = text_len(t)
+      let w: Int = rt_write(1, t)
+      ret n
+    end
+  end
+end

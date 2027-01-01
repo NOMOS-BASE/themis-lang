@@ -1,0 +1,398 @@
+{
+  "cases": [
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 42,
+      "expected_stdout": "",
+      "name": "ret42",
+      "observed_exit": 42,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278",
+      "run_args": [],
+      "sha256": "647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 40,
+      "expected_stdout": "",
+      "name": "arith",
+      "observed_exit": 40,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "c933f5b02ff8dc381cb9703fc8da1f778edcd122d2361430096f2c1de1194885",
+      "run_args": [],
+      "sha256": "c933f5b02ff8dc381cb9703fc8da1f778edcd122d2361430096f2c1de1194885",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 42,
+      "expected_stdout": "",
+      "name": "cmp",
+      "observed_exit": 42,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "97914ccd73c37cef4d57c2f2871551a393f15db3b55757502fdb29e5e8909478",
+      "run_args": [],
+      "sha256": "97914ccd73c37cef4d57c2f2871551a393f15db3b55757502fdb29e5e8909478",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 10,
+      "expected_stdout": "",
+      "name": "if",
+      "observed_exit": 10,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "d1bee0ac930b9178b8072d343b789474ccd7b2d0576b363127535a4569f2e64d",
+      "run_args": [],
+      "sha256": "d1bee0ac930b9178b8072d343b789474ccd7b2d0576b363127535a4569f2e64d",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 26,
+      "expected_stdout": "",
+      "name": "call2",
+      "observed_exit": 26,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "44fe4a54dbb0aa88cb3f662191cee2417fd4d49aec8ed9abfb0fba1e91ad5a90",
+      "run_args": [],
+      "sha256": "44fe4a54dbb0aa88cb3f662191cee2417fd4d49aec8ed9abfb0fba1e91ad5a90",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 55,
+      "expected_stdout": "",
+      "name": "fib",
+      "observed_exit": 55,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "da7f60e6932f40806909cccff382d8b8fe6e84edcce4281040f277beba3dcba3",
+      "run_args": [],
+      "sha256": "da7f60e6932f40806909cccff382d8b8fe6e84edcce4281040f277beba3dcba3",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 251,
+      "expected_stdout": "",
+      "name": "negative",
+      "observed_exit": 251,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "8d1dfcc22ab4712f027639a92d93d74e12b88dd5a552c6db1a26f0740d6a4877",
+      "run_args": [],
+      "sha256": "8d1dfcc22ab4712f027639a92d93d74e12b88dd5a552c6db1a26f0740d6a4877",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 2,
+      "expected_stdout": "",
+      "name": "text_len",
+      "observed_exit": 2,
+      "observed_stdout": "",
+      "ok": true,
+      "reference_sha256": "b2509d1f90eeb09c7256c1f4823d385139b349d75971922bde4df6ecac0e683b",
+      "run_args": [],
+      "sha256": "b2509d1f90eeb09c7256c1f4823d385139b349d75971922bde4df6ecac0e683b",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 12,
+      "expected_stdout": "hello themis",
+      "name": "hello_write",
+      "observed_exit": 12,
+      "observed_stdout": "hello themis",
+      "ok": true,
+      "reference_sha256": "5ad2657c7831c5c111ae504aec9a91b5e0f4f20c6dfd934aeb6b4acf9bcfa5a8",
+      "run_args": [],
+      "sha256": "5ad2657c7831c5c111ae504aec9a91b5e0f4f20c6dfd934aeb6b4acf9bcfa5a8",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 4,
+      "expected_stdout": "abcd",
+      "name": "text_concat",
+      "observed_exit": 4,
+      "observed_stdout": "abcd",
+      "ok": true,
+      "reference_sha256": "cd73e6bfe65899718376f833a6fa4c42e540a0557787f28ddbb2d070567c84fd",
+      "run_args": [],
+      "sha256": "cd73e6bfe65899718376f833a6fa4c42e540a0557787f28ddbb2d070567c84fd",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 4,
+      "expected_stdout": "abcd",
+      "name": "alloc_arena",
+      "observed_exit": 4,
+      "observed_stdout": "abcd",
+      "ok": true,
+      "reference_sha256": "25e0bfb329f1b27195a257497c4e286e3d491eb9a114f230c3a445b1bc3bed6e",
+      "run_args": [],
+      "sha256": "25e0bfb329f1b27195a257497c4e286e3d491eb9a114f230c3a445b1bc3bed6e",
+      "supported": true
+    },
+    {
+      "bytes": 66560,
+      "checks": {
+        "codesign_strict": true,
+        "deterministic": true,
+        "exit": true,
+        "matches_c_harness_hash": true,
+        "nm_u_empty": true,
+        "otool_L_empty": true,
+        "stderr_empty": true,
+        "stdout": true
+      },
+      "expected_exit": 2,
+      "expected_stdout": "hello-arg",
+      "name": "argv",
+      "observed_exit": 2,
+      "observed_stdout": "hello-arg",
+      "ok": true,
+      "reference_sha256": "2c81bba8feffc7a02251828c7969f74237d5b1af212035ec051b81dd5fd8f0a7",
+      "run_args": [
+        "hello-arg"
+      ],
+      "sha256": "2c81bba8feffc7a02251828c7969f74237d5b1af212035ec051b81dd5fd8f0a7",
+      "supported": true
+    },
+    {
+      "artifact_written": false,
+      "driver_returncode": 1,
+      "name": "unsupported_record",
+      "ok": true,
+      "supported": false
+    }
+  ],
+  "driver_build": {
+    "bootstrap_recursion_budget": 4000000,
+    "driver_bindings_sha256": "8326145febaad58d668f7f579264ac9b634a02be9dcf2828010e77ae77f7bcb7",
+    "driver_bytes": 477088,
+    "driver_entry_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+    "driver_fragment_sha256": "40a8c49c04966089a48a7e5f77563ec5dd48223a1a3291570e3f5a917a346497",
+    "driver_runtime_sha256": "0422cec80203d3c5be9b8ecc301f5454498a1e361c75e400d9c216167ee1d622",
+    "driver_sha256": "8ad11e3c7f3d8c2fca676ba9ea6acde7d8de85e3695dd64478833a9bded256ca",
+    "emitter_sha256": "c0bd2452e2690714d35ebdfc9ccff6cd7a8741ef5c0c7c16350f27ad915b1779",
+    "generator_dependencies": [
+      "stage0 themis-lower (seed lowering)",
+      "stage0 themis-build (seed LLVM object build)",
+      "/usr/bin/clang (assemble entry/runtime and link the bootstrap driver)",
+      "ld64/linker and libSystem link policy for the bootstrap driver tool"
+    ],
+    "limits": [
+      "bootstrap driver tool is linked with libSystem by ld64 policy and is not a Tier A0 target artifact",
+      "driver reads up to 1 MiB TIR into a Themis-allocated buffer (drv_pow2_text(20))",
+      "driver still uses stage0 themis-build/clang; no C1/C2/C3 fixed point or clean-env compile path"
+    ],
+    "target_dependencies": [
+      "Darwin kernel syscalls (write/exit/mmap/read/open/close) and /usr/lib/dyld",
+      "compiler-emitted ad-hoc signature; no LC_LOAD_DYLIB, host runtime, C harness or libSystem in target"
+    ]
+  },
+  "failures": [],
+  "independent_audit": {
+    "artifact_results": [
+      {
+        "name": "ret42.macho",
+        "ok": true,
+        "sha256": "647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278",
+        "size": 66560
+      },
+      {
+        "name": "arith.macho",
+        "ok": true,
+        "sha256": "c933f5b02ff8dc381cb9703fc8da1f778edcd122d2361430096f2c1de1194885",
+        "size": 66560
+      },
+      {
+        "name": "cmp.macho",
+        "ok": true,
+        "sha256": "97914ccd73c37cef4d57c2f2871551a393f15db3b55757502fdb29e5e8909478",
+        "size": 66560
+      },
+      {
+        "name": "if.macho",
+        "ok": true,
+        "sha256": "d1bee0ac930b9178b8072d343b789474ccd7b2d0576b363127535a4569f2e64d",
+        "size": 66560
+      },
+      {
+        "name": "call2.macho",
+        "ok": true,
+        "sha256": "44fe4a54dbb0aa88cb3f662191cee2417fd4d49aec8ed9abfb0fba1e91ad5a90",
+        "size": 66560
+      },
+      {
+        "name": "fib.macho",
+        "ok": true,
+        "sha256": "da7f60e6932f40806909cccff382d8b8fe6e84edcce4281040f277beba3dcba3",
+        "size": 66560
+      },
+      {
+        "name": "negative.macho",
+        "ok": true,
+        "sha256": "8d1dfcc22ab4712f027639a92d93d74e12b88dd5a552c6db1a26f0740d6a4877",
+        "size": 66560
+      },
+      {
+        "name": "text_len.macho",
+        "ok": true,
+        "sha256": "b2509d1f90eeb09c7256c1f4823d385139b349d75971922bde4df6ecac0e683b",
+        "size": 66560
+      },
+      {
+        "name": "hello_write.macho",
+        "ok": true,
+        "sha256": "5ad2657c7831c5c111ae504aec9a91b5e0f4f20c6dfd934aeb6b4acf9bcfa5a8",
+        "size": 66560
+      },
+      {
+        "name": "text_concat.macho",
+        "ok": true,
+        "sha256": "cd73e6bfe65899718376f833a6fa4c42e540a0557787f28ddbb2d070567c84fd",
+        "size": 66560
+      },
+      {
+        "name": "alloc_arena.macho",
+        "ok": true,
+        "sha256": "25e0bfb329f1b27195a257497c4e286e3d491eb9a114f230c3a445b1bc3bed6e",
+        "size": 66560
+      },
+      {
+        "name": "argv.macho",
+        "ok": true,
+        "sha256": "2c81bba8feffc7a02251828c7969f74237d5b1af212035ec051b81dd5fd8f0a7",
+        "size": 66560
+      }
+    ],
+    "artifacts_ok": true,
+    "ok": true,
+    "returncode": 0
+  },
+  "manifest": "tests/selfcontained/manifest.json",
+  "ok": true,
+  "reference": "/Users/tuanle/codes/themis-lang/tests/selfcontained/RESULTS.json",
+  "schema": "themis.selfcontained_driver_results.v1"
+}

@@ -1,0 +1,47 @@
+  // ---- Themis-owned bootstrap driver (bootstrap seed build only) ----
+  // Appended before the final `end` of a combined module by
+  // scripts/build_backend_driver.py. Bootstrap host bindings map the four
+  // drv_* names to syscall-only runtime symbols; the driver itself is Themis.
+  fn drv_argc (x: Int) -> Int effects none do
+    ret 0
+  end
+  fn drv_argv_into (i: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn drv_read_into (path: Text, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn drv_write_file (path: Text, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn drv_pow2_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if n le 0 then " " else drv_pow2_step(n, heap)
+  end
+  fn drv_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let half: Text = drv_pow2_text(n sub 1, heap)
+      ret text_concat(half, half, heap)
+    end
+  end
+  fn drv_text_from (buf: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if n le 0 then "" else match text_slice(buf, 0, n, heap) { some(t) -> t, none -> "" }
+    end
+  end
+  export version 1 fn driver_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let argc: Int = drv_argc(0)
+      let abuf: Text = drv_pow2_text(12, heap)
+      let inlen: Int = drv_argv_into(1, abuf)
+      let inpath: Text = drv_text_from(abuf, inlen, heap)
+      let obuf: Text = drv_pow2_text(12, heap)
+      let outlen: Int = drv_argv_into(2, obuf)
+      let outpath: Text = drv_text_from(obuf, outlen, heap)
+      let ibuf: Text = drv_pow2_text(20, heap)
+      let tirlen: Int = drv_read_into(inpath, ibuf)
+      let tir: Text = drv_text_from(ibuf, tirlen, heap)
+      let img: Text = emit_tir_program(tir, heap)
+      let n: Int = if (tirlen gt 0) and (text_len(img) gt 0) then drv_write_file(outpath, img) else 0
+      ret if (argc ge 3) and (tirlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
+    end
+  end

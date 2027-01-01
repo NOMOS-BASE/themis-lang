@@ -1,0 +1,9 @@
+module m id "probe.hello_write" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let w: Int = rt_write(1, "hello themis")
+    ret w
+  end
+end

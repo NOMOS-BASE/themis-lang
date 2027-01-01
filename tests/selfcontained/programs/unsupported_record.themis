@@ -1,0 +1,7 @@
+module m id "probe.unsupported_record" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  export version 1 fn themis_main () -> Int effects none do
+    let p: pt = { x: 1, y: 2 }
+    ret p.x add p.y
+  end
+end

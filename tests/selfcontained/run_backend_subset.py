@@ -11,7 +11,8 @@ For each supported fixture in `manifest.json` this runner:
   * lowers the fixture to canonical TIR with the stage0 `themis-lower` seed
     (the seed is used only as the TIR producer in this bootstrap test);
   * emits a signed arm64 Mach-O with the Themis emitter;
-  * checks the target's exit status and empty stdout/stderr;
+  * checks the target's exit status, expected stdout (empty except for the
+    output fixtures) and empty stderr;
   * checks `otool -L` empty, `nm -u` no symbols, `codesign --verify --strict`,
     deterministic re-emission, and tamper rejection/kill via the independent
     `scripts/audit-selfcontained.py` toolkit;
@@ -135,17 +136,19 @@ def main() -> int:
             continue
         artifact.chmod(0o755)
         artifacts.append(artifact)
-        runp = run([artifact], timeout=20)
+        run_args = [str(a) for a in case.get("run_args", [])]
+        runp = run([artifact] + run_args, timeout=20)
         expected = int(case["expected_exit"])
+        expected_stdout = case.get("expected_stdout", "")
         ok = True
         checks = {}
         checks["exit"] = runp.returncode == expected
-        checks["stdout_empty"] = runp.stdout == ""
+        checks["stdout_ok"] = runp.stdout == expected_stdout
         checks["stderr_empty"] = runp.stderr == ""
         if not checks["exit"]:
             fail("%s: exit %r expected %r" % (name, runp.returncode, expected))
-        if not checks["stdout_empty"]:
-            fail("%s: unexpected stdout %r" % (name, runp.stdout[:120]))
+        if not checks["stdout_ok"]:
+            fail("%s: stdout %r expected %r" % (name, runp.stdout[:120], expected_stdout))
         if not checks["stderr_empty"]:
             fail("%s: unexpected stderr %r" % (name, runp.stderr[:120]))
         cs = run(["codesign", "--verify", "--strict", "--verbose", str(artifact)], timeout=60)
@@ -164,7 +167,9 @@ def main() -> int:
                 fail("%s: %s" % (name, cname))
                 ok = False
         records.append({"name": name, "supported": True, "ok": ok, "expected_exit": expected,
-                        "observed_exit": runp.returncode, "bytes": artifact.stat().st_size,
+                        "observed_exit": runp.returncode, "expected_stdout": expected_stdout,
+                        "observed_stdout": runp.stdout, "run_args": run_args,
+                        "bytes": artifact.stat().st_size,
                         "sha256": sha256_file(artifact), "checks": checks})
 
     # 4. Template mode remains available for the syscall write/exit path.

@@ -1,0 +1,17 @@
+module m id "probe.argv" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_argc () -> Int effects none do
+    ret 0
+  end
+  fn rt_argv (i: Int) -> Text effects memory_mutate do
+    ret ""
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let n: Int = rt_argc()
+    let a: Text = rt_argv(1)
+    let w: Int = rt_write(1, a)
+    ret n
+  end
+end
