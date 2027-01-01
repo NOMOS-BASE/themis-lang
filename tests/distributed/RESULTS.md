@@ -1,6 +1,6 @@
 # Distributed runtime conformance results
 
-Conformance evidence for [THEMIS-DIST-001](../../spec/distributed/themis-distributed-runtime.md) version 0.1.3 and the `themis-dist` crate. The runner starts two real node processes on ephemeral loopback ports, drives the CLI and raw HTTP/1.1 over real sockets, and builds a real Themis executable with `themis-build` for the executable-bridge cases.
+Conformance evidence for [THEMIS-DIST-001](../../spec/distributed/themis-distributed-runtime.md) version 0.1.4 and the `themis-dist` crate. The runner starts two real node processes on ephemeral loopback ports, drives the CLI and raw HTTP/1.1 over real sockets, and builds a real Themis executable with `themis-build` for the executable-bridge cases.
 
 ## Recorded run
 

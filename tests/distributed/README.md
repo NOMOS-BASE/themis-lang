@@ -2,7 +2,7 @@
 
 End-to-end suite (49 cases) for the `themis-dist` crate and the distributed runtime of
 [`spec/distributed/themis-distributed-runtime.md`](../../spec/distributed/themis-distributed-runtime.md)
-(THEMIS-DIST-001 version 0.1.3).
+(THEMIS-DIST-001 version 0.1.4).
 
 The suite starts two real node processes on ephemeral loopback ports, drives the
 `themis-dist` CLI and raw HTTP/1.1 over real sockets, and builds a real Themis

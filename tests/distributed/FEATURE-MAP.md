@@ -1,6 +1,6 @@
 # Distributed suite feature map
 
-Maps the requirements of THEMIS-DIST-001 version 0.1.3 to suite cases and Rust
+Maps the requirements of THEMIS-DIST-001 version 0.1.4 to suite cases and Rust
 tests. Case names match `RESULTS.json` and `RESULTS.md`.
 
 | Requirement | Spec | Suite cases | Rust tests |
@@ -25,7 +25,7 @@ tests. Case names match `RESULTS.json` and `RESULTS.md`.
 | Deterministic cluster routing and node echo | section 7 | `dist_cluster_routing_deterministic` | `cli::tests::flags_and_cluster_routing_are_deterministic` |
 | Usage errors exit 2, other errors exit 1, canonical stdout on success | section 8 | `dist_usage_errors`, `dist_malformed_dispatch_bodies`, `dist_args_errors` and every `check_error` case | `cli::tests::*` |
 
-Not covered because out of scope for version 0.1.3 (THEMIS-DIST-001 section 10):
+Not covered because out of scope for version 0.1.4 (THEMIS-DIST-001 section 10):
 executing compiled Themis modules, TIR or bytecode in a node; static
 compile-time capability analysis; token issuance, rotation, expiry, revocation or
 audit; TLS and non-loopback networking; scheduling, discovery, replication,
@@ -68,13 +68,13 @@ The Python suite remains 49 cases; these requirements are covered by the Rust cr
 | Step-budget `DIST-ERR-RESOURCE` (100000 steps) remains and keeps its own deterministic message independent of the CPU budget | Spec section 4 rules 2 and 3 and section 8 | `eval::tests::step_budget_is_enforced`; server mapping unchanged; `tests/resource_contract.rs` asserts the CPU message is not the step-budget message |
 | Explicit CPU-rate checkpoint throttling; explicit memory-limit payload/result charge (overrun -> 422 `DIST-ERR-RESOURCE` memory message, charge released, node alive); jobs/task/thread caps, temporary-value/heap accounting and per-invocation overrides remain unenforced; exec bridge children inherit the node environment and are not charged to the node | Spec sections 1.5, 4 rule 3, 6 and 10; design section 4.2 | `resource::tests::valid_contract_pairs_are_accepted`; `tests/resource_memory.rs`; existing `exec.rs` spawn path and `dist_exec_themis_bridge`; gaps recorded in `docs/design/runtime-resource-manager.md` section 9.4 and the report |
 
-## Exec-bridge adaptive polling and validated paths (post-0.1.3 hardening)
+## Exec-bridge adaptive polling and validated paths (version 0.1.4)
 
 The Python suite remains 49 cases; the deterministic bridge evidence is in the Rust crate tests and the standalone measurement helper. No protocol record, error code, timeout or cancellation contract changed; the 5 ms maximum poll bound is unchanged.
 
 | Requirement | Requirement source | Suite cases / Rust tests |
 |---|---|---|
-| Adaptive child poll: 1 ms for the first four checks after spawn, then the steady 5 ms bound, clamped to the deadline; observation order (cancel, exit, deadline), timeout/cancel kill-and-reap and child status mapping preserved | Spec sections 5.1, 5.2 and 6.5 (5 ms bound unchanged; fixed "every 5 ms" wording update is a spec-owner follow-up); design section 4.3; performance plan section 5.2 | `exec::tests::poll_schedule_starts_fast_then_backs_off_to_the_bound`, `exec::tests::immediate_exit_returns_its_status`, `exec::tests::timeout_and_cancel_kill_the_child`; `tests/exec_bridge.rs::timeout_and_cancel_kill_the_child_and_the_node_stays_alive`; `dist_exec_timeout`, `dist_exec_cancellation` |
+| Adaptive child poll: 1 ms for the first four checks after spawn, then the steady 5 ms bound, clamped to the deadline; observation order (cancel, exit, deadline), timeout/cancel kill-and-reap and child status mapping preserved | Spec sections 5.1, 5.2 and 6 (rule 5) (adaptive poll wording in 0.1.4; 5 ms maximum bound); design section 4.3; performance plan section 5.2 | `exec::tests::poll_schedule_starts_fast_then_backs_off_to_the_bound`, `exec::tests::immediate_exit_returns_its_status`, `exec::tests::timeout_and_cancel_kill_the_child`; `tests/exec_bridge.rs::timeout_and_cancel_kill_the_child_and_the_node_stays_alive`; `dist_exec_timeout`, `dist_exec_cancellation` |
 | Executable path validation at config load (absolute, existing regular file, execute bit): relative/missing/directory/non-executable rejected as `DIST-ERR-CONFIG`; absolute and symlink paths accepted and retained uncanonicalized | Spec sections 1.2, 6.2, 6.4 and 8; design section 4.3 | `tests/exec_bridge.rs::config_validation_rejects_relative_and_invalid_executables_and_accepts_absolute_and_symlink_paths`; `dist_invalid_configs_rejected` |
 | No cached resolved target/metadata at dispatch; spawn revalidates by OS path resolution: symlink repoint, chmod or removal after load observed as new result or 422 `DIST-ERR-EXEC`; node stays healthy; restored executable succeeds again | Spec sections 1.2, 6.4 and 8; design section 4.3 | `tests/exec_bridge.rs::executable_changes_are_revalidated_at_spawn_and_the_node_stays_alive`; `dist_exec_spawn_failure` (health after failure and recovery after restore) |
 | Bounded exec-bridge overhead measured: spawn floor and immediate-exit dispatch median before/after (`2cda6c5` 9.01 ms vs adaptive 6.02 ms; spawn floor ~3.84 ms; 1.50x) | Design section 4.3; performance plan section 5.2 | `tests/distributed/measure_exec_bridge.py`; recorded table in `tests/distributed/RESULTS.md` |
