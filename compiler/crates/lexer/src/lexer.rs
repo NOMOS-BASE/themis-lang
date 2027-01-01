@@ -3,7 +3,7 @@
 use crate::diagnostic::{Diagnostic, Remediation, RemediationSpan};
 use crate::tokens::{LexOutput, Span, Token, TokenKind};
 
-const KEYWORDS: [&str; 111] = [
+const KEYWORDS: [&str; 112] = [
     "module",
     "id",
     "generation",
@@ -23,6 +23,7 @@ const KEYWORDS: [&str; 111] = [
     "grant",
     "at",
     "boundary",
+    "requires",
     "attenuate",
     "audit",
     "read",

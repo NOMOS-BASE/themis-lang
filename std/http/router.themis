@@ -9,20 +9,29 @@ module http_router id "std.http.router" generation 1 aliasing tree_borrows do
   //   declares no host effect: there is no capability export, no grant, no
   //   bound host symbol and every operation declares `effects none`. The
   //   module is a pure computation over route table, method tag and path.
-  // - Handler representation (WP-24 Q5 ruling; design 5.5): grammar v1 / TIR
-  //   0.0.8 has no indirect-call lowering, so a handler is a closed handler
-  //   tag `Int` in 1..16 and `route_dispatch` returns the tag of the matched
-  //   route. The application (driver or app module) dispatches the tag to its
-  //   own handler with `match`/`if`. Reopening: first-class function values
-  //   with TIR indirect-call lowering (design 5.8 item 3), then a handler
-  //   callable type may replace the tag.
+  // - Handler representation (TIR 0.0.9 closure, WP-28): a handler is a
+  //   first-class function value of type
+  //     fn (route_request) -> Result <route_response, Text>
+  //   where `record route_request { method, path }` and
+  //   `record route_response { status, body }`. `route_register` stores the
+  //   handler value in the route slot, and `route_dispatch` calls the matched
+  //   handler directly with the constructed request value through the TIR
+  //   `call_indirect` indirect-call lowering (TIR 0.0.9 `fn_ref` /
+  //   `call_indirect`). The handler's `Result` is returned unchanged: an
+  //   `ok(response)` carries the application response, an `err(message)` is
+  //   the handler's own failure value (the server layer maps a handler
+  //   failure to STD-E-HTT-06 per section 13.2). Handlers are pure `effects
+  //   none` values in the module's tests; the `fn` type of grammar v1.1
+  //   carries no effect annotation, so an application that routes effectful
+  //   handlers declares those effects on its own enclosing functions.
   // - Route table representation (design 5.5): a bounded linear record value
   //   with inline slots, cap 8 routes, following std.core.collections:59-61:
   //   `record route_pattern { kind, base, start, finish, param_index }`,
-  //   `record route { method, pattern, handler_tag }`,
-  //   `record router { count, r0, ..., r7 }`. No heap, no allocator: the
-  //   table is threaded immutably (`route_register` returns the new router)
-  //   and the empty slot route carries handler_tag 0 (never a valid tag).
+  //   `record route { method, pattern, handle }` where `handle` is the
+  //   handler function value, `record router { count, r0, ..., r7 }`. No
+  //   heap, no allocator: the table is threaded immutably (`route_register`
+  //   returns the new router) and an empty slot carries a never-called
+  //   sentinel handler (`no_handle`).
   //   Reopening: when pointer-addressed storage exists, replace the eight
   //   inline slots with a bounded dynamic table.
   // - Declared pattern form (section 13.2 MUST; design choice of this
@@ -48,8 +57,8 @@ module http_router id "std.http.router" generation 1 aliasing tree_borrows do
   //   (1 GET, 2 POST, 3 PUT, 4 DELETE, 5 HEAD, 6 OPTIONS, 7 CONNECT,
   //   8 TRACE, 9 PATCH). `route_register` with a method outside 1..9 ->
   //   STD-E-HTT-03 (closest listed code of section 13.3; design 5.5 records
-  //   this design choice). A handler tag outside 1..16 -> STD-E-HTT-03 (same
-  //   choice); no route exists with tag 0.
+  //   this design choice). The handler is any value of the handler function
+  //   type; there is no handler tag range.
   // - Registration checks (section 13.2 MUST "close the route table"):
   //   pattern outside the declared form -> STD-E-HTT-03; second route with
   //   the same method and the same pattern Text -> STD-E-HTT-04; a ninth
@@ -62,33 +71,49 @@ module http_router id "std.http.router" generation 1 aliasing tree_borrows do
   //   parameterized-kind match; within one kind the earliest registered
   //   route wins. A parameterized pattern matches a path when both have the
   //   same segment count, every literal segment is byte-equal, and the
-  //   parameter segment of the path is non-empty (the path's parameter span
-  //   is not extracted by this module: design 5.5 fixes the return to the
-  //   handler tag only; the byte offsets are recorded in the pattern record
-  //   and the zero-copy view of a path slice needs text_slice with an
-  //   allocator, design 5.8 item 1 gap). No registered route matches the
-  //   path (including an empty, non-'/' or over-256-byte path) ->
-  //   STD-E-HTT-01. A route matches the path and no registered route admits
-  //   the request method -> STD-E-HTT-02. Failures are explicit `Result`
-  //   values carrying the section 13.3 code; no operation panics.
+  //   parameter segment of the path is non-empty. The matched route's
+  //   handler function value is then called with
+  //   `{ method: method, path: path }` and its `Result <route_response, Text>`
+  //   is the result of `route_dispatch` (the handler receives the request
+  //   value, so an application handler can read `req.method` and `req.path`;
+  //   the path's parameter span inside `{name}` patterns is not extracted by
+  //   this module). No registered route matches the path (including an empty,
+  //   non-'/' or over-256-byte path) -> STD-E-HTT-01 (the handler is not
+  //   called). A route matches the path and no registered route admits the
+  //   request method -> STD-E-HTT-02 (the handler is not called). Failures
+  //   are explicit `Result` values carrying the section 13.3 code or the
+  //   handler's own error value; no operation panics.
   // - Bounds (design 7.2 note): pattern and path are each capped at 256
   //   bytes; segment scanning is pure byte recursion over that cap, so the
   //   active frame depth stays well under the 1024-frame budget (worst case
-  //   about 270 frames: 8 route slots + one bounded path scan).
+  //   about 270 frames: 8 route slots + one bounded path scan), plus the
+  //   application handler frame depth.
   // - Deferred: std.http.middleware, std.http.server.
 
+  // Request and response values handed to and returned from an application
+  // handler function value.
+  record route_request { method: Int, path: Text }
+  record route_response { status: Int, body: Text }
   record route_pattern { kind: Int, base: Text, start: Int, finish: Int, param_index: Int }
-  record route { method: Int, pattern: route_pattern, handler_tag: Int }
+  record route { method: Int, pattern: route_pattern, handle: fn (route_request) -> Result <route_response, Text> }
   record router { count: Int, r0: route, r1: route, r2: route, r3: route, r4: route, r5: route, r6: route, r7: route }
+
+  // Sentinel handler of an empty route slot: never called because dispatch
+  // only calls a matched slot index below `count`; an err value keeps the
+  // function total if it ever were reached.
+  fn no_handle (req: route_request) -> Result <route_response, Text> effects none do
+    ret err("STD-E-HTT-01")
+  end
 
   // The empty slot pattern: kind 0 is never a valid registered pattern.
   fn empty_pattern () -> route_pattern effects none do
     ret { kind: 0, base: "", start: 0, finish: 0, param_index: 0 sub 1 }
   end
 
-  // The empty slot route: method 0 and handler_tag 0 are never valid routes.
+  // The empty slot route: method 0 is never a valid route and `handle` is the
+  // sentinel handler `no_handle`.
   fn empty_route () -> route effects none do
-    ret { method: 0, pattern: empty_pattern(), handler_tag: 0 }
+    ret { method: 0, pattern: empty_pattern(), handle: no_handle }
   end
 
   // Empty route table: count 0 and eight empty slots (design 5.5).
@@ -201,16 +226,16 @@ module http_router id "std.http.router" generation 1 aliasing tree_borrows do
     ret if (index lt 0) or (index ge table.count) then err("STD-E-HTT-01") else ok(r.pattern)
   end
 
-  // Registers a route for (method, pattern) with the closed handler tag
-  // `handler_tag` (1..16) and returns the new route table. Method outside
-  // 1..9, handler_tag outside 1..16, pattern outside the declared form or a
-  // ninth route -> STD-E-HTT-03; a second route for the same method and
-  // pattern Text -> STD-E-HTT-04.
-  export version 1 fn route_register (table: router, method: Int, pattern: Text, handler_tag: Int) -> Result <router, Text> effects none do
+  // Registers a route for (method, pattern) with the application handler
+  // function value `h` (type fn (route_request) -> Result <route_response,
+  // Text>) and returns the new route table. Method outside 1..9, pattern
+  // outside the declared form or a ninth route -> STD-E-HTT-03; a second route
+  // for the same method and pattern Text -> STD-E-HTT-04. The handler value is
+  // stored in the slot and called on dispatch.
+  export version 1 fn route_register (table: router, method: Int, pattern: Text, h: fn (route_request) -> Result <route_response, Text>) -> Result <router, Text> effects none do
     let pres: Result <route_pattern, Text> = route_pattern_validate(pattern)
     let method_ok: Bool = (method ge 1) and (method le 9)
-    let tag_ok: Bool = (handler_tag ge 1) and (handler_tag le 16)
-    ret match pres { ok(pat) -> if not method_ok then err("STD-E-HTT-03") else if not tag_ok then err("STD-E-HTT-03") else if route_dup(table, method, pattern, 0) then err("STD-E-HTT-04") else if table.count ge 8 then err("STD-E-HTT-03") else ok(router_append(table, { method: method, pattern: pat, handler_tag: handler_tag })), err(m) -> err(m) }
+    ret match pres { ok(pat) -> if not method_ok then err("STD-E-HTT-03") else if route_dup(table, method, pattern, 0) then err("STD-E-HTT-04") else if table.count ge 8 then err("STD-E-HTT-03") else ok(router_append(table, { method: method, pattern: pat, handle: h })), err(m) -> err(m) }
   end
 
   // Byte equality scan of two Text slices of equal length m:
@@ -251,36 +276,49 @@ module http_router id "std.http.router" generation 1 aliasing tree_borrows do
     ret if pn lt 1 then 0 else if pn gt 256 then 0 else if byte_or(path, 0, 0) ne 47 then 0 else if pat.kind eq 2 then param_match(pat, path) else if pat.kind eq 1 then exact_match(pat, path) else 0
   end
 
-  // Final dispatch verdict from the scan accumulators: exact match tag, then
-  // parameterized match tag, then path matched but method not admitted
-  // (STD-E-HTT-02), else no route matched the path (STD-E-HTT-01).
-  fn dispatch_result (exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
-    ret if exact_tag ne 0 then ok(exact_tag) else if param_tag ne 0 then ok(param_tag) else if any_match then err("STD-E-HTT-02") else err("STD-E-HTT-01")
+  // Calls the handler function value stored in route slot `index` with the
+  // request value built from (method, path).
+  fn call_route (table: router, index: Int, method: Int, path: Text) -> Result <route_response, Text> effects none do
+    let r: route = route_slot(table, index)
+    let req: route_request = { method: method, path: path }
+    ret r.handle(req)
   end
 
-  // One route slot in the dispatch scan: a matching route whose method
-  // equals the request method becomes the best exact or first parameterized
-  // candidate; any path match (any method) marks the path as matched.
-  fn dispatch_step (table: router, method: Int, path: Text, i: Int, exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
+  // Final dispatch verdict from the scan accumulators: the exact-match slot
+  // index (0..7), then the first parameterized-match slot index, then path
+  // matched but method not admitted (STD-E-HTT-02), else no route matched the
+  // path (STD-E-HTT-01). The matched slot's handler value is called directly
+  // and its Result is returned unchanged.
+  fn dispatch_result (table: router, method: Int, path: Text, exact_i: Int, param_i: Int, any_match: Bool) -> Result <route_response, Text> effects none do
+    ret if exact_i ge 0 then call_route(table, exact_i, method, path) else if param_i ge 0 then call_route(table, param_i, method, path) else if any_match then err("STD-E-HTT-02") else err("STD-E-HTT-01")
+  end
+
+  // One route slot in the dispatch scan: a matching route whose method equals
+  // the request method becomes the best exact or first parameterized
+  // candidate (slot index); any path match (any method) marks the path as
+  // matched.
+  fn dispatch_step (table: router, method: Int, path: Text, i: Int, exact_i: Int, param_i: Int, any_match: Bool) -> Result <route_response, Text> effects none do
     let r: route = route_slot(table, i)
     let m: Int = path_match(r.pattern, path)
-    let next_exact: Int = if (m eq 2) and (r.method eq method) and (exact_tag eq 0) then r.handler_tag else exact_tag
-    let next_param: Int = if (m eq 1) and (r.method eq method) and (param_tag eq 0) then r.handler_tag else param_tag
+    let next_exact: Int = if (m eq 2) and (r.method eq method) and (exact_i lt 0) then i else exact_i
+    let next_param: Int = if (m eq 1) and (r.method eq method) and (param_i lt 0) then i else param_i
     let next_any: Bool = any_match or (m ne 0)
     ret dispatch_scan(table, method, path, i add 1, next_exact, next_param, next_any)
   end
 
   // Dispatch scan over slots 0..count-1 in registration order.
-  fn dispatch_scan (table: router, method: Int, path: Text, i: Int, exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
-    ret if i ge table.count then dispatch_result(exact_tag, param_tag, any_match) else dispatch_step(table, method, path, i, exact_tag, param_tag, any_match)
+  fn dispatch_scan (table: router, method: Int, path: Text, i: Int, exact_i: Int, param_i: Int, any_match: Bool) -> Result <route_response, Text> effects none do
+    ret if i ge table.count then dispatch_result(table, method, path, exact_i, param_i, any_match) else dispatch_step(table, method, path, i, exact_i, param_i, any_match)
   end
 
-  // Dispatches (method, path) against the route table and returns the closed
-  // handler tag of the matched route: an exact-kind match wins over a
-  // parameterized-kind match; no route matching the path -> STD-E-HTT-01; a
-  // route matching the path but no route admitting the method ->
-  // STD-E-HTT-02. The caller dispatches the returned tag to its own handler.
-  export version 1 fn route_dispatch (table: router, method: Int, path: Text) -> Result <Int, Text> effects none do
-    ret dispatch_scan(table, method, path, 0, 0, 0, false)
+  // Dispatches (method, path) against the route table and calls the matched
+  // route's application handler function value with the request value built
+  // from (method, path); returns the handler's Result unchanged. An
+  // exact-kind match wins over a parameterized-kind match and the earliest
+  // registered route wins within one kind; no route matching the path ->
+  // STD-E-HTT-01 (handler not called); a route matching the path but no route
+  // admitting the method -> STD-E-HTT-02 (handler not called).
+  export version 1 fn route_dispatch (table: router, method: Int, path: Text) -> Result <route_response, Text> effects none do
+    ret dispatch_scan(table, method, path, 0, 0 sub 1, 0 sub 1, false)
   end
 end

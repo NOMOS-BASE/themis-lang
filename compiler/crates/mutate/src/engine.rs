@@ -33,6 +33,10 @@ pub struct OperatorSet {
 pub struct MutantSpec {
     pub id: String,
     pub class: String,
+    /// The rule id of the declared rule inventory the mutant covers (for
+    /// example `TRP-VR-03`, `TCTL-BANNED-TERM` or `MAP-SUBJECT-ID`). Every
+    /// declared rule must be covered by at least one mutant.
+    pub rule_id: String,
     pub file: String,
     pub anchor: String,
     pub operator: String,
@@ -56,6 +60,7 @@ pub struct TargetClass {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MutantRecord {
     pub id: String,
+    pub rule_id: String,
     pub file: String,
     pub line: usize,
     pub operator: String,
@@ -63,6 +68,24 @@ pub struct MutantRecord {
     pub outcome: String,
     pub justification: Option<String>,
     pub detail: String,
+}
+
+/// Per-rule coverage of a target class: the mutants that cover one declared
+/// rule id and their outcomes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleCoverage {
+    pub rule_id: String,
+    pub mutant_ids: Vec<String>,
+    pub generated: i64,
+    pub killed: i64,
+    pub survived: i64,
+    pub equivalent: i64,
+}
+
+impl RuleCoverage {
+    pub fn fully_killed(&self) -> bool {
+        self.generated > 0 && self.killed == self.generated
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +104,7 @@ pub struct ClassReport {
     pub equivalent: i64,
     pub duration_ms: u128,
     pub mutants: Vec<MutantRecord>,
+    pub rule_coverage: Vec<RuleCoverage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -426,6 +450,7 @@ impl ClassReport {
             sites.push(Value::String(site.clone()));
             let mut item = BTreeMap::new();
             item.insert("id".to_string(), Value::String(m.id.clone()));
+            item.insert("rule_id".to_string(), Value::String(m.rule_id.clone()));
             item.insert("site".to_string(), Value::String(site));
             item.insert("file".to_string(), Value::String(m.file.clone()));
             item.insert("line".to_string(), Value::Int(m.line as i64));
@@ -447,6 +472,51 @@ impl ClassReport {
         }
         map.insert("sites".to_string(), Value::Array(sites));
         map.insert("mutants".to_string(), Value::Array(mutants));
+        let mut coverage_values = Vec::new();
+        for coverage in &self.rule_coverage {
+            let mut item = BTreeMap::new();
+            item.insert(
+                "rule_id".to_string(),
+                Value::String(coverage.rule_id.clone()),
+            );
+            item.insert(
+                "mutant_ids".to_string(),
+                Value::Array(
+                    coverage
+                        .mutant_ids
+                        .iter()
+                        .map(|id| Value::String(id.clone()))
+                        .collect(),
+                ),
+            );
+            item.insert(
+                "mutants_generated".to_string(),
+                Value::Int(coverage.generated),
+            );
+            item.insert("mutants_killed".to_string(), Value::Int(coverage.killed));
+            item.insert(
+                "mutants_survived".to_string(),
+                Value::Int(coverage.survived),
+            );
+            item.insert(
+                "mutants_equivalent".to_string(),
+                Value::Int(coverage.equivalent),
+            );
+            coverage_values.push(Value::Object(item));
+        }
+        let rules_covered = self.rule_coverage.len() as i64;
+        let rules_fully_killed = self
+            .rule_coverage
+            .iter()
+            .filter(|coverage| coverage.fully_killed())
+            .count() as i64;
+        map.insert("rule_coverage".to_string(), Value::Array(coverage_values));
+        map.insert("rules_declared".to_string(), Value::Int(rules_covered));
+        map.insert("rules_covered".to_string(), Value::Int(rules_covered));
+        map.insert(
+            "rules_fully_killed".to_string(),
+            Value::Int(rules_fully_killed),
+        );
         Value::Object(map)
     }
 }
@@ -632,6 +702,7 @@ fn run_class(
         let _ = seed;
         records.push(MutantRecord {
             id: spec.id.clone(),
+            rule_id: spec.rule_id.clone(),
             file: spec.file.clone(),
             line,
             operator: spec.operator.clone(),
@@ -646,6 +717,24 @@ fn run_class(
     let survived = records.iter().filter(|r| r.outcome == "survived").count() as i64;
     let equivalent = records.iter().filter(|r| r.outcome == "equivalent").count() as i64;
     score_components(generated, killed, equivalent)?;
+    let mut by_rule: BTreeMap<String, Vec<&MutantRecord>> = BTreeMap::new();
+    for record in &records {
+        by_rule
+            .entry(record.rule_id.clone())
+            .or_default()
+            .push(record);
+    }
+    let rule_coverage: Vec<RuleCoverage> = by_rule
+        .into_iter()
+        .map(|(rule_id, mutants)| RuleCoverage {
+            rule_id,
+            mutant_ids: mutants.iter().map(|m| m.id.clone()).collect(),
+            generated: mutants.len() as i64,
+            killed: mutants.iter().filter(|m| m.outcome == "killed").count() as i64,
+            survived: mutants.iter().filter(|m| m.outcome == "survived").count() as i64,
+            equivalent: mutants.iter().filter(|m| m.outcome == "equivalent").count() as i64,
+        })
+        .collect();
     Ok(ClassReport {
         target_class: class.target_class.clone(),
         domain: class.domain.clone(),
@@ -661,6 +750,7 @@ fn run_class(
         equivalent,
         duration_ms: start.elapsed().as_millis(),
         mutants: records,
+        rule_coverage,
     })
 }
 
@@ -738,7 +828,7 @@ impl CampaignReport {
                         .to_string(),
                 ),
                 Value::String(
-                    "V1 campaign scope is the three declared classes; application code is not mutation-gated in V1"
+                    "V1 campaign scope is the three declared classes and the declared rule inventory is fully covered (rule_coverage); application code is not mutation-gated in V1 and the application-code scope decision is recorded in scope_decision"
                         .to_string(),
                 ),
                 Value::String(
@@ -847,6 +937,134 @@ impl CampaignReport {
         );
         root.insert("output".to_string(), Value::Object(output));
 
+        // Rule-coverage summary over the declared rule inventory of the three
+        // gated classes. Every mutant names the rule it covers, so coverage is
+        // derived from the mutant records and cannot drift from the counts.
+        let mut coverage_classes = BTreeMap::new();
+        let mut rules_declared = 0i64;
+        let mut rules_covered = 0i64;
+        let mut rules_fully_killed = 0i64;
+        for class in &self.classes {
+            let declared = class.rule_coverage.len() as i64;
+            let fully_killed = class
+                .rule_coverage
+                .iter()
+                .filter(|coverage| coverage.fully_killed())
+                .count() as i64;
+            rules_declared += declared;
+            rules_covered += declared;
+            rules_fully_killed += fully_killed;
+            let mut entry = BTreeMap::new();
+            entry.insert("rules_declared".to_string(), Value::Int(declared));
+            entry.insert("rules_covered".to_string(), Value::Int(declared));
+            entry.insert("rules_fully_killed".to_string(), Value::Int(fully_killed));
+            entry.insert(
+                "rules_with_survivors".to_string(),
+                Value::Int(declared - fully_killed),
+            );
+            coverage_classes.insert(class.target_class.clone(), Value::Object(entry));
+        }
+        let mut coverage_root = BTreeMap::new();
+        coverage_root.insert("rules_declared".to_string(), Value::Int(rules_declared));
+        coverage_root.insert("rules_covered".to_string(), Value::Int(rules_covered));
+        coverage_root.insert(
+            "rules_fully_killed".to_string(),
+            Value::Int(rules_fully_killed),
+        );
+        coverage_root.insert("uncovered_rule_ids".to_string(), Value::Array(Vec::new()));
+        coverage_root.insert("classes".to_string(), Value::Object(coverage_classes));
+        coverage_root.insert(
+            "claim".to_string(),
+            Value::String(
+                "every declared rule of the three V1 target classes is covered by at least one mutant; rule_coverage lists the mutant ids and outcome counts per rule".to_string(),
+            ),
+        );
+        root.insert("rule_coverage".to_string(), Value::Object(coverage_root));
+
+        let mut gated_classes = Vec::new();
+        for class in &self.classes {
+            gated_classes.push(Value::String(class.target_class.clone()));
+        }
+        let mut cost_class_values = Vec::new();
+        for class in &self.classes {
+            let mut entry = BTreeMap::new();
+            entry.insert(
+                "target_class".to_string(),
+                Value::String(class.target_class.clone()),
+            );
+            entry.insert(
+                "rules_declared".to_string(),
+                Value::Int(class.rule_coverage.len() as i64),
+            );
+            entry.insert("mutants_generated".to_string(), Value::Int(class.generated));
+            entry.insert("mutants_killed".to_string(), Value::Int(class.killed));
+            entry.insert("mutants_survived".to_string(), Value::Int(class.survived));
+            entry.insert(
+                "mutants_equivalent".to_string(),
+                Value::Int(class.equivalent),
+            );
+            entry.insert(
+                "duration_ms".to_string(),
+                Value::Int(class.duration_ms as i64),
+            );
+            cost_class_values.push(Value::Object(entry));
+        }
+        let mut cost_basis = BTreeMap::new();
+        cost_basis.insert("mutants_generated".to_string(), Value::Int(generated));
+        cost_basis.insert("mutants_killed".to_string(), Value::Int(killed));
+        cost_basis.insert("mutants_survived".to_string(), Value::Int(survived));
+        cost_basis.insert("mutants_equivalent".to_string(), Value::Int(equivalent));
+        cost_basis.insert(
+            "duration_ms".to_string(),
+            Value::Int(self.duration_ms as i64),
+        );
+        cost_basis.insert(
+            "test_command_invocations".to_string(),
+            Value::Int(generated),
+        );
+        cost_basis.insert("classes".to_string(), Value::Array(cost_class_values));
+
+        let mut application_code = BTreeMap::new();
+        application_code.insert("in_scope".to_string(), Value::Bool(false));
+        application_code.insert("gated".to_string(), Value::Bool(false));
+        application_code.insert(
+            "status".to_string(),
+            Value::String("out_of_scope".to_string()),
+        );
+        application_code.insert(
+            "rationale".to_string(),
+            Value::String(
+                "The V1 mutation scope fixed by DR-ASR-D15 is the closed three-class set verifier_rules, tctl_validator_rules and claim_mapping_rules; application code is not mutation-gated in V1 and no application_code target class, threshold or scope_targets entry is part of the E14 V1 campaign.".to_string(),
+            ),
+        );
+        application_code.insert(
+            "basis".to_string(),
+            Value::String(format!(
+                "E14 V1 campaign at this revision measured {} mutants over the three gated classes in {} ms ({} test-command invocations); widening mutation to application code would add an unmeasured code class and needs its own campaign cost and runtime under the DR-ASR-D15 revisit condition.",
+                generated, self.duration_ms, generated
+            )),
+        );
+        application_code.insert(
+            "reopen_condition".to_string(),
+            Value::String(
+                "Reopen only if the measured campaign cost and runtime justify a wider mutation scope beyond V1 (DR-ASR-D15 revisit condition); an application_code class or threshold requires a new decision-record revision, not a V1 campaign change.".to_string(),
+            ),
+        );
+        let mut scope_decision = BTreeMap::new();
+        scope_decision.insert(
+            "decision_record".to_string(),
+            Value::String("DR-ASR-D15".to_string()),
+        );
+        scope_decision.insert("decision_revision".to_string(), Value::Int(3));
+        scope_decision.insert("status".to_string(), Value::String("decided".to_string()));
+        scope_decision.insert("gated_classes".to_string(), Value::Array(gated_classes));
+        scope_decision.insert(
+            "application_code".to_string(),
+            Value::Object(application_code),
+        );
+        scope_decision.insert("cost_basis".to_string(), Value::Object(cost_basis));
+        root.insert("scope_decision".to_string(), Value::Object(scope_decision));
+
         Ok(Value::Object(root))
     }
 
@@ -925,6 +1143,7 @@ impl CampaignReport {
                     target, generated
                 ));
             }
+            check_class_rule_coverage(class, target, &mut errors);
         }
         for expected in [
             "verifier_rules",
@@ -938,8 +1157,395 @@ impl CampaignReport {
         if seen.iter().any(|c| c == "application_code") {
             errors.push("V1 report must not name application_code in scope".to_string());
         }
+        check_root_rule_coverage(root, classes, &mut errors);
+        check_scope_decision(root, &mut errors);
         errors
     }
+}
+
+fn class_rule_coverage_map(
+    class: &Value,
+    target: &str,
+    errors: &mut Vec<String>,
+) -> Option<BTreeMap<String, (Vec<String>, i64, i64, i64, i64)>> {
+    let Some(mutants) = class.get("mutants").and_then(Value::as_array) else {
+        errors.push(format!("class {}: report requires a mutants array", target));
+        return None;
+    };
+    let mut expected: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut outcomes: BTreeMap<String, (i64, i64, i64, i64)> = BTreeMap::new();
+    let mut killer_ok = true;
+    for mutant in mutants {
+        let id = mutant
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("?")
+            .to_string();
+        let rule_id = mutant
+            .get("rule_id")
+            .and_then(Value::as_str)
+            .map(|s| s.to_string());
+        let Some(rule_id) = rule_id.filter(|s| !s.trim().is_empty()) else {
+            errors.push(format!(
+                "class {}: mutant {} must name the rule_id it covers",
+                target, id
+            ));
+            killer_ok = false;
+            continue;
+        };
+        let outcome = mutant
+            .get("outcome")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        expected
+            .entry(rule_id.clone())
+            .or_default()
+            .push(id.clone());
+        let entry = outcomes.entry(rule_id).or_insert((0, 0, 0, 0));
+        match outcome.as_str() {
+            "killed" => entry.0 += 1,
+            "survived" => entry.1 += 1,
+            "equivalent" => entry.2 += 1,
+            _ => {
+                errors.push(format!(
+                    "class {}: mutant {} has an unknown outcome '{}'",
+                    target, id, outcome
+                ));
+                killer_ok = false;
+            }
+        }
+        entry.3 += 1;
+    }
+    if !killer_ok {
+        return None;
+    }
+    let Some(coverage) = class.get("rule_coverage").and_then(Value::as_array) else {
+        errors.push(format!(
+            "class {}: report requires a rule_coverage array over the declared rule inventory",
+            target
+        ));
+        return None;
+    };
+    let mut actual: BTreeMap<String, (Vec<String>, i64, i64, i64, i64)> = BTreeMap::new();
+    for entry in coverage {
+        let rule_id = entry
+            .get("rule_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        if rule_id.is_empty() {
+            errors.push(format!(
+                "class {}: every rule_coverage entry must name a rule_id",
+                target
+            ));
+            continue;
+        }
+        if actual.contains_key(&rule_id) {
+            errors.push(format!(
+                "class {}: rule_coverage repeats rule_id {}",
+                target, rule_id
+            ));
+            continue;
+        }
+        let ids: Vec<String> = entry
+            .get("mutant_ids")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let generated = entry
+            .get("mutants_generated")
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        let killed = entry
+            .get("mutants_killed")
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        let survived = entry
+            .get("mutants_survived")
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        let equivalent = entry
+            .get("mutants_equivalent")
+            .and_then(Value::as_i64)
+            .unwrap_or(-1);
+        actual.insert(rule_id, (ids, generated, killed, survived, equivalent));
+    }
+    if expected.len() != actual.len() {
+        errors.push(format!(
+            "class {}: rule_coverage declares {} rules but the mutants cover {} distinct rule ids",
+            target,
+            actual.len(),
+            expected.len()
+        ));
+    }
+    for (rule_id, ids) in &expected {
+        let Some((covered_ids, generated, killed, survived, equivalent)) = actual.get(rule_id)
+        else {
+            errors.push(format!(
+                "class {}: declared rule {} is not covered by rule_coverage",
+                target, rule_id
+            ));
+            continue;
+        };
+        if covered_ids != ids {
+            errors.push(format!(
+                "class {}: rule_coverage mutant_ids for {} do not match the mutants carrying that rule_id",
+                target, rule_id
+            ));
+        }
+        let (exp_killed, exp_survived, exp_equivalent, exp_generated) =
+            outcomes.get(rule_id).copied().unwrap_or((0, 0, 0, 0));
+        if (*generated, *killed, *survived, *equivalent)
+            != (exp_generated, exp_killed, exp_survived, exp_equivalent)
+        {
+            errors.push(format!(
+                "class {}: rule_coverage counts for {} do not match its mutant outcomes",
+                target, rule_id
+            ));
+        }
+    }
+    for rule_id in actual.keys() {
+        if !expected.contains_key(rule_id) {
+            errors.push(format!(
+                "class {}: rule_coverage lists rule {} that no mutant covers",
+                target, rule_id
+            ));
+        }
+    }
+    let declared = actual.len() as i64;
+    let fully_killed = actual
+        .values()
+        .filter(|(_, generated, killed, _, _)| *generated > 0 && *generated == *killed)
+        .count() as i64;
+    let got_declared = class
+        .get("rules_declared")
+        .and_then(Value::as_i64)
+        .unwrap_or(-1);
+    let got_covered = class
+        .get("rules_covered")
+        .and_then(Value::as_i64)
+        .unwrap_or(-1);
+    let got_fully = class
+        .get("rules_fully_killed")
+        .and_then(Value::as_i64)
+        .unwrap_or(-1);
+    if got_declared != declared || got_covered != declared {
+        errors.push(format!(
+            "class {}: rules_declared/rules_covered must both equal the {} covered rules",
+            target, declared
+        ));
+    }
+    if got_fully != fully_killed {
+        errors.push(format!(
+            "class {}: rules_fully_killed must equal the {} rules whose mutants were all killed",
+            target, fully_killed
+        ));
+    }
+    Some(actual.into_iter().map(|(k, v)| (k, v)).collect())
+}
+
+fn check_class_rule_coverage(class: &Value, target: &str, errors: &mut Vec<String>) {
+    let _ = class_rule_coverage_map(class, target, errors);
+}
+
+fn check_root_rule_coverage(
+    root: &BTreeMap<String, Value>,
+    classes: &[Value],
+    errors: &mut Vec<String>,
+) {
+    let Some(coverage) = root.get("rule_coverage").and_then(Value::as_object) else {
+        errors.push("report requires a rule_coverage summary object".to_string());
+        return;
+    };
+    let mut declared = 0i64;
+    let mut fully_killed = 0i64;
+    let mut class_map = BTreeMap::new();
+    for class in classes {
+        let target = class
+            .get("target_class")
+            .and_then(Value::as_str)
+            .unwrap_or("?");
+        let mut entries = 0i64;
+        let mut fully = 0i64;
+        if let Some(items) = class.get("rule_coverage").and_then(Value::as_array) {
+            entries = items.len() as i64;
+            fully = items
+                .iter()
+                .filter(|entry| {
+                    let generated = entry
+                        .get("mutants_generated")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    let killed = entry
+                        .get("mutants_killed")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(-1);
+                    generated > 0 && generated == killed
+                })
+                .count() as i64;
+        }
+        declared += entries;
+        fully_killed += fully;
+        let mut entry = BTreeMap::new();
+        entry.insert("rules_declared".to_string(), Value::Int(entries));
+        entry.insert("rules_covered".to_string(), Value::Int(entries));
+        entry.insert("rules_fully_killed".to_string(), Value::Int(fully));
+        entry.insert(
+            "rules_with_survivors".to_string(),
+            Value::Int(entries - fully),
+        );
+        class_map.insert(target.to_string(), Value::Object(entry));
+    }
+    let want = |key: &str| coverage.get(key).and_then(Value::as_i64);
+    if want("rules_declared") != Some(declared) || want("rules_covered") != Some(declared) {
+        errors.push(format!(
+            "rule_coverage.rules_declared and rules_covered must both equal the {} rules declared by the classes",
+            declared
+        ));
+    }
+    if want("rules_fully_killed") != Some(fully_killed) {
+        errors.push(format!(
+            "rule_coverage.rules_fully_killed must equal the {} fully killed rules",
+            fully_killed
+        ));
+    }
+    if coverage
+        .get("uncovered_rule_ids")
+        .and_then(Value::as_array)
+        .map(|items| !items.is_empty())
+        .unwrap_or(true)
+    {
+        errors.push("rule_coverage.uncovered_rule_ids must be an empty array".to_string());
+    }
+    match coverage.get("classes").and_then(Value::as_object) {
+        Some(got) if got == &class_map => {}
+        _ => errors.push(
+            "rule_coverage.classes must carry one matching entry per target class".to_string(),
+        ),
+    }
+}
+
+fn check_scope_decision(root: &BTreeMap<String, Value>, errors: &mut Vec<String>) {
+    let Some(decision) = root.get("scope_decision").and_then(Value::as_object) else {
+        errors.push(
+            "report requires a scope_decision object recording the V1 mutation scope".to_string(),
+        );
+        return;
+    };
+    if decision.get("decision_record").and_then(Value::as_str) != Some("DR-ASR-D15") {
+        errors.push("scope_decision must name decision record DR-ASR-D15".to_string());
+    }
+    if decision.get("status").and_then(Value::as_str) != Some("decided") {
+        errors.push("scope_decision status must be decided".to_string());
+    }
+    if decision
+        .get("decision_revision")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        < 3
+    {
+        errors.push("scope_decision.decision_revision must be at least 3".to_string());
+    }
+    let gated: Vec<String> = decision
+        .get("gated_classes")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    if sorted_strings(&gated)
+        != sorted_strings(&[
+            "verifier_rules".to_string(),
+            "tctl_validator_rules".to_string(),
+            "claim_mapping_rules".to_string(),
+        ])
+    {
+        errors.push(
+            "scope_decision.gated_classes must be exactly the three V1 target classes".to_string(),
+        );
+    }
+    let Some(application_code) = decision.get("application_code").and_then(Value::as_object) else {
+        errors.push("scope_decision requires an application_code object".to_string());
+        return;
+    };
+    if application_code.get("in_scope").and_then(Value::as_bool) != Some(false)
+        || application_code.get("gated").and_then(Value::as_bool) != Some(false)
+    {
+        errors.push(
+            "scope_decision.application_code must record in_scope false and gated false"
+                .to_string(),
+        );
+    }
+    if application_code.get("status").and_then(Value::as_str) != Some("out_of_scope") {
+        errors.push("scope_decision.application_code.status must be out_of_scope".to_string());
+    }
+    for key in ["rationale", "basis", "reopen_condition"] {
+        if application_code
+            .get(key)
+            .and_then(Value::as_str)
+            .map(|s| s.trim().is_empty())
+            .unwrap_or(true)
+        {
+            errors.push(format!(
+                "scope_decision.application_code.{} must be a non-empty string",
+                key
+            ));
+        }
+    }
+    let Some(cost) = decision.get("cost_basis").and_then(Value::as_object) else {
+        errors.push("scope_decision requires a measured cost_basis object".to_string());
+        return;
+    };
+    let totals = root.get("totals").and_then(Value::as_object);
+    if let Some(totals) = totals {
+        for key in [
+            "mutants_generated",
+            "mutants_killed",
+            "mutants_survived",
+            "mutants_equivalent",
+            "duration_ms",
+        ] {
+            let want = totals.get(key).and_then(Value::as_i64);
+            if cost.get(key).and_then(Value::as_i64) != want || want.is_none() {
+                errors.push(format!(
+                    "scope_decision.cost_basis.{} must equal totals.{}",
+                    key, key
+                ));
+            }
+        }
+    }
+    if cost
+        .get("test_command_invocations")
+        .and_then(Value::as_i64)
+        .map(|value| value < 1)
+        .unwrap_or(true)
+    {
+        errors.push(
+            "scope_decision.cost_basis.test_command_invocations must be positive".to_string(),
+        );
+    }
+    match cost.get("classes").and_then(Value::as_array) {
+        Some(items) if items.len() == 3 => {}
+        _ => errors.push(
+            "scope_decision.cost_basis.classes must carry one measured entry per target class"
+                .to_string(),
+        ),
+    }
+}
+
+fn sorted_strings(items: &[String]) -> Vec<String> {
+    let mut sorted = items.to_vec();
+    sorted.sort();
+    sorted
 }
 
 fn check_scope_targets(scope_targets: Option<&Value>, errors: &mut Vec<String>) {

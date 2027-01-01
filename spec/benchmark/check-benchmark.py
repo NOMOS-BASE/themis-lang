@@ -49,12 +49,22 @@ FIXTURES = (
     "corpus.v0.0.1.json",
     "seed_manifest.v0.0.1.json",
     "report.template.fixed.json",
+    "report.template.model.json",
 )
 
 STRATA = ("unit_level", "repository_level", "contamination_free_contest", "terminal_agentic")
 ARM_IDS = ("syntax_reference_arm", "cold_start_arm")
+MODEL_ARM = "model_runner_arm"
+V2_ARM_IDS = ("syntax_reference_arm", "cold_start_arm", "model_runner_arm")
 CANDIDATE_ARM = "cold_start_arm"
+MODEL_CANDIDATE_ARM = "model_runner_arm"
 DECISION_RECORD = "DR-LDS-O15"
+MODEL_PROTOCOL = "themis-bench-runner-v1"
+ARM_DEFINITIONS = {
+    "syntax_reference_arm": (True, True),
+    "cold_start_arm": (False, False),
+    "model_runner_arm": (True, True),
+}
 METRICS = (
     "first_pass_parse_rate",
     "first_pass_verification_success",
@@ -71,7 +81,10 @@ MEASURED_METRICS = ("build_time", "verification_cost")
 # report_content_hash exclusions of BR-VR-17 stripped. It is the oracle of the
 # serializer of this tool: it was computed with an implementation outside this
 # file and it changes only when the report template fixture changes.
-TEMPLATE_REPORT_DIGEST = "49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877"
+TEMPLATE_REPORT_DIGEST = "7100fdf6e9f2967a56eed6b64588af732302646ae91a44191fd1418fc9eea421"
+
+# Pinned RFC 8785 digest of the schema 2.0 model report template fixture body.
+MODEL_TEMPLATE_DIGEST = "5793c1ba77bee81caefdb8c05e20d8c2c4a8e0f54567cb135085f5a09f4fdfd3"
 
 # The superseded Python json.dumps digest of the same template body. It is kept
 # only as a negative vector: the fixture must never record it again.
@@ -226,6 +239,10 @@ def jcs(obj):
 
 def sha_hex(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def is_ascii(text):
+    return isinstance(text, str) and re.fullmatch(r"[\t\n\r\x20-\x7e]*", text) is not None
 
 
 def round6(numerator, denominator):
@@ -511,7 +528,268 @@ def semantic_checks(fixtures):
     if run["harness_sha256"] is not None and re.fullmatch(r"[0-9a-f]{64}", run["harness_sha256"]) is None:
         failures.append("BR-VR-20 harness_sha256 is not 64 hex")
 
+    # Schema 2.0 model report rules BR-VR-21 to BR-VR-25.
+    semantic_checks_v2(fixtures, failures)
     return failures
+
+
+def _check_arm_rows_v2(report, corpus, by_id, failures):
+    """BR-VR-21/24: schema 2.0 arms, task rows and aggregates."""
+    arm_ids = [a["arm_id"] for a in report["arms"]]
+    if sorted(arm_ids) != sorted(V2_ARM_IDS):
+        failures.append("BR-VR-21 schema 2.0 report arms are not exactly the three closed arm ids")
+    if len(report["arms"]) != 3:
+        failures.append("BR-VR-21 schema 2.0 report does not carry exactly three arm rows")
+    corpus_ids = [ref["task_id"] for ref in corpus["tasks"]]
+    for a in report["arms"]:
+        arm_id = a["arm_id"]
+        definition = a["arm_definition"]
+        expected = ARM_DEFINITIONS.get(arm_id)
+        if expected is None:
+            continue
+        actual = (
+            definition.get("context_contains_syntax_reference"),
+            definition.get("diagnostics_available_for_repair"),
+        )
+        if actual != expected:
+            failures.append(f"BR-VR-21 {arm_id} arm_definition differs from the fixed pair")
+        rows = a["tasks"]
+        if [r["task_id"] for r in rows] != corpus_ids:
+            failures.append(f"BR-VR-24 {arm_id} task rows are not one per corpus task in manifest order")
+        for r in rows:
+            task = by_id.get(r["task_id"])
+            if task is None:
+                failures.append(f"BR-VR-24 {arm_id} row {r['task_id']} has no task record")
+                continue
+            if r["stratum"] != task["stratum"]:
+                failures.append(f"BR-VR-24 {arm_id} row {r['task_id']} stratum differs from the task")
+            if r["attempt1"]["verified"] and (r["repair_iterations"] != 0 or not r["solved"]):
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} attempt1 verified but repairs or solved disagree")
+            if r["repair_iterations"] > task["max_repair_iterations"]:
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} repairs exceed the task cap")
+            if not r["solved"] and r["repair_iterations"] != task["max_repair_iterations"]:
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} unsolved task not at the repair cap")
+            if r["solved"] and r["regressed_checks"] != 0:
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} solved task has regressions")
+            rr = r["regression_rate"]
+            expect_rate = round6(r["regressed_checks"], r["baseline_checks"])
+            if (rr["numerator"], rr["denominator"], rr["value"]) != (
+                r["regressed_checks"],
+                r["baseline_checks"],
+                expect_rate,
+            ):
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} row regression_rate does not match its counts")
+            if r["attempt1"]["diagnostic_codes"] != sorted(r["attempt1"]["diagnostic_codes"]):
+                failures.append(f"BR-VR-24 {arm_id} {r['task_id']} diagnostic_codes not sorted")
+        n = len(rows)
+        parsed = sum(1 for r in rows if r["attempt1"]["parsed"])
+        verified = sum(1 for r in rows if r["attempt1"]["verified"])
+        gen = sum(r["generation_tokens"] for r in rows)
+        ctx = sum(r["context_size"] for r in rows)
+        rep = sum(r["repair_iterations"] for r in rows)
+        regr = sum(r["regressed_checks"] for r in rows)
+        base = sum(r["baseline_checks"] for r in rows)
+        bms = sum(r["measured"].get("build_time_ms", 0) for r in rows)
+        cpu = sum(r["measured"].get("verifier_cpu_ms", 0) for r in rows)
+        expected_metrics = {
+            "first_pass_parse_rate": (parsed, n),
+            "first_pass_verification_success": (verified, n),
+            "generation_tokens": (gen, n),
+            "context_size": (ctx, n),
+            "repair_iterations": (rep, n),
+            "regression_rate": (regr, base),
+        }
+        for name, (num, den) in expected_metrics.items():
+            slot = a["metrics"][name]
+            if slot["class"] != "deterministic":
+                failures.append(f"BR-VR-24 {arm_id} {name} is not deterministic class")
+                continue
+            agg = slot["aggregate"]
+            if (agg["numerator"], agg["denominator"], agg["value"]) != (num, den, round6(num, den)):
+                failures.append(f"BR-VR-24 {arm_id} aggregate {name} does not recompute from the rows")
+        for name, (num, den) in (("build_time", (bms, n)), ("verification_cost", (cpu, n))):
+            if a["metrics"][name]["class"] != "measured" or a["metrics"][name]["aggregate"] is not None:
+                failures.append(f"BR-VR-24 {arm_id} {name} slot is not a measured slot with null aggregate")
+            agg = a["measured"]["metrics"][name]
+            if (agg["numerator"], agg["denominator"], agg["value"]) != (num, den, round6(num, den)):
+                failures.append(f"BR-VR-24 {arm_id} measured aggregate {name} does not recompute from the rows")
+
+
+def semantic_checks_v2(fixtures, failures):
+    """Semantic rules for the schema 2.0 model report: BR-VR-21 to BR-VR-25."""
+    report = fixtures["report.template.model.json"]
+    tasks = {name: rec for name, rec in fixtures.items() if name.startswith("task-")}
+    corpus = fixtures["corpus.v0.0.1.json"]
+    seeds = fixtures["seed_manifest.v0.0.1.json"]
+    if report["record_kind"] != "themis.benchmark_report.v2":
+        failures.append("BR-VR-21 model report record_kind is not themis.benchmark_report.v2")
+    if report["schema_version"] != "2.0":
+        failures.append("BR-VR-21 model report schema_version is not 2.0")
+
+    # Bindings to the sealed corpus and seed manifest (same rules as BR-VR-12/13).
+    if report["corpus_version"] != corpus["corpus_version"]:
+        failures.append("BR-VR-21 model report corpus_version mismatch")
+    if report["seed_manifest_version"] != seeds["seed_manifest_version"]:
+        failures.append("BR-VR-21 model report seed_manifest_version mismatch")
+    report_seeds = report["seeds"]
+    if len(report_seeds) != 1:
+        failures.append("BR-VR-21 model report seeds is not exactly one run seed")
+    elif report_seeds[0] not in seeds["seeds"]:
+        failures.append("BR-VR-21 model report run seed is not a fixed seed of the seed manifest")
+    if report["corpus_sha256"] != sha_hex(jcs(corpus)):
+        failures.append("BR-VR-21 model report corpus_sha256 does not recompute")
+    if report["seed_manifest_sha256"] != sha_hex(jcs(seeds)):
+        failures.append("BR-VR-21 model report seed_manifest_sha256 does not recompute")
+
+    # BR-VR-21/24 arms, rows and aggregates.
+    by_id = {rec["task_id"]: rec for rec in tasks.values()}
+    _check_arm_rows_v2(report, corpus, by_id, failures)
+
+    # BR-VR-22 model_run identity and transcript commitment.
+    mr = report["model_run"]
+    if sorted(mr.keys()) != [
+        "model_identity",
+        "protocol_version",
+        "runner",
+        "transcript",
+        "transcript_sha256",
+    ]:
+        failures.append("BR-VR-22 model_run closed keys differ")
+    if mr.get("protocol_version") != MODEL_PROTOCOL:
+        failures.append("BR-VR-22 model_run protocol_version is not themis-bench-runner-v1")
+    if not isinstance(mr.get("runner"), str) or not mr["runner"]:
+        failures.append("BR-VR-22 model_run runner is empty")
+    identity = mr.get("model_identity", {})
+    if sorted(identity.keys()) != ["model_id", "model_version", "provider"]:
+        failures.append("BR-VR-22 model_identity closed keys differ")
+    for key in ("model_id", "model_version", "provider"):
+        value = identity.get(key)
+        if not isinstance(value, str) or not value or not is_ascii(value):
+            failures.append(f"BR-VR-22 model_identity.{key} is not a non-empty ASCII string")
+    transcript = mr.get("transcript", [])
+    if not isinstance(transcript, list) or not transcript:
+        failures.append("BR-VR-22 model_run transcript is empty")
+    else:
+        corpus_ids = [ref["task_id"] for ref in corpus["tasks"]]
+        order_index = {task_id: index for index, task_id in enumerate(corpus_ids)}
+        seen = {}
+        last_index = -1
+        last_attempt = -1
+        for entry in transcript:
+            if sorted(entry.keys()) != [
+                "attempt",
+                "request_sha256",
+                "response_sha256",
+                "task_id",
+            ]:
+                failures.append("BR-VR-22 transcript entry closed keys differ")
+                continue
+            task_id = entry.get("task_id")
+            if task_id not in order_index:
+                failures.append(f"BR-VR-22 transcript entry names unknown task {task_id!r}")
+                continue
+            index = order_index[task_id]
+            attempt = entry.get("attempt")
+            if not isinstance(attempt, int) or isinstance(attempt, bool) or attempt < 0:
+                failures.append(f"BR-VR-22 transcript entry {task_id} attempt is not a non-negative integer")
+                continue
+            for key in ("request_sha256", "response_sha256"):
+                value = entry.get(key)
+                if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+                    failures.append(f"BR-VR-22 transcript entry {task_id} {key} is not 64-hex")
+            if task_id in seen:
+                if attempt != seen[task_id] + 1:
+                    failures.append(f"BR-VR-22 transcript entries for {task_id} are not consecutive attempts")
+                if index != last_index:
+                    failures.append(f"BR-VR-22 transcript entries for {task_id} are not grouped")
+            else:
+                if index < last_index:
+                    failures.append(f"BR-VR-22 transcript entries are not in corpus manifest order at {task_id}")
+                if attempt != 0:
+                    failures.append(f"BR-VR-22 transcript entries for {task_id} do not start at attempt 0")
+            seen[task_id] = attempt
+            last_index = index
+        if sorted(seen.keys()) != sorted(corpus_ids):
+            failures.append("BR-VR-22 transcript does not cover every corpus task exactly")
+        if mr.get("transcript_sha256") != sha_hex(jcs(transcript)):
+            failures.append("BR-VR-22 transcript_sha256 does not equal sha256(JCS(transcript))")
+
+    # BR-VR-23 thresholds on the model arm.
+    th = report["thresholds"]
+    if th["threshold_state"] != "fixed" or th["decision_record"] != DECISION_RECORD:
+        failures.append("BR-VR-23 model report thresholds are not fixed under DR-LDS-O15")
+    rows = th["rows"]
+    if len(rows) != 8 or sorted(r["metric"] for r in rows) != sorted(METRICS):
+        failures.append("BR-VR-23 model report thresholds rows are not the eight metric names")
+    candidate = next((a for a in report["arms"] if a["arm_id"] == MODEL_CANDIDATE_ARM), None)
+    if candidate is None:
+        failures.append("BR-VR-23 schema 2.0 report has no candidate arm model_runner_arm")
+    threshold_table = load_threshold_table()
+    by_metric = {r["metric"]: r for r in rows}
+    all_pass = True
+    for metric, operator, threshold in threshold_table:
+        row = by_metric.get(metric)
+        if row is None:
+            failures.append(f"BR-VR-23 thresholds table is missing {metric}")
+            continue
+        if (row["operator"], row["threshold"]) != (operator, threshold):
+            failures.append(f"BR-VR-23 {metric} row does not equal the DR-LDS-O15 table")
+        if candidate is None:
+            break
+        if metric in MEASURED_METRICS:
+            value = candidate["measured"]["metrics"][metric]["value"]
+        else:
+            value = candidate["metrics"][metric]["aggregate"]["value"]
+        if row["value"] != value:
+            failures.append(f"BR-VR-23 {metric} row value does not equal the model candidate arm value")
+        passed = (value >= threshold) if operator == "ge" else (value <= threshold)
+        if row["outcome"] != ("pass" if passed else "fail"):
+            failures.append(f"BR-VR-23 {metric} row outcome does not match the operator evaluation")
+        if not passed:
+            all_pass = False
+    if th["ac12_outcome"] != ("pass" if all_pass else "fail"):
+        failures.append("BR-VR-23 ac12_outcome does not match the row outcomes of the model arm")
+
+    # BR-VR-25 summary derivation.
+    summary = report["summary"]
+    if summary["corpus_task_count"] != len(corpus["tasks"]):
+        failures.append("BR-VR-25 summary.corpus_task_count does not derive from the corpus")
+    counted = {
+        s: sum(1 for rec in tasks.values() if rec["stratum"] == s) for s in STRATA
+    }
+    if summary["strata_task_counts"] != counted:
+        failures.append("BR-VR-25 summary.strata_task_counts does not derive from the corpus")
+    solved = {a["arm_id"]: sum(1 for r in a["tasks"] if r["solved"]) for a in report["arms"]}
+    if summary["solved_counts"] != solved:
+        failures.append("BR-VR-25 summary.solved_counts does not derive from the rows")
+    if sorted(summary["solved_counts"].keys()) != sorted(V2_ARM_IDS):
+        failures.append("BR-VR-25 summary.solved_counts does not carry the three schema 2.0 arms")
+    limitations = summary["limitations"]
+    if not limitations or not all(isinstance(item, str) and item and is_ascii(item) for item in limitations):
+        failures.append("BR-VR-25 summary.limitations is not a non-empty array of ASCII strings")
+    if not any("model_runner_arm" in item and "DR-LDS-O15" in item for item in limitations):
+        failures.append("BR-VR-25 limitations do not name DR-LDS-O15 thresholds and the model candidate arm")
+
+    # BR-VR-24 run record and content hash (same hash exclusion rule).
+    run = report["run_record"]
+    if not run["harness_version"]:
+        failures.append("BR-VR-24 harness_version is empty")
+    if run["harness_sha256"] is not None and re.fullmatch(r"[0-9a-f]{64}", run["harness_sha256"]) is None:
+        failures.append("BR-VR-24 harness_sha256 is not 64 hex")
+    for finding in find_measured_violations(report):
+        failures.append(f"BR-VR-18 model report {finding}")
+    if report["report_content_hash"] != report_content_hash(report):
+        failures.append("BR-VR-24 model report_content_hash does not recompute from the report body")
+
+    def reorder(value):
+        if isinstance(value, dict):
+            return {k: reorder(value[k]) for k in reversed(list(value.keys()))}
+        if isinstance(value, list):
+            return [reorder(v) for v in value]
+        return value
+
+    if report_content_hash(reorder(report)) != report["report_content_hash"]:
+        failures.append("BR-VR-24 model report_content_hash is not invariant under member order")
 
 
 def negative_probes(validator, fixtures):
@@ -522,6 +800,7 @@ def negative_probes(validator, fixtures):
     corpus = fixtures["corpus.v0.0.1.json"]
     seeds = fixtures["seed_manifest.v0.0.1.json"]
     report = fixtures["report.template.fixed.json"]
+    report_model = fixtures["report.template.model.json"]
 
     def mut(base, fn):
         record = copy.deepcopy(base)
@@ -603,6 +882,20 @@ def negative_probes(validator, fixtures):
         ("BR-VR-20 empty harness_version rejected", mut(report, lambda r: r["run_record"].__setitem__("harness_version", "")), False),
         ("BR-VR-20 unknown oracle member rejected", mut(report, lambda r: r["run_record"]["oracle"].__setitem__("extra", "x")), False),
         ("BR-VR-20 unknown run_record member rejected", mut(report, lambda r: r["run_record"].__setitem__("duration_ms", 5)), False),
+        ("BR-VR-21 unknown v2 report member rejected", mut(report_model, lambda r: r.__setitem__("notes", "x")), False),
+        ("BR-VR-21 schema 2.0 report without model_run rejected", mut(report_model, lambda r: r.pop("model_run")), False),
+        ("BR-VR-21 schema 2.0 report with two arms rejected", mut(report_model, lambda r: r.__setitem__("arms", r["arms"][:2])), False),
+        ("BR-VR-21 schema 2.0 report with a duplicated arm rejected", mut(report_model, lambda r: r["arms"][2].__setitem__("arm_id", "syntax_reference_arm")), False),
+        ("BR-VR-21 model arm with a false syntax-reference definition rejected", mut(report_model, lambda r: r["arms"][2]["arm_definition"].__setitem__("context_contains_syntax_reference", False)), False),
+        ("BR-VR-22 unknown model_run member rejected", mut(report_model, lambda r: r["model_run"].__setitem__("usage", {})), False),
+        ("BR-VR-22 unknown model_identity member rejected", mut(report_model, lambda r: r["model_run"]["model_identity"].__setitem__("temperature", 0)), False),
+        ("BR-VR-22 empty model_id rejected", mut(report_model, lambda r: r["model_run"]["model_identity"].__setitem__("model_id", "")), False),
+        ("BR-VR-22 wrong runner protocol rejected", mut(report_model, lambda r: r["model_run"].__setitem__("protocol_version", "themis-bench-runner-v2")), False),
+        ("BR-VR-22 bad transcript_sha256 rejected", mut(report_model, lambda r: r["model_run"].__setitem__("transcript_sha256", "abc")), False),
+        ("BR-VR-22 empty transcript rejected", mut(report_model, lambda r: r["model_run"].__setitem__("transcript", [])), False),
+        ("BR-VR-22 transcript entry unknown member rejected", mut(report_model, lambda r: r["model_run"]["transcript"][0].__setitem__("role", "assistant")), False),
+        ("BR-VR-22 transcript entry bad hash rejected", mut(report_model, lambda r: r["model_run"]["transcript"][0].__setitem__("request_sha256", "abc")), False),
+        ("BR-VR-25 schema 2.0 solved_counts missing the model arm rejected", mut(report_model, lambda r: r["summary"]["solved_counts"].pop("model_runner_arm")), False),
     ]
 
     semantic_probes = [
@@ -624,10 +917,42 @@ def negative_probes(validator, fixtures):
         ("BR-VR-18 wall-clock member outside measured", "report.wallclock"),
         ("BR-VR-09 strata_counts wrong", "corpus.strata_counts"),
         ("BR-VR-09 corpus tasks unsorted", "corpus.unsorted"),
+        ("BR-VR-22 model transcript_sha256 tampered", "model.transcript_hash"),
+        ("BR-VR-22 model transcript entry dropped", "model.transcript_drop"),
+        ("BR-VR-22 model transcript entry reordered", "model.transcript_reorder"),
+        ("BR-VR-23 model threshold row value differs from the model arm value", "model.thresholds.value"),
+        ("BR-VR-23 model threshold row evaluated on the cold arm value", "model.thresholds.cold_value"),
+        ("BR-VR-23 model threshold row outcome flipped", "model.thresholds.outcome"),
+        ("BR-VR-24 model report content hash wrong", "model.hash"),
+        ("BR-VR-21 model arm definition changed", "model.arm_definition"),
+        ("BR-VR-25 model solved_counts wrong", "model.solved_counts"),
     ]
 
     def semantic_mutation(fixtures_map, key):
         mut_f = copy.deepcopy(fixtures_map)
+        if key.startswith("model."):
+            report_model = mut_f["report.template.model.json"]
+            if key == "model.transcript_hash":
+                report_model["model_run"]["transcript_sha256"] = "0" * 64
+            elif key == "model.transcript_drop":
+                report_model["model_run"]["transcript"].pop()
+            elif key == "model.transcript_reorder":
+                entries = report_model["model_run"]["transcript"]
+                entries[0], entries[1] = entries[1], entries[0]
+            elif key == "model.thresholds.value":
+                report_model["thresholds"]["rows"][0]["value"] = 0.5
+            elif key == "model.thresholds.cold_value":
+                candidate = next(a for a in report_model["arms"] if a["arm_id"] == "cold_start_arm")
+                report_model["thresholds"]["rows"][1]["value"] = candidate["metrics"]["first_pass_verification_success"]["aggregate"]["value"]
+            elif key == "model.thresholds.outcome":
+                report_model["thresholds"]["rows"][0]["outcome"] = "fail" if report_model["thresholds"]["rows"][0]["outcome"] == "pass" else "pass"
+            elif key == "model.hash":
+                report_model["report_content_hash"]["digest"] = "0" * 64
+            elif key == "model.arm_definition":
+                report_model["arms"][2]["arm_definition"]["diagnostics_available_for_repair"] = False
+            elif key == "model.solved_counts":
+                report_model["summary"]["solved_counts"]["model_runner_arm"] = 3
+            return mut_f
         out = mut_f["report.template.fixed.json"]
         if key == "report.corpus_sha256":
             out["corpus_sha256"] = "0" * 64
@@ -712,6 +1037,27 @@ def canonicalization_probes(fixtures):
         (
             "BR-VR-17 template digest equals the pinned independent RFC 8785 digest",
             digest == TEMPLATE_REPORT_DIGEST,
+        )
+    )
+    model_report = fixtures["report.template.model.json"]
+    model_digest = sha_hex(jcs(report_hash_body(model_report)))
+    results.append(
+        (
+            "BR-VR-24 model template digest equals the pinned independent RFC 8785 digest",
+            model_digest == MODEL_TEMPLATE_DIGEST,
+        )
+    )
+    results.append(
+        (
+            "BR-VR-24 model template fixture records the pinned RFC 8785 digest",
+            model_report["report_content_hash"]["digest"] == MODEL_TEMPLATE_DIGEST,
+        )
+    )
+    results.append(
+        (
+            "BR-VR-22 model template transcript_sha256 equals sha256(JCS(transcript))",
+            model_report["model_run"]["transcript_sha256"]
+            == sha_hex(jcs(model_report["model_run"]["transcript"])),
         )
     )
     results.append(

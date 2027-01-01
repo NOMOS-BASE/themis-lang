@@ -1,0 +1,11 @@
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  let r1: Result <Text, Text> = path_join("", "b", heap)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  let r2: Result <Text, Text> = path_join("a", "", heap)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  let r3: Result <Text, Text> = path_join("a", "/b\u{0}c", heap)
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  let r4: Result <Text, Text> = path_join("a\u{0}b", "c", heap)
+  let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  ret if e1 and e2 and e3 and e4 then 701 else 1
+end

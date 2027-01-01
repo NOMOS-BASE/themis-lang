@@ -1,0 +1,6 @@
+{
+  "description": "TIR 0.0.9 DB-1.0 fn_ref/call_indirect: indirect call through a function reference adds one to 41 = 42 on native, reference evaluator and VM",
+  "exit": 42,
+  "group": "wp27",
+  "value": 42
+}

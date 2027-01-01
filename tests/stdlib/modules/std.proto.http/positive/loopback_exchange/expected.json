@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.http/positive/loopback_exchange",
+  "module_id": "std.proto.http",
+  "kind": "positive",
+  "conformance_id": "STD-PRO-01",
+  "phase": "build",
+  "description": "HTTP loopback client exchange: http_serialize_request with the explicit allocator produces the request head at runtime (region-return used); http_client_send opens a connection through a bound loopback listener with a declared pool; http_stream_write writes a 5-byte body chunk (with STD-E-PRO-07/03/02 admission failures); the server peer receives head + body bytes through the host-buffer receive API; the client observes a 43-byte response byte-exactly; http_stream_read reads a 2-byte incremental body chunk against the remaining bound; handles close; result 0.",
+  "source": {
+    "module_source": "std/proto/http.themis",
+    "driver": "tests/stdlib/modules/std.proto.http/positive/loopback_exchange/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ehttp__fixture_x5fcheck",
+        "exercises": [
+          "http_serialize_request",
+          "http_client_send",
+          "http_stream_write",
+          "http_stream_read"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

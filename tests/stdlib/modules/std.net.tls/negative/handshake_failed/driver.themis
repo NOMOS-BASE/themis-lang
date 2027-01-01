@@ -1,12 +1,26 @@
+// A live loopback raw connection whose peer speaks a non-TLS HTTP error
+// response: the real TLS client handshake fails with host -8 mapped to
+// STD-E-NET-08 (handshake failed, 1008).
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_ca () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBSzCB8qADAgECAgkAg72tLXMBml8wCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOu{A}VGhlbWlzIFRlc3QgQ0EwHhcNMjcwMTAxMDQwNzMzWhcNMjgwMTAxMDQwNzMzWjAZu{A}MRcwFQYDVQQDDA5UaGVtaXMgVGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHu{A}A0IABDnRdNWTMRn7qWvfzTSuIysz4rrJNBF9EQmUcLD2gwobqfeGtTuMbRsmf27Qu{A}I9gTwq0ucrlwfYw9yYIBWOZ1v1ujIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0Pu{A}AQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCDAZxK7W3H8TDyN6UTopsD7BKju{A}atVH0LCYpQAsmzbYtgIgaJMjOBwyP9UGeZhJTQpOI42ID125Y7RDuAY2fmyhA98=u{A}-----END CERTIFICATE-----u{A}"
+end
+
 export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
   let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
   let port: Int = int_shr(rb, 32)
   let listener: Int = int_and(rb, 4294967295)
   let rl: Int = rt_net_listen_raw(listener, 8, 1000, 0)
   let conn: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
-  let rh: Result <Int, Text> = tls_handshake(conn, "localhost", "-----BEGIN CERTIFICATE-----MIIB-----END CERTIFICATE-----", 1, 0, 0, 1000, 0)
+  let peer: Int = rt_net_accept_raw(listener, 1000, 0)
+  let sg: Int = rt_net_send_raw(peer, "HTTP/1.1 400 Bad Requestu{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}", 1000, 0)
+  let rh: Result <Int, Text> = tls_handshake(conn, "localhost", fx_ca(), 1, 0, 0, 2000, 0)
   let failed: Bool = match rh { ok(_) -> false, err(m) -> m eq "STD-E-NET-08" }
-  let cl: Int = rt_net_close_raw(listener)
+  let cp: Int = rt_net_close_raw(peer)
   let cc: Int = rt_net_close_raw(conn)
-  ret if failed and (rl eq 0) then 1008 else 1
+  let cl: Int = rt_net_close_raw(listener)
+  ret if failed and (rl eq 0) and (sg gt 0) then 1008 else 1
 end

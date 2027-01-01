@@ -115,29 +115,91 @@ fn test_cli_tir_mode_build_and_run() {
     assert_eq!(run_out.status.code(), Some(9));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
-fn test_cli_rejects_non_o0_opt_level() {
+fn test_cli_opt_levels_o1_o2_accepted_and_unsupported_rejected() {
     let dir = TmpDir::new("opt");
     let source = dir.path().join("main.themis");
     fs::write(&source, SOURCE).unwrap();
-    let exe = dir.path().join("app");
-    let output = run(&[
-        source.to_str().unwrap(),
-        "-o",
-        exe.to_str().unwrap(),
-        "--source-root",
-        dir.path().to_str().unwrap(),
-        "--opt",
-        "O2",
-    ]);
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("BUILD-E-UNSUPPORTED-OPT"),
-        "stderr: {}",
-        stderr
-    );
-    assert!(!exe.exists());
+    // -O0 (default), -O1 and -O2 are supported: the build succeeds, the
+    // linked executable is byte-reproducible across output names and runs.
+    for level in ["O0", "O1", "O2"] {
+        let exe = dir.path().join(format!("app.{}", level));
+        let exe2 = dir.path().join(format!("app2.{}", level));
+        for output_path in [&exe, &exe2] {
+            let output = run(&[
+                source.to_str().unwrap(),
+                "-o",
+                output_path.to_str().unwrap(),
+                "--source-root",
+                dir.path().to_str().unwrap(),
+                "--opt",
+                level,
+            ]);
+            assert!(
+                output.status.success(),
+                "{} stderr: {}",
+                level,
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        let run_out = Command::new(&exe).output().unwrap();
+        assert_eq!(run_out.status.code(), Some(9), "{} executable runs", level);
+        assert_eq!(
+            fs::read(&exe).unwrap(),
+            fs::read(&exe2).unwrap(),
+            "{} builds under different output names must be byte-identical",
+            level
+        );
+        let record = themis_tir::parse_json_strict(
+            &fs::read(dir.path().join(format!("app.{}.build.json", level))).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(record.get("opt_level").and_then(Value::as_str), Some(level));
+        assert_eq!(
+            record.get("reproducible_binary").and_then(Value::as_bool),
+            Some(true)
+        );
+        let provenance = themis_tir::parse_json_strict(
+            &fs::read(dir.path().join(format!("app.{}.provenance.json", level))).unwrap(),
+        )
+        .unwrap();
+        let expected_recipe = if level == "O0" {
+            "themis.native_build.v1".to_string()
+        } else {
+            format!("themis.native_build.v1+{}", level)
+        };
+        assert_eq!(
+            provenance.get("recipe_version").and_then(Value::as_str),
+            Some(expected_recipe.as_str())
+        );
+        assert_eq!(
+            provenance.get("reproducible").and_then(Value::as_bool),
+            Some(true)
+        );
+    }
+    // Any other level is rejected before an artifact is written.
+    for level in ["O3", "Os", "Oz"] {
+        let exe = dir.path().join(format!("bad.{}", level));
+        let output = run(&[
+            source.to_str().unwrap(),
+            "-o",
+            exe.to_str().unwrap(),
+            "--source-root",
+            dir.path().to_str().unwrap(),
+            "--opt",
+            level,
+        ]);
+        assert_eq!(output.status.code(), Some(1), "{} must be rejected", level);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("BUILD-E-UNSUPPORTED-OPT"),
+            "{} stderr: {}",
+            level,
+            stderr
+        );
+        assert!(!exe.exists(), "{} must not write an executable", level);
+    }
 }
 
 #[cfg(target_os = "macos")]

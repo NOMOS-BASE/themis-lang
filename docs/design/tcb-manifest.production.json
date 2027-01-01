@@ -1,486 +1,133 @@
 {
-  "schema_version": "1.0",
-  "canonicalization_version": "jcs-rfc8785-1",
-  "record_kind": "tcb_manifest",
-  "manifest_id": "TCB-MAN-PRD-WP13-001",
-  "manifest_version": "0.0.1",
-  "assurance_profile": "production",
-  "tir_schema_version": "0.0.8",
-  "release_set": "0.0.42",
-  "tcb_entries": [
-    {
-      "entry_id": "TCB-BYTECODE-DECODER",
-      "component": "themis-bytecode",
-      "component_kind": "bytecode_decoder_validator",
-      "version": "0.0.1",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "ad8e44ddd8f70914b3d79dbfdaa746547d4b5f9803474c654e90a58b9447e8c4"
-      },
-      "role": "bytecode decoding and one-pass load-time validation before any instruction executes",
-      "justification": "D-06 base member (bytecode decoder and load-time validator) and D-02; the validator checks bytecode safety and is trusted in every profile.",
-      "coverage": "base_member",
-      "acceptance": {
-        "state": "validated"
-      }
-    },
-    {
-      "entry_id": "TCB-BYTECODE-LOWER",
-      "component": "themis-tir-to-bytecode",
-      "component_kind": "bytecode_lowering",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "lowering from canonical TIR to the VM bytecode container",
-      "justification": "Planned under WP-12; not implemented at this revision. Once implemented it is a TCB member unless a declared preservation mechanism covers it (D-05). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-DECISION-EMITTER",
-      "component": "promotion-decision-emitter",
-      "component_kind": "decision_record_emitter",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "emission of the promotion decision record and append-only audit entry",
-      "justification": "Planned under WP-18; D-06 base member once implemented, fail-closed and separate from compiler and translator. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-LLVM-LOWER",
-      "component": "themis-llvm",
-      "component_kind": "llvm_lowering",
-      "version": "0.0.1",
-      "content_hash": {
-        "canonicalization_version": "source-files-sorted",
-        "hash_algorithm": "sha-256",
-        "digest": "786d4143e6ac849736d15660c2d58ae50de78ae0c7a7295365da52e66c23acc9"
-      },
-      "role": "TIR to LLVM IR lowering",
-      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.8 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "themis-llvm 0.0.1 lowering accepted per profile rule: the shipped themis-llvm 0.0.1 lowering is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism and cannot be discharged by TIR-level evidence, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer",
-        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM"
-      }
-    },
-    {
-      "entry_id": "TCB-LLVM-PASSES",
-      "component": "llvm-enabled-passes",
-      "component_kind": "llvm_pass",
-      "version": "0.0.1",
-      "content_hash": {
-        "canonicalization_version": "source-files-sorted",
-        "hash_algorithm": "sha-256",
-        "digest": "786d4143e6ac849736d15660c2d58ae50de78ae0c7a7295365da52e66c23acc9"
-      },
-      "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
-      "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the enabled pass set is empty: the build driver invokes the pinned clang with -O0 only (compiler/crates/llvm/src/build.rs) and enables no LLVM optimization pass. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration. No declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "LLVM pass configuration accepted per profile rule: the shipped themis-llvm 0.0.1 pass configuration (empty -O0 optimization pass set, frozen with the pinned LLVM toolchain) is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer",
-        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM"
-      }
-    },
-    {
-      "entry_id": "TCB-LLVM-TOOLCHAIN",
-      "component": "llvm-toolchain (Apple clang 21.0.0, clang-2100.5.3.3)",
-      "component_kind": "llvm_toolchain",
-      "version": "21.0.0",
-      "content_hash": {
-        "canonicalization_version": "jcs-rfc8785-1",
-        "hash_algorithm": "sha-256",
-        "digest": "5a4c09411b88ae49db626edea6b440ac6f068e4e32e39e229c2fdef4cd34ba93"
-      },
-      "role": "pinned LLVM toolchain that compiles emitted LLVM IR to native ARM64 code",
-      "justification": "Pinned LLVM toolchain carried in the development TCB with justification per D-06; also recorded as assumption record ASM-LLVM-PIN with provenance.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Pinned LLVM toolchain carried as an explicit profile assumption with independent acceptance; recorded also as assumption record ASM-LLVM-PIN with provenance. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-POLICY",
-      "component": "policy-engine",
-      "component_kind": "policy_engine",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "fail-closed promotion policy evaluation separate from compiler and translator",
-      "justification": "Planned under WP-18; D-06 base member once implemented. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-PROOF-KERNEL",
-      "component": "proof-checker-kernel",
-      "component_kind": "proof_checker_kernel",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "checker kernel for proof objects where a proof path is used",
-      "justification": "Conditional on D-17; logic and kernel selection pending the E25 prototype, and no proven_static claim is allowed before that selection. Not used in this development manifest. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-RT-GENID",
-      "component": "generation-id-allocator",
-      "component_kind": "runtime_evolution",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "allocation of module generation identities",
-      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-RT-LOADER",
-      "component": "module-loader",
-      "component_kind": "runtime_evolution",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "two-generation module loading and unlinking",
-      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-RT-MIGRATION",
-      "component": "migration-contract-validator",
-      "component_kind": "runtime_evolution",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "validation of the state migration contract on hot-swap",
-      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-RT-REACH",
-      "component": "reachability-registry",
-      "component_kind": "runtime_evolution",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "the only release gate for a module generation",
-      "justification": "Planned under D-13 and D-30; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-RT-SUPERVISOR",
-      "component": "supervisor",
-      "component_kind": "runtime_evolution",
-      "version": "unimplemented",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
-      },
-      "role": "process lifecycle supervision and recovery",
-      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-TIR-DECODER",
-      "component": "themis-tir",
-      "component_kind": "tir_decoder",
-      "version": "0.0.8",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "a4b26649e378998d1746090e01f0cedc450113c081c89118d8436239556dbc6a"
-      },
-      "role": "canonical TIR decoding, bounded decoding and canonical-form check",
-      "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
-      "coverage": "base_member",
-      "acceptance": {
-        "state": "validated"
-      }
-    },
-    {
-      "entry_id": "TCB-TIR-LOWER",
-      "component": "themis-tir-lower (ANS typed AST to canonical TIR producer)",
-      "component_kind": "tir_lowerer",
-      "version": "0.0.1",
-      "content_hash": {
-        "canonicalization_version": "source-files-sorted",
-        "hash_algorithm": "sha-256",
-        "digest": "8f906771a03b38f19beef9da2947147b6484a5701886e55d7a53b5e8116a0c6f"
-      },
-      "role": "producer of canonical TIR 0.0.8 from the typed grammar v1.1 AST",
-      "justification": "THEMIS-PRES-001 P-01 classifies themis-tir-lower as an untrusted producer boundary, not a TIR-to-TIR transformation: its output is consumed only after the canonical TIR decoder (TCB-TIR-DECODER) and independent verifier (TCB-VERIFIER). Listed for TCB composition visibility as required by WP-13 C4; the profile does not rely on it as trusted.",
-      "coverage": "uncovered",
-      "acceptance": {
-        "state": "explicitly_accepted",
-        "justification": "Recorded as an untrusted producer boundary (THEMIS-PRES-001 P-01); output is decoded and independently verified before any use. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
-        "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
-      }
-    },
-    {
-      "entry_id": "TCB-TIR-OPT",
-      "component": "themis-tir-opt (tir-opt 0.1.0, pass tir-opt)",
-      "component_kind": "compiler_tir_pass",
-      "version": "0.1.0",
-      "content_hash": {
-        "canonicalization_version": "source-files-sorted",
-        "hash_algorithm": "sha-256",
-        "digest": "c84fc46b83fb4a8e4106e90e0c051666f56525dc194c7aff7a611a0504ce3a57"
-      },
-      "role": "critical TIR-to-TIR pass: constant folding (add, sub, mul, eq, lt without overflow folding) and dead const/let instruction elimination on canonical TIR 0.0.8 in DB-0.1",
-      "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest 5ebc0c2778ae4d44a66dfadf95801c759076a639c3ecc2d2e518c45d62f50fb0) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest 0eb2cb9739bbad0e9b163b716e43dcdd1fffac0b4b3354acd15c6ac0d4b65e33). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
-      "coverage": "validated",
-      "acceptance": {
-        "state": "validated"
-      }
-    },
-    {
-      "entry_id": "TCB-VERIFIER",
-      "component": "themis-verify (tir-verify 0.1.0, ruleset themis-verify.obligations.v2 0.1.0)",
-      "component_kind": "verifier",
-      "version": "0.1.0",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "81664e33f4446fb8354ee77bb2788283dad45f19be0067aa6831c5d8ff0a0f65"
-      },
-      "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
-      "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
-      "coverage": "base_member",
-      "acceptance": {
-        "state": "validated"
-      }
-    },
-    {
-      "entry_id": "TCB-VM-INTERP",
-      "component": "themis-vm",
-      "component_kind": "vm_interpreter",
-      "version": "0.0.1",
-      "content_hash": {
-        "canonicalization_version": "file-bytes",
-        "hash_algorithm": "sha-256",
-        "digest": "5ecbcc7bb7e67934c333ea5dab9908491f86b02f7c1c9a341a4185610516c433"
-      },
-      "role": "execution tier 0 interpreter for load-time validated bytecode",
-      "justification": "D-06 base member and D-29 runtime tier 0; cross-checked against the reference evaluator in WP-12.",
-      "coverage": "base_member",
-      "acceptance": {
-        "state": "validated"
-      }
-    }
-  ],
   "assumption_records": [
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
-      "assumption_id": "ASM-HOST-TOOLCHAIN",
-      "owner": "maintainer",
-      "scope": "host Rust toolchain and linker used to build the compiler crates and the assurance tooling",
-      "rationale": "The compiler host is built from a pinned toolchain; host toolchain correctness is an explicit assumption, not verified in V1.",
-      "review_trigger": "Any pin update of the host toolchain or build recipe",
-      "expiry": null,
-      "dependent_claim_ids": [],
       "acceptance_state": "accepted",
+      "assumption_id": "ASM-HOST-TOOLCHAIN",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": null,
+      "owner": "maintainer",
       "provenance": {
-        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
-        "locator": "spec/abi/themis-abi-arm64.md",
         "artifact_digest": {
           "canonicalization_version": "file-bytes",
-          "hash_algorithm": "sha-256",
-          "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5"
-        }
-      }
+          "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5",
+          "hash_algorithm": "sha-256"
+        },
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)"
+      },
+      "rationale": "The compiler host is built from a pinned toolchain; host toolchain correctness is an explicit assumption, not verified in V1.",
+      "record_kind": "assumption_record",
+      "review_trigger": "Any pin update of the host toolchain or build recipe",
+      "schema_version": "1.0",
+      "scope": "host Rust toolchain and linker used to build the compiler crates and the assurance tooling"
     },
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
+      "acceptance_state": "accepted",
       "assumption_id": "ASM-LLVM-PIN",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": null,
       "owner": "maintainer",
-      "scope": "pinned LLVM toolchain (Apple clang 21.0.0, clang-2100.5.3.3) and LLVM passes enabled for the build",
+      "provenance": {
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)"
+      },
       "rationale": "TIR-to-LLVM lowering and LLVM passes are explicit TCB members; the pinned toolchain is a declared assumption with provenance (D-05, D-06, D-11).",
+      "record_kind": "assumption_record",
       "review_trigger": "Any pin update of the LLVM toolchain, with a rebuild-and-compare test",
-      "expiry": null,
-      "dependent_claim_ids": [],
-      "acceptance_state": "accepted",
-      "provenance": {
-        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
-        "locator": "spec/abi/themis-abi-arm64.md"
-      }
+      "schema_version": "1.0",
+      "scope": "pinned LLVM toolchain (Apple clang 21.0.0, clang-2100.5.3.3) and LLVM passes enabled for the build"
     },
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
+      "acceptance_state": "accepted",
       "assumption_id": "ASM-SEED-COMPILER",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": null,
       "owner": "maintainer",
-      "scope": "seed compiler rustc 1.101.0 used to bootstrap the compiler crates",
+      "provenance": {
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)"
+      },
       "rationale": "The seed compiler is a pinned external component; its correctness is assumed and recorded with provenance, not verified in V1.",
+      "record_kind": "assumption_record",
       "review_trigger": "Any seed compiler pin update or bootstrap recipe change",
-      "expiry": null,
-      "dependent_claim_ids": [],
-      "acceptance_state": "accepted",
-      "provenance": {
-        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
-        "locator": "spec/abi/themis-abi-arm64.md"
-      }
+      "schema_version": "1.0",
+      "scope": "seed compiler rustc 1.101.0 used to bootstrap the compiler crates"
     },
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
+      "acceptance_state": "accepted",
       "assumption_id": "ASM-OS",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": null,
       "owner": "maintainer",
-      "scope": "macOS 27.3.1 system-call and loader behaviour on Apple Silicon",
+      "provenance": {
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "source": "host platform record (THEMIS-ABI-001 target triple arm64-apple-macosx14.0.0)"
+      },
       "rationale": "Operating system and driver correctness are not verified in V1; the OS is an explicit assumption record (D-06).",
+      "record_kind": "assumption_record",
       "review_trigger": "Any OS or SDK change on the build or execution host",
-      "expiry": null,
-      "dependent_claim_ids": [],
-      "acceptance_state": "accepted",
-      "provenance": {
-        "source": "host platform record (THEMIS-ABI-001 target triple arm64-apple-macosx14.0.0)",
-        "locator": "spec/abi/themis-abi-arm64.md"
-      }
+      "schema_version": "1.0",
+      "scope": "macOS 27.3.1 system-call and loader behaviour on Apple Silicon"
     },
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
+      "acceptance_state": "accepted",
       "assumption_id": "ASM-HARDWARE",
-      "owner": "maintainer",
-      "scope": "Apple Silicon ARM64 hardware memory model and instruction execution",
-      "rationale": "Hardware correctness is not verified in V1; the hardware is an explicit assumption record with provenance (D-06).",
-      "review_trigger": "Any move to a different hardware target or architecture",
-      "expiry": null,
+      "canonicalization_version": "jcs-rfc8785-1",
       "dependent_claim_ids": [],
-      "acceptance_state": "accepted",
+      "expiry": null,
+      "owner": "maintainer",
       "provenance": {
-        "source": "host platform record (arm64-apple-macosx14.0.0)",
-        "locator": "spec/abi/themis-abi-arm64.md"
-      }
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "source": "host platform record (arm64-apple-macosx14.0.0)"
+      },
+      "rationale": "Hardware correctness is not verified in V1; the hardware is an explicit assumption record with provenance (D-06).",
+      "record_kind": "assumption_record",
+      "review_trigger": "Any move to a different hardware target or architecture",
+      "schema_version": "1.0",
+      "scope": "Apple Silicon ARM64 hardware memory model and instruction execution"
     },
     {
-      "schema_version": "1.0",
-      "canonicalization_version": "jcs-rfc8785-1",
-      "record_kind": "assumption_record",
-      "assumption_id": "ASM-CRYPTO",
-      "owner": "maintainer",
-      "scope": "SHA-256 and BLAKE3 digest implementations used for content hashes and signatures",
-      "rationale": "Cryptographic implementation correctness is not verified in V1; it is an explicit assumption record (D-06).",
-      "review_trigger": "Any change of hash or signature library, algorithm or key management",
-      "expiry": null,
-      "dependent_claim_ids": [],
       "acceptance_state": "accepted",
+      "assumption_id": "ASM-CRYPTO",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": null,
+      "owner": "maintainer",
       "provenance": {
-        "source": "cryptographic infrastructure record",
-        "locator": "spec/documentation-index.md"
-      }
+        "locator": "spec/documentation-index.md",
+        "source": "cryptographic infrastructure record"
+      },
+      "rationale": "Cryptographic implementation correctness is not verified in V1; it is an explicit assumption record (D-06).",
+      "record_kind": "assumption_record",
+      "review_trigger": "Any change of hash or signature library, algorithm or key management",
+      "schema_version": "1.0",
+      "scope": "SHA-256 and BLAKE3 digest implementations used for content hashes and signatures"
     }
   ],
+  "assurance_package_ref": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "8bd3c7b75c53d7b3ec50a16f21e294f7dab24ce99e908ac37d172ef95a69e038",
+    "hash_algorithm": "sha-256"
+  },
+  "assurance_profile": "production",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "independent_reviewer": {
+    "author_ref": "role:po",
+    "distinct": true,
+    "reviewer_ref": "role:independent-reviewer"
+  },
+  "manifest_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "a0cd1abc276554537ae7b5fda3fc2c9530b6b5c4a8d8de536af2762d15e3dc48",
+    "hash_algorithm": "sha-256"
+  },
+  "manifest_id": "TCB-MAN-PRD-WP13-001",
+  "manifest_version": "0.0.1",
   "profile_delta": {
-    "inherits_from": "staging",
-    "entries_validated_here": [
-      "TCB-TIR-OPT"
-    ],
     "entries_explicitly_accepted_here": [
       "TCB-BYTECODE-LOWER",
       "TCB-DECISION-EMITTER",
@@ -496,21 +143,374 @@
       "TCB-RT-SUPERVISOR",
       "TCB-TIR-LOWER"
     ],
-    "entries_unvalidated_here": []
+    "entries_unvalidated_here": [],
+    "entries_validated_here": [
+      "TCB-TIR-OPT"
+    ],
+    "inherits_from": "staging"
   },
-  "assurance_package_ref": {
-    "canonicalization_version": "jcs-rfc8785-1",
-    "hash_algorithm": "sha-256",
-    "digest": "8bd3c7b75c53d7b3ec50a16f21e294f7dab24ce99e908ac37d172ef95a69e038"
-  },
-  "independent_reviewer": {
-    "reviewer_ref": "role:independent-reviewer",
-    "author_ref": "role:po",
-    "distinct": true
-  },
-  "manifest_hash": {
-    "canonicalization_version": "jcs-rfc8785-1",
-    "hash_algorithm": "sha-256",
-    "digest": "11d9dfc2f2282ab177f2147c51370a539ef63c1fbffd6086ee4c280782b6e4f9"
-  }
+  "record_kind": "tcb_manifest",
+  "release_set": "0.0.42",
+  "schema_version": "1.0",
+  "tcb_entries": [
+    {
+      "acceptance": {
+        "state": "validated"
+      },
+      "component": "themis-bytecode",
+      "component_kind": "bytecode_decoder_validator",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "55e0033cc68dde5586778cfa26ebde9f369d330bb8a2cc6bfccf9d39d5a399d8",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "base_member",
+      "entry_id": "TCB-BYTECODE-DECODER",
+      "justification": "D-06 base member (bytecode decoder and load-time validator) and D-02; the validator checks bytecode safety and is trusted in every profile.",
+      "role": "bytecode decoding and one-pass load-time validation before any instruction executes",
+      "version": "0.0.2"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "themis-tir-to-bytecode",
+      "component_kind": "bytecode_lowering",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-BYTECODE-LOWER",
+      "justification": "Planned under WP-12; not implemented at this revision. Once implemented it is a TCB member unless a declared preservation mechanism covers it (D-05). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "lowering from canonical TIR to the VM bytecode container",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "promotion-decision-emitter",
+      "component_kind": "decision_record_emitter",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-DECISION-EMITTER",
+      "justification": "Planned under WP-18; D-06 base member once implemented, fail-closed and separate from compiler and translator. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "emission of the promotion decision record and append-only audit entry",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM",
+        "approver_role": "independent-reviewer",
+        "independent_approval": true,
+        "justification": "themis-llvm 0.0.1 lowering accepted per profile rule: the shipped themis-llvm 0.0.1 lowering is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism and cannot be discharged by TIR-level evidence, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
+        "state": "explicitly_accepted"
+      },
+      "component": "themis-llvm",
+      "component_kind": "llvm_lowering",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "digest": "95b3502a46b3c3367622fba747473290cee508130e033fbce69d90f66cd466a7",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-LLVM-LOWER",
+      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.9 to LLVM IR. The driver links a byte-reproducible executable under the hermetic rules of ABI section 6.1 and THEMIS-PRES-001 section 3.8 (-Wl,-S strips the debug map, -Wl,-reproducible selects ld's deterministic mode, the fixed-basename intermediate <tmp>/themis_out fixes the ad-hoc signature identifier and content-derived LC_UUID, and the host-runtime TLS provider links the system Security and CoreFoundation frameworks). content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
+      "role": "TIR to LLVM IR lowering",
+      "version": "0.0.1"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM",
+        "approver_role": "independent-reviewer",
+        "independent_approval": true,
+        "justification": "LLVM pass configuration accepted per profile rule: the shipped themis-llvm 0.0.1 pass configuration (-O0 default baseline pipeline and -O1/-O2 opt-in declared pass sets, frozen with the pinned LLVM toolchain) is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
+        "state": "explicitly_accepted"
+      },
+      "component": "llvm-enabled-passes",
+      "component_kind": "llvm_pass",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "digest": "95b3502a46b3c3367622fba747473290cee508130e033fbce69d90f66cd466a7",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-LLVM-PASSES",
+      "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the build driver (compiler/crates/llvm/src/build.rs) supports -O0 (the default), -O1 and -O2; any other level fails with BUILD-E-UNSUPPORTED-OPT. -O0 passes no optimisation flag and runs the pinned clang 21.0.0 baseline pipeline (9 declared passes: ee-instrument, always-inline, lower-matrix-intrinsics, loop-idiom-vectorize, coro-early, coro-split, coro-cleanup, globaldce, annotation-remarks); -O1 enables the declared 66-pass pinned clang pipeline (LLVM_PASSES_O1: mem2reg, instcombine, simplifycfg, sroa, early-cse, inline, function-attrs, reassociate, sccp, bdce, adce, memcpyopt, tailcallelim, loop-rotate, licm, loop-vectorize, loop-unroll, deadargelim, globalopt, globaldce, constmerge, annotation-remarks and the remaining names in LLVM_PASSES_O1); -O2 enables the declared 78-pass pinned clang pipeline (LLVM_PASSES_O2: the -O1 set plus gvn, dse, slp-vectorizer, jump-threading, correlated-propagation, aggressive-instcombine, constraint-elimination, mldst-motion, move-auto-init, speculative-execution, extra-simple-loop-unswitch-passes and the remaining names in LLVM_PASSES_O2). The declared pass sets are the deduplicated pass names reported by the pinned clang 21.0.0 with -print-pipeline-passes, frozen in build.rs as LLVM_PASSES_O0/O1/O2, recorded in every build record as opt_level, llvm_pass_flags and llvm_passes, and bound into the ABI-closed provenance record through recipe_version (themis.native_build.v1 for -O0, themis.native_build.v1+O1/+O2 for the opt-in levels). Differential agreement at -O1/-O2 on the DB-0.1 corpus is recorded in tests/native (opt group) as empirical evidence, not a proof; no declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration.",
+      "role": "LLVM passes enabled for the build: -O0 (default) baseline pinned clang pipeline; -O1 and -O2 opt-in with declared pass sets (LLVM_PASSES_O0/O1/O2)",
+      "version": "0.0.1"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Pinned LLVM toolchain carried as an explicit profile assumption with independent acceptance; recorded also as assumption record ASM-LLVM-PIN with provenance. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "llvm-toolchain (Apple clang 21.0.0, clang-2100.5.3.3)",
+      "component_kind": "llvm_toolchain",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "5a4c09411b88ae49db626edea6b440ac6f068e4e32e39e229c2fdef4cd34ba93",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-LLVM-TOOLCHAIN",
+      "justification": "Pinned LLVM toolchain carried in the development TCB with justification per D-06; also recorded as assumption record ASM-LLVM-PIN with provenance.",
+      "role": "pinned LLVM toolchain that compiles emitted LLVM IR to native ARM64 code",
+      "version": "21.0.0"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "policy-engine",
+      "component_kind": "policy_engine",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-POLICY",
+      "justification": "Planned under WP-18; D-06 base member once implemented. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "fail-closed promotion policy evaluation separate from compiler and translator",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "proof-checker-kernel",
+      "component_kind": "proof_checker_kernel",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-PROOF-KERNEL",
+      "justification": "Conditional on D-17; logic and kernel selection pending the E25 prototype, and no proven_static claim is allowed before that selection. Not used in this development manifest. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "checker kernel for proof objects where a proof path is used",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "generation-id-allocator",
+      "component_kind": "runtime_evolution",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-RT-GENID",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "allocation of module generation identities",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "module-loader",
+      "component_kind": "runtime_evolution",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-RT-LOADER",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "two-generation module loading and unlinking",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "migration-contract-validator",
+      "component_kind": "runtime_evolution",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-RT-MIGRATION",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "validation of the state migration contract on hot-swap",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "reachability-registry",
+      "component_kind": "runtime_evolution",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-RT-REACH",
+      "justification": "Planned under D-13 and D-30; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "the only release gate for a module generation",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "supervisor",
+      "component_kind": "runtime_evolution",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-RT-SUPERVISOR",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "role": "process lifecycle supervision and recovery",
+      "version": "unimplemented"
+    },
+    {
+      "acceptance": {
+        "state": "validated"
+      },
+      "component": "themis-tir",
+      "component_kind": "tir_decoder",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "2738e7b9cc1772d33de6c0df98ca9684ff971993e9c05e806c018ce9f10d44d4",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "base_member",
+      "entry_id": "TCB-TIR-DECODER",
+      "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
+      "role": "canonical TIR decoding, bounded decoding and canonical-form check",
+      "version": "0.0.9"
+    },
+    {
+      "acceptance": {
+        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4",
+        "approver_role": "independent-reviewer (pending assignment)",
+        "independent_approval": true,
+        "justification": "Recorded as an untrusted producer boundary (THEMIS-PRES-001 P-01); output is decoded and independently verified before any use. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "state": "explicitly_accepted"
+      },
+      "component": "themis-tir-lower (ANS typed AST to canonical TIR producer)",
+      "component_kind": "tir_lowerer",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "digest": "95f043945b6f25d8a55a899927761c7690383acbd09bd7130dd073d0f1a6b60d",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "uncovered",
+      "entry_id": "TCB-TIR-LOWER",
+      "justification": "THEMIS-PRES-001 P-01 classifies themis-tir-lower as an untrusted producer boundary, not a TIR-to-TIR transformation: its output is consumed only after the canonical TIR decoder (TCB-TIR-DECODER) and independent verifier (TCB-VERIFIER). Listed for TCB composition visibility as required by WP-13 C4; the profile does not rely on it as trusted.",
+      "role": "producer of canonical TIR 0.0.9 from the typed grammar v1.1 AST",
+      "version": "0.0.1"
+    },
+    {
+      "acceptance": {
+        "state": "validated"
+      },
+      "component": "themis-tir-opt (tir-opt 0.1.0, pass tir-opt)",
+      "component_kind": "compiler_tir_pass",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "digest": "7383de69a82564e329508db1bfe8e7e4f7ee6f9cb60c915150fa0d5445aa9108",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "validated",
+      "entry_id": "TCB-TIR-OPT",
+      "justification": "Validated, not a trusted TCB member for DB-1.0 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 6 executable, 43 unsupported, defect_count 0, run record digest a9e0c74366c9199a5e9138bc0f98e499a1b4086f465864f7582aa1a983a55424) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs inside DB-1.0, defect_count 0, run record digest df9480e3efffa3ea5e52d9218189df0e523e9388656872db8b7cb3bd0e79dd5f). The DB-1.0 wp27 three-path differential of tests/native (bytes_conversion, call_indirect) records the reference and bytecode VM paths on the same promoted constructs. Functions outside DB-1.0 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
+      "role": "critical TIR-to-TIR pass: constant folding (add, sub, mul, eq, lt without overflow folding) and dead const/let instruction elimination on canonical TIR 0.0.9 in DB-0.1",
+      "version": "0.1.0"
+    },
+    {
+      "acceptance": {
+        "state": "validated"
+      },
+      "component": "themis-verify (tir-verify 0.1.0, ruleset themis-verify.obligations.v3 0.2.0)",
+      "component_kind": "verifier",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "20cb533f3640be528ab332a498aaf200729be1216ecddbb0f902c942e9a1179d",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "base_member",
+      "entry_id": "TCB-VERIFIER",
+      "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
+      "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
+      "version": "0.1.0"
+    },
+    {
+      "acceptance": {
+        "state": "validated"
+      },
+      "component": "themis-vm",
+      "component_kind": "vm_interpreter",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "digest": "ece310258ef003790375664ff54b9ada2b9785c35a22f36b221aeeb29a00d030",
+        "hash_algorithm": "sha-256"
+      },
+      "coverage": "base_member",
+      "entry_id": "TCB-VM-INTERP",
+      "justification": "D-06 base member and D-29 runtime tier 0; cross-checked against the reference evaluator in WP-12.",
+      "role": "execution tier 0 interpreter for load-time validated bytecode",
+      "version": "0.0.1"
+    }
+  ],
+  "tir_schema_version": "0.0.9"
 }

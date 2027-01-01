@@ -1,0 +1,25 @@
+// Certificate verification by default rejects a server-name mismatch: the
+// server identity is valid for localhost but the requested name is
+// example.invalid, so the host SSL server-name policy fails and returns -7
+// mapped to STD-E-NET-07.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_ca () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBSzCB8qADAgECAgkAg72tLXMBml8wCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOu{A}VGhlbWlzIFRlc3QgQ0EwHhcNMjcwMTAxMDQwNzMzWhcNMjgwMTAxMDQwNzMzWjAZu{A}MRcwFQYDVQQDDA5UaGVtaXMgVGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHu{A}A0IABDnRdNWTMRn7qWvfzTSuIysz4rrJNBF9EQmUcLD2gwobqfeGtTuMbRsmf27Qu{A}I9gTwq0ucrlwfYw9yYIBWOZ1v1ujIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0Pu{A}AQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCDAZxK7W3H8TDyN6UTopsD7BKju{A}atVH0LCYpQAsmzbYtgIgaJMjOBwyP9UGeZhJTQpOI42ID125Y7RDuAY2fmyhA98=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_crt () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBbzCCARWgAwIBAgIJAMt+7HUlYm8RMAoGCCqGSM49BAMCMBkxFzAVBgNVBAMMu{A}DlRoZW1pcyBUZXN0IENBMB4XDTI3MDEwMTA0MDczM1oXDTI4MDEwMTA0MDczM1owu{A}FDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEu{A}wN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9NwF3T9x315imzbu{A}bNvroF8EMq89/4WyST8EGqNLMEkwCQYDVR0TBAIwADALBgNVHQ8EBAMCB4AwEwYDu{A}VR0lBAwwCgYIKwYBBQUHAwEwGgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMAoGu{A}CCqGSM49BAMCA0gAMEUCIQCCjxHGEmjJPBkx5i8MRyS8p0RHuay3I39jtsRK1eMOu{A}LAIgXtECw6UAJU9eXrA5yklffK928N3POY1m4kAmrPjXvRk=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_key () -> Text effects none do
+  ret "-----BEGIN EC PRIVATE KEY-----u{A}MHcCAQEEIJvkNgleut6E8dYW9szlovpLg6IZxhAsPZkNWqsiqVyzoAoGCCqGSM49u{A}AwEHoUQDQgAEwN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9Nwu{A}F3T9x315imzbbNvroF8EMq89/4WyST8EGg==u{A}-----END EC PRIVATE KEY-----u{A}"
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
+  let r: Result <Int, Text> = tls_loopback(fx_server_crt(), fx_server_key(), "example.invalid", fx_ca(), 1, 0, 0, 4000, 0)
+  let rejected: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-NET-07" }
+  ret if rejected then 1007 else 1
+end

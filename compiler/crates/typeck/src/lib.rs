@@ -57,6 +57,9 @@ mod tests_positive;
 #[cfg(test)]
 mod tests_typed;
 
+#[cfg(test)]
+mod tests_wp27;
+
 pub use budget::{
     parse_build_profile, BuildProfile, CompileTimeBudgets, ConstValue, Limit, LimitSource,
     MonomorphizationCaps,

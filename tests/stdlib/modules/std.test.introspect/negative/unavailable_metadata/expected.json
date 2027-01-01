@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-TST-02",
   "phase": "build",
-  "description": "An unavailable metadata lookup (absent key for the keyed host symbol and no usable caller out buffer for the self symbol) returns STD-E-TST-03.",
+  "description": "Unavailable metadata: an empty key/out buffer and an absent key for the keyed host symbol, an empty out buffer and a too-small Text buffer for the self symbol all return STD-E-TST-03.",
   "source": {
     "module_source": "std/test/introspect.themis",
     "driver": "tests/stdlib/modules/std.test.introspect/negative/unavailable_metadata/driver.themis"
@@ -17,13 +17,14 @@
         "native_symbol": "themis_std_x2etest_x2eintrospect__fixture_x5fcheck",
         "exercises": [
           "introspect_meta",
-          "meta_self_length"
+          "meta_self_into"
         ],
         "arguments": [],
         "expected_result": 603,
         "expected_exit_status": 0
       }
     ],
-    "error_code": "STD-E-TST-03"
+    "error_code": "STD-E-TST-03",
+    "entry_allocator": true
   }
 }

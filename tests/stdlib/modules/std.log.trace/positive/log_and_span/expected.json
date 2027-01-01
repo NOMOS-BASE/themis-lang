@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-LOG-01",
   "phase": "build",
-  "description": "Build a structured log record and a trace span, emit both through the explicit sink 0 (host stderr sink) and close the span.",
+  "description": "Build structured log records and a trace span, encode them in the module and emit through the explicit sink 0 (host stderr sink), asserting the emitted payload round trip on stderr; close the span. Canonical payload: event + \" \" + fields when fields is non-empty, otherwise event; a span payload is its name.",
   "source": {
     "module_source": "std/log/trace.themis",
     "driver": "tests/stdlib/modules/std.log.trace/positive/log_and_span/driver.themis"
@@ -29,6 +29,12 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true,
+    "expected_stderr": [
+      "request.completed status=200",
+      "simple.event",
+      "request"
+    ]
   }
 }

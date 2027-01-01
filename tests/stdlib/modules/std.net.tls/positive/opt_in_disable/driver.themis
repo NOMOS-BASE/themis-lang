@@ -1,0 +1,34 @@
+// The explicit opt-in pair (verify_mode 2 with opt_in 1) is the only path
+// that disables verification: an untrusted identity completes the loopback
+// handshake and transfers bytes both ways.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_untrusted_crt () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBgzCCASqgAwIBAgIJAL3xyX0Ndr4nMAoGCCqGSM49BAMCMB4xHDAaBgNVBAMMu{A}E1RoZW1pcyBVbnRydXN0ZWQgQ0EwHhcNMjcwMTAxMDQwNzMzWhcNMjgwMTAxMDQwu{A}NzMzWjAcMRowGAYDVQQDDBF1bnRydXN0ZWQuaW52YWxpZDBZMBMGByqGSM49AgEGu{A}CCqGSM49AwEHA0IABJL8em6oXCACWxNS3KfbRwDyeYENIOL2CsQ3X2L7A+HFxCzru{A}Mfz3B22Or21Cz0/otmPKLPVIBaVBBGAbGU8//ESjUzBRMAkGA1UdEwQCMAAwCwYDu{A}VR0PBAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMCIGA1UdEQQbMBmCEXVudHJ1u{A}c3RlZC5pbnZhbGlkhwR/AAABMAoGCCqGSM49BAMCA0cAMEQCIA3K/S+ihcnfHU1uu{A}wfziQsXT1sVLTEsULlv4Gv8raxFGAiAoASdvG3HiJsZnyLd9Fgej9EKlwV1jysNMu{A}1mZWMt1Slw==u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_untrusted_key () -> Text effects none do
+  ret "-----BEGIN EC PRIVATE KEY-----u{A}MHcCAQEEIFp3rBwoMuyoBt5EN1fGvGb4SN2EM9xAcgq73hcXEgdaoAoGCCqGSM49u{A}AwEHoUQDQgAEkvx6bqhcIAJbE1Lcp9tHAPJ5gQ0g4vYKxDdfYvsD4cXELOsx/PcHu{A}bY6vbULPT+i2Y8os9UgFpUEEYBsZTz/8RA==u{A}-----END EC PRIVATE KEY-----u{A}"
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, random, memory_mutate do
+  let rp: Result <Int, Text> = tls_loopback(fx_untrusted_crt(), fx_untrusted_key(), "localhost", "", 2, 1, 0, 4000, 0)
+  let packed: Int = match rp { ok(v) -> v, err(_) -> 0 }
+  let server_h: Int = tls_pair_server(packed)
+  let client_h: Int = tls_pair_client(packed)
+  let hs_ok: Bool = (server_h gt 0) and (client_h gt 0)
+  region rb alloc heap do
+    let b0: Text = "AAAAAAAAAAAAAAAA"
+    let b1: Text = text_concat(b0, b0, heap)
+    let snd: Result <Int, Text> = tls_send(client_h, "hello", 2000, 0)
+    let s1: Bool = match snd { ok(n) -> n eq 5, err(_) -> false }
+    let rv: Result <Int, Text> = tls_recv_bytes(server_h, 0, 2000, 0, b1)
+    let r1: Bool = match rv { ok(n) -> (n eq 5) and fx_bytes_eq(b1, "hello", 0, 5), err(_) -> false }
+    let cl1: Result <Unit, Text> = tls_close(server_h)
+    let cl2: Result <Unit, Text> = tls_close(client_h)
+    let closed: Bool = match cl1 { ok(_) -> match cl2 { ok(_) -> true, err(_) -> false }, err(_) -> false }
+    ret if hs_ok and s1 and r1 and closed then 0 else 1
+  end
+end

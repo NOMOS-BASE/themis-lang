@@ -2,7 +2,9 @@
 
 Independent black-box suite for the agent benchmark (THEMIS-BENCH-001) and
 decision record DR-LDS-O15, driven through the released `themis-bench`
-binary (`run`, `verify`, `--help`).
+binary (`run`, `verify`, `--help`). It covers the schema 1.0 two-arm report
+and the schema 2.0 model-backed report (deterministic stub runner and the
+external `themis-bench-runner-v1` process protocol).
 
 The runner builds `themis-bench` in `compiler/target/release` when needed,
 runs the benchmark against the sealed corpus `v1` and fixed seed manifest
@@ -36,8 +38,9 @@ tests/bench/README.md              this file
 
 ## Cases
 
-19 cases in the original sweep plus two independent digest cases: 21 cases,
-B01-B21:
+28 cases, B01-B28: B01-B21 are the schema 1.0 sweep (19 cases plus the two
+independent digest cases B20-B21 and the single-arm cases B19/B23); B24-B28
+cover report schema 2.0 and the model-backed arm:
 
 - B01-B02: `--help` usage and `verify` output (24 tasks, four strata counts,
   corpus and seed manifest hashes).
@@ -49,9 +52,11 @@ B01-B21:
 - B05-B06: seed-1 run twice: `--deterministic-out` files byte-identical
   and equal to the independent RFC 8785 canonical bytes of the report with
   hash exclusions stripped; `report_content_hash` identical; baseline identity
-  (`report-seed-1-arm-both`, `report_content_hash` `1d65b66e...`, solved counts
-  24 and 24, six deterministic metrics equal the DR baseline table, thresholds
-  `fixed` for `DR-LDS-O15` with eight rows and `ac12_outcome` `pass`).
+  (`report-seed-1-arm-both`, `report_content_hash` `b1f599bd...` under the
+  closure oracle pins TIR `0.0.9` and verifier ruleset
+  `themis-verify.obligations.v3 0.2.0`, solved counts 24 and 24, six
+  deterministic metrics equal the DR baseline table, thresholds `fixed` for
+  `DR-LDS-O15` with eight rows and `ac12_outcome` `pass`).
 - B07-B08: the eight metrics per arm with units and classes; the six
   deterministic aggregates and the two measured aggregates recompute from the
   per-task rows.
@@ -78,7 +83,7 @@ B01-B21:
   seed all rejected with exit 1; invalid seed, unknown arm, unknown flag and
   unknown command exit 2.
 - B18: seeds 2 and 3 reproduce the DR cross-seed `report_content_hash` values
-  `14e2d2ac...` and `352e4b0a...`, each with `fixed` thresholds, eight rows
+  `db49608f...` and `530b977e...`, each with `fixed` thresholds, eight rows
   evaluated on the candidate arm and `ac12_outcome` `pass`.
 - B19: single-arm `--arm cold_start_arm` run records the single-arm
   limitation, recomputes its hash and evaluates the eight fixed rows on the
@@ -92,9 +97,35 @@ B01-B21:
 - B21: `harness_sha256` as a definition digest: recomputed from harness
   version `0.0.3` and the six definition sources (`arms.rs`, `metrics.rs`,
   `oracle.rs`, `prng.rs`, `corpus.rs`, `runner.rs`) using the exact Annex A.2
-  byte layout; equals the recorded and DR pin `37b6dc6f...`, is not the
+  byte layout; equals the recorded and DR pin `f4f60026...`, is not the
   version label, and changes when the version string or a definition source
   changes.
+- B24-B28 (report schema 2.0, model-backed arm; THEMIS-BENCH-001 0.0.5
+  sections 5.5, 5.6, 6.1.1, 6.2): the built-in deterministic stub
+  (`--model-runner stub`) emits `themis.benchmark_report.v2` with three arms
+  (`syntax_reference_arm`, `cold_start_arm`, `model_runner_arm`), `run_record`
+  harness version `0.1.0` and the nine-source schema 2.0 definition digest,
+  the closed `model_run {protocol_version, runner, model_identity, transcript,
+  transcript_sha256}` object, a 24-entry attempt-0 transcript in corpus order,
+  the eight DR-LDS-O15 rows evaluated on the candidate arm `model_runner_arm`
+  (all `pass`, `ac12_outcome` `pass`), and a `report_content_hash` that
+  commits to the model identity, transcript and model-arm metrics while still
+  excluding `measured` and the measured-class threshold row values. The
+  external stub `spec/benchmark/model-runner-stub.py` is driven through the
+  real stdin/stdout runner process and yields the same model metrics, task
+  rows and transcript hash as the built-in stub (runner label differs). B26
+  pins candidate-arm selection: the threshold rows take the model arm values
+  (`first_pass_verification_success` `1` vs cold `0.958333`; `context_size`
+  `798.125` vs cold `105.125`), not the cold-start baseline. B27 exercises
+  the protocol failure modes (runner closing stdout, invalid JSON, wrong
+  protocol, changed model identity, mismatched candidate files, `--arm` or
+  `--both` combined with `--model-runner`, missing runner value, `--arm
+  model_runner_arm`). B28 drives a repair attempt: a runner returns the
+  unchanged seed first for `task-unit-0001` and the clean candidate second,
+  and the suite checks that request `diagnostic_codes` and
+  `previous_candidate` are populated on attempt 2, that the task row records
+  `repair_iterations` `1`, that `generation_tokens` sums both candidate texts,
+  and that the transcript has two ordered entries for that task.
 
 ## Observed behaviour and known limitations
 
@@ -115,6 +146,16 @@ Locked by this suite (evidence in `RESULTS.md`):
   they are excluded from deterministic equality.
   `verifier_peak_rss_bytes` is recorded as 0.
 - Seed-1 both arms solve 24 of 24 tasks.
+- Schema 2.0 stub baseline (seed 1, built-in `stub` runner): model arm solves
+  24 of 24 tasks; deterministic metrics `first_pass_parse_rate` `1`,
+  `first_pass_verification_success` `1`, `generation_tokens` `41.958333`,
+  `context_size` `798.125`, `repair_iterations` `0`, `regression_rate` `0`;
+  all eight DR-LDS-O15 rows `pass`; `transcript_sha256`
+  `1af75f65...`; `report_content_hash` `b9ab20d8...` (oracle pins TIR 0.0.9 and
+  verifier ruleset v3 0.2.0; the seed-1 two-arm baseline hash is `b1f599bd...`). This is a deterministic
+  protocol/schema baseline from the stub, not a real-model baseline: no
+  real-model run is recorded in the repository and a real-model report needs
+  a runner with model credentials and a separate publication.
 - A single-arm run (`--arm <arm_id>`) is a partial run artifact, not a
   `themis.benchmark_report.v1` record (THEMIS-BENCH-001 0.0.4 sections 5.1 and
   6.1, BR-VR-14); it uses `report_id` `report-seed-1-arm-cold-start-arm` and

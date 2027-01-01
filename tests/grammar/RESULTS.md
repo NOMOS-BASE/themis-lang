@@ -1,9 +1,10 @@
 # RESULTS -- tracked grammar conformance suites (WP-02 / Stage B re-baseline)
 
-Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 Artifact: THEMIS-GRAMMAR-CONF-001 (`spec/grammar/conformance.md`,
 `conformance.json`, `canonical-format.md`, `diagnostics.md`), candidate C2
-`kw-record-delimited`, grammar v1.1.
+`kw-record-delimited`, grammar v1.2 (artifact version 0.0.39, WP-27: keyword
+`requires` and the grant capability parameter annotation).
 
 ## Replay command
 
@@ -21,11 +22,11 @@ python3 tests/grammar/make_cases.py
 
 ```
 SUITE            RESULT COUNTS
-GX-CON-POS-01    PASS  inputs=140 parsed_ok=140
-GX-CON-NEG-01    PASS  inputs=141 rejected=141 codes=26/41
+GX-CON-POS-01    PASS  inputs=141 parsed_ok=141
+GX-CON-NEG-01    PASS  inputs=144 rejected=144 codes=27/41
 GX-CON-AMB-01    PASS  probes=2 clean=2
-GX-CON-RT-01     PASS  inputs=140 roundtrip_ok=140
-GX-CON-CAN-01    PASS  inputs=140 deterministic_ok=140
+GX-CON-RT-01     PASS  inputs=141 roundtrip_ok=141
+GX-CON-CAN-01    PASS  inputs=141 deterministic_ok=141
 ALL 5 SUITES PASS
 ```
 
@@ -33,11 +34,24 @@ Two consecutive runs produced identical output and exit code 0.
 
 | Suite | Count | Pass condition met |
 |---|---|---|
-| GX-CON-POS-01 | 140 inputs (120 corpus modules + 4 C2 samples + 10 Stage B syntax samples + 6 naming witnesses) | every input ok, zero diagnostics, non-empty symbols |
-| GX-CON-NEG-01 | 141 reject inputs (96 malformed + 16 seeded defects + 7 C2 rejects + 17 Stage B syntax negatives + 5 invalid escapes) | every input rejected with a diagnostics.md template code, schema version read from `spec/diagnostics/registry.json` (`1.2` at this run) / error / syntax envelope, non-empty expected/actual/rendered and valid span |
+| GX-CON-POS-01 | 141 inputs (120 corpus modules + 15 C2 and Stage B syntax samples + 6 naming witnesses, including the grammar v1.2 `stage_b_grant_requires` sample) | every input ok, zero diagnostics, non-empty symbols |
+| GX-CON-NEG-01 | 144 reject inputs (96 malformed + 16 seeded defects + 7 C2 rejects + 20 Stage B syntax negatives including the 3 grammar v1.2 `requires` negatives + 5 invalid escapes) | every input rejected with a diagnostics.md template code, schema version read from `spec/diagnostics/registry.json` (`1.2` at this run) / error / syntax envelope, non-empty expected/actual/rendered and valid span |
 | GX-CON-AMB-01 | 2 probes (`store seq h 1 add 2`, `cas seq h 0 1 add 2`) | parse ok, zero diagnostics, two runs identical canonical and symbols |
-| GX-CON-RT-01 | 140 inputs (same positive set) | parse -> canonical -> re-parse ok, canonical idempotent, symbol (kind, name, parent) identity preserved |
-| GX-CON-CAN-01 | 140 inputs (same positive set) | two parses identical (canonical + symbols), canonical ASCII-only, one trailing LF, no trailing CR or trailing space, canonical idempotent |
+| GX-CON-RT-01 | 141 inputs (same positive set) | parse -> canonical -> re-parse ok, canonical idempotent, symbol (kind, name, parent) identity preserved |
+| GX-CON-CAN-01 | 141 inputs (same positive set) | two parses identical (canonical + symbols), canonical ASCII-only, one trailing LF, no trailing CR or trailing space, canonical idempotent |
+
+## Grammar v1.2 fixture additions (WP-27)
+
+Grammar v1.2 adds the keyword `requires` (112 keywords) and the grant capability
+parameter annotation `grant c: capability CAP requires RIGHT (, RIGHT)*`
+(`spec/grammar/themis-grammar-v1.ebnf`, `lexer-allowlist.json`,
+`grammar-reference.md`, `canonical-format.md`). The conformance corpus adds one
+positive sample (`cases/positive/samples/stage_b_grant_requires.themis`, with
+the rights list canonicalized and a grant parameter followed by more
+parameters) and three negative rejects (`stage_b_neg_requires_right_invalid`,
+`stage_b_neg_requires_duplicate`, `stage_b_neg_requires_non_grant`) covering
+`SYN-INVALID-CAPABILITY-RIGHT`, `SYN-DUPLICATE-RIGHT` and
+`SYN-UNEXPECTED-TOKEN`.
 
 ## Stage B grammar v1.1 fixture additions
 

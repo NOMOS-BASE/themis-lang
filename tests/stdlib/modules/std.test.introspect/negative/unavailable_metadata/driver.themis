@@ -1,7 +1,14 @@
-export version 1 fn fixture_check () -> Int effects memory_mutate do
-  let keyed: Result <Int, Text> = introspect_meta(0, 0, 0, 0)
-  let keyed_ok: Bool = match keyed { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
-  let self_zero: Result <Int, Text> = meta_self_length(0, 0)
-  let self_ok: Bool = match self_zero { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
-  ret if keyed_ok and self_ok then 603 else 1
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  region rb alloc heap do
+    let b0: Text = " "
+    let b1: Text = text_concat(b0, b0, heap)
+    let b2: Text = text_concat(b1, b1, heap)
+    let b3: Text = text_concat(b2, b2, heap)
+    let b4: Text = text_concat(b3, b3, heap)
+    let k0: Bool = match introspect_meta("", "") { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    let k1: Bool = match introspect_meta("absent-key", b4) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    let s0: Bool = match meta_self_into("") { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    let s1: Bool = match meta_self_into(b1) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    ret if k0 and k1 and s0 and s1 then 603 else 1
+  end
 end

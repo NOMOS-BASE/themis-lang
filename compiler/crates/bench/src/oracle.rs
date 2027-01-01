@@ -86,6 +86,17 @@ fn run_tir(tir: &themis_tir::Value) -> Option<RunOutcome> {
             exit_code: 0,
             stdout: if value { "true" } else { "false" }.to_string(),
         }),
+        // A text result is printed as its bytes (lossy UTF-8 for the string
+        // stdout of the run oracle). Bytes and function values have no
+        // printable main result, so they fail the run check.
+        Ok(VmValue::Text(bytes)) => Some(RunOutcome {
+            exit_code: 0,
+            stdout: String::from_utf8_lossy(&bytes).to_string(),
+        }),
+        Ok(VmValue::Bytes(_)) | Ok(VmValue::Fn(_)) => Some(RunOutcome {
+            exit_code: 1,
+            stdout: String::new(),
+        }),
         Err(_) => Some(RunOutcome {
             exit_code: 1,
             stdout: String::new(),

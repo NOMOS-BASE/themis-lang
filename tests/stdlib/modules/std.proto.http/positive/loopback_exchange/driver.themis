@@ -1,0 +1,89 @@
+// HTTP loopback client exchange: explicit-allocator serializer, pool-checked
+// client send through a bound listener/accept loopback peer, streaming body
+// write and incremental body read, with response bytes observed through the
+// ABI 0.5.0 host-buffer receive API.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+// Compares a[0..n) against b[boff..boff+n).
+fn fx_range_eq (a: Text, b: Text, boff: Int, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(a, i) { some(x) -> match text_byte_at(b, boff add i) { some(y) -> if x eq y then fx_range_eq(a, b, boff, i add 1, n) else false, none -> false }, none -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, memory_mutate do
+  region rx alloc heap do
+    let z16: Text = "AAAAAAAAAAAAAAAA"
+    let z32: Text = text_concat(z16, z16, heap)
+    let z64: Text = text_concat(z32, z32, heap)
+    let z128: Text = text_concat(z64, z64, heap)
+
+    // Serializer with the explicit allocator: result is consumed at runtime.
+    let ser: Result <Text, Text> = http_serialize_request(1, "/chat", 5, heap)
+    let req: Text = match ser { ok(v) -> v, err(_) -> "" }
+    let ser_expected: Text = "GET /chat HTTP/1.1u{D}u{A}Content-Length: 5u{D}u{A}u{D}u{A}"
+    let ser_ok: Bool = (text_len(req) eq text_len(ser_expected)) and fx_bytes_eq(req, ser_expected, 0, text_len(ser_expected))
+
+    // Loopback listener; http_client_send opens the client connection itself.
+    let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+    let port: Int = int_shr(rb, 32)
+    let listener: Int = int_and(rb, 4294967295)
+    let listen_ok: Bool = (port gt 0) and (listener gt 0) and (rt_net_listen_raw(listener, 8, 1000, 0) eq 0)
+    let pool: http_pool = { max_conns: 2, idle_timeout_ms: 1000 }
+    let cs: Result <Int, Text> = http_client_send(0, pool, 0, "127.0.0.1", port, req, 64, 2000, 0)
+    let conn: Int = match cs { ok(v) -> v, err(_) -> 0 }
+    let send_ok: Bool = conn gt 0
+    let srv: Int = rt_net_accept_raw(listener, 2000, 0)
+
+    // Streaming body write of a 5-byte chunk (remaining 5, buffer bound 16).
+    let sw: Result <Int, Text> = http_stream_write(conn, "hello", 5, 16, 2000, 0)
+    let write_ok: Bool = match sw { ok(n) -> n eq 5, err(_) -> false }
+    // Write admission bounds are enforced before any host call.
+    let sw1: Result <Int, Text> = http_stream_write(conn, "x", 0, 16, 2000, 0)
+    let w1_ok: Bool = match sw1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+    let sw2: Result <Int, Text> = http_stream_write(conn, "x", 1, 0, 2000, 0)
+    let w2_ok: Bool = match sw2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+    let sw3: Result <Int, Text> = http_stream_write(conn, "hello", 5, 3, 2000, 0)
+    let w3_ok: Bool = match sw3 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-02" }
+
+    // Server receives the full head + streamed body through the host-buffer
+    // API. The head write and the streamed body write can arrive as one TCP
+    // read or as two (head first, then body), so the server accepts both and
+    // checks every received byte against the expected head+body sequence.
+    let expect1: Text = text_concat(req, "hello", heap)
+    let total1: Int = text_len(expect1)
+    let h1: Int = rt_net_recv_bytes_raw(srv, 0, text_len(z128), 2000, 0)
+    let n1: Int = rt_buf_len_raw(h1)
+    let c1: Int = rt_buf_copy_raw(h1, z128)
+    let r1: Int = rt_buf_release_raw(h1)
+    let first_ok: Bool = (h1 gt 0) and (n1 gt 0) and (n1 le total1) and (c1 eq n1) and (r1 eq 0) and fx_range_eq(z128, expect1, 0, 0, n1)
+    let h2b: Int = if n1 lt total1 then rt_net_recv_bytes_raw(srv, 0, text_len(z64), 2000, 0) else 0
+    let n2b: Int = if h2b gt 0 then rt_buf_len_raw(h2b) else 0
+    let c2b: Int = if h2b gt 0 then rt_buf_copy_raw(h2b, z64) else 0
+    let r2b: Int = if h2b gt 0 then rt_buf_release_raw(h2b) else 0
+    let rest_ok: Bool = if n1 ge total1 then true else (h2b gt 0) and (n2b eq (total1 sub n1)) and (c2b eq n2b) and (r2b eq 0) and fx_range_eq(z64, expect1, n1, 0, n2b)
+    let srv_read_ok: Bool = first_ok and rest_ok
+
+    // Server sends a 43-byte response; the client observes the response bytes.
+    let resp: Text = "HTTP/1.1 200 OKu{D}u{A}Content-Length: 5u{D}u{A}u{D}u{A}hello"
+    let ss: Int = rt_net_send_raw(srv, resp, 2000, 0)
+    let h2: Int = rt_net_recv_bytes_raw(conn, 0, text_len(z128), 2000, 0)
+    let n2: Int = rt_buf_len_raw(h2)
+    let c2: Int = rt_buf_copy_raw(h2, z128)
+    let r2: Int = rt_buf_release_raw(h2)
+    let got2: Text = match text_slice(z128, 0, n2, heap) { some(x) -> x, none -> "" }
+    let cli_read_ok: Bool = (ss eq text_len(resp)) and (h2 gt 0) and (n2 eq text_len(resp)) and (c2 eq n2) and (r2 eq 0) and fx_bytes_eq(got2, resp, 0, text_len(resp))
+
+    // Incremental body read: 2-byte remaining bound admits a 2-byte body chunk.
+    let sb: Int = rt_net_send_raw(srv, "ok", 2000, 0)
+    let sr: Result <Int, Text> = http_stream_read(conn, 0, 64, 2, 2000, 0)
+    let stream_read_ok: Bool = (sb eq 2) and match sr { ok(n) -> n eq 2, err(_) -> false }
+
+    let cl1: Int = rt_net_close_raw(srv)
+    let cl2: Int = rt_net_close_raw(conn)
+    let cl3: Int = rt_net_close_raw(listener)
+    let closed: Bool = (cl1 eq 0) and (cl2 eq 0) and (cl3 eq 0)
+
+    ret if not ser_ok then 41 else if not listen_ok then 42 else if not send_ok then 43 else if not write_ok then 44 else if not w1_ok then 45 else if not w2_ok then 46 else if not w3_ok then 47 else if not srv_read_ok then 48 else if not cli_read_ok then 49 else if not stream_read_ok then 50 else if not closed then 51 else 0
+  end
+end

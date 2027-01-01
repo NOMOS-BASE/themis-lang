@@ -7,14 +7,22 @@
 - Binaries: `themis-check`, `themis-lower`, `tir-check` (release, built by the
   runner).
 - Registry schema `1.2` from `spec/diagnostics/registry.json`; TIR schema and
-  canonical form `0.0.7` from `spec/tir/themis-tir-schema.md`.
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+  canonical form `0.0.9` from `spec/tir/themis-tir-schema.md`.
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 - Re-run for F4f on HEAD `fc9f00d`: the TIR 0.0.8 recursion budget (LDS 4.6)
   makes the per-function `resource_quota` check fail with `panic_record`; the
   runner now asserts `failure_behavior` per check_kind (overflow `trap`,
   resource_quota `panic_record`) instead of forcing `trap` on every mandatory
-  check. No expected file changed. Two consecutive runs `ALL 26 CASES PASS`
-  (registry 1.2, TIR schema and canonical form 0.0.8).
+  check. No expected file changed.
+- WP-27 re-baseline for TIR 0.0.9 (1 January 2027): the `requires` annotation
+  on grant capability parameters adds the static right check
+  (`CAP-RIGHT-ABSENT`, negative n17_capability_right_absent) and the accepted
+  boundary-right case positive/e11_capability_requires_satisfied; the former
+  gap witness `gap_witness/e09_fn_value_indirect_call_lower_reject` is closed
+  by the TIR 0.0.9 `call_indirect` instruction and now runs as
+  positive/e10_function_value_indirect_call (`lower: ok`, no gap witness
+  left). Two consecutive runs `ALL 28 CASES PASS` (registry 1.2, TIR schema
+  and canonical form 0.0.9).
 
 ## Replay
 
@@ -25,19 +33,19 @@ python3 tests/effects/run_effects_suite.py
 ## Result
 
 ```
-ALL 26 CASES PASS
+ALL 28 CASES PASS
 ```
 
-Two consecutive runs ended with `ALL 26 CASES PASS`, exit code 0. Each
+Two consecutive runs ended with `ALL 28 CASES PASS`, exit code 0. Each
 fixture runs `themis-check` twice and lowered fixtures run `themis-lower
 --json` twice; stdout, stderr and exit codes were identical between runs.
 
 | Group | Cases | Pass | Fail |
 |---|---:|---:|---:|
-| positive | 9 | 9 | 0 |
-| negative | 16 | 16 | 0 |
-| gap_witness | 1 | 1 | 0 |
-| total | 26 | 26 | 0 |
+| positive | 11 | 11 | 0 |
+| negative | 17 | 17 | 0 |
+| gap_witness | 0 | 0 | 0 |
+| total | 28 | 28 | 0 |
 
 Every expected and emitted code is in the registry with matching category and
 severity; every check document carries the registry schema version; every
@@ -50,6 +58,7 @@ lowered document was validated by `tir-check --document`.
 | Callee effect outside the caller's declared effect set is rejected | negative/n01_effect_outside_set, n02_effect_outside_set_nested, n03_effect_outside_set_dispatch, n04_effect_outside_set_different_class (EFX-OUTSIDE-SET) |
 | Access without the required capability on the call path is rejected | negative/n05_capability_absent_on_call_path, n06_callee_missing_capability_signature, n13_capability_forge_no_grant, n14_grant_outside_boundary (CAP-ABSENT, CAP-UNTRACEABLE-PARENT) |
 | Attenuation widens rights is rejected | negative/n07_capability_rights_widen (CAP-RIGHTS-WIDEN) |
+| Static capability right required by a grant parameter is absent | negative/n17_capability_right_absent (CAP-RIGHT-ABSENT: read-only attenuated binding calls a `requires write` operation); accepted boundary-right case positive/e11_capability_requires_satisfied |
 | Derived non-attenuable class rejected | negative/n08_capability_derived_non_attenuable (CAP-DERIVED-NON-ATTENUABLE) |
 | Use after lexical revocation rejected | negative/n09_capability_use_after_revoke_scope (CAP-SCOPE-ESCAPE) |
 | Linear capability consumed once | negative/n10_capability_double_use, n11_capability_copy_without_move, n12_capability_leak_unconsumed |

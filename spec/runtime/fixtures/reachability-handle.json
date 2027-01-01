@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.reachability_handle.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "handle_id": "frame-0007",
   "module_id": "fixture.revevo.order",
   "generation": "fixture.revevo.order@g1",

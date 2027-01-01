@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "gate": "GATE-13",
-  "spec_version": "0.0.5",
-  "abi_profile_symbol_count": 47,
+  "spec_version": "0.0.7",
+  "abi_profile_symbol_count": 58,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
@@ -50,7 +50,18 @@
     "_themis_rt_net_udp_send",
     "_themis_rt_net_udp_recv",
     "_themis_rt_tls_handshake",
-    "_themis_rt_net_resolve"
+    "_themis_rt_net_resolve",
+    "_themis_rt_net_recv_bytes",
+    "_themis_rt_net_udp_recv_bytes",
+    "_themis_rt_tls_accept",
+    "_themis_rt_net_resolve_addr",
+    "_themis_rt_fs_read_bytes",
+    "_themis_rt_fs_dir_name_bytes",
+    "_themis_rt_buf_len",
+    "_themis_rt_buf_copy",
+    "_themis_rt_buf_release",
+    "_themis_rt_task_set_deadline",
+    "_themis_rt_tls_loopback"
   ],
   "error_codes": [
     "STD-E-COR-01",
@@ -218,21 +229,21 @@
     "STD-AGT-05",
     "STD-AGT-06"
   ],
-  "diagnostic_codes_count": 121,
-  "fixtures_found": 318,
-  "fixtures_total": 318,
-  "fixtures_run": 318,
-  "fixtures_passed": 318,
+  "diagnostic_codes_count": 122,
+  "fixtures_found": 350,
+  "fixtures_total": 350,
+  "fixtures_run": 350,
+  "fixtures_passed": 350,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 318,
+  "expected_files": 350,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
   },
   "fixture_results": [
     {
@@ -1083,6 +1094,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.fs.path/positive/path_join_allocator",
+      "conformance_id": "STD-FS-01",
+      "module_id": "std.fs.path",
+      "kind": "positive",
+      "case": "path_join_allocator",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.fs.path/positive/path_validate_join",
       "conformance_id": "STD-FS-01",
       "module_id": "std.fs.path",
@@ -1099,6 +1121,17 @@
       "module_id": "std.fs.path",
       "kind": "negative",
       "case": "invalid_path",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/negative/path_join_invalid",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.path",
+      "kind": "negative",
+      "case": "path_join_invalid",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -1223,6 +1256,28 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.file/negative/read_into_empty_buffer",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "read_into_empty_buffer",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.file/capability/attenuated_read_only_write",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.file",
+      "kind": "capability",
+      "case": "attenuated_read_only_write",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
       "exit": 0
     },
     {
@@ -1369,6 +1424,28 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.fs.dir/negative/name_into_empty_buffer",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.dir",
+      "kind": "negative",
+      "case": "name_into_empty_buffer",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.dir/capability/attenuated_read_only_write",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.dir",
+      "kind": "capability",
+      "case": "attenuated_read_only_write",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.fs.dir/capability/no_capability_absent",
       "conformance_id": "STD-FS-03",
       "module_id": "std.fs.dir",
@@ -1457,11 +1534,33 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.os.process/positive/self_signal_delivery",
+      "conformance_id": "STD-OS-01",
+      "module_id": "std.os.process",
+      "kind": "positive",
+      "case": "self_signal_delivery",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.os.process/negative/arg_out_of_range",
       "conformance_id": "STD-OS-02",
       "module_id": "std.os.process",
       "kind": "negative",
       "case": "arg_out_of_range",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/negative/byte_buffer_too_small",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "byte_buffer_too_small",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -1688,6 +1787,28 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.crypto.digest/negative/bytes_invalid_key",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "bytes_invalid_key",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/negative/bytes_invalid_tag_length",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "bytes_invalid_tag_length",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.crypto.digest/negative/invalid_key",
       "conformance_id": "STD-CRY-02",
       "module_id": "std.crypto.digest",
@@ -1886,6 +2007,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.socket/positive/recv_bytes_loopback",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.socket",
+      "kind": "positive",
+      "case": "recv_bytes_loopback",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.socket/positive/tcp_udp_loopback",
       "conformance_id": "STD-NET-01",
       "module_id": "std.net.socket",
@@ -2007,6 +2139,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.socket/capability/read_only_right_refusal",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.socket",
+      "kind": "capability",
+      "case": "read_only_right_refusal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.socket/capability/scope_escape",
       "conformance_id": "STD-NET-03",
       "module_id": "std.net.socket",
@@ -2073,11 +2216,33 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.tls/positive/opt_in_disable",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.tls",
+      "kind": "positive",
+      "case": "opt_in_disable",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.tls/positive/policy_surface",
       "conformance_id": "STD-NET-01",
       "module_id": "std.net.tls",
       "kind": "positive",
       "case": "policy_surface",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/positive/verify_by_default_handshake",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.tls",
+      "kind": "positive",
+      "case": "verify_by_default_handshake",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -2128,6 +2293,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.tls/negative/hostname_mismatch",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "hostname_mismatch",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.tls/negative/invalid_server_name",
       "conformance_id": "STD-NET-02",
       "module_id": "std.net.tls",
@@ -2161,6 +2337,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.tls/negative/untrusted_chain",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "untrusted_chain",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.tls/capability/effect_random_missing",
       "conformance_id": "STD-NET-03",
       "module_id": "std.net.tls",
@@ -2188,6 +2375,17 @@
       "module_id": "std.net.tls",
       "kind": "capability",
       "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/capability/read_only_right_refusal",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.tls",
+      "kind": "capability",
+      "case": "read_only_right_refusal",
       "outcome": "pass",
       "detail": "ok",
       "mode": "check",
@@ -2257,6 +2455,17 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "load05",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/positive/address_formatting",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.dns",
+      "kind": "positive",
+      "case": "address_formatting",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
       "exit": 0
     },
     {
@@ -2425,6 +2634,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.proto.http/positive/loopback_exchange",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.http",
+      "kind": "positive",
+      "case": "loopback_exchange",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.proto.http/positive/must_stream_pool_limit_timeout_cancel",
       "conformance_id": "STD-PRO-04",
       "module_id": "std.proto.http",
@@ -2568,6 +2788,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.proto.http/capability/read_only_right_refusal",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.http",
+      "kind": "capability",
+      "case": "read_only_right_refusal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.proto.http/capability/scope_escape",
       "conformance_id": "STD-PRO-03",
       "module_id": "std.proto.http",
@@ -2634,6 +2865,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.proto.websocket/positive/accept_and_frame_codec",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.websocket",
+      "kind": "positive",
+      "case": "accept_and_frame_codec",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.proto.websocket/positive/must_stream_timeout_cancel",
       "conformance_id": "STD-PRO-04",
       "module_id": "std.proto.websocket",
@@ -2650,6 +2892,17 @@
       "module_id": "std.proto.websocket",
       "kind": "positive",
       "case": "upgrade_and_header",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/positive/upgrade_frame_loopback",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.websocket",
+      "kind": "positive",
+      "case": "upgrade_frame_loopback",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -2755,6 +3008,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.proto.websocket/capability/read_only_right_refusal",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.websocket",
+      "kind": "capability",
+      "case": "read_only_right_refusal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.proto.websocket/capability/scope_escape",
       "conformance_id": "STD-PRO-03",
       "module_id": "std.proto.websocket",
@@ -2826,6 +3090,17 @@
       "module_id": "std.proto.codec",
       "kind": "positive",
       "case": "decode_roundtrip",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.codec/positive/encode_roundtrip",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.codec",
+      "kind": "positive",
+      "case": "encode_roundtrip",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -3206,6 +3481,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.http.server/positive/drain_dynamic_body",
+      "conformance_id": "STD-HTT-01",
+      "module_id": "std.http.server",
+      "kind": "positive",
+      "case": "drain_dynamic_body",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.http.server/positive/must_graceful_timeout_cancel",
       "conformance_id": "STD-HTT-04",
       "module_id": "std.http.server",
@@ -3338,6 +3624,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.http.server/capability/read_only_right_refusal",
+      "conformance_id": "STD-HTT-03",
+      "module_id": "std.http.server",
+      "kind": "capability",
+      "case": "read_only_right_refusal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.http.server/capability/scope_escape",
       "conformance_id": "STD-HTT-03",
       "module_id": "std.http.server",
@@ -3404,6 +3701,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.tool/positive/handler_fn_values",
+      "conformance_id": "STD-AGT-01",
+      "module_id": "std.agent.tool",
+      "kind": "positive",
+      "case": "handler_fn_values",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.tool/positive/register_and_invoke",
       "conformance_id": "STD-AGT-01",
       "module_id": "std.agent.tool",
@@ -3442,6 +3750,28 @@
       "module_id": "std.agent.tool",
       "kind": "negative",
       "case": "duplicate_tool_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/handler_elapsed_timeout",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "handler_elapsed_timeout",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/handler_input_validation",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "handler_input_validation",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -3544,6 +3874,17 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/capability/attenuated_without_read_refused",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.tool",
+      "kind": "capability",
+      "case": "attenuated_without_read_refused",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
       "exit": 0
     },
     {
@@ -3676,6 +4017,28 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/capability/attenuated_without_read_refused",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.policy",
+      "kind": "capability",
+      "case": "attenuated_without_read_refused",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/refusal/tool_call_capability_absent",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "refusal",
+      "case": "tool_call_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
       "exit": 0
     },
     {
@@ -3862,8 +4225,8 @@
       ]
     },
     "std.fs.path": {
-      "positive": 1,
-      "negative": 1,
+      "positive": 2,
+      "negative": 2,
       "capability": 0,
       "refusal": 0,
       "reloadable": 5,
@@ -3877,8 +4240,8 @@
     },
     "std.fs.file": {
       "positive": 1,
-      "negative": 5,
-      "capability": 2,
+      "negative": 6,
+      "capability": 3,
       "refusal": 0,
       "reloadable": 5,
       "reloadable_cases": [
@@ -3891,8 +4254,8 @@
     },
     "std.fs.dir": {
       "positive": 1,
-      "negative": 5,
-      "capability": 2,
+      "negative": 6,
+      "capability": 3,
       "refusal": 0,
       "reloadable": 5,
       "reloadable_cases": [
@@ -3904,8 +4267,8 @@
       ]
     },
     "std.os.process": {
-      "positive": 1,
-      "negative": 4,
+      "positive": 2,
+      "negative": 5,
       "capability": 3,
       "refusal": 0,
       "reloadable": 5,
@@ -3933,7 +4296,7 @@
     },
     "std.crypto.digest": {
       "positive": 1,
-      "negative": 4,
+      "negative": 6,
       "capability": 0,
       "refusal": 0,
       "reloadable": 5,
@@ -3960,22 +4323,8 @@
       ]
     },
     "std.net.socket": {
-      "positive": 2,
+      "positive": 3,
       "negative": 7,
-      "capability": 3,
-      "refusal": 0,
-      "reloadable": 5,
-      "reloadable_cases": [
-        "load_01",
-        "load_02",
-        "load_03",
-        "load_04",
-        "load_05"
-      ]
-    },
-    "std.net.tls": {
-      "positive": 2,
-      "negative": 6,
       "capability": 4,
       "refusal": 0,
       "reloadable": 5,
@@ -3987,8 +4336,22 @@
         "load_05"
       ]
     },
+    "std.net.tls": {
+      "positive": 4,
+      "negative": 8,
+      "capability": 5,
+      "refusal": 0,
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
+    },
     "std.net.dns": {
-      "positive": 2,
+      "positive": 3,
       "negative": 6,
       "capability": 2,
       "refusal": 0,
@@ -4002,9 +4365,9 @@
       ]
     },
     "std.proto.http": {
-      "positive": 3,
+      "positive": 4,
       "negative": 9,
-      "capability": 2,
+      "capability": 3,
       "refusal": 0,
       "reloadable": 5,
       "reloadable_cases": [
@@ -4016,9 +4379,9 @@
       ]
     },
     "std.proto.websocket": {
-      "positive": 2,
+      "positive": 4,
       "negative": 8,
-      "capability": 2,
+      "capability": 3,
       "refusal": 0,
       "reloadable": 5,
       "reloadable_cases": [
@@ -4030,7 +4393,7 @@
       ]
     },
     "std.proto.codec": {
-      "positive": 2,
+      "positive": 3,
       "negative": 5,
       "capability": 0,
       "refusal": 0,
@@ -4072,9 +4435,9 @@
       ]
     },
     "std.http.server": {
-      "positive": 3,
+      "positive": 4,
       "negative": 9,
-      "capability": 2,
+      "capability": 3,
       "refusal": 0,
       "reloadable": 5,
       "reloadable_cases": [
@@ -4086,9 +4449,9 @@
       ]
     },
     "std.agent.tool": {
-      "positive": 2,
-      "negative": 11,
-      "capability": 3,
+      "positive": 3,
+      "negative": 13,
+      "capability": 4,
       "refusal": 1,
       "reloadable": 5,
       "reloadable_cases": [
@@ -4102,8 +4465,8 @@
     "std.agent.policy": {
       "positive": 1,
       "negative": 2,
-      "capability": 0,
-      "refusal": 0,
+      "capability": 1,
+      "refusal": 1,
       "reloadable": 5,
       "reloadable_cases": [
         "load_01",
@@ -4125,6 +4488,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "82e0d0549ab3fcfee76d2b28f6dc6896dff14a5e",
+  "commit": "7ac434ef96fc57efb2920028337148b14240d93c",
   "date": "2027-01-01"
 }

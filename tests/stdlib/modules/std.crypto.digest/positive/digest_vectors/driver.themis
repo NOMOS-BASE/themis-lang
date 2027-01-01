@@ -7,7 +7,7 @@ end
 fn chk_hmac (key: Text, data: Text, exp: Text) -> Bool effects none do
   ret match hmac_sha256_digest(key, data) { ok(d) -> chk_hex(d, exp, 0), err(_) -> false }
 end
-export version 1 fn fixture_check () -> Int effects none do
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
   let p1: Bool = match primitive_select("sha256") { ok(s) -> s eq "sha256", err(_) -> false }
   let p2: Bool = match primitive_select("hmac-sha256") { ok(s) -> s eq "hmac-sha256", err(_) -> false }
   let sha_empty: Bool = chk_sha("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
@@ -22,5 +22,32 @@ export version 1 fn fixture_check () -> Int effects none do
   let vt_tc2: Bool = match verify_tag("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "what do ya want for nothing?", "Jefe") { ok(_) -> true, err(_) -> false }
   let vt_empty_key: Bool = match verify_tag("fd7adb152c05ef80dccf50a1fa4c05d5a3ec6da95575fc312ae7c5d091836351", "abc", "") { ok(_) -> true, err(_) -> false }
   let vt_key64: Bool = match verify_tag("6608ac82dca1cb1fddbb5d81e3d9877642b744f565cd9697ac27daa250c80d28", "abc", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") { ok(_) -> true, err(_) -> false }
-  ret if p1 and p2 and sha_empty and sha_abc and sha_56 and sha_130 and sha_200 and hmac_tc2 and hmac_empty_key and hmac_key64 and hmac_key63 and vt_tc2 and vt_empty_key and vt_key64 then 0 else 1
+  region rb alloc heap do
+    let ba: Bytes = bytes_from_text("abc", heap)
+    let be: Bytes = bytes_from_text("", heap)
+    let bk: Bytes = bytes_from_text("Jefe", heap)
+    let bd: Bytes = bytes_from_text("what do ya want for nothing?", heap)
+    let bk65: Bytes = bytes_from_text("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", heap)
+    let btag: Bytes = bytes_from_text("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", heap)
+    let btag_bad: Bytes = bytes_from_text("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3844", heap)
+    let btag31: Bytes = bytes_from_text("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec38", heap)
+    let b_sha_abc: Bool = match sha256_bytes_digest(ba, heap) { ok(d) -> chk_hex(d, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 0), err(_) -> false }
+    let b_sha_empty: Bool = match sha256_bytes_digest(be, heap) { ok(d) -> chk_hex(d, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", 0), err(_) -> false }
+    let b_hmac_tc2: Bool = match hmac_sha256_bytes_digest(bk, bd, heap) { ok(d) -> chk_hex(d, "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", 0), err(_) -> false }
+    let b_vt_ok: Bool = match verify_tag_bytes(btag, bd, bk, heap) { ok(_) -> true, err(_) -> false }
+    let b_vt_bad: Bool = match verify_tag_bytes(btag_bad, bd, bk, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-05" }
+    let b_hmac_key65: Bool = match hmac_sha256_bytes_digest(bk65, ba, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    let b_vt_key65: Bool = match verify_tag_bytes(btag, bd, bk65, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    let b_vt_short: Bool = match verify_tag_bytes(btag31, bd, bk, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+    let bytes_ok: Bool = b_sha_abc and b_sha_empty and b_hmac_tc2 and b_vt_ok and b_vt_bad and b_hmac_key65 and b_vt_key65 and b_vt_short
+    let exp_sha: Bytes = bytes_from_text("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", heap)
+    let exp_hmac: Bytes = bytes_from_text("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", heap)
+    let hxb: Result <Bytes, Text> = sha256_hex_bytes(ba, heap)
+    let hxb_ok: Bool = match hxb { ok(b) -> b eq exp_sha, err(_) -> false }
+    let hxh: Result <Bytes, Text> = hmac_sha256_hex_bytes(bk, bd, heap)
+    let hxh_ok: Bool = match hxh { ok(b) -> b eq exp_hmac, err(_) -> false }
+    let hxk65: Bool = match hmac_sha256_hex_bytes(bk65, ba, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    let hex_bytes_ok: Bool = hxb_ok and hxh_ok and hxk65
+    ret if p1 and p2 and sha_empty and sha_abc and sha_56 and sha_130 and sha_200 and hmac_tc2 and hmac_empty_key and hmac_key64 and hmac_key63 and vt_tc2 and vt_empty_key and vt_key64 and bytes_ok and hex_bytes_ok then 0 else 1
+  end
 end

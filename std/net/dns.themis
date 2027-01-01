@@ -33,11 +33,20 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
   //   -6 (name resolution failed), -10 (unsupported parameter / refused
   //   capability); dns_error_code maps -1..-10 to STD-E-NET-01..10 and any
   //   other negative status to STD-E-NET-10 (closest listed code).
-  // - Recorded gap (section 4.3, NOT fabricated): address formatting needs
-  //   the address values and a Text builder with an allocator, neither
-  //   carried by the closed scalar ABI; no 12th symbol and no formatting
-  //   helper is added. The `STD-NET-01` address-list cardinality is the only
-  //   observable property.
+  // - Address list and formatting (ABI 0.5.0): `dns_resolve` keeps the
+  //   scalar bounded address count for compatibility; the new
+  //   `dns_resolve_addr` returns the formatted address text of the 0-based
+  //   element `index` (IPv4 dotted quad or canonical compressed IPv6) through
+  //   host symbol themis_rt_net_resolve_addr, which returns a host-buffer
+  //   handle. The module reads the length with themis_rt_buf_len, copies the
+  //   bytes in place into the caller-supplied writable Text buffer `buf`
+  //   (capacity text_len(buf)) with themis_rt_buf_copy and releases the host
+  //   buffer with themis_rt_buf_release. A negative index returns
+  //   STD-E-NET-05; an index at or above the resolved count returns
+  //   STD-E-NET-06; a target buffer smaller than the formatted address returns
+  //   STD-E-NET-10 and is left untouched (no partial copy). The bound is the
+  //   eight-address cap of the count API. The formatted bytes are read with
+  //   text_byte_at(buf, i).
   // - Recursion bound: the lexical scan iterates by function recursion (V1 has
   //   no loop); the name length bound 253 keeps the scan well inside the 1024
   //   active-frame budget.
@@ -56,7 +65,23 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
 
   // Bound intrinsic: host symbol themis_rt_net_resolve (ABI 0.4.0 3.4).
   // Manifest params [i64, text, i64, i64, i64].
-  export version 1 fn rt_net_resolve_raw (grant cap: capability net_cap, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_resolve_raw (grant cap: capability net_cap requires call, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Bound ABI 0.5.0 intrinsics: host symbols themis_rt_net_resolve_addr and
+  // the host-buffer accessors themis_rt_buf_len / themis_rt_buf_copy /
+  // themis_rt_buf_release.
+  export version 1 fn rt_net_resolve_addr_raw (grant cap: capability net_cap requires call, name: Text, family: Int, index: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects memory_mutate do
     ret 0
   end
 
@@ -103,9 +128,37 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
   // cancelled, -5 -> 05 invalid name, -6 -> 06 resolution failed, -10 -> 10
   // unsupported parameter or refused capability. Success returns ok(count)
   // with 1 <= count <= 8 (cap 8 enforced by the host and clamped here).
-  export version 1 fn dns_resolve (grant c: capability net_cap, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+  export version 1 fn dns_resolve (grant c: capability net_cap requires call, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
     let family_ok: Bool = (family eq 0) or (family eq 1) or (family eq 2)
     let bad: Int = if not family_ok then 10 else if not dns_name_valid(name) then 5 else 0
     ret match bad { 0 -> code_dns_status(rt_net_resolve_raw(name, family, timeout_ms, cancel_scope)), 10 -> err("STD-E-NET-10"), _ -> err("STD-E-NET-05") }
+  end
+
+  // Copies a resolved-address host buffer into the caller buffer `buf`
+  // (capacity max_len), releases the host buffer and returns ok(length).
+  fn finish_resolve_addr (handle: Int, buf: Text, max_len: Int) -> Result <Int, Text> effects memory_mutate do
+    let n: Int = rt_buf_len_raw(handle)
+    let copied: Int = if (n ge 1) and (n le max_len) then rt_buf_copy_raw(handle, buf) else 0 sub 1
+    let released: Int = rt_buf_release_raw(handle)
+    ret if (n lt 1) or (copied ne n) or (released ne 0) then err("STD-E-NET-10") else ok(n)
+  end
+
+  // Resolves `name` under the closed family set {0,1,2} and writes the
+  // formatted address text of the 0-based element `index` (IPv4 dotted quad or
+  // canonical compressed IPv6) into the caller-supplied writable Text buffer
+  // `buf`; returns ok(formatted byte length) and the bytes are observable with
+  // text_byte_at(buf, i). The target buffer must hold the whole address (a
+  // literal is not writable; use a heap-allocated Text); a target too small
+  // returns STD-E-NET-10 and is left untouched. A negative index returns
+  // STD-E-NET-05; an index at or above the resolved count returns
+  // STD-E-NET-06; an invalid lexical name returns STD-E-NET-05; a family
+  // outside the closed set returns STD-E-NET-10; host timeout/cancel map to
+  // STD-E-NET-03 / STD-E-NET-04; refused capability STD-E-NET-10.
+  export version 1 fn dns_resolve_addr (grant c: capability net_cap requires call, name: Text, family: Int, index: Int, timeout_ms: Int, cancel_scope: Int, buf: Text) -> Result <Int, Text> effects network, memory_mutate do
+    let family_ok: Bool = (family eq 0) or (family eq 1) or (family eq 2)
+    let cap_ok: Bool = text_len(buf) ge 1
+    let param_bad: Int = if not family_ok then 10 else if not cap_ok then 10 else if not dns_name_valid(name) then 5 else if index lt 0 then 5 else 0
+    let st: Int = if param_bad eq 0 then rt_net_resolve_addr_raw(name, family, index, timeout_ms, cancel_scope) else 0 sub 99
+    ret if param_bad eq 10 then err("STD-E-NET-10") else if param_bad eq 5 then err("STD-E-NET-05") else if st lt 0 then err(dns_error_code(st)) else finish_resolve_addr(st, buf, text_len(buf))
   end
 end

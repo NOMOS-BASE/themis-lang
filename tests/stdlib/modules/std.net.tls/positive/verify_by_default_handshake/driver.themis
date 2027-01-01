@@ -1,0 +1,49 @@
+// Real TLS loopback handshake with certificate verification by default: the
+// host runs a client handshake against an in-process server handshake over a
+// fresh loopback TCP pair with the local CA-signed EC P-256 certificate pair.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_ca () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBSzCB8qADAgECAgkAg72tLXMBml8wCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOu{A}VGhlbWlzIFRlc3QgQ0EwHhcNMjcwMTAxMDQwNzMzWhcNMjgwMTAxMDQwNzMzWjAZu{A}MRcwFQYDVQQDDA5UaGVtaXMgVGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHu{A}A0IABDnRdNWTMRn7qWvfzTSuIysz4rrJNBF9EQmUcLD2gwobqfeGtTuMbRsmf27Qu{A}I9gTwq0ucrlwfYw9yYIBWOZ1v1ujIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0Pu{A}AQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCDAZxK7W3H8TDyN6UTopsD7BKju{A}atVH0LCYpQAsmzbYtgIgaJMjOBwyP9UGeZhJTQpOI42ID125Y7RDuAY2fmyhA98=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_crt () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBbzCCARWgAwIBAgIJAMt+7HUlYm8RMAoGCCqGSM49BAMCMBkxFzAVBgNVBAMMu{A}DlRoZW1pcyBUZXN0IENBMB4XDTI3MDEwMTA0MDczM1oXDTI4MDEwMTA0MDczM1owu{A}FDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEu{A}wN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9NwF3T9x315imzbu{A}bNvroF8EMq89/4WyST8EGqNLMEkwCQYDVR0TBAIwADALBgNVHQ8EBAMCB4AwEwYDu{A}VR0lBAwwCgYIKwYBBQUHAwEwGgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMAoGu{A}CCqGSM49BAMCA0gAMEUCIQCCjxHGEmjJPBkx5i8MRyS8p0RHuay3I39jtsRK1eMOu{A}LAIgXtECw6UAJU9eXrA5yklffK928N3POY1m4kAmrPjXvRk=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_key () -> Text effects none do
+  ret "-----BEGIN EC PRIVATE KEY-----u{A}MHcCAQEEIJvkNgleut6E8dYW9szlovpLg6IZxhAsPZkNWqsiqVyzoAoGCCqGSM49u{A}AwEHoUQDQgAEwN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9Nwu{A}F3T9x315imzbbNvroF8EMq89/4WyST8EGg==u{A}-----END EC PRIVATE KEY-----u{A}"
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, random, memory_mutate do
+  let va: Result <Int, Text> = tls_verify_anchors(fx_ca())
+  let anchors_ok: Bool = match va { ok(v) -> v eq 0, err(_) -> false }
+  let rp: Result <Int, Text> = tls_loopback(fx_server_crt(), fx_server_key(), "localhost", fx_ca(), 1, 0, 0, 4000, 0)
+  let packed: Int = match rp { ok(v) -> v, err(_) -> 0 }
+  let server_h: Int = tls_pair_server(packed)
+  let client_h: Int = tls_pair_client(packed)
+  let hs_ok: Bool = (server_h gt 0) and (client_h gt 0)
+  region rb alloc heap do
+    let b0: Text = "AAAAAAAAAAAAAAAA"
+    let b1: Text = text_concat(b0, b0, heap)
+    let b2: Text = text_concat(b1, b1, heap)
+    let snd1: Result <Int, Text> = tls_send(client_h, "ping", 2000, 0)
+    let s1: Bool = match snd1 { ok(n) -> n eq 4, err(_) -> false }
+    let rv1: Result <Int, Text> = tls_recv_bytes(server_h, 0, 2000, 0, b2)
+    let r1: Bool = match rv1 { ok(n) -> (n eq 4) and fx_bytes_eq(b2, "ping", 0, 4), err(_) -> false }
+    let snd2: Result <Int, Text> = tls_send(server_h, "pong", 2000, 0)
+    let s2: Bool = match snd2 { ok(n) -> n eq 4, err(_) -> false }
+    let rv2: Result <Int, Text> = tls_recv_bytes(client_h, 0, 2000, 0, b2)
+    let r2: Bool = match rv2 { ok(n) -> (n eq 4) and fx_bytes_eq(b2, "pong", 0, 4), err(_) -> false }
+    // Count-only read stays compatible on a TLS handle.
+    let snd3: Result <Int, Text> = tls_send(client_h, "abcd", 2000, 0)
+    let rv3: Result <Int, Text> = tls_recv(server_h, 0, 16, 2000, 0)
+    let r3: Bool = match snd3 { ok(n) -> (n eq 4) and match rv3 { ok(m) -> m eq 4, err(_) -> false }, err(_) -> false }
+    let cl1: Result <Unit, Text> = tls_close(server_h)
+    let cl2: Result <Unit, Text> = tls_close(client_h)
+    let closed: Bool = match cl1 { ok(_) -> match cl2 { ok(_) -> true, err(_) -> false }, err(_) -> false }
+    ret if anchors_ok and hs_ok and s1 and r1 and s2 and r2 and r3 and closed then 0 else 1
+  end
+end

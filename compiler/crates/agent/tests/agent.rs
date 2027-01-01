@@ -1346,7 +1346,7 @@ fn run_compiler_tir_and_optimization_success() {
         assert_eq!(result.get("target").and_then(Value::as_str), Some("tir"));
         assert_eq!(
             result.get("tir_schema_version").and_then(Value::as_str),
-            Some("0.0.8")
+            Some("0.0.9")
         );
         assert_eq!(result.get("artifact_hash"), Some(&Value::Null));
         assert!(result_array(&result, "diagnostics").is_empty());
@@ -1387,7 +1387,7 @@ fn run_compiler_tir_hash_matches_themis_tir() {
     let document = parse_json_strict(tir_json.as_bytes()).expect("tir json document");
     let record = themis_tir::tir_hash_record(&document).expect("tir hash record");
     assert_eq!(record.canonicalization_version, CANONICAL_FORM_VERSION);
-    assert_eq!(CANONICAL_FORM_VERSION, "0.0.8");
+    assert_eq!(CANONICAL_FORM_VERSION, "0.0.9");
     let expected = record.to_value();
     assert_eq!(expected, hash.clone());
     assert_eq!(
@@ -1469,11 +1469,11 @@ fn tir_roundtrip_validate_and_verifier() {
     );
     assert_eq!(
         result.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     assert_eq!(
         result.get("canonical_form_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     assert_eq!(
         result.get("source_revision").and_then(Value::as_str),
@@ -1577,7 +1577,7 @@ fn tir_validate_rejects_non_canonical_and_invalid_tir() {
             .unwrap()
             .get("canonical_form_version")
             .and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     let invalid_canonical = "{\"functions\":[],\"tir_schema_version\":\"0.0.8\"}";
     let params = format!(
@@ -1752,7 +1752,7 @@ fn query_diagnostics_remediation_filtering_and_grades() {
     );
     assert_eq!(
         result.get("registry_version").and_then(Value::as_str),
-        Some("0.0.5")
+        Some("0.0.6")
     );
     let grades: Vec<&str> = result
         .get("remediation_grades")

@@ -10,8 +10,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use themis_tir::Value;
 
 use crate::build::{
-    build, build_library, load_source_document, startup_c_source, verify_clang_version,
-    verify_opt_level, BuildRequest, CLANG_PIN_TEXT,
+    build, build_library, build_library_with_opt, build_with_opt, ir_compile_flags,
+    llvm_pass_flags, llvm_passes, load_source_document, recipe_version_for, startup_c_source,
+    verify_clang_version, verify_opt_level, BuildRequest, CLANG_PIN_TEXT, DEFAULT_OPT_LEVEL,
+    LINK_FLAGS, LINK_INTERMEDIATE_NAME, LLVM_PASSES_O0, LLVM_PASSES_O1, LLVM_PASSES_O2, OPT_LEVELS,
+    RECIPE_VERSION,
 };
 use crate::host_bindings::{parse_host_bindings, HostBinding, HostType};
 use crate::sourcemap::{decode_mappings, verify_trace};
@@ -309,7 +312,7 @@ impl DocBuilder {
             (
                 "export_table",
                 obj(vec![
-                    ("schema_version", s("0.0.8")),
+                    ("schema_version", s(crate::TIR_SCHEMA_VERSION)),
                     ("exports", arr(self.exports)),
                 ]),
             ),
@@ -324,8 +327,8 @@ impl DocBuilder {
             module_entries.push(("runtime_checks", arr(self.runtime_checks)));
         }
         let document = obj(vec![
-            ("tir_schema_version", s("0.0.8")),
-            ("canonical_form_version", s("0.0.8")),
+            ("tir_schema_version", s(crate::TIR_SCHEMA_VERSION)),
+            ("canonical_form_version", s(crate::TIR_SCHEMA_VERSION)),
             ("source_revision", s(&self.source_revision)),
             ("module", obj(module_entries)),
         ]);
@@ -393,6 +396,28 @@ fn entry_ret_doc(module_id: &str, value: i64) -> Value {
         .build()
 }
 
+/// A library module: a non-`themis_main` export and no program entry.
+fn library_doc(module_id: &str, value: i64) -> Value {
+    DocBuilder::new(module_id)
+        .export(export_fn(
+            "helper",
+            &format!("{}/fn#0", module_id),
+            vec![],
+            t_i64(),
+        ))
+        .add_fn(
+            "f0",
+            &format!("{}/fn#0", module_id),
+            "helper",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", value)], ret("v0"))],
+            vec![],
+        )
+        .build()
+}
+
 fn build_doc(
     document: &Value,
     output: &Path,
@@ -406,6 +431,42 @@ fn build_doc(
         host_bindings: Vec::new(),
     })
     .expect("build succeeds")
+}
+
+fn build_doc_with_opt(
+    document: &Value,
+    output: &Path,
+    span_table: Option<Value>,
+    opt_level: &str,
+) -> crate::build::BuildArtifacts {
+    build_with_opt(
+        BuildRequest {
+            document: document.clone(),
+            span_table,
+            output: output.to_path_buf(),
+            driver_version: crate::PASS_VERSION.to_string(),
+            host_bindings: Vec::new(),
+        },
+        opt_level,
+    )
+    .expect("build succeeds")
+}
+
+fn build_doc_with_opt_result(
+    document: &Value,
+    output: &Path,
+    opt_level: &str,
+) -> Result<crate::build::BuildArtifacts, crate::build::BuildError> {
+    build_with_opt(
+        BuildRequest {
+            document: document.clone(),
+            span_table: None,
+            output: output.to_path_buf(),
+            driver_version: crate::PASS_VERSION.to_string(),
+            host_bindings: Vec::new(),
+        },
+        opt_level,
+    )
 }
 
 fn run_exe(path: &Path) -> std::process::Output {
@@ -430,10 +491,52 @@ fn test_clang_pin_verify_accept_reject() {
 }
 
 #[test]
-fn test_opt_level_only_o0() {
-    assert!(verify_opt_level("O0").is_ok());
-    let error = verify_opt_level("O2").unwrap_err();
-    assert_eq!(error.code, "BUILD-E-UNSUPPORTED-OPT");
+fn test_opt_level_accepts_o0_o1_o2_and_rejects_others() {
+    for level in ["O0", "O1", "O2"] {
+        assert!(
+            verify_opt_level(level).is_ok(),
+            "{} must be accepted",
+            level
+        );
+        assert_eq!(
+            ir_compile_flags(level).last().map(String::as_str),
+            Some("-fno-omit-frame-pointer")
+        );
+        assert!(ir_compile_flags(level).contains(&format!("-{}", level)));
+    }
+    assert_eq!(DEFAULT_OPT_LEVEL, "O0");
+    assert_eq!(OPT_LEVELS, &["O0", "O1", "O2"]);
+    assert!(llvm_pass_flags("O0").is_empty());
+    assert_eq!(llvm_pass_flags("O1"), vec!["-O1".to_string()]);
+    assert_eq!(llvm_pass_flags("O2"), vec!["-O2".to_string()]);
+    assert_eq!(llvm_passes("O0"), LLVM_PASSES_O0);
+    assert_eq!(llvm_passes("O1"), LLVM_PASSES_O1);
+    assert_eq!(llvm_passes("O2"), LLVM_PASSES_O2);
+    assert_eq!(recipe_version_for("O0"), RECIPE_VERSION);
+    assert_eq!(recipe_version_for("O1"), format!("{}+O1", RECIPE_VERSION));
+    assert_eq!(recipe_version_for("O2"), format!("{}+O2", RECIPE_VERSION));
+    for unsupported in ["O3", "Os", "Oz", "", "0", "O", "O01"] {
+        let error = verify_opt_level(unsupported).unwrap_err();
+        assert_eq!(
+            error.code, "BUILD-E-UNSUPPORTED-OPT",
+            "level {unsupported:?}"
+        );
+    }
+    // The declared pass sets are the pinned clang 21.0.0 -O0/-O1/-O2 pipelines:
+    // O0 is the minimal baseline set and O1/O2 are supersets that add the
+    // scalar, loop, interprocedural and vector optimisation families.
+    assert!(LLVM_PASSES_O0.contains(&"always-inline"));
+    assert!(!LLVM_PASSES_O0.contains(&"instcombine"));
+    assert!(LLVM_PASSES_O1.contains(&"mem2reg"));
+    assert!(LLVM_PASSES_O1.contains(&"instcombine"));
+    assert!(LLVM_PASSES_O1.contains(&"loop-vectorize"));
+    assert!(!LLVM_PASSES_O1.contains(&"slp-vectorizer"));
+    assert!(LLVM_PASSES_O2.contains(&"slp-vectorizer"));
+    assert!(LLVM_PASSES_O2.contains(&"gvn"));
+    assert!(LLVM_PASSES_O2.contains(&"dse"));
+    assert!(LINK_FLAGS.contains(&"-Wl,-S"));
+    assert!(LINK_FLAGS.contains(&"-Wl,-reproducible"));
+    assert_eq!(LINK_INTERMEDIATE_NAME, "themis_out");
 }
 
 // ---------------------------------------------------------------------------
@@ -575,6 +678,17 @@ fn test_provenance_record_abi_shape_and_pins() {
         value.get("schema_version").and_then(Value::as_str),
         Some("1.0")
     );
+    // The default -O0 recipe keeps the baseline recipe identifier; the closed
+    // ABI record claims reproducibility only because the linked executable is
+    // byte-reproducible under the hermetic link rules.
+    assert_eq!(
+        value.get("recipe_version").and_then(Value::as_str),
+        Some(RECIPE_VERSION)
+    );
+    assert_eq!(
+        value.get("reproducible").and_then(Value::as_bool),
+        Some(true)
+    );
     let toolchain = value.get("toolchain").unwrap();
     assert_eq!(
         toolchain.get("bundle").and_then(Value::as_str),
@@ -634,6 +748,52 @@ fn test_build_record_flags_and_output_digest() {
     assert!(flags.contains(&"-gdwarf-5".to_string()));
     assert!(flags.contains(&"arm64-apple-macosx14.0.0".to_string()));
     assert_eq!(record.get("opt_level").and_then(Value::as_str), Some("O0"));
+    // -O0 is the baseline: no optimisation flag and the minimal pinned clang
+    // -O0 pass set is declared in the build record.
+    assert!(record
+        .get("llvm_pass_flags")
+        .and_then(Value::as_array)
+        .unwrap()
+        .is_empty());
+    let declared: Vec<String> = record
+        .get("llvm_passes")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        declared,
+        LLVM_PASSES_O0
+            .iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+    );
+    let link_flags: Vec<String> = record
+        .get("link_flags")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().unwrap().to_string())
+        .collect();
+    assert!(link_flags.contains(&"-Wl,-S".to_string()));
+    assert!(link_flags.contains(&"-Wl,-reproducible".to_string()));
+    assert_eq!(
+        record.get("reproducible_binary").and_then(Value::as_bool),
+        Some(true)
+    );
+    // The link recipe records the fixed intermediate name and the copy step.
+    let commands = record
+        .get("commands")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().unwrap().to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(commands.contains("/themis_out"));
+    assert!(commands.contains("copy <tmp>/themis_out -> app"));
+    assert!(commands.contains("--opt O0"));
     let output_digest = record
         .get("outputs")
         .and_then(|outputs| outputs.get("output_digest"))
@@ -676,6 +836,229 @@ fn test_determinism_two_builds_identical_ir_and_provenance() {
     assert_eq!(first.span_table_sha256, second.span_table_sha256);
     assert_eq!(first.module_meta_sha256, second.module_meta_sha256);
     assert_eq!(first.lowered.module_meta, second.lowered.module_meta);
+    // Linked executables are byte-reproducible even though the output names
+    // and directories differ: the link writes a fixed-basename intermediate
+    // (`themis_out`) and strips the debug map before the content-derived UUID
+    // and ad-hoc signature are computed.
+    let first_bytes = fs::read(&first.exe).unwrap();
+    let second_bytes = fs::read(&second.exe).unwrap();
+    assert_eq!(
+        first_bytes, second_bytes,
+        "two builds from identical inputs must produce the same linked bytes"
+    );
+    assert!(
+        first
+            .build_record_text
+            .contains(&themis_tir::sha256_hex(&first_bytes)),
+        "build record output digest must hash the linked bytes"
+    );
+    // Both linked images execute and return the lowered value.
+    for exe in [&first.exe, &second.exe] {
+        let output = run_exe(exe);
+        assert_eq!(output.status.code(), Some(12));
+        assert!(output.stdout.is_empty());
+        assert!(output.stderr.is_empty());
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_linked_executable_byte_reproducible_across_dirs_names_and_opt_levels() {
+    // Different directory depths and output names: the linked bytes must not
+    // depend on the `-o` path or name at any supported optimisation level.
+    let dir = TmpDir::new("repro-paths");
+    let document = entry_ret_doc("themis.repro.probe", 23);
+    for level in ["O0", "O1", "O2"] {
+        let first = build_doc_with_opt(
+            &document,
+            &dir.path().join(level).join("first").join("app"),
+            None,
+            level,
+        );
+        let second = build_doc_with_opt(
+            &document,
+            &dir.path().join(format!("{}-second", level)).join("renamed"),
+            None,
+            level,
+        );
+        let first_bytes = fs::read(&first.exe).unwrap();
+        let second_bytes = fs::read(&second.exe).unwrap();
+        assert_eq!(
+            first_bytes, second_bytes,
+            "{} builds from identical inputs must be byte-identical",
+            level
+        );
+        assert_eq!(first.provenance_text, second.provenance_text);
+        assert_eq!(first.lowered.ir, second.lowered.ir);
+        // The linked image carries no temp build path or debug-map OSO paths.
+        let haystack = &first_bytes;
+        assert!(
+            !haystack.windows(13).any(|w| w == b"themis-build-"),
+            "{} executable must not embed the temp build directory",
+            level
+        );
+        // Both copies run and return the lowered value.
+        for exe in [&first.exe, &second.exe] {
+            let output = run_exe(exe);
+            assert_eq!(output.status.code(), Some(23), "{} executable runs", level);
+            assert!(output.stdout.is_empty());
+            assert!(output.stderr.is_empty());
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_opt_levels_o1_o2_build_run_and_record() {
+    let dir = TmpDir::new("opt-levels");
+    let document = entry_ret_doc("themis.opt.probe", 21);
+    let baseline = build_doc(&document, &dir.path().join("app.O0"), None);
+    let baseline_assembly = fs::read(&baseline.assembly_path).unwrap();
+    for (level, declared) in [("O1", LLVM_PASSES_O1), ("O2", LLVM_PASSES_O2)] {
+        let output = dir.path().join(format!("app.{}", level));
+        let artifacts = build_doc_with_opt(&document, &output, None, level);
+        assert_eq!(artifacts.opt_level, level);
+        // The TIR lowering and span table are unchanged by the optimisation
+        // level; only the provenance recipe binding (and therefore the
+        // embedded module metadata) differs.
+        assert_eq!(artifacts.span_table_text, baseline.span_table_text);
+        assert_eq!(
+            artifacts.lowered.span_table_sha256,
+            baseline.lowered.span_table_sha256
+        );
+        assert_ne!(artifacts.module_meta_sha256, baseline.module_meta_sha256);
+        let body = "define i64 @themis_main() #0 {\nb0:\n  ret i64 21\n}";
+        assert!(
+            artifacts.ir_text.contains(body),
+            "lowered function body changed"
+        );
+        assert!(baseline.ir_text.contains(body));
+        // The optimisation pipeline runs: the assembly listing changes.
+        let assembly = fs::read(&artifacts.assembly_path).unwrap();
+        assert_ne!(
+            assembly, baseline_assembly,
+            "{} must run the pinned clang optimisation pipeline",
+            level
+        );
+        let record =
+            themis_tir::parse_json_strict(&fs::read(&artifacts.build_record_path).unwrap())
+                .unwrap();
+        assert_eq!(record.get("opt_level").and_then(Value::as_str), Some(level));
+        let pass_flags: Vec<String> = record
+            .get("llvm_pass_flags")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(pass_flags, vec![format!("-{}", level)]);
+        let declared_record: Vec<String> = record
+            .get("llvm_passes")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(
+            declared_record,
+            declared.iter().map(|p| p.to_string()).collect::<Vec<_>>()
+        );
+        let flags: Vec<String> = record
+            .get("ir_compile_flags")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        assert!(flags.contains(&format!("-{}", level)));
+        assert!(!flags.contains(&"-O0".to_string()));
+        assert_eq!(
+            record.get("reproducible_binary").and_then(Value::as_bool),
+            Some(true)
+        );
+        // The optimisation level is bound through the closed provenance record
+        // via the recipe identifier, and the build record hashes the output.
+        let provenance =
+            themis_tir::parse_json_strict(artifacts.provenance_text.as_bytes()).unwrap();
+        let expected_recipe = format!("{}+{}", RECIPE_VERSION, level);
+        assert_eq!(
+            provenance.get("recipe_version").and_then(Value::as_str),
+            Some(expected_recipe.as_str())
+        );
+        assert_eq!(
+            provenance.get("reproducible").and_then(Value::as_bool),
+            Some(true)
+        );
+        let exe_bytes = fs::read(&output).unwrap();
+        assert_eq!(
+            record
+                .get("outputs")
+                .and_then(|outputs| outputs.get("output_digest"))
+                .and_then(|digest| digest.get("digest"))
+                .and_then(Value::as_str),
+            Some(themis_tir::sha256_hex(&exe_bytes).as_str())
+        );
+        // The optimised executable runs and returns the lowered value.
+        let output_result = run_exe(&output);
+        assert_eq!(output_result.status.code(), Some(21));
+        assert!(output_result.stdout.is_empty());
+        assert!(output_result.stderr.is_empty());
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_invalid_opt_level_rejected_before_any_artifact() {
+    let dir = TmpDir::new("opt-invalid");
+    let document = entry_ret_doc("themis.opt.bad", 1);
+    for level in ["O3", "Os", "Oz", "", "O"] {
+        let safe = level.replace('/', "_").replace('.', "_");
+        let output = dir.path().join(format!("bad-{}", safe));
+        let error = build_doc_with_opt_result(&document, &output, level).unwrap_err();
+        assert_eq!(error.code, "BUILD-E-UNSUPPORTED-OPT", "level {level:?}");
+        assert!(
+            !output.exists(),
+            "no executable for rejected level {level:?}"
+        );
+        assert!(!dir.path().join(format!("bad-{}.ll", safe)).exists());
+    }
+    // Library mode accepts the same levels and rejects the rest.
+    let library = dir.path().join("lib.O1.o");
+    let library_document = library_doc("themis.opt.lib", 5);
+    let artifacts = build_library_with_opt(
+        BuildRequest {
+            document: library_document.clone(),
+            span_table: None,
+            output: library.clone(),
+            driver_version: crate::PASS_VERSION.to_string(),
+            host_bindings: Vec::new(),
+        },
+        "O1",
+    )
+    .expect("library build at O1");
+    assert_eq!(artifacts.opt_level, "O1");
+    let record =
+        themis_tir::parse_json_strict(&fs::read(&artifacts.build_record_path).unwrap()).unwrap();
+    assert_eq!(record.get("opt_level").and_then(Value::as_str), Some("O1"));
+    assert_eq!(
+        record
+            .get("llvm_pass_flags")
+            .and_then(Value::as_array)
+            .map(|flags| flags.len()),
+        Some(1)
+    );
+    let library_error = build_library_with_opt(
+        BuildRequest {
+            document: library_document,
+            span_table: None,
+            output: dir.path().join("lib.bad.o"),
+            driver_version: crate::PASS_VERSION.to_string(),
+            host_bindings: Vec::new(),
+        },
+        "O3",
+    )
+    .unwrap_err();
+    assert_eq!(library_error.code, "BUILD-E-UNSUPPORTED-OPT");
 }
 
 #[cfg(target_os = "macos")]
@@ -1563,7 +1946,7 @@ fn test_differential_corpus_native_vs_vm() {
         ("record_kind", s("differential_report")),
         ("evaluator_id", s("themis-vm.reference-tir-eval")),
         ("native_driver", s("themis-build")),
-        ("tir_schema_version", s("0.0.8")),
+        ("tir_schema_version", s(crate::TIR_SCHEMA_VERSION)),
         ("defined_behaviour_subset", s("DB-0.1")),
         ("cases", arr(cases)),
         (
@@ -1907,7 +2290,7 @@ fn table_from_placements(
         ("schema_version", s("1.0")),
         ("record_kind", s("span_table")),
         ("abi_profile_version", s("0.0.1")),
-        ("tir_schema_version", s("0.0.8")),
+        ("tir_schema_version", s(crate::TIR_SCHEMA_VERSION)),
         ("source_revision", s(source_revision)),
         ("module_id", s(module_id)),
         ("rows", arr(rows)),
@@ -2176,8 +2559,10 @@ fn test_dwarf5_debug_info_on_object() {
     );
     assert!(text.contains("DW_TAG_compile_unit"));
     assert!(text.contains(&format!(
-        "DW_AT_producer\t(\"themis-llvm 0.0.1; Themis TIR 0.0.8; Themis ABI 0.0.1; clang {}; span_table_sha256={}\")",
-        crate::emit::PINNED_CLANG_VERSION, artifacts.span_table_sha256
+        "DW_AT_producer\t(\"themis-llvm 0.0.1; Themis TIR {}; Themis ABI 0.0.1; clang {}; span_table_sha256={}\")",
+        crate::TIR_SCHEMA_VERSION,
+        crate::emit::PINNED_CLANG_VERSION,
+        artifacts.span_table_sha256
     )) || text.contains(&artifacts.span_table_sha256));
     assert!(
         text.contains("DW_AT_language\t(0x8000)"),

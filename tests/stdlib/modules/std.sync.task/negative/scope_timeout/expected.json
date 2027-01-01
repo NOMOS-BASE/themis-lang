@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-SYN-03",
   "phase": "build",
-  "description": "A cancellation checkpoint on a scope whose declared zero-length timeout deadline has been reached returns STD-E-SYN-03.",
+  "description": "A cancellation checkpoint on a scope whose declared zero-length timeout deadline was registered with the host setter returns STD-E-SYN-03 from the host checkpoint's deadline-expired code 2.",
   "source": {
     "module_source": "std/sync/task.themis",
     "driver": "tests/stdlib/modules/std.sync.task/negative/scope_timeout/driver.themis"

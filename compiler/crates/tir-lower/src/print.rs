@@ -434,7 +434,7 @@ impl ModuleData {
     fn parse(document: &Value) -> Result<Self, String> {
         object_value(document, "document")?;
         let version = str_field(document, "tir_schema_version", "document")?;
-        if version != "0.0.7" && version != "0.0.8" {
+        if version != "0.0.7" && version != "0.0.8" && version != "0.0.9" {
             return Err(format!("unsupported tir_schema_version {:?}", version));
         }
         let module = object_field(document, "module", "document")?;

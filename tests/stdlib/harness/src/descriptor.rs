@@ -77,6 +77,13 @@ impl Descriptor {
             .and_then(Value::as_bool)
             .unwrap_or(false)
     }
+
+    /// Expected process-terminating signal (`expected.expected_signal`), for a
+    /// fixture that proves real signal delivery (SIGTERM) without a runtime-check
+    /// record.
+    pub fn expected_signal(&self) -> Option<&str> {
+        self.expected().get("expected_signal").and_then(Value::as_str)
+    }
 }
 
 pub fn load_descriptor(path: &Path, spec: &SpecIndex) -> Result<Descriptor, String> {
@@ -171,6 +178,24 @@ fn validate_result_descriptor(
         },
         None => None,
     };
+    let expected_signal = expected.get("expected_signal");
+    let signal_exit = match expected_signal {
+        Some(value) => match value.as_str() {
+            Some("SIGTERM") => Some(143),
+            other => {
+                return Err(format!(
+                    "expected.expected_signal `{:?}` is not SIGTERM",
+                    other
+                ))
+            }
+        },
+        None => None,
+    };
+    if trap.is_some() && expected_signal.is_some() {
+        return Err(
+            "expected.trap and expected.expected_signal are mutually exclusive".to_string(),
+        );
+    }
     if kind == "negative" {
         let error_code = expected
             .get("error_code")
@@ -287,13 +312,32 @@ fn validate_result_descriptor(
             .get("expected_exit_status")
             .and_then(Value::as_i64)
             .ok_or_else(|| format!("entries[{}].expected_exit_status must be an integer", index))?;
-        match trap_exit {
+        match trap_exit.or(signal_exit) {
             Some(expected_exit) => {
                 if exit_status != expected_exit {
                     return Err(format!(
-                        "entries[{}].expected_exit_status {} must be {} for trap signal",
-                        index, exit_status, expected_exit
+                        "entries[{}].expected_exit_status {} must be {} for {}",
+                        index,
+                        exit_status,
+                        expected_exit,
+                        if trap_exit.is_some() {
+                            "trap signal"
+                        } else {
+                            "expected_signal"
+                        }
                     ));
+                }
+                if trap_exit.is_none() {
+                    let exercises = entry
+                        .get("exercises")
+                        .and_then(Value::as_array)
+                        .ok_or_else(|| format!("entries[{}].exercises must be an array", index))?;
+                    if exercises.is_empty() {
+                        return Err(format!(
+                            "entries[{}].exercises must be non-empty without trap",
+                            index
+                        ));
+                    }
                 }
             }
             None => {

@@ -26,7 +26,7 @@ fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none d
   ret match r { ok(_) -> false, err(m) -> m eq code }
 end
 
-export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
   let t0: tool_table = tool_new()
   let t1: tool_table = fx_add(t0, fx_decl("echo_int", 1, 0 sub 100, 100, 0, 1, 1, 1, 1, 3, 0))
   let t2: tool_table = fx_add(t1, fx_decl("zero_bool", 2, 0, 1, 0, 2, 2, 2, 1, 1, 0))

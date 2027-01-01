@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.state_migration_contract.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "migration_id": "mig.order.g1-g2",
   "from_generation": "fixture.revevo.order@g1",
   "to_generation": "fixture.revevo.order@g2",

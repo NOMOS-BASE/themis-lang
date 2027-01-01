@@ -1,0 +1,31 @@
+fn fx_decl (name: Text) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 100, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+fn fx_fib (n: Int) -> Int effects none do
+  ret if n le 1 then n else fx_fib(n sub 1) add fx_fib(n sub 2)
+end
+fn fx_slow (decl: tool_decl, args: tool_args) -> Result <tool_result, Text> effects none do
+  let x: Int = fx_fib(32)
+  ret ok({ handler_tag: 4, result_kind: decl.result_kind, ival: x, tval: "" })
+end
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("slow"))
+  let a: tool_args = { kind: 1, present: 1, ival: 5, tval: "", list_len: 0, l0: 0, l1: 0, l2: 0, l3: 0, encoded_size: 4 }
+  let e_elapsed: Bool = fx_res_err(tool_invoke_handler(t1, "slow", a, 64, 1, 0, fx_slow), "STD-E-AGT-10")
+  let e_zero: Bool = fx_res_err(tool_invoke_handler(t1, "slow", a, 64, 0, 0, fx_slow), "STD-E-AGT-10")
+  let control: Bool = fx_res_ok(tool_invoke_handler(t1, "slow", a, 64, 1000, 0, fx_slow), 4, 1, 2178309, "")
+  let c7: Int = rt_task_cancel_raw(7)
+  let e_cancel: Bool = fx_res_err(tool_invoke_handler(t1, "slow", a, 64, 1000, 7, fx_slow), "STD-E-AGT-11")
+  let cp7: Bool = rt_task_checkpoint_raw(7) eq 1
+  ret if e_elapsed and e_zero and control and (c7 eq 0) and e_cancel and cp7 then 1310 else 1
+end

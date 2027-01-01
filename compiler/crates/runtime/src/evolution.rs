@@ -5,12 +5,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Arc;
 
-use themis_bytecode::{Container, TypeToken};
+use themis_bytecode::{Container, TypeToken, FORMAT_VERSION};
 use themis_vm::Value;
 
 use crate::sha256::sha256_hex;
+
+/// Record `schema_version` emitted by every record kind of this artifact
+/// version. THEMIS-REVEVO-001 0.1.0 carries record schema version 1.1: the
+/// additive optional `field_layout` member of the reloadable-unit manifest
+/// (THEMIS-REVEVO-001 section 9.1).
+pub const RECORD_SCHEMA_VERSION: &str = "1.1";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -413,6 +421,93 @@ impl AbiProfile {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Field-level record layout (LOAD-05)
+// ---------------------------------------------------------------------------
+
+/// One field of one record in the ABI layout of a generation.
+///
+/// The entry carries the field name, its byte offset within the record, the
+/// field byte size and the closed TIR kind name that fixes the field type.
+/// The layout is carried by the optional `field_layout` member of
+/// `themis.reloadable_unit_manifest.v1` and is compared field by field by the
+/// ABI compatibility check of THEMIS-REVEVO-001 section 1.4 step 6.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FieldLayoutEntry {
+    pub record: String,
+    pub field: String,
+    pub offset: u64,
+    pub size: u64,
+    pub field_type: String,
+}
+
+impl FieldLayoutEntry {
+    pub fn to_json(&self) -> String {
+        jobj(&[
+            ("record", jstr(&self.record)),
+            ("field", jstr(&self.field)),
+            ("offset", self.offset.to_string()),
+            ("size", self.size.to_string()),
+            ("type", jstr(&self.field_type)),
+        ])
+    }
+}
+
+/// Closed set of per-field ABI type names accepted in `field_layout[].type`:
+/// the 21 non-`param` kinds of THEMIS-ABI-001 section 2.1.
+fn abi_field_type(kind: &str) -> bool {
+    matches!(
+        kind,
+        "i64"
+            | "f64"
+            | "bool"
+            | "unit"
+            | "text"
+            | "bytes"
+            | "allocator"
+            | "region"
+            | "arena"
+            | "capability"
+            | "result"
+            | "option"
+            | "record"
+            | "enum"
+            | "tuple"
+            | "array"
+            | "slice"
+            | "linear"
+            | "atomic"
+            | "borrow"
+            | "fn"
+    )
+}
+
+fn validate_field_layout(layout: &[FieldLayoutEntry]) -> Result<(), EvolutionError> {
+    let manifest_err = |message: String| EvolutionError::new(EvolutionErrorCode::Manifest, message);
+    for entry in layout {
+        if !non_empty(&entry.record) || !non_empty(&entry.field) {
+            return Err(manifest_err(
+                "field_layout entries require non-empty record and field names".to_string(),
+            ));
+        }
+        if !abi_field_type(&entry.field_type) {
+            return Err(manifest_err(format!(
+                "unknown field_layout type `{}` for `{}.{}`",
+                entry.field_type, entry.record, entry.field
+            )));
+        }
+    }
+    if layout
+        .windows(2)
+        .any(|pair| (&pair[0].record, &pair[0].field) >= (&pair[1].record, &pair[1].field))
+    {
+        return Err(manifest_err(
+            "field_layout must be strictly sorted by record then field and unique".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DispatchSlot {
     pub export_name: String,
@@ -477,6 +572,11 @@ pub struct ReloadableUnitManifest {
     pub tir_hash: ShaRecord,
     pub bytecode_version: Option<String>,
     pub abi_profile: AbiProfile,
+    /// Optional per-record field layout (LOAD-05). When present it is the
+    /// authoritative field-level layout of the generation and is compared by
+    /// the ABI compatibility check; when absent the loader falls back to the
+    /// structure-class, export and signature checks.
+    pub field_layout: Option<Vec<FieldLayoutEntry>>,
     pub dispatch_slots: Vec<DispatchSlot>,
 }
 
@@ -490,7 +590,7 @@ impl ReloadableUnitManifest {
                 self.record_kind
             )));
         }
-        if self.schema_version != "1.0" {
+        if self.schema_version != RECORD_SCHEMA_VERSION {
             return Err(manifest_err(format!(
                 "unsupported schema_version `{}`",
                 self.schema_version
@@ -532,10 +632,10 @@ impl ReloadableUnitManifest {
         }
         match self.carrier {
             Carrier::Bytecode => {
-                if self.bytecode_version.as_deref() != Some("0.0.1") {
+                if self.bytecode_version.as_deref() != Some(FORMAT_VERSION) {
                     return Err(manifest_err(format!(
-                        "bytecode carrier requires bytecode_version `0.0.1`, got {:?}",
-                        self.bytecode_version
+                        "bytecode carrier requires bytecode_version `{}`, got {:?}",
+                        FORMAT_VERSION, self.bytecode_version
                     )));
                 }
             }
@@ -552,6 +652,9 @@ impl ReloadableUnitManifest {
                 "invalid abi_profile: {}",
                 error.message
             )));
+        }
+        if let Some(layout) = &self.field_layout {
+            validate_field_layout(layout)?;
         }
         for slot in &self.dispatch_slots {
             if !non_empty(&slot.export_name)
@@ -577,9 +680,9 @@ impl ReloadableUnitManifest {
     }
 
     pub fn to_json(&self) -> String {
-        jobj(&[
+        let mut fields: Vec<(&str, String)> = vec![
             ("record_kind", jstr("themis.reloadable_unit_manifest.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("module_id", jstr(&self.module_id)),
             ("generation", jstr(&self.generation)),
             ("tier", jstr(self.tier.as_str())),
@@ -587,17 +690,29 @@ impl ReloadableUnitManifest {
             ("tir_hash", self.tir_hash.to_json()),
             ("bytecode_version", jopt_str(&self.bytecode_version)),
             ("abi_profile", self.abi_profile.to_json()),
-            (
-                "dispatch_slots",
+        ];
+        if let Some(layout) = &self.field_layout {
+            fields.push((
+                "field_layout",
                 jarr(
-                    &self
-                        .dispatch_slots
+                    &layout
                         .iter()
-                        .map(|slot| slot.to_json())
+                        .map(|entry| entry.to_json())
                         .collect::<Vec<_>>(),
                 ),
+            ));
+        }
+        fields.push((
+            "dispatch_slots",
+            jarr(
+                &self
+                    .dispatch_slots
+                    .iter()
+                    .map(|slot| slot.to_json())
+                    .collect::<Vec<_>>(),
             ),
-        ])
+        ));
+        jobj(&fields)
     }
 }
 
@@ -710,7 +825,7 @@ impl ReachabilityHandle {
         };
         jobj(&[
             ("record_kind", jstr("themis.reachability_handle.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("handle_id", jstr(&self.handle_id)),
             ("module_id", jstr(&self.module_id)),
             ("generation", jstr(&self.generation)),
@@ -752,7 +867,7 @@ impl ReachabilityReport {
     pub fn to_json(&self) -> String {
         jobj(&[
             ("record_kind", jstr("themis.reachability_report.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("module_id", jstr(&self.module_id)),
             ("generation", jstr(&self.generation)),
             ("query_seq", self.query_seq.to_string()),
@@ -839,7 +954,7 @@ impl QuiescenceRecord {
     pub fn to_json(&self) -> String {
         jobj(&[
             ("record_kind", jstr("themis.quiescence_record.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("module_id", jstr(&self.module_id)),
             ("generation", jstr(&self.generation)),
             ("tier", jstr(self.tier.as_str())),
@@ -974,7 +1089,7 @@ impl StateMigrationContract {
                 self.record_kind
             )));
         }
-        if self.schema_version != "1.0" {
+        if self.schema_version != RECORD_SCHEMA_VERSION {
             return Err(migration_err(format!(
                 "unsupported schema_version `{}`",
                 self.schema_version
@@ -1055,7 +1170,7 @@ impl StateMigrationContract {
     pub fn to_json(&self) -> String {
         jobj(&[
             ("record_kind", jstr("themis.state_migration_contract.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("migration_id", jstr(&self.migration_id)),
             ("from_generation", jstr(&self.from_generation)),
             ("to_generation", jstr(&self.to_generation)),
@@ -1131,7 +1246,7 @@ impl MigrationValidation {
     pub fn to_json(&self) -> String {
         jobj(&[
             ("record_kind", jstr("themis.migration_validation.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             ("migration_id", jstr(&self.migration_id)),
             ("validated", jbool(self.validated).to_string()),
             (
@@ -1496,7 +1611,7 @@ impl RuntimeEvidence {
     pub fn to_json(&self) -> String {
         jobj(&[
             ("record_kind", jstr("themis.runtime_evidence.v1")),
-            ("schema_version", jstr("1.0")),
+            ("schema_version", jstr(RECORD_SCHEMA_VERSION)),
             (
                 "runtime_evidence_version",
                 jstr(&self.runtime_evidence_version),
@@ -1589,6 +1704,109 @@ pub struct Generation {
 pub enum UnitArtifact {
     Bytes(Vec<u8>),
     Container(Container),
+    /// A decoded AOT native object for an L0-L3 `aot_native` unit.
+    Native(NativeObject),
+}
+
+/// One callable native symbol of an AOT native object.
+///
+/// The runtime does not load Mach-O code into its own address space: the crate
+/// is `#![forbid(unsafe_code)]` and std-only, so in-process `dlopen`/FFI is
+/// outside its boundary. `themis-runtime` resolves dispatch slots against a
+/// decoded native object and executes them in one of three ways:
+///
+/// - `Constant`: the deterministic fixture result.
+/// - `Host`: a host-provided function pointer supplied through the native
+///   symbol table (for example by a test or a safe host adapter).
+/// - `Executable`: a native executable produced from the unit by the native
+///   toolchain (for example `themis-build` executable mode). The runtime runs
+///   the program as a child process and takes its exit status as the symbol
+///   result; this is the process-isolated machine-code bridge.
+#[derive(Clone)]
+pub enum NativeFunction {
+    Constant(Value),
+    Host(fn(&[Value]) -> Result<Value, String>),
+    Executable(NativeExecutable),
+}
+
+/// The process-isolated machine-code bridge: a native executable built from
+/// the unit by the native toolchain.
+///
+/// The executable entry point takes no arguments and returns an `i64` exit
+/// status (`themis_main () -> i64` in `themis-build` executable mode). The
+/// runtime spawns the program directly (no shell), waits for it and maps the
+/// exit status to `Value::I64`. The OS truncates the exit status to its
+/// platform range (0..=255 on Unix); the bridge exposes that status verbatim.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeExecutable {
+    pub program: PathBuf,
+    pub working_dir: Option<PathBuf>,
+}
+
+impl fmt::Debug for NativeFunction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NativeFunction::Constant(value) => write!(f, "Constant({:?})", value),
+            NativeFunction::Host(_) => f.write_str("Host(<fn>)"),
+            NativeFunction::Executable(executable) => {
+                write!(f, "Executable({})", executable.program.display())
+            }
+        }
+    }
+}
+
+impl PartialEq for NativeFunction {
+    fn eq(&self, other: &NativeFunction) -> bool {
+        match (self, other) {
+            (NativeFunction::Constant(left), NativeFunction::Constant(right)) => left == right,
+            (NativeFunction::Host(left), NativeFunction::Host(right)) => {
+                *left as usize == *right as usize
+            }
+            (NativeFunction::Executable(left), NativeFunction::Executable(right)) => left == right,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for NativeFunction {}
+
+/// One entry of a native object's symbol table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeSymbol {
+    pub params: Vec<TypeToken>,
+    pub result: TypeToken,
+    pub implementation: NativeFunction,
+}
+
+/// The runtime-side carrier of an L0-L3 `aot_native` unit: the decoded
+/// identity of a `themis.module_meta.v1`-bearing native object plus its native
+/// symbol table and ABI profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NativeObject {
+    /// Native carrier format version. `"0.0.1"` is the supported format; any
+    /// other value is an unsupported native asset (`REVO-ERR-TIER`).
+    pub format_version: String,
+    pub module_id: String,
+    pub generation_id: String,
+    pub tir_hash: ShaRecord,
+    pub abi_profile: AbiProfile,
+    /// Native symbols by assembler symbol name (the `target_symbol` of a
+    /// dispatch slot).
+    pub symbols: BTreeMap<String, NativeSymbol>,
+}
+
+/// The supported `aot_native` object format version.
+pub const NATIVE_OBJECT_FORMAT_VERSION: &str = "0.0.1";
+
+fn value_type_token(token: TypeToken) -> themis_vm::ValueType {
+    match token {
+        TypeToken::I64 => themis_vm::ValueType::I64,
+        TypeToken::Bool => themis_vm::ValueType::Bool,
+        TypeToken::Unit => themis_vm::ValueType::Unit,
+        TypeToken::Text => themis_vm::ValueType::Text,
+        TypeToken::Bytes => themis_vm::ValueType::Bytes,
+        TypeToken::Fn => themis_vm::ValueType::Fn,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1652,7 +1870,13 @@ struct GenerationData {
     generation: Generation,
     manifest: ReloadableUnitManifest,
     signatures: BTreeMap<String, ExportSignature>,
-    container: Arc<Container>,
+    body: GenerationBody,
+}
+
+#[derive(Debug)]
+enum GenerationBody {
+    Bytecode(Arc<Container>),
+    Native(Arc<NativeObject>),
 }
 
 #[derive(Debug)]
@@ -1713,17 +1937,154 @@ impl Frame {
     }
 
     pub fn invoke(&self, args: &[Value]) -> Result<Value, EvolutionError> {
-        themis_vm::execute_container(
-            self.generation_data.container.as_ref(),
-            &self.function_id,
-            args,
+        invoke_body(&self.generation_data.body, &self.function_id, args)
+    }
+}
+
+fn invoke_body(
+    body: &GenerationBody,
+    function_id: &str,
+    args: &[Value],
+) -> Result<Value, EvolutionError> {
+    match body {
+        GenerationBody::Bytecode(container) => {
+            themis_vm::execute_container(container.as_ref(), function_id, args).map_err(|error| {
+                EvolutionError::new(
+                    EvolutionErrorCode::VmError,
+                    format!("{}: {}", error.code(), error),
+                )
+            })
+        }
+        GenerationBody::Native(native) => execute_native_symbol(native, function_id, args),
+    }
+}
+
+/// Execute one native symbol through the runtime-side native symbol table.
+///
+/// The host boundary (or the native executable bridge) is responsible for
+/// providing the code; the runtime enforces the declared arity and types and
+/// maps a host or process failure to `REVO-ERR-VM` so a native symbol cannot
+/// return a value outside the declared signature.
+fn execute_native_symbol(
+    native: &NativeObject,
+    symbol_name: &str,
+    args: &[Value],
+) -> Result<Value, EvolutionError> {
+    let symbol = native.symbols.get(symbol_name).ok_or_else(|| {
+        EvolutionError::new(
+            EvolutionErrorCode::Manifest,
+            format!(
+                "native symbol `{}` is not present in the native object of `{}`",
+                symbol_name, native.module_id
+            ),
         )
-        .map_err(|error| {
+    })?;
+    if args.len() != symbol.params.len() {
+        return Err(EvolutionError::new(
+            EvolutionErrorCode::VmError,
+            format!(
+                "native symbol `{}` expects {} argument(s), got {}",
+                symbol_name,
+                symbol.params.len(),
+                args.len()
+            ),
+        ));
+    }
+    for (index, (arg, token)) in args.iter().zip(symbol.params.iter()).enumerate() {
+        if arg.value_type() != value_type_token(*token) {
+            return Err(EvolutionError::new(
+                EvolutionErrorCode::VmError,
+                format!(
+                    "native symbol `{}` argument {} type disagreement",
+                    symbol_name, index
+                ),
+            ));
+        }
+    }
+    let result = match &symbol.implementation {
+        NativeFunction::Constant(value) => value.clone(),
+        NativeFunction::Host(function) => function(args).map_err(|message| {
             EvolutionError::new(
                 EvolutionErrorCode::VmError,
-                format!("{}: {}", error.code(), error),
+                format!("native symbol `{}` failed: {}", symbol_name, message),
             )
-        })
+        })?,
+        NativeFunction::Executable(executable) => {
+            execute_native_executable(executable, symbol_name, args)?
+        }
+    };
+    if result.value_type() != value_type_token(symbol.result) {
+        return Err(EvolutionError::new(
+            EvolutionErrorCode::VmError,
+            format!(
+                "native symbol `{}` returned a value that disagrees with its declared result type",
+                symbol_name
+            ),
+        ));
+    }
+    Ok(result)
+}
+
+fn stderr_tail(stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let text = text.trim();
+    if text.is_empty() {
+        return String::new();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let start = chars.len().saturating_sub(200);
+    let tail: String = chars[start..].iter().collect();
+    let tail = tail.replace('\n', " ").replace('\r', " ");
+    format!("; stderr: {}", tail)
+}
+
+/// Run a native executable produced from the unit by the native toolchain and
+/// map its exit status to the `i64` result of the bound symbol.
+///
+/// The executable is spawned directly (no shell) with captured stdout/stderr
+/// and a null stdin. A spawn failure or termination by signal is
+/// `REVO-ERR-VM`; a normal exit status is the result.
+fn execute_native_executable(
+    executable: &NativeExecutable,
+    symbol_name: &str,
+    args: &[Value],
+) -> Result<Value, EvolutionError> {
+    if !args.is_empty() {
+        return Err(EvolutionError::new(
+            EvolutionErrorCode::VmError,
+            format!(
+                "native executable symbol `{}` takes no arguments; the process entry point is nullary",
+                symbol_name
+            ),
+        ));
+    }
+    let mut command = Command::new(&executable.program);
+    if let Some(directory) = &executable.working_dir {
+        command.current_dir(directory);
+    }
+    command.stdin(std::process::Stdio::null());
+    let output = command.output().map_err(|error| {
+        EvolutionError::new(
+            EvolutionErrorCode::VmError,
+            format!(
+                "native executable `{}` for symbol `{}` could not run: {}",
+                executable.program.display(),
+                symbol_name,
+                error
+            ),
+        )
+    })?;
+    match output.status.code() {
+        Some(code) => Ok(Value::I64(code as i64)),
+        None => Err(EvolutionError::new(
+            EvolutionErrorCode::VmError,
+            format!(
+                "native executable `{}` for symbol `{}` terminated without an exit status{}",
+                executable.program.display(),
+                symbol_name,
+                stderr_tail(&output.stderr)
+            ),
+        )),
     }
 }
 
@@ -1759,6 +2120,150 @@ fn resolve_dispatch_slots(
         signatures.insert(slot.export_name.clone(), signature);
     }
     Ok(signatures)
+}
+
+fn resolve_native_dispatch_slots(
+    manifest: &ReloadableUnitManifest,
+    native: &NativeObject,
+) -> Result<BTreeMap<String, ExportSignature>, EvolutionError> {
+    if manifest.dispatch_slots.is_empty() {
+        return Err(EvolutionError::new(
+            EvolutionErrorCode::Manifest,
+            "dispatch_slots must not be empty",
+        ));
+    }
+    let mut signatures = BTreeMap::new();
+    for slot in &manifest.dispatch_slots {
+        let symbol = native.symbols.get(&slot.target_symbol).ok_or_else(|| {
+            EvolutionError::new(
+                EvolutionErrorCode::Manifest,
+                format!(
+                    "dispatch slot `{}` targets native symbol `{}` absent from the native object",
+                    slot.export_name, slot.target_symbol
+                ),
+            )
+        })?;
+        if let NativeFunction::Constant(value) = &symbol.implementation {
+            if value.value_type() != value_type_token(symbol.result) {
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Manifest,
+                    format!(
+                        "native symbol `{}` carries a constant that disagrees with its declared result type",
+                        slot.target_symbol
+                    ),
+                ));
+            }
+        }
+        if matches!(symbol.implementation, NativeFunction::Executable(_))
+            && (!symbol.params.is_empty() || symbol.result != TypeToken::I64)
+        {
+            return Err(EvolutionError::new(
+                EvolutionErrorCode::Tier,
+                format!(
+                    "native executable symbol `{}` must be a nullary i64 entry point; the executable bridge maps the process exit status to i64",
+                    slot.target_symbol
+                ),
+            ));
+        }
+        signatures.insert(
+            slot.export_name.clone(),
+            ExportSignature {
+                params: symbol.params.clone(),
+                result: symbol.result,
+            },
+        );
+    }
+    Ok(signatures)
+}
+
+fn resolve_bytecode_artifact(
+    manifest: &ReloadableUnitManifest,
+    container: Container,
+) -> Result<(Container, BTreeMap<String, ExportSignature>), EvolutionError> {
+    let validated = themis_bytecode::validate(&container).map_err(|error| {
+        EvolutionError::new(
+            EvolutionErrorCode::InvalidContainer,
+            format!("container validation rejected with {}", error),
+        )
+    })?;
+    let header = &container.header;
+    let manifest_err = |message: String| EvolutionError::new(EvolutionErrorCode::Manifest, message);
+    if manifest.module_id != header.module_id || manifest.module_id != validated.module_id() {
+        return Err(manifest_err(format!(
+            "manifest module_id `{}` disagrees with container module_id `{}`",
+            manifest.module_id, header.module_id
+        )));
+    }
+    if manifest.generation != header.generation_id {
+        return Err(manifest_err(format!(
+            "manifest generation `{}` disagrees with container generation `{}`",
+            manifest.generation, header.generation_id
+        )));
+    }
+    if manifest.tir_hash.canonicalization_version != header.tir_hash.canonicalization_version
+        || manifest.tir_hash.hash_algorithm != header.tir_hash.hash_algorithm
+        || manifest.tir_hash.digest != header.tir_hash.digest
+    {
+        return Err(manifest_err(
+            "manifest tir_hash disagrees with container tir_hash".to_string(),
+        ));
+    }
+    if manifest.bytecode_version.as_deref() != Some(container.format_version.as_str()) {
+        return Err(manifest_err(format!(
+            "manifest bytecode_version {:?} disagrees with container format_version `{}`",
+            manifest.bytecode_version, container.format_version
+        )));
+    }
+    if parse_generation_name(&header.module_id, &header.generation_id).is_none() {
+        return Err(manifest_err(format!(
+            "container generation `{}` is not canonical for module `{}`",
+            header.generation_id, header.module_id
+        )));
+    }
+    let signatures = resolve_dispatch_slots(manifest, &validated)?;
+    Ok((container, signatures))
+}
+
+fn resolve_native_artifact(
+    manifest: &ReloadableUnitManifest,
+    native: NativeObject,
+) -> Result<(NativeObject, BTreeMap<String, ExportSignature>), EvolutionError> {
+    if native.format_version != NATIVE_OBJECT_FORMAT_VERSION {
+        return Err(EvolutionError::new(
+            EvolutionErrorCode::Tier,
+            format!(
+                "unsupported aot_native object format version `{}`; supported format is `{}`",
+                native.format_version, NATIVE_OBJECT_FORMAT_VERSION
+            ),
+        ));
+    }
+    let manifest_err = |message: String| EvolutionError::new(EvolutionErrorCode::Manifest, message);
+    if !is_valid_module_id(&native.module_id)
+        || parse_generation_name(&native.module_id, &native.generation_id).is_none()
+    {
+        return Err(manifest_err(
+            "native object identity is not a canonical module/generation pair".to_string(),
+        ));
+    }
+    if manifest.module_id != native.module_id {
+        return Err(manifest_err(format!(
+            "manifest module_id `{}` disagrees with native object module_id `{}`",
+            manifest.module_id, native.module_id
+        )));
+    }
+    if manifest.generation != native.generation_id {
+        return Err(manifest_err(format!(
+            "manifest generation `{}` disagrees with native object generation_id `{}`",
+            manifest.generation, native.generation_id
+        )));
+    }
+    if manifest.tir_hash != native.tir_hash {
+        return Err(manifest_err(
+            "manifest tir_hash disagrees with native object tir_hash".to_string(),
+        ));
+    }
+    let signatures = resolve_native_dispatch_slots(manifest, &native)?;
+    Ok((native, signatures))
 }
 
 pub struct EvolutionRuntime {
@@ -1862,66 +2367,46 @@ impl EvolutionRuntime {
         // Step 1: manifest shape and tier/carrier discipline.
         manifest.validate()?;
 
-        // Step 3 (checked before bytecode decoding): the F1 loader only carries
-        // L4 bytecode; native objects need a native loader outside this phase.
-        if manifest.carrier == Carrier::AotNative {
-            return Err(EvolutionError::new(
-                EvolutionErrorCode::Tier,
-                "native carrier is out of scope for the F1 bytecode loader",
-            ));
-        }
-
-        // Step 2: decode and validate the bytecode artifact.
-        let container = match artifact {
-            UnitArtifact::Bytes(bytes) => themis_bytecode::decode(&bytes).map_err(|error| {
-                EvolutionError::new(
-                    EvolutionErrorCode::InvalidContainer,
-                    format!("container decode rejected with {}", error),
-                )
-            })?,
-            UnitArtifact::Container(container) => container,
+        // Step 2 and step 3: decode and validate the artifact for the
+        // manifest's carrier. A bytecode unit requires a bytecode artifact and
+        // an L0-L3 unit requires an aot_native object; any other mapping is a
+        // carrier discipline violation of section 1.1 (REVO-ERR-TIER). The
+        // decoded artifact yields the generation body and the export
+        // signatures used by the step 5 change-class check.
+        let (body, new_signatures) = match (manifest.carrier, artifact) {
+            (Carrier::Bytecode, UnitArtifact::Bytes(bytes)) => {
+                let container = themis_bytecode::decode(&bytes).map_err(|error| {
+                    EvolutionError::new(
+                        EvolutionErrorCode::InvalidContainer,
+                        format!("container decode rejected with {}", error),
+                    )
+                })?;
+                let (container, signatures) = resolve_bytecode_artifact(manifest, container)?;
+                (GenerationBody::Bytecode(Arc::new(container)), signatures)
+            }
+            (Carrier::Bytecode, UnitArtifact::Container(container)) => {
+                let (container, signatures) = resolve_bytecode_artifact(manifest, container)?;
+                (GenerationBody::Bytecode(Arc::new(container)), signatures)
+            }
+            (Carrier::Bytecode, UnitArtifact::Native(_)) => {
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Tier,
+                    "a bytecode unit requires a bytecode artifact; an aot_native object is outside its carrier discipline",
+                ));
+            }
+            (Carrier::AotNative, UnitArtifact::Native(native)) => {
+                let (native, signatures) = resolve_native_artifact(manifest, native)?;
+                (GenerationBody::Native(Arc::new(native)), signatures)
+            }
+            (Carrier::AotNative, UnitArtifact::Bytes(_) | UnitArtifact::Container(_)) => {
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Tier,
+                    "an aot_native unit requires an aot_native object artifact; a bytecode artifact is outside its carrier discipline",
+                ));
+            }
         };
-        let validated = themis_bytecode::validate(&container).map_err(|error| {
-            EvolutionError::new(
-                EvolutionErrorCode::InvalidContainer,
-                format!("container validation rejected with {}", error),
-            )
-        })?;
-        let header = &container.header;
         let manifest_err =
             |message: String| EvolutionError::new(EvolutionErrorCode::Manifest, message);
-        if manifest.module_id != header.module_id || manifest.module_id != validated.module_id() {
-            return Err(manifest_err(format!(
-                "manifest module_id `{}` disagrees with container module_id `{}`",
-                manifest.module_id, header.module_id
-            )));
-        }
-        if manifest.generation != header.generation_id {
-            return Err(manifest_err(format!(
-                "manifest generation `{}` disagrees with container generation `{}`",
-                manifest.generation, header.generation_id
-            )));
-        }
-        if manifest.tir_hash.canonicalization_version != header.tir_hash.canonicalization_version
-            || manifest.tir_hash.hash_algorithm != header.tir_hash.hash_algorithm
-            || manifest.tir_hash.digest != header.tir_hash.digest
-        {
-            return Err(manifest_err(
-                "manifest tir_hash disagrees with container tir_hash".to_string(),
-            ));
-        }
-        if manifest.bytecode_version.as_deref() != Some(container.format_version.as_str()) {
-            return Err(manifest_err(format!(
-                "manifest bytecode_version {:?} disagrees with container format_version `{}`",
-                manifest.bytecode_version, container.format_version
-            )));
-        }
-        if parse_generation_name(&header.module_id, &header.generation_id).is_none() {
-            return Err(manifest_err(format!(
-                "container generation `{}` is not canonical for module `{}`",
-                header.generation_id, header.module_id
-            )));
-        }
         let incoming_number = parse_generation_name(&manifest.module_id, &manifest.generation)
             .ok_or_else(|| manifest_err("invalid manifest generation".to_string()))?;
 
@@ -1976,22 +2461,45 @@ impl EvolutionRuntime {
             }
         }
 
-        // Step 5: resolve export signatures against the validated module.
-        let new_signatures = resolve_dispatch_slots(manifest, &validated)?;
-
         let current_snapshot = self
             .modules
             .get(&manifest.module_id)
             .and_then(|module| module.current.as_ref())
             .map(Arc::clone);
 
-        // Step 6: change class. Compares export names and function signatures
-        // (TIR-CHANGE-CLASS-01); a change of `abi_profile.structures` class set
-        // is rejected by the step 7 ABI check (REVO-ERR-ABI per
-        // THEMIS-REVEVO-001 section 1.4 step 6). Record FIELD layout is not
-        // carried by the manifest or the bytecode v0.0.1 module payload, so a
-        // fine-grained record field layout change cannot be compared here --
-        // documented limitation in compiler/crates/runtime/README.md.
+        // A reload keeps the change-frequency tier and the carrier of the
+        // module's current generation. Changing tier or carrier is not a
+        // reloadable change of the same unit; it fails closed with
+        // REVO-ERR-TIER before any layout or export comparison.
+        if let Some(current) = &current_snapshot {
+            if current.manifest.tier != manifest.tier
+                || current.manifest.carrier != manifest.carrier
+            {
+                self.push_replacement_event(
+                    &manifest.module_id,
+                    &current.generation.name,
+                    &manifest.generation,
+                    None,
+                    ReplacementOutcome::Aborted,
+                    Some("REVO-ERR-TIER"),
+                );
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Tier,
+                    format!(
+                        "generation `{}` changes the tier/carrier of module `{}` from {} {} to {} {}; a reload keeps the unit's tier and carrier",
+                        manifest.generation,
+                        manifest.module_id,
+                        current.manifest.tier.as_str(),
+                        current.manifest.carrier.as_str(),
+                        manifest.tier.as_str(),
+                        manifest.carrier.as_str()
+                    ),
+                ));
+            }
+        }
+
+        // Step 5: change class. Compares export names and function signatures
+        // (TIR-CHANGE-CLASS-01).
         if let Some(current) = &current_snapshot {
             let same_exports = current.signatures.len() == new_signatures.len()
                 && current.signatures.iter().all(|(export_name, signature)| {
@@ -2011,7 +2519,12 @@ impl EvolutionRuntime {
                     "TIR-CHANGE-CLASS-01: export set or export signature changed; only body-only changes are reloadable",
                 ));
             }
-            // Step 7: ABI compatibility.
+            // Step 6: ABI compatibility. `abi_profile` (version, target
+            // triple, structure classes) and the per-record `field_layout`
+            // (record, field, offset, size, type) are compared. A layout
+            // change that leaves the total size unchanged is still rejected
+            // with REVO-ERR-ABI (LOAD-05); so is an incoming generation that
+            // omits `field_layout` while the current generation carries it.
             if manifest.abi_profile != current.manifest.abi_profile {
                 self.push_replacement_event(
                     &manifest.module_id,
@@ -2026,9 +2539,47 @@ impl EvolutionRuntime {
                     "abi_profile disagrees with the current generation",
                 ));
             }
+            if manifest.field_layout != current.manifest.field_layout {
+                self.push_replacement_event(
+                    &manifest.module_id,
+                    &current.generation.name,
+                    &manifest.generation,
+                    None,
+                    ReplacementOutcome::Aborted,
+                    Some("REVO-ERR-ABI"),
+                );
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Abi,
+                    "field_layout disagrees with the current generation: a record field offset, size or type changed",
+                ));
+            }
         }
 
-        // Step 8: state migration and validation.
+        // The ABI profile carried by a native object must agree with the
+        // manifest that describes it; a disagreement is an ABI compatibility
+        // failure even on the first load of a module.
+        if let GenerationBody::Native(native) = &body {
+            if native.abi_profile != manifest.abi_profile {
+                let from_name = current_snapshot
+                    .as_ref()
+                    .map(|current| current.generation.name.clone())
+                    .unwrap_or_else(|| manifest.generation.clone());
+                self.push_replacement_event(
+                    &manifest.module_id,
+                    &from_name,
+                    &manifest.generation,
+                    None,
+                    ReplacementOutcome::Aborted,
+                    Some("REVO-ERR-ABI"),
+                );
+                return Err(EvolutionError::new(
+                    EvolutionErrorCode::Abi,
+                    "native object abi_profile disagrees with the manifest abi_profile",
+                ));
+            }
+        }
+
+        // Step 7: state migration and validation.
         let existing_state = self
             .modules
             .get(&manifest.module_id)
@@ -2153,7 +2704,7 @@ impl EvolutionRuntime {
             }
         }
 
-        // Step 9: single atomic commit.
+        // Step 8: single atomic commit.
         let new_generation = Generation {
             number: incoming_number,
             name: manifest.generation.clone(),
@@ -2163,7 +2714,7 @@ impl EvolutionRuntime {
             generation: new_generation.clone(),
             manifest: manifest.clone(),
             signatures: new_signatures,
-            container: Arc::new(container),
+            body,
         });
         let previous = current_snapshot
             .as_ref()
@@ -2315,13 +2866,7 @@ impl EvolutionRuntime {
                     format!("unknown export `{}` in module `{}`", export_name, module_id),
                 )
             })?;
-        themis_vm::execute_container(generation.container.as_ref(), &slot.target_symbol, args)
-            .map_err(|error| {
-                EvolutionError::new(
-                    EvolutionErrorCode::VmError,
-                    format!("{}: {}", error.code(), error),
-                )
-            })
+        invoke_body(&generation.body, &slot.target_symbol, args)
     }
 
     pub fn call(
@@ -2951,7 +3496,7 @@ mod tests {
     fn manifest(module_id: &str, generation: &str) -> ReloadableUnitManifest {
         ReloadableUnitManifest {
             record_kind: "themis.reloadable_unit_manifest.v1".to_string(),
-            schema_version: "1.0".to_string(),
+            schema_version: RECORD_SCHEMA_VERSION.to_string(),
             module_id: module_id.to_string(),
             generation: generation.to_string(),
             tier: Tier::L4,
@@ -2961,12 +3506,13 @@ mod tests {
                 hash_algorithm: "sha-256".to_string(),
                 digest: "a".repeat(64),
             },
-            bytecode_version: Some("0.0.1".to_string()),
+            bytecode_version: Some(FORMAT_VERSION.to_string()),
             abi_profile: AbiProfile {
                 abi_profile_version: "0.0.1".to_string(),
                 target_triple: "arm64-apple-macosx14.0.0".to_string(),
                 structures: vec!["scalar".to_string()],
             },
+            field_layout: None,
             dispatch_slots: vec![DispatchSlot {
                 export_name: "run".to_string(),
                 slot_symbol: "slot.run".to_string(),
@@ -3029,7 +3575,7 @@ mod tests {
     fn evolution_state_transform_checks_coverage_and_collisions() {
         let contract = StateMigrationContract {
             record_kind: "themis.state_migration_contract.v1".to_string(),
-            schema_version: "1.0".to_string(),
+            schema_version: RECORD_SCHEMA_VERSION.to_string(),
             migration_id: "mig.1".to_string(),
             from_generation: "m@g1".to_string(),
             to_generation: "m@g2".to_string(),

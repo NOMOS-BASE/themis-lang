@@ -247,7 +247,7 @@ fn library_build_emits_object_with_metadata_and_provenance() {
     );
     assert_eq!(
         meta.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     let tir_hash = themis_tir::tir_hash_record(&document).unwrap().to_value();
     assert_eq!(meta.get("tir_hash"), Some(&tir_hash));
@@ -382,7 +382,7 @@ fn library_object_keeps_host_bound_call_undefined() {
     let manifest = write_file(
         dir.path(),
         "bindings.json",
-        "{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.3.0\",\n  \"bindings\": [{\"module_id\":\"std.time.clock\",\"function\":\"monotonic_ns\",\"host_symbol\":\"themis_rt_clock_monotonic\",\"signature\":{\"params\":[],\"result\":\"i64\"}}]\n}\n",
+        "{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.5.0\",\n  \"bindings\": [{\"module_id\":\"std.time.clock\",\"function\":\"monotonic_ns\",\"host_symbol\":\"themis_rt_clock_monotonic\",\"signature\":{\"params\":[],\"result\":\"i64\"}}]\n}\n",
     );
     let output = run_build(&[
         "--lib",

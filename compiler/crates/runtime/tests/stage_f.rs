@@ -1,4 +1,7 @@
-use themis_bytecode::encode;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use themis_bytecode::{encode, TypeToken};
 use themis_runtime::evolution::*;
 use themis_runtime::load_fixtures::*;
 use themis_vm::Value;
@@ -30,7 +33,7 @@ fn contract(
 ) -> StateMigrationContract {
     StateMigrationContract {
         record_kind: "themis.state_migration_contract.v1".to_string(),
-        schema_version: "1.0".to_string(),
+        schema_version: RECORD_SCHEMA_VERSION.to_string(),
         migration_id: migration_id.to_string(),
         from_generation: from_generation.to_string(),
         to_generation: to_generation.to_string(),
@@ -463,6 +466,7 @@ fn change_class_abi_structure_class_change_rejected_abi() {
     // (documented limitation in README), so the ABI structure-class check is
     // the nearest available layout guard.
     m2.abi_profile.structures = vec![
+        "array".to_string(),
         "fat_value".to_string(),
         "handle".to_string(),
         "record".to_string(),
@@ -977,7 +981,7 @@ fn evidence_json_schema_fields_and_no_timestamps() {
     let json = evidence.to_json();
     for field in [
         "\"record_kind\":\"themis.runtime_evidence.v1\"",
-        "\"schema_version\":\"1.0\"",
+        "\"schema_version\":\"1.1\"",
         "\"runtime_evidence_version\":\"0.0.1\"",
         "\"evidence_class\":\"test\"",
         "\"build_artifact_hash\":",
@@ -1176,4 +1180,525 @@ fn fixture_load_05() {
 #[test]
 fn fixture_mig_01() {
     assert_fixture("MIG-01");
+}
+
+// ---------------------------------------------------------------------------
+// WP-34: L0-L3 aot_native generations and LOAD-05 field-level layout
+// ---------------------------------------------------------------------------
+
+fn host_inc(args: &[Value]) -> Result<Value, String> {
+    match args {
+        [Value::I64(value)] => Ok(Value::I64(value + 1)),
+        _ => Err("expected one i64 argument".to_string()),
+    }
+}
+
+#[test]
+fn native_tiers_load_dispatch_and_quiesce_levels() {
+    for (tier, level) in [
+        (Tier::L0, QuiescenceLevel::Process),
+        (Tier::L1, QuiescenceLevel::Process),
+        (Tier::L2, QuiescenceLevel::Version),
+        (Tier::L3, QuiescenceLevel::Version),
+    ] {
+        let mut rt = new_rt();
+        let module = format!("m.native.{}", tier.as_str().to_lowercase());
+        let generation = format!("{}@g1", module);
+        let (m1, a1) = native_unit(&module, 1, "f.main", "run", 1, '1', tier);
+        rt.load_unit(&m1, a1).expect("native tier load");
+        assert_eq!(rt.call(&module, "run", &[]), Ok(Value::I64(1)));
+        let record = rt.quiesce(&module, &generation).expect("quiesce");
+        assert!(record.accepted);
+        assert_eq!(record.tier, tier);
+        assert_eq!(record.quiescence_level, level);
+        assert!(record.accepted_after_seq.is_some());
+        let evidence = rt.runtime_evidence();
+        assert!(!evidence.module_generations.is_empty());
+        assert!(evidence
+            .module_generations
+            .iter()
+            .all(|g| g.carrier == Carrier::AotNative && g.tier == tier));
+        evidence.validate_shape().expect("evidence shape");
+    }
+}
+
+#[test]
+fn native_generation_lifecycle_replace_rollback_unload() {
+    let mut rt = new_rt();
+    let module = "m.native.lifecycle";
+    let g1 = "m.native.lifecycle@g1";
+    let g2 = "m.native.lifecycle@g2";
+    let (m1, a1) = native_unit(module, 1, "f.main", "run", 1, '1', Tier::L2);
+    rt.load_unit(&m1, a1).expect("load native g1");
+    let frame = rt.enter(module, "run").expect("enter native frame");
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(1)));
+    let (m2, a2) = native_unit(module, 2, "f.main", "run", 2, '2', Tier::L2);
+    let replaced = rt.replace_unit(&m2, a2, None).expect("replace native g2");
+    assert_eq!(replaced.generation.name, g2);
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(2)));
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(1)));
+
+    let report = rt.reachability_report(module, g1).expect("report g1");
+    assert!(!report.reclaimable);
+    assert_eq!(report.reachable_resources.len(), 1);
+    let blocked = rt.unload(module, g1).expect_err("unload blocked by frame");
+    assert_eq!(blocked.code, EvolutionErrorCode::Reachable);
+
+    rt.release_handle(frame.handle_id()).expect("release frame");
+    drop(frame);
+    let quiesce = rt.quiesce(module, g1).expect("quiesce g1");
+    assert!(quiesce.accepted);
+    assert_eq!(quiesce.quiescence_level, QuiescenceLevel::Version);
+
+    // Rollback is a switch of dispatch to the retained native generation; it
+    // does not allocate a new generation id.
+    let rolled = rt.rollback(module).expect("rollback native generation");
+    assert_eq!(rolled.current.name, g1);
+    assert_eq!(rolled.previous.name, g2);
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(1)));
+    assert_eq!(
+        rt.old_generation(module).map(|g| g.name),
+        Some(g2.to_string())
+    );
+    let dispatched = rt.dispatch_target(module, "run").expect("dispatch slot");
+    assert_eq!(dispatched.generation, g1);
+
+    // The rolled-back-over native generation is reclaimed only through the
+    // registry and accepted-quiescence gate.
+    let quiesce_old = rt.quiesce(module, g2).expect("quiesce g2");
+    assert!(quiesce_old.accepted);
+    let unloaded = rt.unload(module, g2).expect("unload g2");
+    assert_eq!(unloaded.generation.name, g2);
+    assert!(rt.is_generation_reclaimed(module, g2));
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(1)));
+    let evidence = rt.runtime_evidence();
+    assert!(evidence
+        .rollback_events
+        .iter()
+        .any(|event| event.result == RollbackResultKind::Succeeded));
+    assert!(evidence
+        .module_generations
+        .iter()
+        .all(|g| g.carrier == Carrier::AotNative));
+    evidence.validate_shape().expect("evidence shape");
+}
+
+#[test]
+fn native_host_symbol_runs_and_enforces_signature() {
+    let module = "m.native.host";
+    let generation = "m.native.host@g1";
+    let mut manifest = manifest_for(
+        module,
+        generation,
+        vec![slot("inc", "themis_fn_m_native_host_inc")],
+        '3',
+    );
+    manifest.tier = Tier::L3;
+    manifest.carrier = Carrier::AotNative;
+    manifest.bytecode_version = None;
+    let object = NativeObject {
+        format_version: NATIVE_OBJECT_FORMAT_VERSION.to_string(),
+        module_id: module.to_string(),
+        generation_id: generation.to_string(),
+        tir_hash: manifest.tir_hash.clone(),
+        abi_profile: manifest.abi_profile.clone(),
+        symbols: BTreeMap::from([(
+            "themis_fn_m_native_host_inc".to_string(),
+            NativeSymbol {
+                params: vec![TypeToken::I64],
+                result: TypeToken::I64,
+                implementation: NativeFunction::Host(host_inc),
+            },
+        )]),
+    };
+    let mut rt = new_rt();
+    rt.load_unit(&manifest, UnitArtifact::Native(object))
+        .expect("load native host unit");
+    assert_eq!(
+        rt.call(module, "inc", &[Value::I64(41)]),
+        Ok(Value::I64(42))
+    );
+    let arity = rt
+        .call(module, "inc", &[])
+        .expect_err("arity mismatch must fail closed");
+    assert_eq!(arity.code, EvolutionErrorCode::VmError);
+    assert_eq!(arity.code.as_str(), "REVO-ERR-VM");
+    let type_error = rt
+        .call(module, "inc", &[Value::Bool(true)])
+        .expect_err("type mismatch must fail closed");
+    assert_eq!(type_error.code, EvolutionErrorCode::VmError);
+    let missing_export = rt.call(module, "nope", &[]).expect_err("unknown export");
+    assert_eq!(missing_export.code, EvolutionErrorCode::UnknownExport);
+}
+
+#[test]
+fn native_unsupported_assets_keep_revo_err_tier() {
+    let mut rt = new_rt();
+
+    // An L4 unit must be bytecode; an aot_native L4 manifest is rejected.
+    let mut l4_native = manifest_for(
+        "m.tier.asset.l4",
+        "m.tier.asset.l4@g1",
+        vec![slot("run", "f.main")],
+        '1',
+    );
+    l4_native.carrier = Carrier::AotNative;
+    l4_native.bytecode_version = None;
+    let error = l4_native.validate().expect_err("L4 aot_native manifest");
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+
+    // An L2 aot_native unit with a bytecode artifact is a carrier violation.
+    let mut l2_native = manifest_for(
+        "m.tier.asset.l2",
+        "m.tier.asset.l2@g1",
+        vec![slot("run", "f.main")],
+        '1',
+    );
+    l2_native.tier = Tier::L2;
+    l2_native.carrier = Carrier::AotNative;
+    l2_native.bytecode_version = None;
+    let (_, bytecode_artifact) = unit("m.tier.asset.l2", 1, "f.main", "run", 1, '1');
+    let error = rt
+        .load_unit(&l2_native, bytecode_artifact)
+        .expect_err("native unit with bytecode artifact");
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+
+    // An L4 bytecode unit with a native object artifact is a carrier
+    // violation as well.
+    let (_, native_artifact) = native_unit(
+        "m.tier.asset.l4.bytecode",
+        1,
+        "f.main",
+        "run",
+        1,
+        '1',
+        Tier::L2,
+    );
+    let l4_bytecode = manifest_for(
+        "m.tier.asset.l4.bytecode",
+        "m.tier.asset.l4.bytecode@g1",
+        vec![slot("run", "f.main")],
+        '1',
+    );
+    let error = rt
+        .load_unit(&l4_bytecode, native_artifact)
+        .expect_err("bytecode unit with native artifact");
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+
+    // A native object in an unsupported format version is an unsupported
+    // native asset and fails closed with REVO-ERR-TIER.
+    let (manifest, artifact) =
+        native_unit("m.tier.asset.format", 1, "f.main", "run", 1, '1', Tier::L2);
+    let object = match artifact {
+        UnitArtifact::Native(object) => object,
+        _ => unreachable!("native_unit yields a native artifact"),
+    };
+    let mut unsupported = object;
+    unsupported.format_version = "9.9.9".to_string();
+    let error = rt
+        .load_unit(&manifest, UnitArtifact::Native(unsupported))
+        .expect_err("unsupported native object format");
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+    assert_eq!(rt.current_generation("m.tier.asset.format"), None);
+}
+
+#[test]
+fn native_manifest_identity_mismatch_rejected_manifest() {
+    let (manifest, artifact) =
+        native_unit("m.native.identity", 1, "f.main", "run", 1, '1', Tier::L2);
+    let mut object = match artifact {
+        UnitArtifact::Native(object) => object,
+        _ => unreachable!("native_unit yields a native artifact"),
+    };
+    object.module_id = "m.native.other".to_string();
+    object.generation_id = "m.native.other@g1".to_string();
+    let mut rt = new_rt();
+    let error = rt
+        .load_unit(&manifest, UnitArtifact::Native(object))
+        .expect_err("native identity mismatch");
+    assert_eq!(error.code, EvolutionErrorCode::Manifest);
+    assert_eq!(error.code.as_str(), "REVO-ERR-MANIFEST");
+    assert_eq!(rt.current_generation("m.native.identity"), None);
+}
+
+#[test]
+fn native_tier_or_carrier_change_on_reload_rejected_tier() {
+    let mut rt = new_rt();
+    let module = "m.tier.stable";
+    let (m1, a1) = unit(module, 1, "f.main", "run", 1, '1');
+    rt.load_unit(&m1, a1).expect("load bytecode g1");
+    let (m2, a2) = native_unit(module, 2, "f.main", "run", 2, '2', Tier::L2);
+    let error = rt
+        .replace_unit(&m2, a2, None)
+        .expect_err("reload cannot change tier or carrier");
+    assert_eq!(error.code, EvolutionErrorCode::Tier);
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.tier.stable@g1".to_string())
+    );
+    assert_eq!(rt.old_generation(module), None);
+    let last = rt
+        .runtime_evidence()
+        .replacement_events
+        .last()
+        .cloned()
+        .expect("event");
+    assert_eq!(last.outcome, ReplacementOutcome::Aborted);
+    assert_eq!(last.rejection_code.as_deref(), Some("REVO-ERR-TIER"));
+}
+
+#[test]
+fn native_object_abi_profile_disagreement_rejected_abi() {
+    let mut rt = new_rt();
+    let module = "m.native.abi";
+    let (m1, a1) = native_unit(module, 1, "f.main", "run", 1, '1', Tier::L2);
+    rt.load_unit(&m1, a1).expect("load native g1");
+    let (m2, a2) = native_unit(module, 2, "f.main", "run", 2, '2', Tier::L2);
+    let mut object = match a2 {
+        UnitArtifact::Native(object) => object,
+        _ => unreachable!("native_unit yields a native artifact"),
+    };
+    object.abi_profile.target_triple = "x86_64-unknown-linux-gnu".to_string();
+    let error = rt
+        .replace_unit(&m2, UnitArtifact::Native(object), None)
+        .expect_err("native object ABI disagreement");
+    assert_eq!(error.code, EvolutionErrorCode::Abi);
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.native.abi@g1".to_string())
+    );
+    let last = rt
+        .runtime_evidence()
+        .replacement_events
+        .last()
+        .cloned()
+        .expect("event");
+    assert_eq!(last.outcome, ReplacementOutcome::Aborted);
+    assert_eq!(last.rejection_code.as_deref(), Some("REVO-ERR-ABI"));
+}
+
+#[test]
+fn field_layout_manifest_validation() {
+    let base = manifest_for(
+        "m.layout.validation",
+        "m.layout.validation@g1",
+        vec![slot("run", "f.main")],
+        '1',
+    );
+    assert!(base.validate().is_ok());
+    assert_eq!(
+        base.field_layout.as_ref().map(|layout| layout.len()),
+        Some(3)
+    );
+
+    let mut unsorted = base.clone();
+    unsorted.field_layout = Some(vec![
+        field_entry("Order", "id", 0, 8, "i64"),
+        field_entry("Order", "amount", 8, 8, "i64"),
+    ]);
+    let error = unsorted.validate().expect_err("unsorted field layout");
+    assert_eq!(error.code, EvolutionErrorCode::Manifest);
+
+    let mut unknown_type = base.clone();
+    unknown_type.field_layout = Some(vec![field_entry("Order", "id", 0, 8, "not_a_type")]);
+    let error = unknown_type.validate().expect_err("unknown field type");
+    assert_eq!(error.code, EvolutionErrorCode::Manifest);
+
+    let mut empty_field = base;
+    empty_field.field_layout = Some(vec![field_entry("Order", "", 0, 8, "i64")]);
+    let error = empty_field.validate().expect_err("empty field name");
+    assert_eq!(error.code, EvolutionErrorCode::Manifest);
+}
+
+#[test]
+fn change_class_field_layout_same_size_change_rejected_abi() {
+    let mut rt = new_rt();
+    let module = "m.class.field.layout";
+    let (m1, a1) = unit(module, 1, "f.main", "run", 1, '1');
+    rt.load_unit(&m1, a1).expect("load g1");
+
+    // Same-size swap: id and amount are both i64/8 bytes, but they exchange
+    // offsets. The total record size, field count, field types and
+    // abi_profile.structures are unchanged, so only the field offsets differ.
+    let (mut m2, a2) = unit(module, 2, "f.main", "run", 2, '2');
+    m2.field_layout = Some(vec![
+        field_entry("Order", "amount", 0, 8, "i64"),
+        field_entry("Order", "id", 8, 8, "i64"),
+        field_entry("Order", "note", 16, 16, "text"),
+    ]);
+    let error = rt
+        .replace_unit(&m2, a2, None)
+        .expect_err("same-size field offset swap rejected");
+    assert_eq!(error.code, EvolutionErrorCode::Abi);
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.class.field.layout@g1".to_string())
+    );
+    assert_eq!(rt.old_generation(module), None);
+    let last = rt
+        .runtime_evidence()
+        .replacement_events
+        .last()
+        .cloned()
+        .expect("event");
+    assert_eq!(last.outcome, ReplacementOutcome::Aborted);
+    assert_eq!(last.rejection_code.as_deref(), Some("REVO-ERR-ABI"));
+
+    // Same offset and size, different field type (i64 -> f64).
+    let (mut m3, a3) = unit(module, 2, "f.main", "run", 2, '2');
+    m3.field_layout = Some(vec![
+        field_entry("Order", "amount", 8, 8, "i64"),
+        field_entry("Order", "id", 0, 8, "f64"),
+        field_entry("Order", "note", 16, 16, "text"),
+    ]);
+    let error = rt
+        .replace_unit(&m3, a3, None)
+        .expect_err("same-size field type change rejected");
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+
+    // Same offset, size and type, different field name.
+    let (mut m4, a4) = unit(module, 2, "f.main", "run", 2, '2');
+    m4.field_layout = Some(vec![
+        field_entry("Order", "amount", 8, 8, "i64"),
+        field_entry("Order", "identifier", 0, 8, "i64"),
+        field_entry("Order", "note", 16, 16, "text"),
+    ]);
+    let error = rt
+        .replace_unit(&m4, a4, None)
+        .expect_err("same-size field rename rejected");
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+
+    // An incoming generation that omits the layout while the current
+    // generation carries it fails closed.
+    let (mut m5, a5) = unit(module, 2, "f.main", "run", 2, '2');
+    m5.field_layout = None;
+    let error = rt
+        .replace_unit(&m5, a5, None)
+        .expect_err("omitted field layout rejected");
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.class.field.layout@g1".to_string())
+    );
+
+    // The unchanged layout is accepted as a body-only change.
+    let (m6, a6) = unit(module, 2, "f.main", "run", 2, '2');
+    let replaced = rt
+        .replace_unit(&m6, a6, None)
+        .expect("unchanged field layout accepted");
+    assert_eq!(replaced.generation.name, "m.class.field.layout@g2");
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(2)));
+}
+
+#[test]
+fn native_executable_bridge_maps_exit_status() {
+    let mut rt = new_rt();
+    let module = "m.native.exec";
+    let (m1, a1) = native_executable_unit(
+        module,
+        1,
+        "run",
+        PathBuf::from("/usr/bin/true"),
+        '1',
+        Tier::L1,
+    );
+    rt.load_unit(&m1, a1).expect("load exit-0 native program");
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(0)));
+
+    let (m2, a2) = native_executable_unit(
+        module,
+        2,
+        "run",
+        PathBuf::from("/usr/bin/false"),
+        '2',
+        Tier::L1,
+    );
+    let replaced = rt
+        .replace_unit(&m2, a2, None)
+        .expect("replace with exit-1 native program");
+    assert_eq!(replaced.generation.name, "m.native.exec@g2");
+    let frame = rt.enter(module, "run").expect("enter bound frame");
+    assert_eq!(rt.call(module, "run", &[]), Ok(Value::I64(1)));
+
+    // Reclaim the old generation before loading a third one, then point the
+    // dispatch slot at a program that cannot be spawned: the bridge fails
+    // closed with REVO-ERR-VM.
+    rt.quiesce(module, "m.native.exec@g1").expect("quiesce g1");
+    rt.unload(module, "m.native.exec@g1").expect("unload g1");
+    let (m3, a3) = native_executable_unit(
+        module,
+        3,
+        "run",
+        PathBuf::from("/nonexistent/themis-native-executable"),
+        '3',
+        Tier::L1,
+    );
+    rt.replace_unit(&m3, a3, None)
+        .expect("replace with missing native program");
+    let error = rt
+        .call(module, "run", &[])
+        .expect_err("missing program fails closed");
+    assert_eq!(error.code, EvolutionErrorCode::VmError);
+    assert_eq!(error.code.as_str(), "REVO-ERR-VM");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.native.exec@g3".to_string())
+    );
+    // The live frame is pinned to @g2 and still runs the old executable.
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(1)));
+    let report = rt
+        .reachability_report(module, "m.native.exec@g2")
+        .expect("report g2");
+    assert!(!report.reclaimable);
+    assert_eq!(report.reachable_resources.len(), 1);
+}
+
+#[test]
+fn native_executable_bridge_requires_nullary_i64_symbol() {
+    let mut rt = new_rt();
+    let module = "m.native.exec.signature";
+
+    let (manifest, artifact) = native_executable_unit(
+        module,
+        1,
+        "run",
+        PathBuf::from("/usr/bin/true"),
+        '1',
+        Tier::L2,
+    );
+    let mut object = match artifact {
+        UnitArtifact::Native(object) => object,
+        _ => unreachable!("native_executable_unit yields a native artifact"),
+    };
+    if let Some(symbol) = object.symbols.get_mut("themis_main") {
+        symbol.params = vec![TypeToken::I64];
+    }
+    let error = rt
+        .load_unit(&manifest, UnitArtifact::Native(object))
+        .expect_err("parameterised executable symbol is unsupported");
+    assert_eq!(error.code, EvolutionErrorCode::Tier);
+    assert_eq!(error.code.as_str(), "REVO-ERR-TIER");
+
+    let (manifest, artifact) = native_executable_unit(
+        module,
+        1,
+        "run",
+        PathBuf::from("/usr/bin/true"),
+        '1',
+        Tier::L2,
+    );
+    let mut object = match artifact {
+        UnitArtifact::Native(object) => object,
+        _ => unreachable!("native_executable_unit yields a native artifact"),
+    };
+    if let Some(symbol) = object.symbols.get_mut("themis_main") {
+        symbol.result = TypeToken::Bool;
+    }
+    let error = rt
+        .load_unit(&manifest, UnitArtifact::Native(object))
+        .expect_err("non-i64 executable symbol is unsupported");
+    assert_eq!(error.code, EvolutionErrorCode::Tier);
 }

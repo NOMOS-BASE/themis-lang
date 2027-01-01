@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:bytecode-container-schema:0.0.1",
+  "$id": "urn:themis:bytecode-container-schema:0.0.2",
   "title": "Themis VM bytecode container framing projection, schema version 0.0.1",
   "description": "Closed-world JSON Schema for the framing projection of a Themis VM bytecode container under THEMIS-BYTECODE-001 part 1 (format_version 0.0.1, schema_version 0.0.1). Every object rejects unknown fields. The projection carries the container magic, the two version fields, the header (module_id, generation_id, tir_hash tuple, provenance) and the length-delimited section list (tag, flags, length, payload_hex). The flags bitfield has one defined bit: bit 0 REQUIRED. Section tag 0 is reserved and never valid; tag 1 (module) is the required section and carries the REQUIRED bit; tags 2 (code) and 3 (debug) are optional and carry no flag bit; unassigned tags are either optional (ignored by length) or required (rejected by the container rules of THEMIS-BYTECODE-001 section 3). Semantic rules that JSON Schema cannot express (declared length equals the payload byte count, non-decreasing tag order, at most one copy of a tag, the required section present, the unknown-required rejection and the generation identity rules) are stated in THEMIS-BYTECODE-001 section 3 and checked by spec/bytecode/fixtures/check-fixtures.py. The projection is a fixture and review form; it is not the wire encoding of the container.",
   "type": "object",
@@ -18,11 +18,11 @@
       "description": "Container magic, eight ASCII characters; any other value is rejected (BC-MAGIC)."
     },
     "format_version": {
-      "const": "0.0.1",
+      "const": "0.0.2",
       "description": "Bytecode container format version the container requires; a reader rejects a format version it does not implement (BC-FORMAT-VERSION)."
     },
     "schema_version": {
-      "const": "0.0.1",
+      "const": "0.0.2",
       "description": "Schema version of the container header and section framing surface (BC-SCHEMA-VERSION)."
     },
     "header": {

@@ -3,7 +3,7 @@
 
 Builds the release binaries the suite needs (themis-build, themis-lower and a
 small QA harness crate that links the existing themis-tir / themis-tir-opt /
-themis-bytecode / themis-vm crates), then runs six groups:
+themis-bytecode / themis-vm crates), then runs eight groups:
 
 - e2e: >= 12 programs compiled with themis-build, run natively, and compared
   with the reference TIR evaluator and with the validated bytecode VM;
@@ -15,6 +15,12 @@ themis-bytecode / themis-vm crates), then runs six groups:
 - negative: unsupported TIR rejection and panic/runtime-check records;
 - wp12: WP-12 differential corpus plus malformed/unvalidated/unsupported
   bytecode rejection cases.
+- opt: -O1/-O2 differential agreement and byte-reproducibility (every e2e case
+  built twice at each opt-in level; build record/provenance binding; negative
+  --opt O3);
+- wp27: TIR 0.0.9 DB-1.0 constructs (bytes conversions, fn_ref /
+  call_indirect), differential on three paths (native O0/O1/O2, reference
+  evaluator and the validated bytecode 0.0.2 VM).
 
 Run from any cwd:
 
@@ -232,7 +238,11 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
             detail_parts.append("two builds differ in %s" % label)
     exe_hash_first = sha256_file(exe)
     exe_hash_second = sha256_file(out / "app2")
-    detail_parts.append("exe_bit_identical=%s" % (exe_hash_first == exe_hash_second))
+    exe_identical = exe_hash_first == exe_hash_second
+    if not exe_identical:
+        ok = False
+        detail_parts.append("two builds differ in linked executable bytes")
+    detail_parts.append("exe_bit_identical=%s (byte-reproducible)" % exe_identical)
     HASHES["e2e/%s/exe_sha256" % name] = exe_hash_first
     HASHES["e2e/%s/ir_sha256" % name] = sha256_file(out / "app.ll")
     HASHES["e2e/%s/span_table_sha256" % name] = sha256_file(out / "app.span_table.json")
@@ -365,6 +375,37 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
 
 
 def run_e2e_group(work: Path, harness: Path, tools: dict[str, str], state: dict) -> None:
+    # Raw TIR fixture bytes must equal their canonical JCS projection (compact,
+    # sorted keys, no trailing newline): the independent verifier's TIR-18
+    # canonical-byte check compares the document bytes with the canonical
+    # projection, so a stray newline would make a fixture fail verification
+    # even though the native build parses it.
+    fixture_problems = []
+    tir_fixtures = sorted(
+        p for p in NATIVE.rglob("tir.json") if "harness" not in p.parts and "target" not in p.parts
+    )
+    for path in tir_fixtures:
+        raw = path.read_bytes()
+        try:
+            canonical = json.dumps(
+                json.loads(raw), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+        except Exception as exc:  # noqa: BLE001
+            fixture_problems.append("%s: %s" % (path.relative_to(NATIVE), exc))
+            continue
+        if raw != canonical:
+            fixture_problems.append(
+                "%s: raw bytes differ from canonical JCS projection (trailing newline or formatting)"
+                % path.relative_to(NATIVE)
+            )
+    add(
+        "e2e",
+        "TIR fixtures are canonical JCS bytes (no trailing newline)",
+        not fixture_problems,
+        "; ".join(fixture_problems)
+        or "%d tir.json fixtures byte-equal their canonical projection" % len(tir_fixtures),
+    )
+
     cases_dir = NATIVE / "cases"
     case_dirs = sorted(p for p in cases_dir.iterdir() if p.is_dir())
     results = []
@@ -374,6 +415,213 @@ def run_e2e_group(work: Path, harness: Path, tools: dict[str, str], state: dict)
         results.append(outcome)
         state.setdefault("e2e", {})[case_dir.name] = outcome
     state["e2e_results"] = results
+
+
+# ---------------------------------------------------------------------------
+# Optimisation-level group (-O1 / -O2)
+# ---------------------------------------------------------------------------
+
+# Declared pass families (TCB-LLVM-PASSES, pinned Apple clang 21.0.0) that the
+# build record must carry for the opt-in levels. The full declared pass list is
+# `build.rs::LLVM_PASSES_O1` / `LLVM_PASSES_O2`; these are the families that
+# distinguish each level from the -O0 baseline.
+OPT_PASS_FAMILIES = {
+    "O1": [
+        "always-inline", "mem2reg", "instcombine", "simplifycfg", "sroa", "early-cse",
+        "inline", "function-attrs", "reassociate", "sccp", "bdce", "adce", "memcpyopt",
+        "tailcallelim", "loop-rotate", "licm", "loop-vectorize", "loop-unroll",
+        "deadargelim", "globalopt", "globaldce", "constmerge", "annotation-remarks",
+    ],
+    "O2": [
+        "always-inline", "mem2reg", "instcombine", "simplifycfg", "sroa", "early-cse",
+        "inline", "function-attrs", "reassociate", "sccp", "bdce", "adce", "memcpyopt",
+        "tailcallelim", "loop-rotate", "licm", "loop-vectorize", "loop-unroll",
+        "deadargelim", "globalopt", "globaldce", "constmerge", "annotation-remarks",
+        "gvn", "dse", "slp-vectorizer", "jump-threading", "correlated-propagation",
+        "aggressive-instcombine", "constraint-elimination", "mldst-motion",
+        "move-auto-init", "speculative-execution", "extra-simple-loop-unswitch-passes",
+    ],
+}
+
+
+def run_opt_group(work: Path, tools: dict[str, str], state: dict) -> None:
+    """Differential agreement and byte-reproducibility at -O1 and -O2.
+
+    Every e2e program is built twice at each opt-in level under different
+    output names (app, app2). Two builds must be byte-identical at every
+    artifact level (IR, span table, source map, provenance, object and the
+    linked executable), the build record/provenance must bind the selected
+    level and its declared pass set, and the optimised native executable must
+    agree with the reference evaluator and the bytecode VM on the same TIR.
+    """
+    e2e_results = state.get("e2e_results", [])
+    if not e2e_results:
+        add("opt", "O1/O2 differential corpus", False, "e2e corpus missing")
+        return
+    for item in e2e_results:
+        name = item["name"]
+        case_dir = NATIVE / "cases" / name
+        expected = json.loads((case_dir / "expected.json").read_text())
+        trap_code = expected.get("trap")
+        for level in ("O1", "O2"):
+            out = work / "opt" / name / level
+            out.mkdir(parents=True, exist_ok=True)
+            problems: list[str] = []
+
+            def build(exe: Path) -> subprocess.CompletedProcess:
+                if (case_dir / "main.themis").exists():
+                    cmd = [THEMIS_BUILD, case_dir / "main.themis", "-o", exe, "--source-root", case_dir]
+                else:
+                    cmd = [THEMIS_BUILD, "--tir", item["tir_path"], "-o", exe]
+                cmd.extend(["--opt", level])
+                return run(cmd)
+
+            first = build(out / "app")
+            if first.returncode != 0:
+                add("opt", "%s [%s]" % (name, level), False,
+                    "themis-build failed: %s" % first.stderr.strip()[:160])
+                continue
+            second = build(out / "app2")
+            if second.returncode != 0:
+                add("opt", "%s [%s]" % (name, level), False,
+                    "second build failed: %s" % second.stderr.strip()[:160])
+                continue
+            exe = out / "app"
+            for label, suffix in (
+                ("ir", ".ll"),
+                ("span_table", ".span_table.json"),
+                ("source_map", ".sourcemap.json"),
+                ("provenance", ".provenance.json"),
+                ("object", ".o"),
+            ):
+                p1 = out / ("app" + suffix)
+                p2 = out / ("app2" + suffix)
+                if not p1.exists() or not p2.exists():
+                    problems.append("missing %s artifact" % label)
+                elif p1.read_bytes() != p2.read_bytes():
+                    problems.append("two builds differ in %s" % label)
+            same_exe = sha256_file(exe) == sha256_file(out / "app2")
+            if not same_exe:
+                problems.append("two builds differ in linked executable bytes")
+            HASHES["opt/%s/%s/exe_sha256" % (name, level)] = sha256_file(exe)
+
+            record = json.loads((out / "app.build.json").read_text())
+            prov = json.loads((out / "app.provenance.json").read_text())
+            if record.get("opt_level") != level:
+                problems.append("build.json opt_level %r != %s" % (record.get("opt_level"), level))
+            if record.get("llvm_pass_flags") != ["-%s" % level]:
+                problems.append("build.json llvm_pass_flags %r != ['-%s']" % (record.get("llvm_pass_flags"), level))
+            passes = record.get("llvm_passes") or []
+            for family in OPT_PASS_FAMILIES[level]:
+                if family not in passes:
+                    problems.append("build.json llvm_passes missing %s" % family)
+            if "-%s" % level not in (record.get("ir_compile_flags") or []):
+                problems.append("build.json ir_compile_flags missing -%s" % level)
+            if record.get("reproducible_binary") is not True:
+                problems.append("build.json reproducible_binary not true")
+            digest = ((record.get("outputs") or {}).get("output_digest") or {}).get("digest")
+            if digest != sha256_file(exe):
+                problems.append("build.json output_digest does not hash the executable")
+            expected_recipe = "themis.native_build.v1+%s" % level
+            if prov.get("recipe_version") != expected_recipe:
+                problems.append("provenance recipe_version %r != %r" % (prov.get("recipe_version"), expected_recipe))
+            if prov.get("reproducible") is not True:
+                problems.append("provenance reproducible not true")
+
+            run_proc = run_bytes([exe])
+            native_outcome = None
+            if trap_code:
+                if run_proc.returncode != SIGTRAP_RC:
+                    problems.append("native signal %d != SIGTRAP (%d)" % (run_proc.returncode, SIGTRAP_RC))
+                if run_proc.stdout:
+                    problems.append("unexpected stdout %r" % run_proc.stdout[:80])
+                actual_stderr = run_proc.stderr.decode("utf-8", errors="replace")
+                record_match = RUNTIME_RECORD_RE.match(actual_stderr)
+                if not record_match:
+                    problems.append("native runtime record %r does not match trap record shape" % actual_stderr[:160])
+                else:
+                    check_kind = record_match.group("kind")
+                    if check_kind != expected["check_kind"]:
+                        problems.append("native check_kind %s != %s" % (check_kind, expected["check_kind"]))
+                    native_outcome = "trap:%s" % TRAP_BY_CHECK_KIND.get(check_kind)
+            else:
+                if run_proc.stdout or run_proc.stderr:
+                    problems.append(
+                        "unexpected output stdout=%r stderr=%r"
+                        % (run_proc.stdout[:80], run_proc.stderr[:80])
+                    )
+                if run_proc.returncode != expected["exit"]:
+                    problems.append("native exit %d != expected %d" % (run_proc.returncode, expected["exit"]))
+                native_outcome = "exit:%d" % run_proc.returncode
+
+            ref_outcome = item.get("ref_outcome")
+            vm_outcome = item.get("vm_outcome")
+            if trap_code:
+                if not (native_outcome == ref_outcome == vm_outcome == "trap:%s" % trap_code):
+                    problems.append(
+                        "3-path trap disagreement native=%s ref=%s vm=%s expected=trap:%s"
+                        % (native_outcome, ref_outcome, vm_outcome, trap_code)
+                    )
+            else:
+                expected_outcome = "value:i64:%d" % expected["value"]
+                if not (ref_outcome == vm_outcome == expected_outcome):
+                    problems.append(
+                        "reference/VM disagreement ref=%s vm=%s expected=%s"
+                        % (ref_outcome, vm_outcome, expected_outcome)
+                    )
+            detail = (
+                "native=%s ref=%s vm=%s; two builds IR/span/map/prov/object/exe identical=%s; "
+                "opt_level=%s llvm_pass_flags=%s; reproducible_binary=true; recipe=%s"
+                % (
+                    native_outcome,
+                    ref_outcome,
+                    vm_outcome,
+                    same_exe,
+                    record.get("opt_level"),
+                    record.get("llvm_pass_flags"),
+                    prov.get("recipe_version"),
+                )
+            )
+            add("opt", "%s [%s]" % (name, level), not problems, "; ".join(problems) or detail)
+
+    # The optimiser must actually change code relative to the -O0 baseline for
+    # at least one program in the corpus at each opt-in level.
+    for level in ("O1", "O2"):
+        changed = 0
+        for item in e2e_results:
+            name = item["name"]
+            baseline = HASHES.get("e2e/%s/exe_sha256" % name)
+            opt_hash = HASHES.get("opt/%s/%s/exe_sha256" % (name, level))
+            if baseline and opt_hash and baseline != opt_hash:
+                changed += 1
+        add(
+            "opt",
+            "pinned clang optimisation pipeline changes code (%s)" % level,
+            changed > 0,
+            "%d/%d e2e executables differ from the -O0 build" % (changed, len(e2e_results)),
+        )
+
+    # Negative: an unsupported optimisation level is rejected before any
+    # artifact is written.
+    bad_dir = work / "opt" / "negative"
+    bad_dir.mkdir(parents=True, exist_ok=True)
+    src_dir = NATIVE / "cases" / "arith"
+    proc = run(
+        [THEMIS_BUILD, src_dir / "main.themis", "-o", bad_dir / "app", "--source-root", src_dir, "--opt", "O3"]
+    )
+    ok = (
+        proc.returncode == 1
+        and "BUILD-E-UNSUPPORTED-OPT" in proc.stderr
+        and not (bad_dir / "app").exists()
+        and not (bad_dir / "app.ll").exists()
+    )
+    add(
+        "opt",
+        "themis-build --opt O3 rejected (BUILD-E-UNSUPPORTED-OPT)",
+        ok,
+        "rc=%d stderr=%r; no artifacts written=%s"
+        % (proc.returncode, proc.stderr.strip()[:120], not (bad_dir / "app").exists()),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -978,7 +1226,7 @@ def verify_dwarf_info(info_text: str, span_rows: list[dict], provenance: dict, t
         problems.append("DW_AT_language 0x8000 not found")
     expected_sha = provenance.get("inputs", {}).get("span_table_sha256", "")
     producer_needle = (
-        "themis-llvm 0.0.1; Themis TIR 0.0.8; Themis ABI 0.0.1; clang %s; span_table_sha256=%s"
+        "themis-llvm 0.0.1; Themis TIR 0.0.9; Themis ABI 0.0.1; clang %s; span_table_sha256=%s"
         % (TOOLCHAIN_PIN, expected_sha)
     )
     if producer_needle not in info_text:
@@ -1345,8 +1593,10 @@ def check_provenance(prov: dict, build_record: dict, artifact_dir: Path, exe: Pa
         problems.append("inputs.module_meta_sha256 invalid")
     if prov.get("lock") is not None:
         problems.append("lock must be null for a standalone build")
-    if prov.get("reproducible") is not False:
-        problems.append("reproducible must be false for this build")
+    if prov.get("reproducible") is not True:
+        problems.append("reproducible must be true: the linked executable is byte-reproducible")
+    if prov.get("recipe_version") != "themis.native_build.v1":
+        problems.append("recipe_version %r != default themis.native_build.v1" % prov.get("recipe_version"))
     if prov.get("attestation") is not None:
         problems.append("attestation must be null")
 
@@ -1369,10 +1619,27 @@ def check_provenance(prov: dict, build_record: dict, artifact_dir: Path, exe: Pa
         problems.append("build.json module_meta_sha256 mismatch")
     if "Apple clang version %s (%s)" % (CLANG_VERSION, CLANG_BUILD) not in str(build_record.get("tcb_members")):
         problems.append("build.json tcb_members missing pinned toolchain")
+    if build_record.get("reproducible_binary") is not True:
+        problems.append("build.json reproducible_binary must be true")
+    if build_record.get("opt_level") != "O0":
+        problems.append("build.json opt_level %r != default O0" % build_record.get("opt_level"))
+    if build_record.get("llvm_pass_flags") != []:
+        problems.append("build.json llvm_pass_flags must be empty for the -O0 baseline")
+    passes = build_record.get("llvm_passes")
+    if not isinstance(passes, list) or not passes or "always-inline" not in passes:
+        problems.append("build.json llvm_passes must declare the pinned -O0 pass set")
+    ir_flags = build_record.get("ir_compile_flags") or []
+    if "-O0" not in ir_flags or "-fno-omit-frame-pointer" not in ir_flags:
+        problems.append("build.json ir_compile_flags missing -O0/-fno-omit-frame-pointer")
+    link_flags = build_record.get("link_flags") or []
+    for required in ("-Wl,-S", "-Wl,-reproducible", "-framework", "Security", "CoreFoundation"):
+        if required not in link_flags:
+            problems.append("build.json link_flags missing %r" % required)
     return problems
 
 
 def run_provenance_group(work: Path, state: dict) -> None:
+    tools = state.get("tools", {})
     e2e = state.get("e2e_results", [])
     arith = next((item for item in e2e if item["name"] == "arith" and item.get("work")), None)
     if arith is None:
@@ -1405,17 +1672,61 @@ def run_provenance_group(work: Path, state: dict) -> None:
     add("provenance", "CMP-PROV-01 negative floating/minor/missing pin rejected", detected,
         "latest, minor-only 21.0 and missing version all rejected" if detected else "pin detector accepted a floating pin")
 
-    # Determinism: second build provenance/IR/object bytes equal, exe differs.
+    # Determinism: the second build of the same input under a different output
+    # name (app2) is byte-identical at every artifact level, including the
+    # linked executable.
     app2 = artifact_dir / "app2"
     if app2.exists():
         same_prov = (artifact_dir / "app.provenance.json").read_bytes() == (artifact_dir / "app2.provenance.json").read_bytes()
         same_ll = (artifact_dir / "app.ll").read_bytes() == (artifact_dir / "app2.ll").read_bytes()
         same_o = (artifact_dir / "app.o").read_bytes() == (artifact_dir / "app2.o").read_bytes()
+        same_span = (artifact_dir / "app.span_table.json").read_bytes() == (artifact_dir / "app2.span_table.json").read_bytes()
+        same_map = (artifact_dir / "app.sourcemap.json").read_bytes() == (artifact_dir / "app2.sourcemap.json").read_bytes()
         same_exe = sha256_file(arith["exe"]) == sha256_file(app2)
-        add("provenance", "two builds: IR/provenance/object identical, exe reproducible flag", same_prov and same_ll and same_o,
-            "IR/provenance/object byte-identical; exe bytes equal=%s (Mach-O UUID differs; reproducible_binary=false)" % same_exe)
+        rec1 = json.loads((artifact_dir / "app.build.json").read_text())
+        rec2 = json.loads((artifact_dir / "app2.build.json").read_text())
+        digest1 = ((rec1.get("outputs") or {}).get("output_digest") or {}).get("digest")
+        digest2 = ((rec2.get("outputs") or {}).get("output_digest") or {}).get("digest")
+        same_digest = digest1 == digest2 == sha256_file(arith["exe"])
+        flags_ok = rec1.get("reproducible_binary") is True and rec2.get("reproducible_binary") is True
+        ok = same_prov and same_ll and same_o and same_span and same_map and same_exe and same_digest and flags_ok
+        add("provenance", "two builds (app, app2): every artifact incl. linked exe byte-identical", ok,
+            "IR/span_table/sourcemap/provenance/object/exe byte-identical=%s; build record output digests equal and hash exe=%s; reproducible_binary=true"
+            % (same_exe, same_digest))
+
+        # The linked executable runs, keeps its content-derived LC_UUID and
+        # ad-hoc signature, and carries no debug map (N_OSO stabs) or temp
+        # build path that would make the link nondeterministic.
+        run_first = run_bytes([arith["exe"]])
+        run_second = run_bytes([app2])
+        executed = (
+            run_first.returncode == run_second.returncode
+            and run_first.stdout == run_second.stdout
+            and run_first.stderr == run_second.stderr
+        )
+        otool_list = run([tools["otool"], "-l", str(arith["exe"])]).stdout
+        has_uuid = "LC_UUID" in otool_list
+        has_signature = "LC_CODE_SIGNATURE" in otool_list
+        nm_all = run([tools["nm"], "-ap", str(arith["exe"])]).stdout
+        oso_entries = [line for line in nm_all.splitlines() if " OSO " in line]
+        raw = arith["exe"].read_bytes()
+        no_temp_path = b"themis-build-" not in raw
+        codesign = shutil.which("codesign")
+        adhoc = True
+        identifier = None
+        if codesign:
+            sign_info = run([codesign, "-dvvv", str(arith["exe"])])
+            sign_text = sign_info.stderr + sign_info.stdout
+            adhoc = "Signature=adhoc" in sign_text
+            match = re.search(r"^Identifier=(.+)$", sign_text, re.MULTILINE)
+            identifier = match.group(1).strip() if match else None
+        fixed_identifier = identifier in (None, "themis_out")
+        link_ok = executed and has_uuid and has_signature and not oso_entries and no_temp_path and adhoc and fixed_identifier
+        add("provenance", "linked exe: runs, LC_UUID + ad-hoc signature, no debug map/temp path", link_ok,
+            "runs rc=%d; LC_UUID=%s; LC_CODE_SIGNATURE=%s; adhoc=%s; Identifier=%s; N_OSO entries=%d; temp path absent=%s"
+            % (run_first.returncode, has_uuid, has_signature, adhoc, identifier, len(oso_entries), no_temp_path))
     else:
-        add("provenance", "two builds: IR/provenance/object identical, exe reproducible flag", False, "second build missing")
+        add("provenance", "two builds (app, app2): every artifact incl. linked exe byte-identical", False, "second build missing")
 
 
 # ---------------------------------------------------------------------------
@@ -1614,6 +1925,145 @@ def run_wp12_group(work: Path, harness: Path, state: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# WP-27 TIR 0.0.9 constructs under DB-1.0 (three-path differential)
+# ---------------------------------------------------------------------------
+
+
+def run_wp27_group(work: Path, harness: Path, tools: dict[str, str], state: dict) -> None:
+    """Three-path differential on the DB-1.0 TIR 0.0.9 constructs.
+
+    DB-1.0 is DB-0.1 plus the WP-27 constructs (`bytes_from_text`,
+    `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect`) and the `const`
+    `text`/`bytes` values needed to feed them. Each case is checked on all
+    three execution paths:
+
+      * native: `themis-build` at -O0 (two builds byte-identical), -O1 and -O2
+        must exit with the expected value;
+      * reference evaluator: `native-qa-harness ref` (themis-tir-opt.eval over
+        themis-vm) must return one outcome `value:i64:<expected>`;
+      * VM: the TIR document is projected by `bytecode_projection.py` to a
+        THEMIS-BYTECODE-001 0.0.2 container, validated by the harness, and
+        `native-qa-harness vm` must return the same outcome.
+
+    The projection accepts exactly the DB-1.0 constructs; anything outside
+    DB-1.0 raises UnsupportedProjection.
+    """
+    group_dir = NATIVE / "wp27"
+    if not group_dir.is_dir():
+        return
+    for case_dir in sorted(p for p in group_dir.iterdir() if p.is_dir()):
+        name = case_dir.name
+        expected = json.loads((case_dir / "expected.json").read_text())
+        out = work / "wp27" / name
+        out.mkdir(parents=True, exist_ok=True)
+        tir_path = case_dir / "tir.json"
+        problems: list[str] = []
+        exes = []
+        for exe_name in ("app", "app2"):
+            exe = out / exe_name
+            proc = run([THEMIS_BUILD, "--tir", tir_path, "-o", exe])
+            if proc.returncode != 0:
+                problems.append("%s build failed: %s" % (exe_name, proc.stderr.strip()[:160]))
+                break
+            exes.append(exe)
+        same = False
+        native_ok = False
+        if len(exes) == 2:
+            same = exes[0].read_bytes() == exes[1].read_bytes()
+            if not same:
+                problems.append("two -O0 builds differ in linked executable bytes")
+            HASHES["wp27/%s/exe_sha256" % name] = sha256_file(exes[0])
+            run_proc = run_bytes([exes[0]])
+            if run_proc.returncode != expected["exit"]:
+                problems.append(
+                    "native exit %d != expected %d" % (run_proc.returncode, expected["exit"])
+                )
+            if run_proc.stdout or run_proc.stderr:
+                problems.append(
+                    "unexpected output stdout=%r stderr=%r"
+                    % (run_proc.stdout[:60], run_proc.stderr[:60])
+                )
+            native_ok = run_proc.returncode == expected["exit"]
+            for level in ("O1", "O2"):
+                opt_exe = out / ("app." + level)
+                proc = run([THEMIS_BUILD, "--tir", tir_path, "-o", opt_exe, "--opt", level])
+                if proc.returncode != 0:
+                    problems.append("%s build failed: %s" % (level, proc.stderr.strip()[:120]))
+                    continue
+                opt_run = run_bytes([opt_exe])
+                if opt_run.returncode != expected["exit"]:
+                    problems.append(
+                        "%s native exit %d != expected %d"
+                        % (level, opt_run.returncode, expected["exit"])
+                    )
+        # Reference evaluator (themis-tir-opt.eval over themis-vm).
+        ref_outcome = None
+        ref_proc = run([harness, "ref", tir_path])
+        try:
+            ref = json.loads(ref_proc.stdout)
+        except json.JSONDecodeError:
+            ref = {"ok": False, "reason": "bad harness output"}
+        if not ref.get("ok") or len(ref.get("outcomes") or []) != 1:
+            problems.append("reference evaluator: %r" % ref)
+        else:
+            ref_outcome = ref["outcomes"][0]
+            want = "value:i64:%d" % expected["value"]
+            if ref_outcome != want:
+                problems.append("reference outcome %s != %s" % (ref_outcome, want))
+        # VM path: project to a bytecode 0.0.2 container, validate, execute.
+        vm_outcome = None
+        container_hash = None
+        try:
+            document = json.loads(tir_path.read_text())
+            hash_proc = run([harness, "tir-hash", tir_path])
+            tir_hash = json.loads(hash_proc.stdout)
+            container = bp.project_document(document, tir_hash)
+            container_bytes = bp.container_bytes(container)
+            container_path = out / "container.json"
+            container_path.write_bytes(container_bytes)
+            container_hash = hashlib.sha256(container_bytes).hexdigest()
+            HASHES["wp27/%s/container_sha256" % name] = container_hash
+            validate_proc = run([harness, "validate", container_path])
+            validate = json.loads(validate_proc.stdout)
+            if validate.get("status") != "ok":
+                problems.append("bytecode container rejected: %r" % validate)
+            entry = ref.get("entry") or "f0"
+            vm_proc = run([harness, "vm", container_path, entry])
+            vm = json.loads(vm_proc.stdout)
+            if vm.get("status") != "ok":
+                problems.append("vm error %s/%s" % (vm.get("kind"), vm.get("code")))
+            else:
+                vm_outcome = vm.get("outcome")
+                if vm_outcome != ref_outcome:
+                    problems.append("vm outcome %s != reference outcome %s" % (vm_outcome, ref_outcome))
+        except bp.UnsupportedProjection as exc:
+            problems.append("bytecode projection unsupported: %s" % exc)
+        except Exception as exc:  # noqa: BLE001 - report any harness failure as a case failure
+            problems.append("vm path failed: %s" % exc)
+        three_path = (
+            native_ok
+            and ref_outcome == "value:i64:%d" % expected["value"]
+            and vm_outcome == ref_outcome
+        )
+        if not three_path:
+            problems.append(
+                "three-path disagreement native_exit=%r ref=%r vm=%r"
+                % (expected["exit"] if native_ok else None, ref_outcome, vm_outcome)
+            )
+        add(
+            "wp27",
+            "%s [3-path DB-1.0: native O0/O1/O2 = reference = VM]" % name,
+            not problems,
+            "; ".join(problems)
+            or (
+                "native exit=%d at O0/O1/O2; two -O0 builds byte-identical=%s; ref=%s; vm=%s; "
+                "bytecode 0.0.2 container validated (sha256=%s)"
+                % (expected["exit"], same, ref_outcome, vm_outcome, container_hash[:12])
+            ),
+        )
+
+
 def print_group(group: str, title: str) -> tuple[int, int]:
     rows = [row for row in RESULTS if row["group"] == group]
     passed = sum(1 for row in rows if row["status"] == "pass")
@@ -1650,6 +2100,8 @@ def main() -> int:
             pass
         # e2e
         run_e2e_group(work, harness, tools, state)
+        # optimisation levels (-O1 / -O2 differential agreement + reproducibility)
+        run_opt_group(work, tools, state)
         # negative
         run_negative_group(work, tools, state)
         # abi
@@ -1660,6 +2112,8 @@ def main() -> int:
         run_provenance_group(work, state)
         # wp12
         run_wp12_group(work, harness, state)
+        # wp27 native-only TIR 0.0.9 constructs and the DB-1.0 boundary
+        run_wp27_group(work, harness, tools, state)
 
         totals = [0, 0]
         print("Themis native conformance suite (Stage C: WP-11, WP-12)")
@@ -1668,11 +2122,13 @@ def main() -> int:
         print("Toolchain pin: %s" % TOOLCHAIN_PIN)
         groups = [
             ("e2e", "e2e native-vs-reference-vs-VM"),
+            ("opt", "optimisation levels -O1/-O2: differential + byte-reproducible"),
             ("abi", "ABI assembly conformance suite (CMP-ABI-01)"),
             ("debug", "debug/source map + trace (CMP-MAP-01)"),
             ("provenance", "provenance and pinned toolchain (CMP-PROV-01)"),
             ("negative", "negative unsupported/panic"),
             ("wp12", "WP-12 differential and bytecode rejection"),
+            ("wp27", "WP-27 TIR 0.0.9 constructs under DB-1.0 (three-path)"),
         ]
         for group, title in groups:
             passed, failed = print_group(group, title)
@@ -1683,11 +2139,6 @@ def main() -> int:
             print("ALL %d CASES PASS" % (totals[0] + totals[1]))
         else:
             print("FAIL: %d case(s) failed" % totals[1])
-
-        # Stable hashes for RESULTS.md (exe hashes are per-run; IR/span/map/prov are stable).
-        for key in sorted(list(HASHES.keys())):
-            if key.endswith("/exe_sha256"):
-                HASHES.pop(key, None)
 
         abi_suite = state.get("abi_suite")
         abi_cases = {}

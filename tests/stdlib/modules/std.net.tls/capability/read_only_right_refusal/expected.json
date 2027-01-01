@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/capability/read_only_right_refusal",
+  "module_id": "std.net.tls",
+  "kind": "capability",
+  "conformance_id": "STD-NET-03",
+  "phase": "check",
+  "description": "A network capability attenuated to { read } reaches tls_handshake, whose grant parameter requires the call right: themis-check rejects the call with CAP-RIGHT-ABSENT (the read-only attenuation refusal clause of STD-NET-03 for TLS handshake).",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/capability/read_only_right_refusal/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-RIGHT-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

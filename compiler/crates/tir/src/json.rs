@@ -154,7 +154,7 @@ impl<'a> Parser<'a> {
         }
         if matches!(self.peek(), Some(b'.' | b'e' | b'E')) {
             return Err(CanonicalizationError(
-                "floating-point numbers are not JSON numbers in TIR schema 0.0.8; Float values are canonical decimal strings".to_string(),
+                "floating-point numbers are not JSON numbers in TIR schema 0.0.9; Float values are canonical decimal strings".to_string(),
             ));
         }
         let token = &self.text[start..self.position];

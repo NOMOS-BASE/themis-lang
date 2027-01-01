@@ -11,7 +11,7 @@ use themis_verify::{
     DifferentialRecord, FuzzReport, Verdict,
 };
 
-const POSITIVE: [&str; 44] = [
+const POSITIVE: [&str; 49] = [
     "TIR-01.json",
     "TIR-02.json",
     "TIR-03.json",
@@ -56,9 +56,14 @@ const POSITIVE: [&str; 44] = [
     "TIR-42.json",
     "TIR-43.json",
     "TIR-44.json",
+    "TIR-45.json",
+    "TIR-46.json",
+    "TIR-47.json",
+    "TIR-48.json",
+    "TIR-49.json",
 ];
 
-const NEGATIVE: [(&str, &str); 28] = [
+const NEGATIVE: [(&str, &str); 32] = [
     ("TIR-N01.json", "TIR-21"),
     ("TIR-N02.json", "TIR-18"),
     ("TIR-N03.json", "TIR-20"),
@@ -87,6 +92,10 @@ const NEGATIVE: [(&str, &str); 28] = [
     ("TIR-N26.json", "TIR-21"),
     ("TIR-N27.json", "TIR-21"),
     ("TIR-N28.json", "TIR-21"),
+    ("TIR-N29.json", "TIR-22"),
+    ("TIR-N30.json", "TIR-22"),
+    ("TIR-N31.json", "TIR-22"),
+    ("TIR-N32.json", "TIR-20"),
 ];
 
 fn main() {

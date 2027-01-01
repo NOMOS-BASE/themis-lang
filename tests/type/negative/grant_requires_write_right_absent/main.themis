@@ -1,0 +1,13 @@
+module m id "themis.type.grant_requires_write_right_absent" generation 1 aliasing tree_borrows do
+  capability net_cap network
+  grant net_cap at boundary main
+  export version 1 fn send (grant c: capability net_cap requires write, host: Text, port: Int) -> Int effects network do
+    ret port
+  end
+  export version 1 fn driver (grant c: capability net_cap) -> capability net_cap effects network do
+    let d: capability net_cap = attenuate c { read }
+    let x: Int = send("h", 0)
+    let e: capability net_cap = attenuate d { read }
+    ret e
+  end
+end

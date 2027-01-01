@@ -36,12 +36,16 @@ module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows d
   //   status maps to STD-E-CRY-03 (closest listed code, section 1.3). STD-E-CRY-01,
   //   STD-E-CRY-02 and STD-E-CRY-05 belong to std.crypto.digest and are not
   //   raised here.
-  // - Known gap (same Q7 gap as std.fs.file file_read and std.os.process): module
-  //   code cannot observe bytes written by a host call into the buffer, so
-  //   rand_bytes reports the number of bytes filled and the content itself (two
-  //   fills being different, a fill not being all zero) is not observable from
-  //   Themis source today; the host contract supplies OS entropy on source 0.
-  //   Reopening: language Bytes/Text construction from a host buffer.
+  // - Byte observability (WP-29 closure of the Q7 gap): the host symbol writes
+  //   into a caller buffer, so `rand_bytes` alone reports only the byte count.
+  //   `rand_into` fills a caller-supplied Text buffer (allocated by the caller
+  //   from its own explicit allocator over its own region) through the manifest
+  //   `text` argument (ptr, len) and returns the filled byte count; the caller
+  //   reads the bytes with text_byte_at / text_slice, so two fills being
+  //   different and a fill not being all zero are now observable in module
+  //   code. The module allocates nothing and returns no new Text. The host
+  //   contract supplies OS entropy on source 0. Bytes-returning entry points
+  //   are added when the language Bytes primitives land.
   // - Recursion: no recursion in this module; the active-frame bound is the
   //   call depth of rand_bytes plus its bound intrinsics (<= 2 frames).
   // - Deferred (not claimed): std.net.tls handshake randomness is a different
@@ -51,6 +55,13 @@ module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows d
   // The source body is type-checked and never executed: the binder rewrites
   // every intra-module call site to the host call.
   fn rt_random_raw (source: Int, buf_ptr: Int, buf_len: Int) -> Int effects random do
+    ret 0
+  end
+
+  // Bound intrinsic: same host symbol with the buffer passed as a manifest
+  // `text` parameter (source, ptr, len) so the module can fill a caller Text
+  // buffer directly.
+  fn rt_random_into_raw (source: Int, buf: Text) -> Int effects random do
     ret 0
   end
 
@@ -84,5 +95,64 @@ module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows d
     let status: Int = if length_ok then (if buf_ok then rt_random_raw(source, buf, length) else 0 sub 2) else 0 sub 2
     let released: Unit = if buf_ok then rt_free_raw(heap, buf, length, 1) else unit
     ret if length_ok and buf_ok then (if status lt 0 then err(random_error_code(status)) else ok(status)) else err("STD-E-CRY-03")
+  end
+
+  // Fill the whole caller-supplied Text buffer `buf` with random bytes from the
+  // entropy source selector `source` (0 = platform OS entropy) and return
+  // ok(bytes_filled) equal to text_len(buf). An empty buffer returns
+  // STD-E-CRY-03 without calling the host; an unavailable source returns
+  // STD-E-CRY-04. The caller reads the filled bytes with text_len /
+  // text_byte_at / text_slice; this operation allocates nothing.
+  export version 1 fn rand_into (source: Int, buf: Text) -> Result <Int, Text> effects random do
+    let cap: Int = text_len(buf)
+    let status: Int = if cap gt 0 then rt_random_into_raw(source, buf) else 0 sub 2
+    ret if cap gt 0 then (if status lt 0 then err(random_error_code(status)) else ok(status)) else err("STD-E-CRY-03")
+  end
+
+  // Generate `length` random bytes from the caller-supplied entropy source
+  // selector `source` and return them as a fresh Bytes value allocated through
+  // the explicit `allocator heap: Allocator` parameter (WP-29 Bytes closure;
+  // the allocation uses the allocator value and outlives the call). Accepted
+  // length is 1..1024 bytes; a length outside that range returns STD-E-CRY-03
+  // and an unavailable entropy source returns STD-E-CRY-04.
+  export version 1 fn rand_bytes_value (source: Int, allocator heap: Allocator, length: Int) -> Result <Bytes, Text> effects random, memory_mutate do
+    ret if (length lt 1) or (length gt 1024) then err("STD-E-CRY-03") else rand_value_build(source, length, heap, zero_byte_text(heap))
+  end
+
+  // Returns a bounded zero-filled 1-byte Text used to grow the output buffer.
+  fn zero_byte_text (heap: Allocator) -> Text effects memory_mutate do
+    region rz alloc heap do
+      ret match byte_text(0, heap) { some(s) -> s, none -> "" }
+    end
+  end
+
+  // Returns the slice 0..end of `t` allocated through `heap`, or the empty Text
+  // when the slice is invalid.
+  fn slice_zero (t: Text, finish: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rs alloc heap do
+      ret match text_slice(t, 0, finish, heap) { some(s) -> s, none -> "" }
+    end
+  end
+
+  // Fill a bounded buffer of length 1..1024 grown from a zero byte, copy it to
+  // a fresh Bytes value allocated through the explicit allocator and return it.
+  fn rand_value_build (source: Int, length: Int, heap: Allocator, z: Text) -> Result <Bytes, Text> effects random, memory_mutate do
+    region rb alloc heap do
+      let z1: Text = text_concat(z, z, heap)
+      let z2: Text = text_concat(z1, z1, heap)
+      let z3: Text = text_concat(z2, z2, heap)
+      let z4: Text = text_concat(z3, z3, heap)
+      let z5: Text = text_concat(z4, z4, heap)
+      let z6: Text = text_concat(z5, z5, heap)
+      let z7: Text = text_concat(z6, z6, heap)
+      let z8: Text = text_concat(z7, z7, heap)
+      let z9: Text = text_concat(z8, z8, heap)
+      let z10: Text = text_concat(z9, z9, heap)
+      let fits: Bool = (length gt 0) and (length le 1024)
+      let buf: Text = if fits then slice_zero(z10, length, heap) else ""
+      let st: Int = if fits then rt_random_into_raw(source, buf) else 0 sub 2
+      let b: Bytes = if fits and (st ge 0) then bytes_from_text(buf, heap) else bytes_from_text("", heap)
+      ret if not fits then err("STD-E-CRY-03") else if st lt 0 then err(random_error_code(st)) else ok(b)
+    end
   end
 end

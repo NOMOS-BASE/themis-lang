@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-CRY-01",
   "phase": "build",
-  "description": "SHA-256 digests (empty, abc, 56-byte two-block, 130-byte and 200-byte multi-block inputs) and HMAC-SHA-256 tags (RFC 4231 TC2, empty key, 64-byte and 63-byte keys) checked against the published FIPS 180-4 and RFC 4231 vectors, all 64 lowercase hex characters of the digest and tag, the closed primitive selectors sha256 and hmac-sha256, and matching tag verification.",
+  "description": "SHA-256 and HMAC-SHA-256 vectors over Text and Bytes entry points: Text digest vectors, HMAC RFC 4231 TC2 and empty/63/64-byte key vectors, matching tags and a constant-time tag check; Bytes entry points sha256_bytes_digest, hmac_sha256_bytes_digest, verify_tag_bytes, sha256_hex_bytes and hmac_sha256_hex_bytes over caller-constructed Bytes values confirm the same digests and tags, accept a matching 64-byte hex tag as Bytes, return a 64-byte lowercase hex Bytes digest/tag, refuse a flipped-bit tag with STD-E-CRY-05, a 65-byte key with STD-E-CRY-02 and a short tag with STD-E-CRY-03.",
   "source": {
     "module_source": "std/crypto/digest.themis",
     "driver": "tests/stdlib/modules/std.crypto.digest/positive/digest_vectors/driver.themis"
@@ -20,13 +20,19 @@
           "sha256_digest",
           "hmac_sha256_digest",
           "digest_hex_char",
-          "verify_tag"
+          "verify_tag",
+          "sha256_bytes_digest",
+          "hmac_sha256_bytes_digest",
+          "verify_tag_bytes",
+          "sha256_hex_bytes",
+          "hmac_sha256_hex_bytes"
         ],
         "arguments": [],
         "expected_result": 0,
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

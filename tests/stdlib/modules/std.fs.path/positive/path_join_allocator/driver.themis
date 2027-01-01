@@ -1,0 +1,19 @@
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  let r1: Result <Text, Text> = path_join("a", "b", heap)
+  let j1: Bool = match r1 { ok(p) -> p eq "a/b", err(_) -> false }
+  let r2: Result <Text, Text> = path_join("a/", "b", heap)
+  let j2: Bool = match r2 { ok(p) -> p eq "a/b", err(_) -> false }
+  let r3: Result <Text, Text> = path_join("a", "/b", heap)
+  let j3: Bool = match r3 { ok(p) -> p eq "/b", err(_) -> false }
+  let r4: Result <Text, Text> = path_join("/a", "b", heap)
+  let j4: Bool = match r4 { ok(p) -> p eq "/a/b", err(_) -> false }
+  let r5: Result <Text, Text> = path_join("/a/", "/b", heap)
+  let j5: Bool = match r5 { ok(p) -> p eq "/b", err(_) -> false }
+  let r6: Result <Text, Text> = path_join("", "b", heap)
+  let j6: Bool = match r6 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  let r7: Result <Text, Text> = path_join("a", "", heap)
+  let j7: Bool = match r7 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  let r8: Result <Text, Text> = path_join("a", "b\u{0}c", heap)
+  let j8: Bool = match r8 { ok(_) -> false, err(m) -> m eq "STD-E-FS-01" }
+  ret if j1 and j2 and j3 and j4 and j5 and j6 and j7 and j8 then 0 else 1
+end

@@ -3,10 +3,11 @@
 use std::path::PathBuf;
 
 use themis_llvm::build::{
-    build, build_library, load_source_document, load_tir_document, verify_opt_level, BuildRequest,
+    build_library_with_opt, build_with_opt, load_source_document, load_tir_document,
+    verify_opt_level, BuildRequest,
 };
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -147,9 +148,9 @@ fn run() -> i32 {
         host_bindings,
     };
     let result = if lib {
-        build_library(request)
+        build_library_with_opt(request, &level)
     } else {
-        build(request)
+        build_with_opt(request, &level)
     };
     match result {
         Ok(artifacts) => {

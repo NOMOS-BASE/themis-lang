@@ -32,7 +32,7 @@ pub use host_bindings::{HostBinding, HostType, HOST_SYMBOLS};
 pub const PASS_ID: &str = "themis-llvm";
 pub const PASS_VERSION: &str = "0.0.1";
 pub const ABI_PROFILE_VERSION: &str = "0.0.1";
-pub const TIR_SCHEMA_VERSION: &str = "0.0.8";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.9";
 pub const TARGET_TRIPLE: &str = "arm64-apple-macosx14.0.0";
 pub const DATA_LAYOUT: &str =
     "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32";

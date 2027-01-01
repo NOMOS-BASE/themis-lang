@@ -1,4 +1,4 @@
-export version 1 fn fixture_check () -> Int effects memory_mutate do
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
   let rep: assertion_outcome = assertion_report(7, 7, 101)
   let rep_ok: Bool = rep.passed and (rep.expected eq 7) and (rep.actual eq 7) and (rep.location eq 101)
   let passed: Result <assertion_outcome, Text> = assert_equal(7, 7, 101)
@@ -11,12 +11,37 @@ export version 1 fn fixture_check () -> Int effects memory_mutate do
   let gen_ok: Bool = match generation_id_hash() { ok(v) -> v eq gen_expected, err(_) -> false }
   let count_ok: Bool = match export_count() { ok(v) -> v eq 12, err(_) -> false }
   let length: Int = match metadata_byte_length() { ok(v) -> v, err(_) -> 0 }
-  let copied: Int = match meta_record_length() { ok(v) -> v, err(_) -> 0 }
-  let buf: Int = rt_alloc_raw(0, 32768, 8)
-  let caller_copy: Int = match meta_self_length(buf, 32768) { ok(v) -> v, err(_) -> 0 }
-  let freed: Unit = if buf gt 0 then rt_free_raw(0, buf, 32768, 8) else unit
-  let no_buffer_ok: Bool = match meta_self_length(0, 0) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
-  let absent_key_ok: Bool = match introspect_meta(0, 0, 0, 0) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
-  let meta_ok: Bool = (length gt 0) and (copied eq length) and (caller_copy eq length) and no_buffer_ok and absent_key_ok and metadata_available()
-  ret if rep_ok and pass_ok and tc_ok and id_ok and gen_ok and count_ok and meta_ok then 0 else 1
+  region rb alloc heap do
+    let b0: Text = " "
+    let b1: Text = text_concat(b0, b0, heap)
+    let b2: Text = text_concat(b1, b1, heap)
+    let b3: Text = text_concat(b2, b2, heap)
+    let b4: Text = text_concat(b3, b3, heap)
+    let b5: Text = text_concat(b4, b4, heap)
+    let b6: Text = text_concat(b5, b5, heap)
+    let b7: Text = text_concat(b6, b6, heap)
+    let b8: Text = text_concat(b7, b7, heap)
+    let b9: Text = text_concat(b8, b8, heap)
+    let b10: Text = text_concat(b9, b9, heap)
+    let b11: Text = text_concat(b10, b10, heap)
+    let b12: Text = text_concat(b11, b11, heap)
+    let b13: Text = text_concat(b12, b12, heap)
+    let b14: Text = text_concat(b13, b13, heap)
+    let b15: Text = text_concat(b14, b14, heap)
+    let copied: Int = match meta_self_into(b15) { ok(v) -> v, err(_) -> 0 }
+    let meta_text: Text = match text_slice(b15, 0, copied, heap) { some(s) -> s, none -> "" }
+    let mod_ok: Bool = metadata_contains(meta_text, "u{22}module_idu{22}:u{22}std.test.introspectu{22}")
+    let gen_json_ok: Bool = metadata_contains(meta_text, "u{22}generation_idu{22}:u{22}1u{22}")
+    let exp_ok: Bool = metadata_contains(meta_text, "u{22}export_nameu{22}:u{22}assert_equalu{22}")
+    let neg_ok: Bool = not metadata_contains(meta_text, "no-such-needle-in-metadata")
+    let empty_needle_ok: Bool = metadata_contains(meta_text, "")
+    let keyed: Result <Int, Text> = introspect_meta(meta_text, b15)
+    let keyed_ok: Bool = match keyed { ok(v) -> v eq copied, err(_) -> false }
+    let empty_key: Result <Int, Text> = introspect_meta("", b15)
+    let empty_key_ok: Bool = match empty_key { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    let absent_key: Result <Int, Text> = introspect_meta("no-such-key", b15)
+    let absent_key_ok: Bool = match absent_key { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+    let meta_ok: Bool = (length gt 0) and (copied eq length) and mod_ok and gen_json_ok and exp_ok and neg_ok and empty_needle_ok and keyed_ok and empty_key_ok and absent_key_ok and metadata_available()
+    ret if rep_ok and pass_ok and tc_ok and id_ok and gen_ok and count_ok and meta_ok then 0 else 1
+  end
 end

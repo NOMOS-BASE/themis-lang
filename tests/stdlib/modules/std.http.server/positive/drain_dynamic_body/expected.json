@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/positive/drain_dynamic_body",
+  "module_id": "std.http.server",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-01",
+  "phase": "build",
+  "description": "HTTP server closure: server_serialize_response builds dynamic responses with the explicit allocator (200 from a runtime body, other statuses STD-E-HTT-06); server_serve_drain receives the wire head through the ABI 0.5.0 host-buffer API, parses it, routes GET / (handler tag 1, body welcome) and POST /echo (handler tag 2, body echo:/echo), spawns the handler body as a real child task on a host thread, requests shutdown while it is in flight and drains it through the structured task deadline; the client observes the 45-byte and 49-byte dynamic responses byte-exactly; a 1 ms drain budget expiring against the in-flight handler returns STD-E-HTT-08 and a 1 ms handler timeout returns STD-E-HTT-10; deterministic pre-checks (handler timeout 0, drain 0, cancelled scope STD-E-NET-04, never started STD-E-HTT-07, shutting down STD-E-HTT-09); result 0.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/positive/drain_dynamic_body/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_serialize_response",
+          "server_serve_drain",
+          "server_new",
+          "server_start"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

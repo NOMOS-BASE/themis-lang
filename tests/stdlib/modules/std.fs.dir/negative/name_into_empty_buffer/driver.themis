@@ -1,0 +1,6 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem, memory_mutate do
+  let r1: Result <Unit, Text> = dir_create("wp23dirn")
+  let r2: Result <Unit, Text> = dir_create("wp23dirn/e.tmp")
+  let r3: Result <Int, Text> = dir_open("wp23dirn")
+  ret if (match r1 { ok(_) -> true, err(_) -> false }) and (match r2 { ok(_) -> true, err(_) -> false }) then (match r3 { ok(h) -> match dir_next(h) { ok(t) -> match dir_entry_name_into(t, 0, "") { ok(_) -> 1, err(m) -> if m eq "STD-E-FS-04" then 704 else 1 }, err(_) -> 1 }, err(_) -> 1 }) else 1
+end

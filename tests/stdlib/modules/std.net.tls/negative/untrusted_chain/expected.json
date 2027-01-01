@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/negative/untrusted_chain",
+  "module_id": "std.net.tls",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "Certificate verification by default rejects an untrusted peer chain: the loopback TLS handshake uses the CA-signed server identity but the client trust anchors are an unrelated well-formed CA certificate; the host SecTrust evaluation fails the chain and returns -7, mapped to STD-E-NET-07 (1007). No fabricated handshake and no handle is returned on failure.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/negative/untrusted_chain/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_loopback"
+        ],
+        "arguments": [],
+        "expected_result": 1007,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-07"
+  }
+}

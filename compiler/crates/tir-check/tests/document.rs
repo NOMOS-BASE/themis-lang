@@ -20,9 +20,9 @@ fn document_mode_prints_digest_record_for_valid_document() {
         .expect("tir-check runs");
     assert!(output.status.success(), "valid document must exit 0");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("\"canonicalization_version\":\"0.0.8\""));
+    assert!(stdout.contains("\"canonicalization_version\":\"0.0.9\""));
     assert!(stdout.contains(
-        "\"digest\":\"4b7b426cb2753ab19d96c1731a297446225b7e8aef634041a9ea0f7972e7ca4f\""
+        "\"digest\":\"5e32b764f4bf389b2d08eb1f1b05a790f18a8265ca359ae19a34e5c5b5573783\""
     ));
     assert!(stdout.contains("\"hash_algorithm\":\"sha-256\""));
 }
@@ -73,7 +73,7 @@ fn document_json_mode_valid_prints_ok_true_empty_diagnostics_and_digest() {
     let trimmed = stdout.trim_end_matches('\n');
     assert_eq!(trimmed.lines().count(), 1, "one line JSON: {}", stdout);
     assert!(
-        trimmed.starts_with("{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.8\","),
+        trimmed.starts_with("{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\","),
         "unexpected json: {}",
         trimmed
     );

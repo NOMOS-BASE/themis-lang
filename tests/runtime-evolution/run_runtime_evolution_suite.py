@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ COMPILER_DIR = ROOT / "compiler"
 RUNTIME_DEMO = COMPILER_DIR / "target" / "debug" / "themis-runtime-demo"
 SUPERVISOR_BIN = COMPILER_DIR / "target" / "debug" / "themis-supervisor"
 STUB_BIN = COMPILER_DIR / "target" / "debug" / "themis-supervisor-stub"
+THEMIS_BUILD_BIN = COMPILER_DIR / "target" / "debug" / "themis-build"
 PROBE_MANIFEST = HERE / "probe" / "Cargo.toml"
 
 MODULE_ID = "fixture.revevo.order"
@@ -288,6 +290,10 @@ def ck(checks: list[str], condition: bool, text: str) -> None:
     checks.append("ok: " + text)
 
 
+def has_path_detail(details: list[str], path: str, needle: str) -> bool:
+    return any(("%s: %s" % (path, needle)) in detail for detail in details)
+
+
 def json_records(outcome: dict) -> list[dict]:
     records = []
     for raw in outcome.get("records", []):
@@ -312,7 +318,7 @@ def write_spec_file(directory: Path, generation: str, payload: bytes) -> Path:
         "tier": "L4",
         "carrier": "bytecode",
         "tir_hash": sha256_hex(generation.encode()),
-        "bytecode_version": "0.0.1",
+        "bytecode_version": "0.0.2",
         "artifacts": [
             {"artifact_kind": "bytecode_container", "path": payload_name}
         ],
@@ -321,6 +327,88 @@ def write_spec_file(directory: Path, generation: str, payload: bytes) -> Path:
     path = directory / ("spec-%s.json" % generation.replace("@", "_").replace(".", "_"))
     path.write_text(json.dumps(spec))
     return path
+
+
+def write_native_spec_file(directory: Path, generation: str, payload: bytes) -> Path:
+    """Archive spec for an L2 aot_native generation (native_object payload)."""
+    payload_name = generation.replace("@", "_").replace(".", "_") + ".native"
+    (directory / payload_name).write_bytes(payload)
+    spec = {
+        "generation": generation,
+        "tier": "L2",
+        "carrier": "aot_native",
+        "tir_hash": sha256_hex(generation.encode()),
+        "bytecode_version": None,
+        "artifacts": [
+            {"artifact_kind": "native_object", "path": payload_name}
+        ],
+        "retained_for_rollback": True,
+    }
+    path = directory / ("spec-native-%s.json" % generation.replace("@", "_").replace(".", "_"))
+    path.write_text(json.dumps(spec))
+    return path
+
+
+NATIVE_TIR_TEMPLATE = """{"canonical_form_version":"0.0.9","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"themis_main","symbol_id":"sym.native.exec.answer"}],"export_table":{"exports":[{"export_name":"themis_main","kind":"fn","signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.native.exec.answer","version":1}],"schema_version":"0.0.9"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent","regions":"absent"},"display_name":"themis_main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v0","kind":"const","type":{"kind":"i64"},"value":__VALUE__}],"terminator":{"kind":"return","value":"v0"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.native.exec.answer","visibility":"public"}],"generation_id":"__GENERATION__","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"__MODULE__","module_name":"m"},"source_revision":"fixture:native-exec","tir_schema_version":"0.0.9"}"""
+
+
+def write_native_tir(directory: Path, module_id: str, generation: str, value: int) -> Path:
+    """Canonical TIR 0.0.9 document with one themis_main () -> i64 function."""
+    text = (
+        NATIVE_TIR_TEMPLATE.replace("__MODULE__", module_id)
+        .replace("__GENERATION__", generation)
+        .replace("__VALUE__", str(value))
+    )
+    path = directory / ("%s.tir.json" % generation.replace("@", "_").replace(".", "_"))
+    path.write_text(text)
+    return path
+
+
+def ensure_native_toolchain() -> bool:
+    """Build themis-build when the pinned macOS ARM64 toolchain is present."""
+    if sys.platform != "darwin" or platform.machine() not in ("arm64", "aarch64"):
+        return False
+    clang = subprocess.run(
+        ["/usr/bin/clang", "--version"], capture_output=True, text=True
+    )
+    if clang.returncode != 0 or "Apple clang version 21.0.0" not in clang.stdout:
+        return False
+    result = subprocess.run(
+        ["cargo", "build", "-p", "themis-llvm", "--bin", "themis-build", "--quiet"],
+        cwd=str(COMPILER_DIR),
+        env=cargo_env(),
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise CaseFailure(
+            "themis-build could not be built: %s"
+            % ((result.stderr.strip() or result.stdout.strip())[-300:])
+        )
+    if not THEMIS_BUILD_BIN.is_file():
+        raise CaseFailure("themis-build binary is missing after the build")
+    return True
+
+
+def build_native_executable(
+    directory: Path, module_id: str, generation: str, value: int, name: str
+) -> Path:
+    """Build a real Mach-O executable from canonical TIR with themis-build."""
+    tir = write_native_tir(directory, module_id, generation, value)
+    exe = directory / name
+    result = subprocess.run(
+        [str(THEMIS_BUILD_BIN), "--tir", str(tir), "-o", str(exe)],
+        cwd=str(directory),
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    if result.returncode != 0 or not exe.is_file():
+        raise CaseFailure(
+            "themis-build failed for %s: %s"
+            % (generation, (result.stderr.strip() or result.stdout.strip())[-300:])
+        )
+    return exe
 
 
 def worker_args(extra: str = "") -> str:
@@ -524,63 +612,86 @@ def case_c02_load02(checks: list[str]) -> None:
     outcome = SUITE.fixture_outcome("LOAD-02")
     grouped = validate_records(checks, outcome, "LOAD-02")
     details = outcome["details"]
-    ck(checks, any("g2 is current" in d for d in details), "hot-reload makes @g2 current while frame live")
-    ck(checks, any("new call enters g2 and returns 2" in d for d in details), "new call enters @g2")
-    ck(checks, any("live frame completes on g1 and returns 1" in d for d in details), "live frame completes on @g1")
-    ck(checks, any("report resource category is stack_frame" in d for d in details), "registry report lists live stack_frame handle")
-    ck(checks, any("report reclaimable is false" in d for d in details), "old generation not reclaimable while frame live")
-    ck(checks, any("unload error message contains REV-E-REACHABLE" in d for d in details), "unload rejected with REV-E-REACHABLE")
-    ck(checks, any("old g1 still present after rejected unload" in d for d in details), "old generation retained after rejected unload")
-    ck(checks, any("report empty and reclaimable after release" in d for d in details), "empty report after frame release")
-    ck(checks, any("quiesce accepted" in d for d in details), "quiescence accepted after drain")
-    ck(checks, any("g1 reclaimed flag is true" in d for d in details), "old generation reclaimed only after release and quiesce")
+    for path in ("vm", "native"):
+        ck(checks, has_path_detail(details, path, "g2 is current"), "LOAD-02 %s path: hot-reload makes @g2 current while frame live" % path)
+        ck(checks, has_path_detail(details, path, "new call enters g2 and returns 2"), "LOAD-02 %s path: new call enters @g2" % path)
+        ck(checks, has_path_detail(details, path, "live frame completes on g1 and returns 1"), "LOAD-02 %s path: live frame completes on @g1" % path)
+        ck(checks, has_path_detail(details, path, "report resource category is stack_frame"), "LOAD-02 %s path: registry report lists live stack_frame handle" % path)
+        ck(checks, has_path_detail(details, path, "report reclaimable is false"), "LOAD-02 %s path: old generation not reclaimable while frame live" % path)
+        ck(checks, has_path_detail(details, path, "unload error message contains REV-E-REACHABLE"), "LOAD-02 %s path: unload rejected with REV-E-REACHABLE" % path)
+        ck(checks, has_path_detail(details, path, "old g1 still present after rejected unload"), "LOAD-02 %s path: old generation retained after rejected unload" % path)
+        ck(checks, has_path_detail(details, path, "report empty and reclaimable after release"), "LOAD-02 %s path: empty report after frame release" % path)
+        ck(checks, has_path_detail(details, path, "quiesce accepted"), "LOAD-02 %s path: quiescence accepted after drain" % path)
+        ck(checks, has_path_detail(details, path, "g1 reclaimed flag is true"), "LOAD-02 %s path: old generation reclaimed only after release and quiesce" % path)
+        ck(checks, has_path_detail(details, path, "evidence records the expected carrier and tier"), "LOAD-02 %s path: evidence records the expected carrier and tier" % path)
     reports = grouped.get("themis.reachability_report.v1", [])
-    ck(checks, any(not r["reclaimable"] and any(x["category"] == "stack_frame" for x in r["reachable_resources"]) for r in reports), "reachability report record carries the stack_frame hold")
+    ck(checks, len(reports) == 2 and all(not r["reclaimable"] and any(x["category"] == "stack_frame" for x in r["reachable_resources"]) for r in reports), "reachability report record carries the stack_frame hold on both paths")
     quiesce = grouped.get("themis.quiescence_record.v1", [])
-    ck(checks, any(q["accepted"] and q["quiescence_level"] == "generation" for q in quiesce), "quiescence record accepted at generation level")
-    ev = grouped["themis.runtime_evidence.v1"][0]
-    ck(checks, any(e["outcome"] == "committed" and e["to_generation"] == G2 for e in ev["replacement_events"]), "evidence records committed replacement to @g2")
+    ck(checks, any(q["accepted"] and q["quiescence_level"] == "generation" for q in quiesce), "VM path quiescence record accepted at generation level")
+    ck(checks, any(q["accepted"] and q["quiescence_level"] == "version" for q in quiesce), "native path quiescence record accepted at version level")
+    evidences = grouped.get("themis.runtime_evidence.v1", [])
+    ck(checks, len(evidences) == 2, "LOAD-02 emits one runtime evidence record per execution path")
+    ck(checks, all(any(e["outcome"] == "committed" and e["to_generation"] == G2 for e in ev["replacement_events"]) for ev in evidences), "evidence records committed replacement to @g2 on both paths")
+    carriers = {g["carrier"] for ev in evidences for g in ev["module_generations"]}
+    ck(checks, carriers == {"bytecode", "aot_native"}, "LOAD-02 executes on both the VM bytecode and native carriers")
 
 
 def case_c03_load03(checks: list[str]) -> None:
     outcome = SUITE.fixture_outcome("LOAD-03")
     grouped = validate_records(checks, outcome, "LOAD-03")
     details = outcome["details"]
-    ck(checks, any("third load error message contains BC-GEN-THIRD-LOAD" in d for d in details), "third load fails closed with BC-GEN-THIRD-LOAD")
-    ck(checks, any("evidence has one rejected_third_generation event" in d for d in details), "evidence records rejected_third_generation event")
-    ck(checks, any("rejected event rejection_code is BC-GEN-THIRD-LOAD" in d for d in details), "rejected event carries BC-GEN-THIRD-LOAD")
-    ck(checks, any("g1 not reclaimed" in d for d in details), "no purge-and-kill: g1 not reclaimed")
-    ck(checks, any("live frame still invokes g1 and returns 1" in d for d in details), "live frame continues to completion on g1")
-    ck(checks, any("rejected g3 was not installed" in d for d in details), "third generation not installed")
-    ev = grouped["themis.runtime_evidence.v1"][0]
-    rejected = [e for e in ev["replacement_events"] if e["outcome"] == "rejected_third_generation"]
-    ck(checks, len(rejected) == 1 and rejected[0]["rejection_code"] == "BC-GEN-THIRD-LOAD", "evidence event matches rejection")
-    ck(checks, rejected[0]["to_generation"] == G3, "rejected event names @g3 as target")
+    for path in ("vm", "native"):
+        ck(checks, has_path_detail(details, path, "third load error message contains BC-GEN-THIRD-LOAD"), "LOAD-03 %s path: third load fails closed with BC-GEN-THIRD-LOAD" % path)
+        ck(checks, has_path_detail(details, path, "evidence has one rejected_third_generation event"), "LOAD-03 %s path: evidence records rejected_third_generation event" % path)
+        ck(checks, has_path_detail(details, path, "rejected event rejection_code is BC-GEN-THIRD-LOAD"), "LOAD-03 %s path: rejected event carries BC-GEN-THIRD-LOAD" % path)
+        ck(checks, has_path_detail(details, path, "g1 not reclaimed"), "LOAD-03 %s path: no purge-and-kill, g1 not reclaimed" % path)
+        ck(checks, has_path_detail(details, path, "live frame still invokes g1 and returns 1"), "LOAD-03 %s path: live frame continues to completion on g1" % path)
+        ck(checks, has_path_detail(details, path, "rejected g3 was not installed"), "LOAD-03 %s path: third generation not installed" % path)
+        ck(checks, has_path_detail(details, path, "g1 reclaims after release and quiesce"), "LOAD-03 %s path: g1 reclaims after release and quiesce" % path)
+        ck(checks, has_path_detail(details, path, "evidence records the expected carrier and tier"), "LOAD-03 %s path: evidence records the expected carrier and tier" % path)
+    evidences = grouped.get("themis.runtime_evidence.v1", [])
+    ck(checks, len(evidences) == 2, "LOAD-03 emits one runtime evidence record per execution path")
+    for ev in evidences:
+        rejected = [e for e in ev["replacement_events"] if e["outcome"] == "rejected_third_generation"]
+        ck(checks, len(rejected) == 1 and rejected[0]["rejection_code"] == "BC-GEN-THIRD-LOAD", "evidence event matches rejection")
+        ck(checks, rejected[0]["to_generation"] == G3, "rejected event names @g3 as target")
+    carriers = {g["carrier"] for ev in evidences for g in ev["module_generations"]}
+    ck(checks, carriers == {"bytecode", "aot_native"}, "LOAD-03 executes on both the VM bytecode and native carriers")
 
 
 def case_c04_load04(checks: list[str]) -> None:
     outcome = SUITE.fixture_outcome("LOAD-04")
     grouped = validate_records(checks, outcome, "LOAD-04")
     details = outcome["details"]
-    ck(checks, any("held report lists 6 resources" in d for d in details), "report lists all six handle categories")
-    ck(checks, any("held report resources are in registration order" in d for d in details), "reachable resources in registration order")
-    ck(checks, any("unload rejected with 6 reachable resources" in d for d in details), "unload rejected while six categories held")
-    for step in range(5):
-        ck(checks, any("remaining resource count decrements to %d" % (5 - step) in d for d in details), "removal step %d observed" % (step + 1))
-        ck(checks, any("unload rejected at removal step %d" % (step + 1) in d for d in details), "unload rejected at removal step %d" % (step + 1))
-        ck(checks, any("no reclamation at removal step %d" % (step + 1) in d for d in details), "no reclamation at removal step %d" % (step + 1))
-    ck(checks, any("final report empty and reclaimable true" in d for d in details), "report empty after last release")
-    ck(checks, any("quiesce accepted with accepted_after_seq" in d for d in details), "quiescence accepted with accepted_after_seq")
-    ck(checks, any("unload succeeds and marks g1 reclaimed" in d for d in details), "reclaim occurs only after registry empty and quiesce accepted")
+    for path in ("vm", "native"):
+        ck(checks, has_path_detail(details, path, "held report lists 6 resources"), "LOAD-04 %s path: report lists all six handle categories" % path)
+        ck(checks, has_path_detail(details, path, "held report resources are in registration order"), "LOAD-04 %s path: reachable resources in registration order" % path)
+        ck(checks, has_path_detail(details, path, "unload rejected with 6 reachable resources"), "LOAD-04 %s path: unload rejected while six categories held" % path)
+        for step in range(5):
+            ck(checks, has_path_detail(details, path, "remaining resource count decrements to %d" % (5 - step)), "LOAD-04 %s path: removal step %d observed" % (path, step + 1))
+            ck(checks, has_path_detail(details, path, "unload rejected at removal step %d" % (step + 1)), "LOAD-04 %s path: unload rejected at removal step %d" % (path, step + 1))
+            ck(checks, has_path_detail(details, path, "no reclamation at removal step %d" % (step + 1)), "LOAD-04 %s path: no reclamation at removal step %d" % (path, step + 1))
+        ck(checks, has_path_detail(details, path, "final report empty and reclaimable true"), "LOAD-04 %s path: report empty after last release" % path)
+        ck(checks, has_path_detail(details, path, "quiesce accepted with accepted_after_seq"), "LOAD-04 %s path: quiescence accepted with accepted_after_seq" % path)
+        ck(checks, has_path_detail(details, path, "quiescence record carries the tier-mapped level"), "LOAD-04 %s path: quiescence record carries the tier-mapped level" % path)
+        ck(checks, has_path_detail(details, path, "unload succeeds and marks g1 reclaimed"), "LOAD-04 %s path: reclaim occurs only after registry empty and quiesce accepted" % path)
+        ck(checks, has_path_detail(details, path, "evidence records the expected carrier"), "LOAD-04 %s path: evidence records the expected carrier" % path)
     error_texts = [r for r in outcome["records"] if r.startswith("REV-E-REACHABLE")]
-    ck(checks, len(error_texts) == 1, "one REV-E-REACHABLE unload error emitted with six resources")
+    ck(checks, len(error_texts) == 2, "one REV-E-REACHABLE unload error emitted per execution path")
     ordered = ["stack_frame", "callback", "thread", "task", "function_reference", "external_handle"]
-    positions = [error_texts[0].find(c) for c in ordered]
-    ck(checks, all(pos > 0 for pos in positions) and positions == sorted(positions), "unload error lists six categories in registration order")
+    for text in error_texts:
+        positions = [text.find(c) for c in ordered]
+        ck(checks, all(pos > 0 for pos in positions) and positions == sorted(positions), "unload error lists six categories in registration order")
     reports = grouped.get("themis.reachability_report.v1", [])
-    final = reports[-1]
-    ck(checks, final["query_seq"] == 7, "final reachability report is query 7")
-    ck(checks, final["reclaimable"] is True and final["reachable_resources"] == [], "final report reclaimable with empty resources")
+    ck(checks, len(reports) == 2, "LOAD-04 emits a final reachability report per execution path")
+    for report in reports:
+        ck(checks, report["query_seq"] == 7, "final reachability report is query 7")
+        ck(checks, report["reclaimable"] is True and report["reachable_resources"] == [], "final report reclaimable with empty resources")
+    quiesce = grouped.get("themis.quiescence_record.v1", [])
+    levels = sorted(q["quiescence_level"] for q in quiesce if q["accepted"])
+    ck(checks, levels == ["generation", "version"], "LOAD-04 accepted quiescence records carry generation (VM) and version (native) levels")
+    carriers = {g["carrier"] for ev in grouped.get("themis.runtime_evidence.v1", []) for g in ev["module_generations"]}
+    ck(checks, carriers == {"bytecode", "aot_native"}, "LOAD-04 executes on both the VM bytecode and native carriers")
 
 
 def case_c05_load05(checks: list[str]) -> None:
@@ -592,15 +703,23 @@ def case_c05_load05(checks: list[str]) -> None:
     ck(checks, any("pairB current remains g1" in d for d in details), "export change leaves current generation unchanged")
     ck(checks, any("pairC signature change rejected with TIR-CHANGE-CLASS-01" in d for d in details), "signature change rejected with TIR-CHANGE-CLASS-01")
     ck(checks, any("pairC call returns 1" in d for d in details), "signature rejection keeps old generation serving")
-    ev = grouped["themis.runtime_evidence.v1"][0]
+    ck(checks, any("pairD same-size field-layout change rejected with REVO-ERR-ABI" in d for d in details), "same-size field-layout change rejected with REVO-ERR-ABI")
+    ck(checks, any("pairD current remains g1" in d for d in details), "field-layout rejection leaves current generation unchanged")
+    ck(checks, any("pairD call returns 1" in d for d in details), "field-layout rejection keeps old generation serving")
+    evidences = grouped["themis.runtime_evidence.v1"]
+    ck(checks, len(evidences) == 1, "LOAD-05 emits one runtime evidence record")
+    ev = evidences[0]
     committed_to_g2 = [
         e for e in ev["replacement_events"]
         if e["outcome"] == "committed" and e["to_generation"] == "fixture.revevo.load05a@g2"
     ]
     ck(checks, len(committed_to_g2) == 1, "only the body-only reload committed a replacement to @g2")
     ck(checks, not any(e["outcome"] == "rejected_third_generation" for e in ev["replacement_events"]), "no rejected replacement event emitted")
+    ck(checks, any(e["outcome"] == "aborted" and e["to_generation"] == "fixture.revevo.load05d@g2" and e["rejection_code"] == "REVO-ERR-ABI" for e in ev["replacement_events"]), "evidence records the field-layout rejection with REVO-ERR-ABI")
     rejected_msgs = [r for r in outcome["records"] if r.startswith("TIR-CHANGE-CLASS-01")]
     ck(checks, len(rejected_msgs) == 2, "both rejected changes carry TIR-CHANGE-CLASS-01")
+    abi_msgs = [r for r in outcome["records"] if r.startswith("REVO-ERR-ABI")]
+    ck(checks, len(abi_msgs) == 1, "the field-layout rejection carries REVO-ERR-ABI")
 
 
 def mig_records(outcome: dict) -> tuple[list[dict], list[dict]]:
@@ -680,34 +799,47 @@ def case_c10_quiesce_l0(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "quiesce-tier", "L0")
     ck(checks, obs["manifest_valid"] is True, "L0 native manifest validates")
     ck(checks, obs["mapped_level"] == "process", "L0 maps to process quiescence level")
-    ck(checks, obs["load_error"] is not None and obs["load_error"]["code"] == "REVO-ERR-TIER", "F1 bytecode loader rejects L0 aot_native with REVO-ERR-TIER")
+    ck(checks, obs["load_error"] is None and obs["loaded_generation"] == "qa.tier.l0@g1", "L0 aot_native unit loads as @g1")
+    ck(checks, obs["call"] == "I64(1)", "L0 native dispatch returns the generation result")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "process", "L0 quiescence record accepted at process level")
+    ck(checks, isinstance(obs["accepted_after_seq"], int) and obs["accepted_after_seq"] >= 1, "accepted_after_seq is set")
 
 
 def case_c11_quiesce_l1(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "quiesce-tier", "L1")
     ck(checks, obs["manifest_valid"] is True, "L1 native manifest validates")
     ck(checks, obs["mapped_level"] == "process", "L1 maps to process quiescence level")
-    ck(checks, obs["load_error"] is not None and obs["load_error"]["code"] == "REVO-ERR-TIER", "F1 bytecode loader rejects L1 aot_native with REVO-ERR-TIER")
+    ck(checks, obs["load_error"] is None and obs["loaded_generation"] == "qa.tier.l1@g1", "L1 aot_native unit loads as @g1")
+    ck(checks, obs["call"] == "I64(1)", "L1 native dispatch returns the generation result")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "process", "L1 quiescence record accepted at process level")
+    ck(checks, isinstance(obs["accepted_after_seq"], int) and obs["accepted_after_seq"] >= 1, "accepted_after_seq is set")
 
 
 def case_c12_quiesce_l2(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "quiesce-tier", "L2")
     ck(checks, obs["manifest_valid"] is True, "L2 native manifest validates")
     ck(checks, obs["mapped_level"] == "version", "L2 maps to version quiescence level")
-    ck(checks, obs["load_error"] is not None and obs["load_error"]["code"] == "REVO-ERR-TIER", "F1 bytecode loader rejects L2 aot_native with REVO-ERR-TIER")
+    ck(checks, obs["load_error"] is None and obs["loaded_generation"] == "qa.tier.l2@g1", "L2 aot_native unit loads as @g1")
+    ck(checks, obs["call"] == "I64(1)", "L2 native dispatch returns the generation result")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "version", "L2 quiescence record accepted at version level")
+    ck(checks, isinstance(obs["accepted_after_seq"], int) and obs["accepted_after_seq"] >= 1, "accepted_after_seq is set")
 
 
 def case_c13_quiesce_l3(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "quiesce-tier", "L3")
     ck(checks, obs["manifest_valid"] is True, "L3 native manifest validates")
     ck(checks, obs["mapped_level"] == "version", "L3 maps to version quiescence level")
-    ck(checks, obs["load_error"] is not None and obs["load_error"]["code"] == "REVO-ERR-TIER", "F1 bytecode loader rejects L3 aot_native with REVO-ERR-TIER")
+    ck(checks, obs["load_error"] is None and obs["loaded_generation"] == "qa.tier.l3@g1", "L3 aot_native unit loads as @g1")
+    ck(checks, obs["call"] == "I64(1)", "L3 native dispatch returns the generation result")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "version", "L3 quiescence record accepted at version level")
+    ck(checks, isinstance(obs["accepted_after_seq"], int) and obs["accepted_after_seq"] >= 1, "accepted_after_seq is set")
 
 
 def case_c14_quiesce_l4(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "quiesce-tier", "L4")
     ck(checks, obs["manifest_valid"] is True, "L4 bytecode manifest validates")
     ck(checks, obs["load_error"] is None and obs["loaded_generation"] == "qa.tier.l4@g1", "L4 bytecode unit loads as @g1")
+    ck(checks, obs["call"] == "I64(1)", "L4 VM dispatch returns the generation result")
     ck(checks, obs["mapped_level"] == "generation", "L4 maps to generation quiescence level")
     ck(checks, obs["quiesce_accepted"] is True, "quiescence accepted with empty registry")
     ck(checks, obs["quiesce_level"] == "generation", "quiescence record carries level generation")
@@ -1356,7 +1488,7 @@ def case_c44_evidence_schema(checks: list[str]) -> None:
         if errors:
             raise CaseFailure("emitted evidence %s invalid: %s" % (path.name, errors[0]))
     ck(checks, True, "every emitted runtime evidence record validates against schema")
-    negative = {"record_kind": "themis.runtime_evidence.v1", "schema_version": "1.0"}
+    negative = {"record_kind": "themis.runtime_evidence.v1", "schema_version": "1.1"}
     ck(checks, len(SUITE.validator.validate(negative)) > 0, "schema validator rejects incomplete runtime evidence")
     record = json.loads((FIXTURES_DIR / "runtime-evidence.json").read_text())
     record["extra_member"] = 1
@@ -1606,21 +1738,94 @@ def case_c52_slow_start_readiness(checks: list[str]) -> None:
 
 def case_c53_load05_layout_scope(checks: list[str]) -> None:
     obs = probe(SUITE.probe_bin, "layout-change")
-    ck(checks, obs["default_structures"] == ["fat_value", "handle", "scalar"], "default manifest abi_profile.structures observed")
+    ck(checks, obs["default_structures"] == ["fat_value", "handle", "record", "scalar"], "default manifest abi_profile.structures observed")
     ck(checks, obs["abi_code"] == "REVO-ERR-ABI", "abi_profile.structures change rejected with REVO-ERR-ABI")
     ck(checks, obs["current_after_abi"] == "qa.layout.change@g1", "structure-class change leaves @g1 current")
     ck(checks, obs["aborted_outcome"] == "aborted" and obs["aborted_code"] == "REVO-ERR-ABI", "aborted replacement event carries REVO-ERR-ABI")
     ck(checks, obs["body_only_ok"] is True and obs["current_after_body"] == "qa.layout.change@g2" and obs["call"] == "I64(2)", "body-only candidate with unchanged manifest members commits under LOAD-02")
     spec_text = (ROOT / "spec" / "runtime" / "themis-runtime-evolution.md").read_text()
-    ck(checks, "no per-record field names, field order, field types or offsets" in spec_text, "spec LOAD-05 states the field-level layout limitation")
-    ck(checks, "Explicit limitation" in spec_text and "accepted as a body-only change" in spec_text, "spec records the limitation outcome for field-level layout change")
+    ck(checks, "field_layout" in spec_text and "offset" in spec_text and "size" in spec_text and "type" in spec_text, "spec LOAD-05 defines the field-level layout entries (record, field, offset, size, type)")
+    ck(checks, "same total size" in spec_text, "spec LOAD-05 states that a same total size field-layout change is rejected")
+    ck(checks, "Explicit limitation" not in spec_text, "spec no longer records the field-level layout limitation")
     runtime_readme = (COMPILER_DIR / "crates" / "runtime" / "README.md").read_text()
-    ck(checks, "field-level record layout" in runtime_readme and "LOAD-05" in runtime_readme, "runtime crate README documents the LOAD-05 field-level layout limitation")
+    ck(checks, "field_layout" in runtime_readme and "LOAD-05" in runtime_readme, "runtime crate README documents the LOAD-05 field_layout detection")
     schema = json.loads(SCHEMA_PATH.read_text())
     manifest_props = set(schema["$defs"]["reloadable_unit_manifest"]["properties"].keys())
     abi_props = set(schema["$defs"]["abi_profile"]["properties"].keys())
-    ck(checks, manifest_props == {"record_kind", "schema_version", "module_id", "generation", "tier", "carrier", "tir_hash", "bytecode_version", "abi_profile", "dispatch_slots"}, "manifest schema carries no per-record field layout member")
-    ck(checks, abi_props == {"abi_profile_version", "target_triple", "structures"}, "abi_profile schema layout-bearing member is structures only")
+    ck(checks, manifest_props == {"record_kind", "schema_version", "module_id", "generation", "tier", "carrier", "tir_hash", "bytecode_version", "abi_profile", "field_layout", "dispatch_slots"}, "manifest schema carries the optional field_layout member")
+    ck(checks, abi_props == {"abi_profile_version", "target_triple", "structures"}, "abi_profile schema layout-bearing members are the structure classes")
+    ck(checks, schema["$defs"]["schema_version"]["const"] == "1.1", "record schema_version is 1.1")
+    ck(checks, "field_layout_entry" in schema["$defs"], "schema defines the field_layout_entry record")
+
+
+def case_c55_native_lifecycle(checks: list[str]) -> None:
+    obs = probe(SUITE.probe_bin, "native-lifecycle")
+    ck(checks, obs["load_g1_ok"] is True and obs["call_g1"] == "I64(1)", "L2 aot_native generation @g1 loads and executes")
+    ck(checks, obs["frame_g1"] == "Ok(I64(1))" and obs["frame_after_replace"] == "Ok(I64(1))", "live native frame completes on @g1 after replacement")
+    ck(checks, obs["replace_ok"] is True and obs["call_g2"] == "I64(2)", "native replacement makes @g2 current and a new call enters @g2")
+    ck(checks, obs["report_reclaimable"] is False and obs["report_categories"] == ["stack_frame"], "native registry report lists the live stack_frame and is not reclaimable")
+    ck(checks, obs["blocked_code"] == "REV-E-REACHABLE", "native unload blocked by the reachability registry")
+    ck(checks, obs["third_code"] == "BC-GEN-THIRD-LOAD" and obs["third_evidence_code"] == "BC-GEN-THIRD-LOAD", "third native load fails closed with BC-GEN-THIRD-LOAD and records the rejection")
+    ck(checks, obs["g1_reclaimed_while_held"] is False, "no native generation reclaimed while the frame is held")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "version", "native quiescence accepted at version level")
+    ck(checks, obs["unload_g1_ok"] is True and obs["g1_reclaimed_after"] is True, "native old generation reclaimed after release and accepted quiescence")
+    ck(checks, obs["rollback_before_g3"] == "REVO-ERR-ROLLBACK-UNAVAILABLE", "rollback with no retained old generation rejected REVO-ERR-ROLLBACK-UNAVAILABLE")
+    ck(checks, obs["load_g3_ok"] is True and obs["call_g3"] == "I64(3)", "native third generation loads after reclaim and executes")
+    ck(checks, obs["rollback_current"] == "qa.native.lifecycle@g2" and obs["rollback_previous"] == "qa.native.lifecycle@g3" and obs["rollback_result"] == "succeeded", "native rollback switches dispatch back to @g2")
+    ck(checks, obs["call_after_rollback"] == "I64(2)" and obs["dispatch_generation"] == "qa.native.lifecycle@g2", "native rollback dispatch slot and call observe @g2")
+    ck(checks, obs["carriers"] == ["aot_native", "aot_native", "aot_native"], "native lifecycle evidence records the aot_native carrier for every generation")
+
+
+def case_c56_field_layout_detection(checks: list[str]) -> None:
+    obs = probe(SUITE.probe_bin, "layout-change")
+    ck(checks, obs["field_layout_code"] == "REVO-ERR-ABI", "same-size field-layout swap rejected with REVO-ERR-ABI")
+    ck(checks, obs["current_after_layout"] == "qa.layout.change@g1", "field-layout change leaves @g1 current")
+    ck(checks, obs["field_layout_outcome"] == "aborted" and obs["field_layout_event_code"] == "REVO-ERR-ABI", "aborted replacement event carries REVO-ERR-ABI for the layout change")
+    ck(checks, "offset, size or type" in obs["field_layout_message"], "REVO-ERR-ABI message names the changed field offset, size or type")
+    ck(checks, obs["omit_code"] == "REVO-ERR-ABI", "incoming generation omitting field_layout while current carries one rejected with REVO-ERR-ABI")
+    ck(checks, obs["current_after_omit"] == "qa.layout.change@g1", "omitted-layout rejection leaves @g1 current")
+    ck(checks, obs["body_only_ok"] is True and obs["current_after_body"] == "qa.layout.change@g2", "unchanged field_layout body-only candidate commits")
+    tests_text = (COMPILER_DIR / "crates" / "runtime" / "tests" / "stage_f.rs").read_text()
+    ck(checks, "fn change_class_field_layout_same_size_change_rejected_abi" in tests_text, "crate test covers the same-size field-layout change")
+    ck(checks, "fn native_unsupported_assets_keep_revo_err_tier" in tests_text, "crate test covers REVO-ERR-TIER for genuinely unsupported assets")
+    ck(checks, "fn native_tier_or_carrier_change_on_reload_rejected_tier" in tests_text, "crate test covers tier/carrier stability across a reload")
+
+
+def case_c57_supervisor_native_archive(checks: list[str]) -> None:
+    directory = SUITE.case_dir("c57")
+    directory.mkdir(parents=True)
+    init = write_native_spec_file(directory, G1, b"native-object-v1")
+    spec2 = write_native_spec_file(directory, G2, b"native-object-v2")
+    durable = directory / "durable"
+    evidence_out = directory / "evidence.json"
+    result, _ = supervisor_run(
+        directory,
+        durable,
+        replace_rollback_script(spec2),
+        evidence_out,
+        init_spec=init,
+    )
+    ck(checks, result.returncode == 0, "native replace and rollback script exits 0")
+    ck(checks, "replace outcome=committed" in result.stdout, "native replacement commits")
+    ck(checks, "rollback result=succeeded" in result.stdout, "native rollback via retained native archive succeeds")
+    ck(checks, "status current_generation=%s rollback_target=%s" % (G1, G2) in result.stdout, "native rollback switches current to @g1 with @g2 rollback target")
+    state = json.loads((durable / "state.json").read_text())
+    ck(checks, not SUITE.validator.validate(state), "durable state record is schema-valid")
+    ck(checks, state["current_generation"]["generation"] == G1 and state["rollback_target"]["generation"] == G2, "durable state records the native generations")
+    archive_dir = durable / "archives" / G2.replace("@", "_")
+    archive_record = json.loads((archive_dir / "archive.json").read_text())
+    ck(checks, not SUITE.validator.validate(archive_record), "retained native generation archive record is schema-valid")
+    ck(checks, archive_record["tier"] == "L2" and archive_record["carrier"] == "aot_native" and archive_record["bytecode_version"] is None, "native archive records tier L2, carrier aot_native and null bytecode_version")
+    ck(checks, archive_record["artifacts"] == [{"artifact_kind": "native_object", "artifact_digest": archive_record["artifacts"][0]["artifact_digest"]}], "native archive carries one native_object artifact")
+    ck(checks, archive_record["artifacts"][0]["artifact_digest"]["digest"] == sha256_hex(b"native-object-v2"), "native archive digest binds the deployed native payload bytes")
+    ck(checks, sha256_file(archive_dir / "archive.json") == state["rollback_target"]["archive_digest"]["digest"], "rollback target archive_digest matches sha-256 of archive.json")
+    payload = archive_dir / "artifact-0-native_object"
+    ck(checks, payload.is_file() and payload.read_bytes() == b"native-object-v2", "retained native payload is restorable")
+    evidence = save_evidence("c57", evidence_out, checks)
+    committed = [e for e in evidence["replacement_events"] if e["outcome"] == "committed"]
+    ck(checks, len(committed) == 1 and committed[0]["to_generation"] == G2, "native evidence records one committed replacement to @g2")
+    rollbacks = evidence["rollback_events"]
+    ck(checks, len(rollbacks) == 1 and rollbacks[0]["result"] == "succeeded" and rollbacks[0]["from_generation"] == G2 and rollbacks[0]["to_generation"] == G1, "native evidence records succeeded rollback from @g2 to @g1")
 
 
 def case_c54_error_code_table_closed(checks: list[str]) -> None:
@@ -1640,7 +1845,7 @@ def case_c54_error_code_table_closed(checks: list[str]) -> None:
         "REVO-ERR-WORKER-SPAWN",
     }
     ck(checks, len(rows) == 26, "section 8 table has 26 code rows")
-    ck(checks, set(rows) == expected_rows, "section 8 code rows match the closed table of THEMIS-REVEVO-001 0.0.2")
+    ck(checks, set(rows) == expected_rows, "section 8 code rows match the closed table of THEMIS-REVEVO-001 0.1.0")
     ck(checks, "REV-E-MIGRATION" not in rows, "REV-E-MIGRATION is not a table code row")
     ck(checks, "`REV-E-MIGRATION` is not an error code" in section, "section 8 records REV-E-MIGRATION as a message prefix")
     reused = ["BC-GEN-IDENTITY", "BC-GEN-THIRD-LOAD", "BV-GEN-MISMATCH", "TIR-CHANGE-CLASS-01"]
@@ -1658,6 +1863,44 @@ def case_c54_error_code_table_closed(checks: list[str]) -> None:
     ck(checks, "outside the artifact's stable code table" not in readme_text, "README no longer claims expected codes are outside the artifact table")
 
 
+def case_c58_native_executable_bridge(checks: list[str]) -> None:
+    spec_text = (ROOT / "spec" / "runtime" / "themis-runtime-evolution.md").read_text()
+    tests_text = (
+        COMPILER_DIR / "crates" / "runtime" / "tests" / "native_exec.rs"
+    ).read_text()
+    if not ensure_native_toolchain():
+        ck(checks, True, "pinned macOS ARM64 native toolchain unavailable on this host; machine-code execution is covered there by the themis-runtime integration test tests/native_exec.rs")
+        ck(checks, "DECIDED limitation" in spec_text and "native executable" in spec_text, "spec records the DECIDED in-process boundary and the native executable bridge")
+        ck(checks, "fn native_executable_bridge_runs_llvm_generated_code" in tests_text, "crate integration test covers LLVM-generated native execution")
+        ck(checks, "fn native_library_object_exposes_module_meta_and_export_symbol" in tests_text, "crate integration test decodes a real native library object's module_meta and export symbol")
+        return
+    directory = SUITE.case_dir("c58")
+    directory.mkdir(parents=True)
+    module = "qa.native.exec"
+    g1 = module + "@g1"
+    g2 = module + "@g2"
+    g3 = module + "@g3"
+    for name, generation, value in (("g1", g1, 1), ("g2", g2, 2), ("g3", g3, 3)):
+        exe = build_native_executable(directory, module, generation, value, name)
+        direct = subprocess.run([str(exe)], capture_output=True, timeout=60)
+        ck(checks, direct.returncode == value, "LLVM-generated Mach-O executable for %s exits with %d" % (generation, value))
+    obs = probe(SUITE.probe_bin, "native-executable", str(directory))
+    ck(checks, obs["load_g1_ok"] is True and obs["call_g1"] == "I64(1)", "real LLVM-built native generation @g1 loads and executes through the executable bridge")
+    ck(checks, obs["frame_g1"] == "Ok(I64(1))" and obs["frame_after_replace"] == "Ok(I64(1))", "live frame completes on the @g1 native executable after replacement")
+    ck(checks, obs["replace_ok"] is True and obs["call_g2"] == "I64(2)", "replacement makes the @g2 native executable current and a new call enters it")
+    ck(checks, obs["report_reclaimable"] is False and obs["report_categories"] == ["stack_frame"], "registry report lists the live frame and is not reclaimable")
+    ck(checks, obs["blocked_code"] == "REV-E-REACHABLE", "unload of the executed @g1 native generation blocked by the registry")
+    ck(checks, obs["third_code"] == "BC-GEN-THIRD-LOAD", "third native executable load fails closed with BC-GEN-THIRD-LOAD")
+    ck(checks, obs["quiesce_accepted"] is True and obs["quiesce_level"] == "version", "quiescence accepted at version level after release")
+    ck(checks, obs["unload_g1_ok"] is True and obs["g1_reclaimed"] is True, "executed @g1 native generation reclaimed after release and accepted quiescence")
+    ck(checks, obs["load_g3_ok"] is True and obs["call_g3"] == "I64(3)", "third native executable loads after reclaim and executes")
+    ck(checks, obs["rollback_current"] == g2 and obs["call_after_rollback"] == "I64(2)", "rollback switches dispatch to the @g2 native executable and executes it")
+    ck(checks, obs["carriers"] == ["aot_native", "aot_native", "aot_native"], "evidence records the aot_native carrier for every executed generation")
+    ck(checks, "DECIDED limitation" in spec_text and "native executable" in spec_text, "spec records the DECIDED in-process boundary and the native executable bridge")
+    ck(checks, "fn native_executable_bridge_runs_llvm_generated_code" in tests_text, "crate integration test covers LLVM-generated native execution")
+    ck(checks, "fn native_library_object_exposes_module_meta_and_export_symbol" in tests_text, "crate integration test decodes a real native library object's module_meta and export symbol")
+
+
 # ---------------------------------------------------------------------------
 # Case registry
 # ---------------------------------------------------------------------------
@@ -1668,15 +1911,15 @@ CASES = [
     ("C02", "LOAD-02 replace while stack frame active; live frame completes on old", "THEMIS-REVEVO-001 6.2 LOAD-02; 6.3", case_c02_load02),
     ("C03", "LOAD-03 third load while old reachable fails closed, no purge-kill", "THEMIS-REVEVO-001 6.2 LOAD-03; D-13", case_c03_load03),
     ("C04", "LOAD-04 unload gate over six handle categories in order", "THEMIS-REVEVO-001 6.2 LOAD-04; 2.3", case_c04_load04),
-    ("C05", "LOAD-05 body-only accepted; export and signature change TIR-CHANGE-CLASS-01", "THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 5", case_c05_load05),
+    ("C05", "LOAD-05 body-only accepted; export/signature TIR-CHANGE-CLASS-01; field-layout REVO-ERR-ABI", "THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 5; 1.4 step 6", case_c05_load05),
     ("C06", "MIG-01 forward contract validates then commits and transforms state", "THEMIS-REVEVO-001 6.2 MIG-01; 3.2", case_c06_mig_forward),
     ("C07", "MIG-01 invalid contract aborts, keeps old generation, traffic continues", "THEMIS-REVEVO-001 6.2 MIG-01; 3.2", case_c07_mig_invalid_abort),
     ("C08", "MIG-01 state incompatibility reject_switch_rollback keeps old generation", "THEMIS-REVEVO-001 6.2 MIG-01; 3.2", case_c08_mig_incompat_rollback),
     ("C09", "MIG-01 irreversible rollback fail closed; reverse transform restores state", "THEMIS-REVEVO-001 6.2 MIG-01; 3.2", case_c09_mig_irreversible),
-    ("C10", "Quiesce D-29 tier L0 maps to process; L0 native outside F1 loader", "THEMIS-REVEVO-001 2.4; D-29", case_c10_quiesce_l0),
-    ("C11", "Quiesce D-29 tier L1 maps to process; L1 native outside F1 loader", "THEMIS-REVEVO-001 2.4; D-29", case_c11_quiesce_l1),
-    ("C12", "Quiesce D-29 tier L2 maps to version; L2 native outside F1 loader", "THEMIS-REVEVO-001 2.4; D-29", case_c12_quiesce_l2),
-    ("C13", "Quiesce D-29 tier L3 maps to version; L3 native outside F1 loader", "THEMIS-REVEVO-001 2.4; D-29", case_c13_quiesce_l3),
+    ("C10", "Quiesce D-29 tier L0 maps to process; L0 aot_native loads and executes", "THEMIS-REVEVO-001 2.4; 1.1; D-29", case_c10_quiesce_l0),
+    ("C11", "Quiesce D-29 tier L1 maps to process; L1 aot_native loads and executes", "THEMIS-REVEVO-001 2.4; 1.1; D-29", case_c11_quiesce_l1),
+    ("C12", "Quiesce D-29 tier L2 maps to version; L2 aot_native loads and executes", "THEMIS-REVEVO-001 2.4; 1.1; D-29", case_c12_quiesce_l2),
+    ("C13", "Quiesce D-29 tier L3 maps to version; L3 aot_native loads and executes", "THEMIS-REVEVO-001 2.4; 1.1; D-29", case_c13_quiesce_l3),
     ("C14", "Quiesce D-29 tier L4 maps to generation; accepted record", "THEMIS-REVEVO-001 2.4; 1.5", case_c14_quiesce_l4),
     ("C15", "Reachability stack_frame blocks unload with REV-E-REACHABLE, reclaim after release", "THEMIS-REVEVO-001 2.1; 2.3", category_case("stack_frame")),
     ("C16", "Reachability callback outstanding blocks unload, reclaim after release", "THEMIS-REVEVO-001 2.1; 2.3; 6.3", category_case("callback")),
@@ -1716,8 +1959,12 @@ CASES = [
     ("C50", "Crash window: state pending flag without pending.json aborts on recovery with evidence", "THEMIS-REVEVO-001 4.5; 4.6; 7", case_c50_crash_window_state_flag),
     ("C51", "Crash window: pending.json without state flag aborts on recovery with evidence", "THEMIS-REVEVO-001 4.5; 4.6; 7", case_c51_crash_window_pending_without_state_flag),
     ("C52", "Supervisor slow-start readiness within worker_start_timeout_ms avoids restart loop", "THEMIS-REVEVO-001 4.2; 4.3; 4.6", case_c52_slow_start_readiness),
-    ("C53", "LOAD-05 layout scope: abi_profile.structures change REVO-ERR-ABI; field layout limitation", "THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7", case_c53_load05_layout_scope),
+    ("C53", "LOAD-05 layout scope: field_layout schema member, spec and README updated", "THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7", case_c53_load05_layout_scope),
     ("C54", "Section 8 stable error code table closed over suite codes; REV-E-MIGRATION prefix only", "THEMIS-REVEVO-001 8", case_c54_error_code_table_closed),
+    ("C55", "L0-L3 native lifecycle: load, dispatch, third load, reclaim, reload and rollback", "THEMIS-REVEVO-001 1.1; 1.2; 1.5; 2.3; D-29", case_c55_native_lifecycle),
+    ("C56", "LOAD-05 field-level layout: same-size swap, type/name change and omission rejected REVO-ERR-ABI", "THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 6", case_c56_field_layout_detection),
+    ("C57", "Supervisor L2 aot_native generation archive retained, verified and rolled back", "THEMIS-REVEVO-001 4.4; 3.3; 1.1", case_c57_supervisor_native_archive),
+    ("C58", "Native machine-code bridge: LLVM-generated executables load, dispatch, replace, roll back and reclaim", "THEMIS-REVEVO-001 1.1; 9.3 item 8; D-29", case_c58_native_executable_bridge),
 ]
 
 

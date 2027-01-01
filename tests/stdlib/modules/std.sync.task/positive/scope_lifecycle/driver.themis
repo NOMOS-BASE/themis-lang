@@ -1,7 +1,11 @@
+fn child_lifecycle (env: Int) -> Int effects none do
+  ret if env eq 41 then 0 else 9
+end
+
 export version 1 fn fixture_check () -> Int effects task_control, clock do
   let opened: Result <task_scope, Text> = scope_open(11, 1, 10000000000)
   let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
-  let spawned: Result <Int, Text> = scope_spawn(s, 1, 0, 0)
+  let spawned: Result <Int, Text> = scope_spawn(s, 1, child_lifecycle, 41)
   let h: Int = match spawned { ok(x) -> x, err(_) -> 0 }
   let joined: Result <Int, Text> = scope_join(h)
   let status: Int = match joined { ok(x) -> x, err(_) -> 1 }

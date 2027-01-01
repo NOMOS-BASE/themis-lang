@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-HTT-02",
   "phase": "build",
-  "description": "A middleware short-circuits the chain with a returned failure value -> STD-E-HTT-05 (1205): auth-check (tag 1) rejects a request with 0 headers; request-limit (tag 2) rejects body_len 1048577, body_len -1 and header_count 65; header-guard (tag 3) rejects header_count 33 and header_count -1; chain [1, 3] rejects a 0-header request; a short-circuit takes precedence over a terminal handler failure (chain [1, 3] with 0 headers and a handler result err returns STD-E-HTT-05, not STD-E-HTT-06); a forged chain with an invalid used slot tag (m1 = 8) returns STD-E-HTT-05 from middleware_run. Control: chain [1, 3] with 2 headers and 10-byte body returns the caller-supplied ok response 200/8.",
+  "description": "STD-HTT-02 short_circuit with a handler function value: each short-circuiting tag condition (auth-check missing header, request-limit body > 1 MiB / negative body / >64 headers, header-guard header_count > 32 / negative) and a forged chain return STD-E-HTT-05 before the handler function value is called; the failing handler h_boom would map to STD-E-HTT-06 if called, so every STD-E-HTT-05 result proves the handler was not invoked; a passing chain calls the handler and returns 200/8; result 1205.",
   "source": {
     "module_source": "std/http/middleware.themis",
     "driver": "tests/stdlib/modules/std.http.middleware/negative/short_circuit/driver.themis"

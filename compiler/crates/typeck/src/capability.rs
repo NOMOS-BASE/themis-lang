@@ -220,6 +220,9 @@ struct ParamSig {
     modifier: Option<ParamMod>,
     #[allow(dead_code)]
     cap_name: Option<String>,
+    /// Rights required by a `grant ... requires RIGHT, ...` annotation; empty
+    /// when the annotation is absent (legacy full-rights behaviour).
+    requires: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -239,6 +242,12 @@ fn fn_sig(f: &FnDecl) -> FnSig {
                 name: p.name.name.clone(),
                 modifier: p.modifier.clone(),
                 cap_name: cap_name_of_type(&p.ty),
+                requires: canonical_rights(
+                    &p.requires
+                        .iter()
+                        .map(|right| right.as_str().to_string())
+                        .collect(),
+                ),
             })
             .collect(),
         ret_cap: cap_name_of_type(&f.ret),
@@ -618,12 +627,24 @@ impl<'a> FnChecker<'a> {
             }
         };
         let class = self.ctx.class_of(cap_name);
+        // `requires RIGHT, ...` on a grant capability parameter fixes the
+        // rights the boundary grants to this function; absent annotation keeps
+        // the legacy full rights (THEMIS-LANG-LDS-001 section 8.2).
+        let rights = if param.requires.is_empty() {
+            full_rights()
+        } else {
+            param
+                .requires
+                .iter()
+                .map(|right| right.as_str().to_string())
+                .collect()
+        };
         let binding = Binding {
             name: param.name.name.clone(),
             span: param.name.span.clone(),
             cap_name: cap_name.to_string(),
             class,
-            rights: full_rights(),
+            rights,
             parent: None,
             chain: vec![param.name.name.clone()],
             root_boundary,
@@ -1313,7 +1334,7 @@ impl<'a> FnChecker<'a> {
             ExprKind::Dispatch { name, args } => {
                 if self.ctx.export_names.contains(&name.name) {
                     if let Some(sig) = self.ctx.sigs.get(&name.name).cloned() {
-                        self.check_call_privilege(&name.name, &sig.effects, &expr.span);
+                        self.check_call_privilege(&name.name, &sig, &expr.span);
                         self.walk_named_args(args, &sig);
                         if let Some(ret_cap) = sig.ret_cap.clone() {
                             self.present = true;
@@ -1341,7 +1362,7 @@ impl<'a> FnChecker<'a> {
     fn walk_call(&mut self, callee: &Expr, args: &[Expr], span: &Span) -> ExprCap {
         if let ExprKind::Ident(id) = &callee.kind {
             if let Some(sig) = self.ctx.sigs.get(&id.name).cloned() {
-                self.check_call_privilege(&id.name, &sig.effects, span);
+                self.check_call_privilege(&id.name, &sig, span);
                 self.walk_named_args(args, &sig);
                 if let Some(ret_cap) = sig.ret_cap.clone() {
                     self.present = true;
@@ -1392,8 +1413,8 @@ impl<'a> FnChecker<'a> {
         }
     }
 
-    fn check_call_privilege(&mut self, callee_name: &str, effects: &[String], span: &Span) {
-        for effect in effects.iter() {
+    fn check_call_privilege(&mut self, callee_name: &str, sig: &FnSig, span: &Span) {
+        for effect in sig.effects.iter() {
             let Some(class) = effect_class(effect) else {
                 continue;
             };
@@ -1421,6 +1442,100 @@ impl<'a> FnChecker<'a> {
                     Vec::new(),
                 ));
             }
+        }
+        // Static capability-rights rule: a callee whose grant capability
+        // parameter declares `requires RIGHT, ...` may only be called when the
+        // caller's live capability binding for that capability holds every
+        // required right. An attenuated read-only binding can therefore not be
+        // passed to an operation that requires `write` or `call`
+        // (THEMIS-LANG-LDS-001 section 8.2; CAP-RIGHT-ABSENT).
+        for param in sig.params.iter() {
+            if param.modifier != Some(ParamMod::Grant) || param.requires.is_empty() {
+                continue;
+            }
+            let Some(cap_name) = param.cap_name.as_deref() else {
+                continue;
+            };
+            let live: Vec<&Binding> = self
+                .bindings
+                .values()
+                .filter(|b| {
+                    !b.consumed
+                        && self.active_scopes.contains(&b.origin_scope)
+                        && b.cap_name == cap_name
+                })
+                .collect();
+            let live: Vec<&Binding> = if live.is_empty() {
+                let class = self.ctx.class_of(cap_name);
+                self.bindings
+                    .values()
+                    .filter(|b| {
+                        !b.consumed
+                            && self.active_scopes.contains(&b.origin_scope)
+                            && b.class == class
+                    })
+                    .collect()
+            } else {
+                live
+            };
+            if live.is_empty() {
+                // No capability of this capability/class on the call path:
+                // the effect inclusion rule above reports CAP-ABSENT.
+                continue;
+            }
+            let holds_all = |binding: &&Binding| {
+                param
+                    .requires
+                    .iter()
+                    .all(|right| binding.rights.contains(right))
+            };
+            if live.iter().any(holds_all) {
+                continue;
+            }
+            let best = live
+                .iter()
+                .max_by_key(|binding| {
+                    param
+                        .requires
+                        .iter()
+                        .filter(|right| binding.rights.contains(right.as_str()))
+                        .count()
+                })
+                .expect("live is non-empty");
+            let missing: Vec<String> = param
+                .requires
+                .iter()
+                .filter(|right| !best.rights.contains(right.as_str()))
+                .cloned()
+                .collect();
+            let held = canonical_rights(&best.rights);
+            let held_text = if held.is_empty() {
+                "no rights".to_string()
+            } else {
+                held.join(", ")
+            };
+            self.diags.push(diag::make_in(
+                diag::C_CAP_RIGHT_ABSENT,
+                diag::CAT_CAPABILITY,
+                span,
+                vec![format!(
+                    "a capability `{}` on the call path holding the required right(s) {}",
+                    cap_name,
+                    param.requires.join(", ")
+                )],
+                format!(
+                    "call to {} requires right(s) {} on capability {} but the available capability `{}` holds only {}",
+                    callee_name,
+                    missing.join(", "),
+                    cap_name,
+                    best.name,
+                    held_text
+                ),
+                vec![
+                    "a capability value holds only the rights it was granted or attenuated to; an operation whose grant parameter requires a right the value does not hold is rejected statically".to_string(),
+                ],
+                Vec::new(),
+            ));
         }
     }
 

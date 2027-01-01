@@ -1,0 +1,52 @@
+// Receive-bytes closure (ABI 0.5.0 host-buffer convention): TCP and UDP
+// bytes returned by the host are observable in module code through
+// net_recv_bytes / net_udp_recv_bytes and text_byte_at.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, memory_mutate do
+  let br: Result <Int, Text> = net_bind("127.0.0.1", 0, 1)
+  let packed: Int = match br { ok(v) -> v, err(_) -> 0 }
+  let port: Int = net_bound_port(packed)
+  let listener: Int = net_bound_handle(packed)
+  let listen_ok: Bool = (port gt 0) and (listener gt 0) and match net_listen(listener, 8, 1000, 0) { ok(_) -> true, err(_) -> false }
+  let cr: Result <Int, Text> = net_connect("127.0.0.1", port, 1000, 0)
+  let client_raw: Int = match cr { ok(v) -> v, err(_) -> 0 }
+  let ar: Result <Int, Text> = net_accept(listener, 1000, 0)
+  let server_raw: Int = match ar { ok(v) -> v, err(_) -> 0 }
+  let conns_ok: Bool = (client_raw gt 0) and (server_raw gt 0)
+  region rb2 alloc heap do
+    let a0: Text = "AAAAAAAAAAAAAAAA"
+    let a1: Text = text_concat(a0, a0, heap)
+    let a2: Text = text_concat(a1, a1, heap)
+    // TCP client -> server bytes.
+    let send_ok: Bool = match net_send(client_raw, "hello", 1000, 0) { ok(n) -> n eq 5, err(_) -> false }
+    let r1: Result <Int, Text> = net_recv_bytes(server_raw, 0, 1000, 0, a2)
+    let tcp_in_ok: Bool = match r1 { ok(n) -> (n eq 5) and fx_bytes_eq(a2, "hello", 0, 5), err(_) -> false }
+    // TCP server -> client bytes.
+    let send2_ok: Bool = match net_send(server_raw, "world", 1000, 0) { ok(n) -> n eq 5, err(_) -> false }
+    let r2: Result <Int, Text> = net_recv_bytes(client_raw, 0, 1000, 0, a2)
+    let tcp_out_ok: Bool = match r2 { ok(n) -> (n eq 5) and fx_bytes_eq(a2, "world", 0, 5), err(_) -> false }
+    // Empty capacity is refused before the host call.
+    let r3: Result <Int, Text> = net_recv_bytes(client_raw, 0, 1000, 0, "")
+    let cap_bad_ok: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-NET-10" }
+    // Expired timeout maps to STD-E-NET-03.
+    let r4: Result <Int, Text> = net_recv_bytes(client_raw, 0, 0, 0, a2)
+    let timeout_ok: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-NET-03" }
+    // UDP datagram bytes.
+    let ubr: Result <Int, Text> = net_bind("127.0.0.1", 0, 2)
+    let upacked: Int = match ubr { ok(v) -> v, err(_) -> 0 }
+    let uport: Int = net_bound_port(upacked)
+    let uhandle: Int = net_bound_handle(upacked)
+    let usend_ok: Bool = (uport gt 0) and match net_udp_send(uhandle, "127.0.0.1", uport, "datagram", 1000, 0) { ok(n) -> n eq 8, err(_) -> false }
+    let ur: Result <Int, Text> = net_udp_recv_bytes(uhandle, 0, 1000, 0, a2)
+    let udp_ok: Bool = match ur { ok(n) -> (n eq 8) and fx_bytes_eq(a2, "datagram", 0, 8), err(_) -> false }
+    let cl1: Result <Unit, Text> = net_close(server_raw)
+    let cl2: Result <Unit, Text> = net_close(client_raw)
+    let cl3: Result <Unit, Text> = net_close(listener)
+    let cl4: Result <Unit, Text> = net_close(uhandle)
+    let closed: Bool = match cl1 { ok(_) -> match cl2 { ok(_) -> match cl3 { ok(_) -> match cl4 { ok(_) -> true, err(_) -> false }, err(_) -> false }, err(_) -> false }, err(_) -> false }
+    ret if listen_ok and conns_ok and send_ok and tcp_in_ok and send2_ok and tcp_out_ok and cap_bad_ok and timeout_ok and usend_ok and udp_ok and closed then 0 else 1
+  end
+end

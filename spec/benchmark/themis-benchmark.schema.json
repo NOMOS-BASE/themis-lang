@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.org/schema/benchmark/themis-benchmark.schema.json",
   "title": "THEMIS-BENCH-001 agent benchmark records",
-  "description": "Closed-world record schema (draft 2020-12) for the agent benchmark companion artifact THEMIS-BENCH-001: task, corpus manifest, seed manifest and benchmark report records. Every object is closed; an unknown member is rejected at validation. Record schema version 1.0.",
+  "description": "Closed-world record schema (draft 2020-12) for the agent benchmark companion artifact THEMIS-BENCH-001: task, corpus manifest, seed manifest and benchmark report records. Every object is closed; an unknown member is rejected at validation. Record schema versions 1.0 and 2.0.",
   "$defs": {
     "ascii_text": {
       "type": "string",
@@ -1433,6 +1433,552 @@
           "$ref": "#/$defs/digest_record"
         }
       }
+    },
+    "model_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "model_version",
+        "provider"
+      ],
+      "properties": {
+        "model_id": {
+          "$ref": "#/$defs/ascii_line"
+        },
+        "model_version": {
+          "$ref": "#/$defs/ascii_line"
+        },
+        "provider": {
+          "$ref": "#/$defs/ascii_line"
+        }
+      }
+    },
+    "model_transcript_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "attempt",
+        "request_sha256",
+        "response_sha256"
+      ],
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/task_id"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "response_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        }
+      }
+    },
+    "model_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_version",
+        "runner",
+        "model_identity",
+        "transcript",
+        "transcript_sha256"
+      ],
+      "properties": {
+        "protocol_version": {
+          "const": "themis-bench-runner-v1"
+        },
+        "runner": {
+          "$ref": "#/$defs/ascii_line"
+        },
+        "model_identity": {
+          "$ref": "#/$defs/model_identity"
+        },
+        "transcript": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/model_transcript_entry"
+          }
+        },
+        "transcript_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        }
+      }
+    },
+    "model_arm_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm_id",
+        "arm_definition",
+        "metrics",
+        "measured",
+        "tasks"
+      ],
+      "properties": {
+        "arm_id": {
+          "const": "model_runner_arm"
+        },
+        "arm_definition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "context_contains_syntax_reference",
+            "diagnostics_available_for_repair"
+          ],
+          "properties": {
+            "context_contains_syntax_reference": {
+              "const": true
+            },
+            "diagnostics_available_for_repair": {
+              "const": true
+            }
+          }
+        },
+        "metrics": {
+          "$ref": "#/$defs/arm_metrics"
+        },
+        "measured": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metrics"
+          ],
+          "properties": {
+            "metrics": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "build_time",
+                "verification_cost"
+              ],
+              "properties": {
+                "build_time": {
+                  "$ref": "#/$defs/metric_aggregate"
+                },
+                "verification_cost": {
+                  "$ref": "#/$defs/metric_aggregate"
+                }
+              }
+            }
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/report_task_row"
+          }
+        }
+      }
+    },
+    "v2_arm_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm_id",
+        "arm_definition",
+        "metrics",
+        "measured",
+        "tasks"
+      ],
+      "properties": {
+        "arm_id": {
+          "enum": [
+            "syntax_reference_arm",
+            "cold_start_arm",
+            "model_runner_arm"
+          ]
+        },
+        "arm_definition": {
+          "$ref": "#/$defs/arm_definition"
+        },
+        "metrics": {
+          "$ref": "#/$defs/arm_metrics"
+        },
+        "measured": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metrics"
+          ],
+          "properties": {
+            "metrics": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "build_time",
+                "verification_cost"
+              ],
+              "properties": {
+                "build_time": {
+                  "$ref": "#/$defs/metric_aggregate"
+                },
+                "verification_cost": {
+                  "$ref": "#/$defs/metric_aggregate"
+                }
+              }
+            }
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/report_task_row"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "arm_id"
+            ],
+            "properties": {
+              "arm_id": {
+                "const": "syntax_reference_arm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "arm_definition": {
+                "properties": {
+                  "context_contains_syntax_reference": {
+                    "const": true
+                  },
+                  "diagnostics_available_for_repair": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "arm_id"
+            ],
+            "properties": {
+              "arm_id": {
+                "const": "cold_start_arm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "arm_definition": {
+                "properties": {
+                  "context_contains_syntax_reference": {
+                    "const": false
+                  },
+                  "diagnostics_available_for_repair": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "arm_id"
+            ],
+            "properties": {
+              "arm_id": {
+                "const": "model_runner_arm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "arm_definition": {
+                "properties": {
+                  "context_contains_syntax_reference": {
+                    "const": true
+                  },
+                  "diagnostics_available_for_repair": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "model_report_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "report_id",
+        "corpus_version",
+        "corpus_sha256",
+        "seed_manifest_version",
+        "seed_manifest_sha256",
+        "seeds",
+        "run_record",
+        "model_run",
+        "thresholds",
+        "arms",
+        "summary",
+        "report_content_hash"
+      ],
+      "properties": {
+        "record_kind": {
+          "const": "themis.benchmark_report.v2"
+        },
+        "schema_version": {
+          "const": "2.0"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "report_id": {
+          "type": "string",
+          "pattern": "^report-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "corpus_version": {
+          "type": "string",
+          "pattern": "^(0\\.[0-9]+\\.[0-9]+|v[0-9]+)$"
+        },
+        "corpus_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "seed_manifest_version": {
+          "type": "string",
+          "pattern": "^(0\\.[0-9]+\\.[0-9]+|v[0-9]+)$"
+        },
+        "seed_manifest_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "seeds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "run_record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "harness_version",
+            "harness_sha256",
+            "oracle",
+            "measured"
+          ],
+          "properties": {
+            "harness_version": {
+              "$ref": "#/$defs/ascii_line"
+            },
+            "harness_sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "oracle": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compiler_revision",
+                "tir_schema_version",
+                "verifier_ruleset",
+                "diagnostics_schema_version",
+                "agent_api_schema_version"
+              ],
+              "properties": {
+                "compiler_revision": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "tir_schema_version": {
+                  "type": "string",
+                  "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+                },
+                "verifier_ruleset": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "diagnostics_schema_version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+$"
+                },
+                "agent_api_schema_version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+$"
+                }
+              }
+            },
+            "measured": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "recorded_at_utc",
+                "host"
+              ],
+              "properties": {
+                "recorded_at_utc": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "host": {
+                  "$ref": "#/$defs/ascii_line"
+                }
+              }
+            }
+          }
+        },
+        "model_run": {
+          "$ref": "#/$defs/model_run"
+        },
+        "thresholds": {
+          "$ref": "#/$defs/thresholds_record"
+        },
+        "arms": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/v2_arm_record"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "arm_id"
+                ],
+                "properties": {
+                  "arm_id": {
+                    "const": "syntax_reference_arm"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "arm_id"
+                ],
+                "properties": {
+                  "arm_id": {
+                    "const": "cold_start_arm"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "arm_id"
+                ],
+                "properties": {
+                  "arm_id": {
+                    "const": "model_runner_arm"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "corpus_task_count",
+            "strata_task_counts",
+            "solved_counts",
+            "limitations"
+          ],
+          "properties": {
+            "corpus_task_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "strata_task_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "unit_level",
+                "repository_level",
+                "contamination_free_contest",
+                "terminal_agentic"
+              ],
+              "properties": {
+                "unit_level": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "repository_level": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "contamination_free_contest": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "terminal_agentic": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "solved_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "syntax_reference_arm",
+                "cold_start_arm",
+                "model_runner_arm"
+              ],
+              "properties": {
+                "syntax_reference_arm": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cold_start_arm": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "model_runner_arm": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "limitations": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/ascii_line"
+              }
+            }
+          }
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/digest_record"
+        }
+      }
     }
   },
   "oneOf": [
@@ -1447,6 +1993,9 @@
     },
     {
       "$ref": "#/$defs/report_record"
+    },
+    {
+      "$ref": "#/$defs/model_report_record"
     }
   ]
 }

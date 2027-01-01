@@ -105,7 +105,7 @@ pub fn harness_sha256() -> String {
     harness_digest(HARNESS_VERSION, &HARNESS_SOURCES)
 }
 pub const COMPILER_REVISION: &str = "themis-compiler 0.0.1";
-pub const VERIFIER_RULESET: &str = "themis-verify.obligations.v2 0.1.0";
+pub const VERIFIER_RULESET: &str = "themis-verify.obligations.v3 0.2.0";
 pub const AGENT_API_SCHEMA_VERSION: &str = "1.0";
 
 #[derive(Debug, Clone, PartialEq)]

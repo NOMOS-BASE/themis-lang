@@ -1,0 +1,128 @@
+// Full WebSocket loopback exchange over a raw TCP loopback pair: upgrade
+// request head sent over the wire and parsed from received bytes (host-buffer
+// receive API), Sec-WebSocket-Accept derived in pure source and verified
+// against the 101 response bytes, masked client frame and unmasked server
+// frame encoded and decoded from received wire bytes, close handshake.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_key_of (head: Text, heap: Allocator) -> Text effects memory_mutate do
+  region rk alloc heap do
+    let r: Result <ws_upgrade, Text> = ws_parse_upgrade_request(head)
+    ret match r { ok(up) -> match text_slice(head, up.key_start, up.key_finish, heap) { some(k) -> k, none -> "" }, err(_) -> "" }
+  end
+end
+
+fn fx_byte (b: Int, heap: Allocator) -> Text effects memory_mutate do
+  region rb alloc heap do
+    ret match byte_text(b, heap) { some(x) -> x, none -> "" }
+  end
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, memory_mutate do
+  region rx alloc heap do
+    // Writable heap buffers: 256 bytes for heads, 64 bytes for frames.
+    let z16: Text = "AAAAAAAAAAAAAAAA"
+    let z32: Text = text_concat(z16, z16, heap)
+    let z64: Text = text_concat(z32, z32, heap)
+    let z128: Text = text_concat(z64, z64, heap)
+    let z256: Text = text_concat(z128, z128, heap)
+
+    // Loopback TCP pair: server listener + client connection.
+    let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+    let port: Int = int_shr(rb, 32)
+    let listener: Int = int_and(rb, 4294967295)
+    let listen_ok: Bool = (port gt 0) and (listener gt 0) and (rt_net_listen_raw(listener, 8, 1000, 0) eq 0)
+    let client: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+    let server: Int = rt_net_accept_raw(listener, 1000, 0)
+    let conns_ok: Bool = (client gt 0) and (server gt 0)
+
+    // Client sends the upgrade request head over the wire.
+    let key: Text = "dGhlIHNhbXBsZSBub25jZQ=="
+    let req: Text = "GET /chat HTTP/1.1u{D}u{A}Host: localhostu{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}"
+    let sreq: Int = rt_net_send_raw(client, req, 2000, 0)
+    let req_ok: Bool = (sreq eq text_len(req))
+
+    // Server receives the wire head through the ABI 0.5.0 host-buffer API and
+    // parses it from the received bytes.
+    let hb: Int = rt_net_recv_bytes_raw(server, 0, text_len(z256), 2000, 0)
+    let hn: Int = rt_buf_len_raw(hb)
+    let hc: Int = rt_buf_copy_raw(hb, z256)
+    let hr: Int = rt_buf_release_raw(hb)
+    let head: Text = match text_slice(z256, 0, hn, heap) { some(x) -> x, none -> "" }
+    let upr: Result <ws_upgrade, Text> = ws_parse_upgrade_request(head)
+    let up_ok: Bool = match upr { ok(up) -> (up.method eq 1) and (up.version_num eq 13) and (up.header_count eq 5) and (hn eq text_len(req)), err(_) -> false }
+    let head_ok: Bool = (hb gt 0) and (hn eq text_len(req)) and (hc eq hn) and (hr eq 0)
+
+    // Server derives Sec-WebSocket-Accept in pure source and sends the 101.
+    let srv_key: Text = fx_key_of(head, heap)
+    let srv_acc: Text = match ws_accept_key(srv_key, heap) { ok(a) -> a, err(_) -> "" }
+    let resp_prefix: Text = "HTTP/1.1 101 Switching Protocolsu{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Accept: "
+    let resp: Text = text_concat(resp_prefix, text_concat(srv_acc, "u{D}u{A}u{D}u{A}", heap), heap)
+    let sresp: Int = rt_net_send_raw(server, resp, 2000, 0)
+
+    // Client receives the 101 bytes and checks the accept key against its own
+    // derivation from the request key.
+    let hb2: Int = rt_net_recv_bytes_raw(client, 0, text_len(z256), 2000, 0)
+    let hn2: Int = rt_buf_len_raw(hb2)
+    let hc2: Int = rt_buf_copy_raw(hb2, z256)
+    let hr2: Int = rt_buf_release_raw(hb2)
+    let resp_got: Text = match text_slice(z256, 0, hn2, heap) { some(x) -> x, none -> "" }
+    let cli_acc: Text = match ws_accept_key(key, heap) { ok(a) -> a, err(_) -> "" }
+    let expect_resp: Text = text_concat(resp_prefix, text_concat(cli_acc, "u{D}u{A}u{D}u{A}", heap), heap)
+    let accept_ok: Bool = (text_len(cli_acc) eq 28) and (hn2 eq text_len(expect_resp)) and fx_bytes_eq(resp_got, expect_resp, 0, text_len(expect_resp))
+    let resp_ok: Bool = (sresp eq text_len(resp)) and (hb2 gt 0) and (hc2 eq hn2) and (hr2 eq 0) and accept_ok
+
+    // Client -> server masked text frame "hello".
+    let fr1: Text = match ws_frame_encode(1, "hello", "key!", 64, heap) { ok(f) -> f, err(_) -> "" }
+    let sf1: Int = rt_net_send_raw(client, fr1, 2000, 0)
+    let hb3: Int = rt_net_recv_bytes_raw(server, 0, text_len(z64), 2000, 0)
+    let hn3: Int = rt_buf_len_raw(hb3)
+    let hc3: Int = rt_buf_copy_raw(hb3, z64)
+    let hr3: Int = rt_buf_release_raw(hb3)
+    let wire1: Text = match text_slice(z64, 0, hn3, heap) { some(x) -> x, none -> "" }
+    let r1: Result <ws_message, Text> = ws_read_frame(wire1, 1, 64, heap)
+    let in_ok: Bool = (sf1 eq text_len(fr1)) and (hb3 gt 0) and (hc3 eq hn3) and (hr3 eq 0) and match r1 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "hello", 0, 5), err(_) -> false }
+
+    // Server -> client unmasked text frame "world": server->client bytes are
+    // observable in module code.
+    let fr2: Text = match ws_frame_encode(1, "world", "", 64, heap) { ok(f) -> f, err(_) -> "" }
+    let sf2: Int = rt_net_send_raw(server, fr2, 2000, 0)
+    let hb4: Int = rt_net_recv_bytes_raw(client, 0, text_len(z64), 2000, 0)
+    let hn4: Int = rt_buf_len_raw(hb4)
+    let hc4: Int = rt_buf_copy_raw(hb4, z64)
+    let hr4: Int = rt_buf_release_raw(hb4)
+    let wire2: Text = match text_slice(z64, 0, hn4, heap) { some(x) -> x, none -> "" }
+    let r2: Result <ws_message, Text> = ws_read_frame(wire2, 0, 64, heap)
+    let out_ok: Bool = (sf2 eq text_len(fr2)) and (hb4 gt 0) and (hc4 eq hn4) and (hr4 eq 0) and match r2 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "world", 0, 5), err(_) -> false }
+
+    // Close handshake: masked close frame with code 1000 in both directions.
+    let cp: Text = text_concat(fx_byte(3, heap), fx_byte(232, heap), heap)
+    let fr3: Text = match ws_frame_encode(8, cp, "key!", 64, heap) { ok(f) -> f, err(_) -> "" }
+    let sf3: Int = rt_net_send_raw(client, fr3, 2000, 0)
+    let hb5: Int = rt_net_recv_bytes_raw(server, 0, text_len(z64), 2000, 0)
+    let hn5: Int = rt_buf_len_raw(hb5)
+    let hc5: Int = rt_buf_copy_raw(hb5, z64)
+    let hr5: Int = rt_buf_release_raw(hb5)
+    let wire3: Text = match text_slice(z64, 0, hn5, heap) { some(x) -> x, none -> "" }
+    let r3: Result <ws_message, Text> = ws_read_frame(wire3, 1, 64, heap)
+    let code_ok: Bool = match r3 { ok(m) -> (m.opcode eq 8) and match ws_close_code_parse(m.payload) { ok(c) -> c eq 1000, err(_) -> false }, err(_) -> false }
+    let fr4: Text = match ws_frame_encode(8, cp, "", 64, heap) { ok(f) -> f, err(_) -> "" }
+    let sf4: Int = rt_net_send_raw(server, fr4, 2000, 0)
+    let hb6: Int = rt_net_recv_bytes_raw(client, 0, text_len(z64), 2000, 0)
+    let hn6: Int = rt_buf_len_raw(hb6)
+    let hc6: Int = rt_buf_copy_raw(hb6, z64)
+    let hr6: Int = rt_buf_release_raw(hb6)
+    let wire4: Text = match text_slice(z64, 0, hn6, heap) { some(x) -> x, none -> "" }
+    let r4: Result <ws_message, Text> = ws_read_frame(wire4, 0, 64, heap)
+    let close_ok: Bool = (sf3 eq text_len(fr3)) and (sf4 eq text_len(fr4)) and (hb5 gt 0) and (hc5 eq hn5) and (hr5 eq 0) and (hb6 gt 0) and (hc6 eq hn6) and (hr6 eq 0) and match r4 { ok(m) -> (m.opcode eq 8) and match ws_close_code_parse(m.payload) { ok(c) -> c eq 1000, err(_) -> false }, err(_) -> false }
+
+    let cl1: Int = rt_net_close_raw(server)
+    let cl2: Int = rt_net_close_raw(client)
+    let cl3: Int = rt_net_close_raw(listener)
+    let closed: Bool = (cl1 eq 0) and (cl2 eq 0) and (cl3 eq 0)
+
+    ret if not listen_ok then 21 else if not conns_ok then 22 else if not req_ok then 23 else if not head_ok then 24 else if not up_ok then 25 else if not resp_ok then 26 else if not in_ok then 27 else if not out_ok then 28 else if not code_ok then 29 else if not close_ok then 30 else if not closed then 31 else 0
+  end
+end

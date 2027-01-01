@@ -28,8 +28,8 @@ SCHEMA_PATH = os.path.join(os.path.dirname(HERE), "themis-bytecode.schema.json")
 EXPECTED_PATH = os.path.join(HERE, "expected.json")
 
 MAGIC = "THEMISVM"
-FORMAT_VERSION = "0.0.1"
-SCHEMA_VERSION = "0.0.1"
+FORMAT_VERSION = "0.0.2"
+SCHEMA_VERSION = "0.0.2"
 REQUIRED_TAG = 1
 OPTIONAL_TAGS = (2, 3)
 DEBUG_TAG = 3

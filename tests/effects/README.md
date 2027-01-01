@@ -17,7 +17,7 @@ capabilities, DR-LDS-O13). Every fixture lives in
   capability double use/copy/leak, forged capability, grant outside a declared
   boundary, missing audit marker, and the static-capability no-downgrade
   witness.
-- `gap_witness/` -- lowering witness for the partial coverage marker gap.
+- `gap_witness/` -- lowering witness for a recorded compiler gap (empty since WP-27: the last witness, e09 function-value indirect-call lowering, is closed by TIR 0.0.9 and now runs as positive/e10_function_value_indirect_call).
 
 ## expected.json
 

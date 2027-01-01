@@ -1,11 +1,22 @@
-//! `themis-build` driver: TIR 0.0.7 -> LLVM IR (`themis-llvm`) -> ARM64 Mach-O
+//! `themis-build` driver: TIR -> LLVM IR (`themis-llvm`) -> ARM64 Mach-O
 //! executable through the pinned `/usr/bin/clang`, plus the build provenance
 //! record, the single span table and its DWARF 5 / ECMA-426 projections.
 //!
 //! Trusted computing base (TCB per DR-ARCH-D05): `/usr/bin/clang` pinned to
 //! `Apple clang 21.0.0 (clang-2100.5.3.3)`; any other version fails the build
-//! with `BUILD-E-TOOLCHAIN-PIN`. Only `-O0` is supported: LLVM optimisation
-//! passes are not part of this driver (no `-O` pass flag is accepted).
+//! with `BUILD-E-TOOLCHAIN-PIN`. The supported optimisation levels are `-O0`
+//! (the default), `-O1` and `-O2`; any other level fails with
+//! `BUILD-E-UNSUPPORTED-OPT`. The optimisation pipeline each level enables is
+//! a declared TCB member (`TCB-LLVM-PASSES` in the per-profile TCB manifests)
+//! and is recorded in the build record as `opt_level`, `llvm_pass_flags` and
+//! `llvm_passes`.
+//!
+//! The linked executable is byte-reproducible: the debug map (which carries
+//! object-file paths and mtimes) is stripped at link time (`-Wl,-S`), the
+//! linker runs in its deterministic mode (`-Wl,-reproducible`), and the link
+//! always writes a fixed-basename intermediate (`<tmp>/themis_out`) that is
+//! copied to `-o` afterwards, so the linker's content-derived `LC_UUID` and
+//! ad-hoc signature identifier do not depend on the output path or file name.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -22,6 +33,12 @@ pub const BUILD_DRIVER_NAME: &str = "themis-build";
 pub const BUILD_DRIVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const RECIPE_VERSION: &str = "themis.native_build.v1";
 
+/// Supported optimisation levels. `O0` is the default; `O1` and `O2` are
+/// opt-in and enable the pinned clang default optimisation pipeline declared
+/// in `TCB-LLVM-PASSES`.
+pub const OPT_LEVELS: &[&str] = &["O0", "O1", "O2"];
+pub const DEFAULT_OPT_LEVEL: &str = "O0";
+
 pub const CLANG_PATH: &str = "/usr/bin/clang";
 pub const CLANG_PIN_TEXT: &str = "Apple clang version 21.0.0 (clang-2100.5.3.3)";
 pub const CLANG_BUNDLE: &str = "Apple clang";
@@ -36,17 +53,245 @@ pub const TARGET_TRIPLE: &str = crate::TARGET_TRIPLE;
 pub const DATA_LAYOUT: &str = crate::DATA_LAYOUT;
 
 /// Flags used to compile the emitted LLVM IR to an object (and to emit the
-/// assembly listing for the ECMA-426 source map). Recorded in `<exe>.build.json`.
-pub const IR_COMPILE_FLAGS: &[&str] = &[
+/// assembly listing for the ECMA-426 source map) at `opt_level`. Recorded in
+/// `<exe>.build.json` as `ir_compile_flags`; the `-O<level>` entry is the only
+/// difference between levels. The pinned clang default pipeline for the level
+/// is the declared pass set (`llvm_passes`).
+pub fn ir_compile_flags(opt_level: &str) -> Vec<String> {
+    vec![
+        "-target".to_string(),
+        TARGET_TRIPLE.to_string(),
+        "-g".to_string(),
+        "-gdwarf-5".to_string(),
+        format!("-{}", opt_level),
+        "-fno-color-diagnostics".to_string(),
+        "-fno-omit-frame-pointer".to_string(),
+    ]
+}
+
+/// Linker flags. `-Wl,-S` removes the debug map (N_OSO stabs carry object-file
+/// paths and mtimes and would otherwise make the executable nondeterministic);
+/// `-Wl,-reproducible` selects ld's deterministic output mode. The
+/// `Security`/`CoreFoundation` frameworks are the system libraries the
+/// host-runtime TLS provider (ABI 0.5.0) links against; a static archive does
+/// not propagate its `#[link(kind = "framework")]` directive to the C linker
+/// invocation. Recorded in `<exe>.build.json` as `link_flags`.
+pub const LINK_FLAGS: &[&str] = &[
     "-target",
     TARGET_TRIPLE,
-    "-g",
-    "-gdwarf-5",
-    "-O0",
     "-fno-color-diagnostics",
-    "-fno-omit-frame-pointer",
+    "-Wl,-S",
+    "-Wl,-reproducible",
+    "-framework",
+    "Security",
+    "-framework",
+    "CoreFoundation",
 ];
-pub const LINK_FLAGS: &[&str] = &["-target", TARGET_TRIPLE, "-fno-color-diagnostics"];
+
+/// Fixed basename of the intermediate linked executable. The ad-hoc code
+/// signature identifier the linker derives from the output file name is then
+/// constant, so the linked bytes do not depend on the `-o` path; the
+/// intermediate is copied to the requested output path after linking.
+pub const LINK_INTERMEDIATE_NAME: &str = "themis_out";
+
+/// Declared LLVM pass names enabled by the pinned Apple clang 21.0.0
+/// (`clang-2100.5.3.3`) default pipeline at each supported optimisation level.
+/// The lists are the deduplicated pass names reported by
+/// `clang -target <triple> -O<level> -S -mllvm -print-pipeline-passes` for the
+/// pinned toolchain; they are recorded per build in `llvm_passes` and frozen
+/// by `TCB-LLVM-PASSES`.
+pub const LLVM_PASSES_O0: &[&str] = &[
+    "ee-instrument",
+    "always-inline",
+    "lower-matrix-intrinsics",
+    "loop-idiom-vectorize",
+    "coro-early",
+    "coro-split",
+    "coro-cleanup",
+    "globaldce",
+    "annotation-remarks",
+];
+pub const LLVM_PASSES_O1: &[&str] = &[
+    "annotation2metadata",
+    "forceattrs",
+    "inferattrs",
+    "coro-early",
+    "ee-instrument",
+    "lower-expect",
+    "simplifycfg",
+    "sroa",
+    "early-cse",
+    "openmp-opt",
+    "ipsccp",
+    "called-value-propagation",
+    "globalopt",
+    "mem2reg",
+    "instcombine",
+    "always-inline",
+    "invalidate",
+    "inline",
+    "function-attrs",
+    "libcalls-shrinkwrap",
+    "reassociate",
+    "loop-instsimplify",
+    "loop-simplifycfg",
+    "licm",
+    "loop-rotate",
+    "simple-loop-unswitch",
+    "loop-idiom",
+    "indvars",
+    "loop-idiom-vectorize",
+    "loop-deletion",
+    "loop-unroll-full",
+    "memcpyopt",
+    "sccp",
+    "bdce",
+    "coro-elide",
+    "adce",
+    "coro-split",
+    "coro-annotation-elide",
+    "deadargelim",
+    "coro-cleanup",
+    "globaldce",
+    "elim-avail-extern",
+    "rpo-function-attrs",
+    "recompute-globalsaa",
+    "float2int",
+    "lower-constant-intrinsics",
+    "lower-matrix-intrinsics",
+    "loop-distribute",
+    "inject-tli-mappings",
+    "loop-vectorize",
+    "infer-alignment",
+    "loop-load-elim",
+    "vector-combine",
+    "loop-unroll",
+    "transform-warning",
+    "alignment-from-assumptions",
+    "loop-sink",
+    "instsimplify",
+    "div-rem-pairs",
+    "tailcallelim",
+    "hotcoldsplit",
+    "constmerge",
+    "cg-profile",
+    "rel-lookup-table-converter",
+    "cpa-optimizer",
+    "annotation-remarks",
+];
+pub const LLVM_PASSES_O2: &[&str] = &[
+    "annotation2metadata",
+    "forceattrs",
+    "inferattrs",
+    "coro-early",
+    "ee-instrument",
+    "lower-expect",
+    "simplifycfg",
+    "sroa",
+    "early-cse",
+    "openmp-opt",
+    "ipsccp",
+    "called-value-propagation",
+    "globalopt",
+    "mem2reg",
+    "instcombine",
+    "always-inline",
+    "invalidate",
+    "inline",
+    "function-attrs",
+    "openmp-opt-cgscc",
+    "speculative-execution",
+    "jump-threading",
+    "correlated-propagation",
+    "aggressive-instcombine",
+    "libcalls-shrinkwrap",
+    "tailcallelim",
+    "reassociate",
+    "constraint-elimination",
+    "loop-instsimplify",
+    "loop-simplifycfg",
+    "licm",
+    "loop-rotate",
+    "simple-loop-unswitch",
+    "loop-idiom",
+    "indvars",
+    "extra-simple-loop-unswitch-passes",
+    "loop-idiom-vectorize",
+    "loop-deletion",
+    "loop-unroll-full",
+    "vector-combine",
+    "mldst-motion",
+    "gvn",
+    "sccp",
+    "bdce",
+    "adce",
+    "memcpyopt",
+    "dse",
+    "move-auto-init",
+    "coro-elide",
+    "coro-split",
+    "coro-annotation-elide",
+    "deadargelim",
+    "coro-cleanup",
+    "globaldce",
+    "elim-avail-extern",
+    "rpo-function-attrs",
+    "recompute-globalsaa",
+    "float2int",
+    "lower-constant-intrinsics",
+    "lower-matrix-intrinsics",
+    "loop-distribute",
+    "inject-tli-mappings",
+    "loop-vectorize",
+    "infer-alignment",
+    "loop-load-elim",
+    "slp-vectorizer",
+    "loop-unroll",
+    "transform-warning",
+    "alignment-from-assumptions",
+    "loop-sink",
+    "instsimplify",
+    "div-rem-pairs",
+    "hotcoldsplit",
+    "constmerge",
+    "cg-profile",
+    "rel-lookup-table-converter",
+    "cpa-optimizer",
+    "annotation-remarks",
+];
+
+/// The declared pass names for an optimisation level (empty for an
+/// unsupported level; callers validate the level first).
+pub fn llvm_passes(opt_level: &str) -> &'static [&'static str] {
+    match opt_level {
+        "O0" => LLVM_PASSES_O0,
+        "O1" => LLVM_PASSES_O1,
+        "O2" => LLVM_PASSES_O2,
+        _ => &[],
+    }
+}
+
+/// The clang flags that enable the optimisation pipeline for a level. `-O0`
+/// is the baseline and adds no optimisation flag; `-O1`/`-O2` are recorded as
+/// the enabling flags of the declared pass sets.
+pub fn llvm_pass_flags(opt_level: &str) -> Vec<String> {
+    if opt_level == DEFAULT_OPT_LEVEL {
+        Vec::new()
+    } else {
+        vec![format!("-{}", opt_level)]
+    }
+}
+
+/// The build recipe identifier recorded in `themis.build_provenance.v1`.
+/// `-O0` keeps the baseline recipe identifier; `-O1`/`-O2` add the level so
+/// the ABI-closed provenance record still binds the optimisation level.
+pub fn recipe_version_for(opt_level: &str) -> String {
+    if opt_level == DEFAULT_OPT_LEVEL {
+        RECIPE_VERSION.to_string()
+    } else {
+        format!("{}+{}", RECIPE_VERSION, opt_level)
+    }
+}
 
 /// Host runtime archive built from `compiler/crates/host-runtime` by the
 /// crate build script and embedded so the driver is self-contained. The
@@ -147,13 +392,13 @@ pub fn verify_clang_version(text: &str) -> Result<(), BuildError> {
 }
 
 pub fn verify_opt_level(level: &str) -> Result<(), BuildError> {
-    if level == "O0" {
+    if OPT_LEVELS.contains(&level) {
         Ok(())
     } else {
         Err(BuildError::new(
             "BUILD-E-UNSUPPORTED-OPT",
             format!(
-                "optimisation level {} is not supported by themis-build (only -O0; LLVM passes are not in the TCB)",
+                "optimisation level {} is not supported by themis-build (supported: -O0 (default), -O1, -O2; the enabled LLVM pass sets are declared in TCB-LLVM-PASSES)",
                 level
             ),
         ))
@@ -199,10 +444,17 @@ fn digest_record(canonicalization_version: &str, digest: &str) -> Value {
 }
 
 /// `themis.build_provenance.v1` (ABI section 6.1, closed object).
+///
+/// The ABI record is closed, so the optimisation level is bound through the
+/// `recipe_version` identifier (`themis.native_build.v1` for the default `-O0`
+/// recipe, `themis.native_build.v1+O1`/`+O2` for the opt-in levels); the build
+/// record records the level explicitly as `opt_level`, `llvm_pass_flags` and
+/// `llvm_passes`.
 pub fn provenance_value(
     tir_hash: &Value,
     span_table_sha256: &str,
     module_meta_sha256: &str,
+    opt_level: &str,
 ) -> Value {
     obj(vec![
         ("schema_version", s("1.0")),
@@ -215,7 +467,7 @@ pub fn provenance_value(
                 ("version", s(BUILD_DRIVER_VERSION)),
             ]),
         ),
-        ("recipe_version", s(RECIPE_VERSION)),
+        ("recipe_version", s(&recipe_version_for(opt_level))),
         (
             "seed_compiler",
             obj(vec![
@@ -256,7 +508,10 @@ pub fn provenance_value(
             ]),
         ),
         ("lock", Value::Null),
-        ("reproducible", Value::Bool(false)),
+        // The driver links a byte-reproducible executable (fixed link
+        // basename, `-Wl,-S`, `-Wl,-reproducible`), so the hermetic build
+        // rules of ABI section 6.1 are met and the provenance claim is true.
+        ("reproducible", Value::Bool(true)),
         ("attestation", Value::Null),
     ])
 }
@@ -265,8 +520,9 @@ fn provenance_text(
     tir_hash: &Value,
     span_table_sha256: &str,
     module_meta_sha256: &str,
+    opt_level: &str,
 ) -> Result<String, BuildError> {
-    let value = provenance_value(tir_hash, span_table_sha256, module_meta_sha256);
+    let value = provenance_value(tir_hash, span_table_sha256, module_meta_sha256, opt_level);
     let bytes = canonical_json(&value).map_err(|e| {
         BuildError::new(
             "BUILD-E-INPUT",
@@ -635,6 +891,7 @@ pub struct BuildArtifacts {
     pub exe: PathBuf,
     pub ir_text: String,
     pub lowered: Lowered,
+    pub opt_level: String,
     pub provenance_text: String,
     pub provenance_sha256: String,
     pub span_table_text: String,
@@ -802,8 +1059,8 @@ fn run_clang(args: &[String]) -> Result<(), BuildError> {
     ))
 }
 
-fn flags_strings(flags: &[&str]) -> Value {
-    Value::Array(flags.iter().map(|flag| s(flag)).collect())
+fn flags_strings<T: AsRef<str>>(flags: &[T]) -> Value {
+    Value::Array(flags.iter().map(|flag| s(flag.as_ref())).collect())
 }
 
 /// Which artifact the driver produces: an executable (host startup glue,
@@ -817,19 +1074,41 @@ enum Mode {
 }
 
 /// Build a native executable (ABI section 3.1): requires a `themis_main`
-/// export with signature `() -> i64` under `BUILD-E-ENTRY`.
+/// export with signature `() -> i64` under `BUILD-E-ENTRY`. Uses the default
+/// `-O0` optimisation level; use [`build_with_opt`] for `-O1`/`-O2`.
 pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
-    build_mode(request, Mode::Executable)
+    build_with_opt(request, DEFAULT_OPT_LEVEL)
+}
+
+/// Build a native executable at `opt_level` (`O0`, `O1` or `O2`).
+pub fn build_with_opt(
+    request: BuildRequest,
+    opt_level: &str,
+) -> Result<BuildArtifacts, BuildError> {
+    build_mode(request, Mode::Executable, opt_level)
 }
 
 /// Build a library Mach-O object (ABI section 3.3): no `themis_main` export
 /// allowed, no host startup object, no link, `_themis_rt_*` references stay
-/// undefined.
+/// undefined. Uses the default `-O0` optimisation level.
 pub fn build_library(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
-    build_mode(request, Mode::Library)
+    build_library_with_opt(request, DEFAULT_OPT_LEVEL)
 }
 
-fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, BuildError> {
+/// Build a library Mach-O object at `opt_level` (`O0`, `O1` or `O2`).
+pub fn build_library_with_opt(
+    request: BuildRequest,
+    opt_level: &str,
+) -> Result<BuildArtifacts, BuildError> {
+    build_mode(request, Mode::Library, opt_level)
+}
+
+fn build_mode(
+    request: BuildRequest,
+    mode: Mode,
+    opt_level: &str,
+) -> Result<BuildArtifacts, BuildError> {
+    verify_opt_level(opt_level)?;
     let clang_version = clang_version_line()?;
     let document = request.document;
     match mode {
@@ -849,7 +1128,7 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
     // the real SHA-256 hex digest, to derive the fixed provenance byte length
     // embedded in the module metadata record.
     let placeholder = "0".repeat(64);
-    let placeholder_prov = provenance_text(&tir_hash, &span_table_sha256, &placeholder)?;
+    let placeholder_prov = provenance_text(&tir_hash, &span_table_sha256, &placeholder, opt_level)?;
     let placeholder_len = placeholder_prov.len();
     let options_stub = Options {
         driver_version: Some(request.driver_version.clone()),
@@ -862,7 +1141,12 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
     let module_meta_sha256 = meta_sha256_of(&lowered_stub.module_meta)?;
     // Recompute module_meta with the real module_meta_sha256 embedded: the
     // provenance record length is unchanged, so meta_sha256 stays identical.
-    let provenance_text = provenance_text(&tir_hash, &span_table_sha256, &module_meta_sha256)?;
+    let provenance_text = provenance_text(
+        &tir_hash,
+        &span_table_sha256,
+        &module_meta_sha256,
+        opt_level,
+    )?;
     if provenance_text.len() != placeholder_len {
         return Err(BuildError::new(
             "BUILD-E-PROVENANCE",
@@ -972,8 +1256,7 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
         run_clang(&compile_startup)?;
     }
 
-    let mut assemble: Vec<String> = vec!["-target".into(), TARGET_TRIPLE.into()];
-    assemble.extend(["-g", "-gdwarf-5", "-O0", "-fno-color-diagnostics"].map(String::from));
+    let mut assemble: Vec<String> = ir_compile_flags(opt_level);
     assemble.push("-S".to_string());
     assemble.push(ir_path.to_string_lossy().to_string());
     assemble.push("-o".to_string());
@@ -1042,17 +1325,32 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
     run_clang(&final_object)?;
 
     if mode == Mode::Executable {
-        let link: Vec<String> = vec![
-            "-target".to_string(),
-            TARGET_TRIPLE.to_string(),
-            "-fno-color-diagnostics".to_string(),
-            module_o.to_string_lossy().to_string(),
-            startup_o.to_string_lossy().to_string(),
-            host_runtime_a.to_string_lossy().to_string(),
-            "-o".to_string(),
-            output_path.to_string_lossy().to_string(),
-        ];
+        // Link to a fixed-basename intermediate inside the hermetic temp
+        // directory, then copy it to the requested output path. The linker's
+        // content-derived LC_UUID and ad-hoc signature identifier depend on
+        // the output file name, so a fixed intermediate name makes the linked
+        // bytes independent of the `-o` path and name; `-Wl,-S` removes the
+        // debug map (object paths and mtimes) and `-Wl,-reproducible` selects
+        // ld's deterministic output mode.
+        let link_output = temp.path.join(LINK_INTERMEDIATE_NAME);
+        let mut link: Vec<String> = LINK_FLAGS.iter().map(|flag| flag.to_string()).collect();
+        link.push(module_o.to_string_lossy().to_string());
+        link.push(startup_o.to_string_lossy().to_string());
+        link.push(host_runtime_a.to_string_lossy().to_string());
+        link.push("-o".to_string());
+        link.push(link_output.to_string_lossy().to_string());
         run_clang(&link)?;
+        fs::copy(&link_output, &output_path).map_err(|e| {
+            BuildError::new(
+                "BUILD-E-IO",
+                format!(
+                    "copy {} to {}: {}",
+                    link_output.display(),
+                    output_path.display(),
+                    e
+                ),
+            )
+        })?;
     }
 
     let source_map_sha256 = sha256_hex(source_map_text.as_bytes());
@@ -1068,15 +1366,17 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
     let object_name = name_of(&object_path);
     let driver_command = match mode {
         Mode::Executable => format!(
-            "themis-build --target {} -O0 -g -gdwarf-5 --ir {} --assembly {} --object {}",
+            "themis-build --target {} --opt {} -g -gdwarf-5 --ir {} --assembly {} --object {}",
             TARGET_TRIPLE,
+            opt_level,
             name_of(&ir_path),
             assembly_name,
             object_name
         ),
         Mode::Library => format!(
-            "themis-build --lib --target {} -O0 -g -gdwarf-5 --ir {} --assembly {} --object {}",
+            "themis-build --lib --target {} --opt {} -g -gdwarf-5 --ir {} --assembly {} --object {}",
             TARGET_TRIPLE,
+            opt_level,
             name_of(&ir_path),
             assembly_name,
             object_name
@@ -1084,18 +1384,32 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
     };
     let mut recipe_commands = vec![
         driver_command,
-        format!("{} {}", CLANG_PATH, compile_ir_ext_flags(&object_name)),
-        format!("{} {}", CLANG_PATH, assemble_ext_flags(&assembly_name)),
+        format!(
+            "{} {}",
+            CLANG_PATH,
+            compile_ir_ext_flags(&object_name, opt_level)
+        ),
+        format!(
+            "{} {}",
+            CLANG_PATH,
+            assemble_ext_flags(&assembly_name, opt_level)
+        ),
     ];
     if mode == Mode::Executable {
         recipe_commands.push(format!(
-            "{} {} {} <tmp>/themis_startup.o -o {}",
+            "{} {} {} <tmp>/themis_startup.o -o <tmp>/{}",
             CLANG_PATH,
             LINK_FLAGS.join(" "),
             object_name,
+            LINK_INTERMEDIATE_NAME
+        ));
+        recipe_commands.push(format!(
+            "copy <tmp>/{} -> {}",
+            LINK_INTERMEDIATE_NAME,
             name_of(&output_path)
         ));
     }
+    let ir_flags = ir_compile_flags(opt_level);
     let build_record = obj(vec![
         ("schema_version", s("1.0")),
         ("record_kind", s("build_record")),
@@ -1125,10 +1439,17 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
                 ("data_layout", s(DATA_LAYOUT)),
             ]),
         ),
-        ("opt_level", s("O0")),
-        ("llvm_pass_flags", Value::Array(Vec::new())),
+        ("opt_level", s(opt_level)),
+        (
+            "llvm_pass_flags",
+            Value::Array(llvm_pass_flags(opt_level).iter().map(|f| s(f)).collect()),
+        ),
+        (
+            "llvm_passes",
+            Value::Array(llvm_passes(opt_level).iter().map(|p| s(p)).collect()),
+        ),
         ("tcb_members", Value::Array(vec![s(CLANG_PIN_TEXT)])),
-        ("ir_compile_flags", flags_strings(IR_COMPILE_FLAGS)),
+        ("ir_compile_flags", flags_strings(&ir_flags)),
         ("link_flags", flags_strings(LINK_FLAGS)),
         (
             "commands",
@@ -1157,7 +1478,7 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
             ]),
         ),
         ("source_map_file", s(&name_of(&source_map_path))),
-        ("reproducible_binary", Value::Bool(false)),
+        ("reproducible_binary", Value::Bool(true)),
     ]);
     let build_record_text = canonical_text(&build_record)?;
     fs::write(&build_record_path, build_record_text.as_bytes()).map_err(|e| {
@@ -1171,6 +1492,7 @@ fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, Build
         exe: output_path,
         ir_text: lowered.ir.clone(),
         lowered,
+        opt_level: opt_level.to_string(),
         provenance_text,
         provenance_sha256,
         span_table_text,
@@ -1197,18 +1519,18 @@ fn name_of(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().to_string())
 }
 
-fn compile_ir_ext_flags(object_name: &str) -> String {
+fn compile_ir_ext_flags(object_name: &str, opt_level: &str) -> String {
     format!(
         "{} -c <ir>.ll -o {}",
-        IR_COMPILE_FLAGS.join(" "),
+        ir_compile_flags(opt_level).join(" "),
         object_name
     )
 }
 
-fn assemble_ext_flags(assembly_name: &str) -> String {
+fn assemble_ext_flags(assembly_name: &str, opt_level: &str) -> String {
     format!(
         "{} -S <ir>.ll -o {}",
-        IR_COMPILE_FLAGS.join(" "),
+        ir_compile_flags(opt_level).join(" "),
         assembly_name
     )
 }

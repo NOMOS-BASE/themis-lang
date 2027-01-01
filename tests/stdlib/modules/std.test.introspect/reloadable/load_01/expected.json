@@ -52,18 +52,18 @@
           "visibility": "global"
         },
         {
-          "export_name": "meta_self_length",
-          "native_symbol": "themis_std_x2etest_x2eintrospect__meta_x5fself_x5flength",
-          "visibility": "global"
-        },
-        {
-          "export_name": "meta_record_length",
-          "native_symbol": "themis_std_x2etest_x2eintrospect__meta_x5frecord_x5flength",
+          "export_name": "meta_self_into",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__meta_x5fself_x5finto",
           "visibility": "global"
         },
         {
           "export_name": "introspect_meta",
           "native_symbol": "themis_std_x2etest_x2eintrospect__introspect_x5fmeta",
+          "visibility": "global"
+        },
+        {
+          "export_name": "metadata_contains",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__metadata_x5fcontains",
           "visibility": "global"
         }
       ]

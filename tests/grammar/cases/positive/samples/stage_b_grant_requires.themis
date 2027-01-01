@@ -1,0 +1,10 @@
+module m id "themis.grammar.grant_requires" generation 1 aliasing tree_borrows do
+  capability net_cap network
+  grant net_cap at boundary main
+  export version 1 fn send (grant c: capability net_cap requires write, read, host: Text, port: Int) -> Int effects network do
+    ret port
+  end
+  export version 1 fn receive (grant c: capability net_cap requires read, handle: Int) -> Int effects network do
+    ret handle
+  end
+end

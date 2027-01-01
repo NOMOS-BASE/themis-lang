@@ -6,17 +6,29 @@ use std::path::PathBuf;
 use themis_bench::arms::{COLD_START_ARM, SYNTAX_REFERENCE_ARM};
 use themis_bench::corpus::load_corpus;
 use themis_bench::json;
+use themis_bench::model_run::run_model_corpus;
 use themis_bench::report::deterministic_report;
+use themis_bench::report_v2::build_report_v2;
 use themis_bench::runner::{run_corpus, summarize_report};
 
 const USAGE: &str = "themis-bench 0.0.1
 Usage:
   themis-bench run [--corpus DIR] [--seed N] [--arm NAME|--both] [--out FILE] [--deterministic-out FILE]
+  themis-bench run [--corpus DIR] [--seed N] --model-runner <cmd> [--out FILE] [--deterministic-out FILE]
   themis-bench verify [--corpus DIR]
   themis-bench --help
 
 Arms:
-  syntax_reference_arm, cold_start_arm, both (default)
+  syntax_reference_arm, cold_start_arm, both (default), model_runner_arm
+
+Model runner (report schema 2.0):
+  --model-runner <cmd> starts the external runner command once per run and
+  speaks themis-bench-runner-v1 (one JSON request line on stdin, one JSON
+  response line on stdout per candidate attempt). --model-runner stub uses the
+  built-in deterministic stub; it is a protocol baseline, not a language model.
+  A schema 2.0 report contains syntax_reference_arm, cold_start_arm and
+  model_runner_arm; thresholds are evaluated on the candidate arm
+  model_runner_arm. --arm and --both cannot be combined with --model-runner.
 ";
 
 fn default_corpus() -> PathBuf {
@@ -55,6 +67,8 @@ fn cmd_run(args: &[String]) {
     let mut arms = vec![SYNTAX_REFERENCE_ARM.to_string(), COLD_START_ARM.to_string()];
     let mut out_path: Option<PathBuf> = None;
     let mut deterministic_path: Option<PathBuf> = None;
+    let mut model_runner: Option<String> = None;
+    let mut arm_selector_seen = false;
     let mut index = 0usize;
     while index < args.len() {
         match args[index].as_str() {
@@ -73,11 +87,21 @@ fn cmd_run(args: &[String]) {
             "--arm" => {
                 let raw = require_value(args, index, "--arm");
                 arms = parse_arms_flag(&raw);
+                arm_selector_seen = true;
                 index += 2;
             }
             "--both" => {
                 arms = vec![SYNTAX_REFERENCE_ARM.to_string(), COLD_START_ARM.to_string()];
+                arm_selector_seen = true;
                 index += 1;
+            }
+            "--model-runner" => {
+                let raw = require_value(args, index, "--model-runner");
+                if raw.trim().is_empty() {
+                    invalid_usage("empty value for --model-runner");
+                }
+                model_runner = Some(raw);
+                index += 2;
             }
             "--out" => {
                 out_path = Some(PathBuf::from(require_value(args, index, "--out")));
@@ -95,13 +119,46 @@ fn cmd_run(args: &[String]) {
         }
     }
 
+    if model_runner.is_some() && arm_selector_seen {
+        invalid_usage("--arm and --both cannot be combined with --model-runner");
+    }
+
     let corpus = match load_corpus(&corpus_dir) {
         Ok(corpus) => corpus,
         Err(err) => runtime_error(&err),
     };
-    let (report, _arm_runs) = match run_corpus(&corpus, seed, &arms) {
-        Ok(result) => result,
-        Err(err) => runtime_error(&err),
+    let mut model_summary: Option<(String, String, String)> = None;
+    let report = if let Some(runner_command) = model_runner.as_deref() {
+        let deterministic = vec![SYNTAX_REFERENCE_ARM.to_string(), COLD_START_ARM.to_string()];
+        let (_v1_report, arm_runs) = match run_corpus(&corpus, seed, &deterministic) {
+            Ok(result) => result,
+            Err(err) => runtime_error(&err),
+        };
+        let model = match run_model_corpus(&corpus, seed, runner_command) {
+            Ok(model) => model,
+            Err(err) => runtime_error(&err),
+        };
+        let mut arm_rows: Vec<(String, Vec<themis_bench::report::TaskRow>)> = Vec::new();
+        for arm_id in [SYNTAX_REFERENCE_ARM, COLD_START_ARM] {
+            let run = arm_runs
+                .iter()
+                .find(|run| run.arm_id == arm_id)
+                .unwrap_or_else(|| runtime_error("deterministic arm missing from run"));
+            arm_rows.push((arm_id.to_string(), run.rows.clone()));
+        }
+        arm_rows.push((model.arm_id.clone(), model.rows.clone()));
+        model_summary = Some((
+            model.runner.clone(),
+            model.identity.model_id.clone(),
+            model.transcript_sha256.clone(),
+        ));
+        build_report_v2(&corpus, seed, &arm_rows, &model)
+    } else {
+        let (report, _arm_runs) = match run_corpus(&corpus, seed, &arms) {
+            Ok(result) => result,
+            Err(err) => runtime_error(&err),
+        };
+        report
     };
 
     if let Some(path) = out_path {
@@ -138,6 +195,11 @@ fn cmd_run(args: &[String]) {
     println!("report_id: {}", summary.report_id);
     println!("report_content_hash: {}", summary.report_content_hash);
     println!("threshold_state: {}", summary.threshold_state);
+    if let Some((runner, model_id, transcript_sha256)) = &model_summary {
+        println!("runner: {}", runner);
+        println!("model_id: {}", model_id);
+        println!("transcript_sha256: {}", transcript_sha256);
+    }
     let solved_list = summary
         .solved_counts
         .iter()

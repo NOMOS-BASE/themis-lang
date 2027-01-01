@@ -1,18 +1,84 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use themis_host_runtime::{
-    capability_check, capability_grant, clear_module_registry_for_test, fnv1a64, init_runtime,
-    log_write_record, module_meta_lookup, module_meta_self, module_meta_value, panic_is_trap,
-    panic_line, register_capability, register_capability_with_class, register_module_meta,
-    release_capability, task_cancel, task_checkpoint, task_join, task_spawn, termination_requested,
-    write_log_line,
+    capability_check, capability_grant, clear_module_registry_for_test, clock_monotonic, fnv1a64,
+    init_runtime, log_write_record, module_meta_lookup, module_meta_self, module_meta_value,
+    panic_is_trap, panic_line, register_capability, register_capability_with_class,
+    register_module_meta, release_capability, task_cancel, task_checkpoint, task_join,
+    task_set_deadline, task_spawn, termination_requested, write_log_line,
 };
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
     TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Converts a child entry function into the integer code pointer the ABI
+/// `themis_rt_task_spawn` expects.
+fn child_entry(entry: extern "C-unwind" fn(i64) -> i64) -> i64 {
+    entry as usize as i64
+}
+
+static CHILD_ENV_SEEN: AtomicI64 = AtomicI64::new(i64::MIN);
+static CHILD_FINISHED: AtomicBool = AtomicBool::new(false);
+static CHILD_RELEASE: AtomicBool = AtomicBool::new(false);
+static CHILD_CANCEL_OBSERVED: AtomicBool = AtomicBool::new(false);
+static CHILD_DEADLINE_OBSERVED: AtomicBool = AtomicBool::new(false);
+
+extern "C-unwind" fn child_ok(env: i64) -> i64 {
+    CHILD_ENV_SEEN.store(env, Ordering::SeqCst);
+    CHILD_FINISHED.store(true, Ordering::SeqCst);
+    0
+}
+
+extern "C-unwind" fn child_status(env: i64) -> i64 {
+    env
+}
+
+extern "C-unwind" fn child_sleep_then_status(env: i64) -> i64 {
+    thread::sleep(Duration::from_millis(60));
+    CHILD_FINISHED.store(true, Ordering::SeqCst);
+    env
+}
+
+extern "C-unwind" fn child_panic(_env: i64) -> i64 {
+    panic!("deliberate child body panic");
+}
+
+extern "C-unwind" fn child_wait_release(_env: i64) -> i64 {
+    for _ in 0..500 {
+        if CHILD_RELEASE.load(Ordering::SeqCst) {
+            return 0;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    9
+}
+
+extern "C-unwind" fn child_observe_cancel(scope: i64) -> i64 {
+    for _ in 0..2000 {
+        if task_checkpoint(scope) == 1 {
+            CHILD_CANCEL_OBSERVED.store(true, Ordering::SeqCst);
+            return 0;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    9
+}
+
+extern "C-unwind" fn child_observe_deadline(scope: i64) -> i64 {
+    for _ in 0..2000 {
+        if task_checkpoint(scope) == 2 {
+            CHILD_DEADLINE_OBSERVED.store(true, Ordering::SeqCst);
+            return 0;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    9
 }
 
 extern "C" {
@@ -31,6 +97,7 @@ extern "C" {
     fn themis_rt_task_join(handle: i64) -> i64;
     fn themis_rt_task_cancel(scope: i64) -> i32;
     fn themis_rt_task_checkpoint(scope: i64) -> i32;
+    fn themis_rt_task_set_deadline(scope: i64, deadline_ns: i64) -> i32;
     fn themis_rt_module_meta(module_ptr: i64, module_len: i64, out_ptr: i64, out_cap: i64) -> i64;
     fn themis_rt_module_meta_self(out_ptr: i64, out_cap: i64) -> i64;
     fn themis_rt_module_meta_value(field: i64) -> i64;
@@ -200,23 +267,33 @@ fn log_line_helpers_format_records() {
 #[test]
 fn task_spawn_requires_positive_scope_and_gives_distinct_handles() {
     let _g = serial();
-    assert_eq!(unsafe { themis_rt_task_spawn(0, 0, 0) }, 0);
-    assert_eq!(unsafe { themis_rt_task_spawn(-1, 0, 0) }, 0);
-    let a = unsafe { themis_rt_task_spawn(70001, 0, 0) };
-    let b = unsafe { themis_rt_task_spawn(70001, 0, 0) };
+    let entry = child_entry(child_ok);
+    assert_eq!(unsafe { themis_rt_task_spawn(0, entry, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_task_spawn(-1, entry, 0) }, 0);
+    // A null or negative code pointer is refused rather than launched (ABI
+    // UB-10; valid code addresses are positive on the supported targets).
+    assert_eq!(unsafe { themis_rt_task_spawn(70001, 0, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_task_spawn(70001, -1, 0) }, 0);
+    let a = unsafe { themis_rt_task_spawn(70001, entry, 42) };
+    let b = unsafe { themis_rt_task_spawn(70001, entry, 43) };
     assert_ne!(a, 0);
     assert_ne!(b, 0);
     assert_ne!(a, b);
-    assert_eq!(task_spawn(70001, 0, 0) != 0, true);
+    assert_eq!(unsafe { themis_rt_task_join(a) }, 0);
+    assert_eq!(unsafe { themis_rt_task_join(b) }, 0);
+    let c = task_spawn(70001, entry, 44);
+    assert_ne!(c, 0);
+    assert_eq!(task_join(c), 0);
 }
 
 #[test]
 fn task_join_reports_status_and_rejects_other_handles() {
     let _g = serial();
-    let handle = unsafe { themis_rt_task_spawn(70002, 0, 0) };
+    let handle = unsafe { themis_rt_task_spawn(70002, child_entry(child_status), 7) };
     assert_ne!(handle, 0);
-    assert_eq!(unsafe { themis_rt_task_join(handle) }, 0);
-    assert_eq!(unsafe { themis_rt_task_join(handle) }, 0);
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 7);
+    // Join is idempotent and keeps returning the propagated child status.
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 7);
     assert_eq!(unsafe { themis_rt_task_join(999_997) }, -1);
     let arena = unsafe { themis_rt_arena_create(1, 0) };
     assert_eq!(unsafe { themis_rt_task_join(arena) }, -1);
@@ -225,11 +302,70 @@ fn task_join_reports_status_and_rejects_other_handles() {
 }
 
 #[test]
+fn task_join_waits_for_child_and_passes_env_ptr() {
+    let _g = serial();
+    CHILD_FINISHED.store(false, Ordering::SeqCst);
+    let started = Instant::now();
+    let handle = unsafe { themis_rt_task_spawn(70005, child_entry(child_sleep_then_status), 13) };
+    assert_ne!(handle, 0);
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 13);
+    assert!(
+        started.elapsed() >= Duration::from_millis(40),
+        "join returned before the child body finished"
+    );
+    assert!(CHILD_FINISHED.load(Ordering::SeqCst));
+
+    CHILD_ENV_SEEN.store(i64::MIN, Ordering::SeqCst);
+    let env_handle = unsafe { themis_rt_task_spawn(70005, child_entry(child_ok), 987_654) };
+    assert_eq!(unsafe { themis_rt_task_join(env_handle) }, 0);
+    assert_eq!(CHILD_ENV_SEEN.load(Ordering::SeqCst), 987_654);
+}
+
+#[test]
+fn task_children_execute_on_real_threads() {
+    let _g = serial();
+    CHILD_RELEASE.store(false, Ordering::SeqCst);
+    let handle = unsafe { themis_rt_task_spawn(70006, child_entry(child_wait_release), 0) };
+    assert_ne!(handle, 0);
+    // If spawn ran the body inline this store would never be observed before
+    // the child timed out and reported failure status 9.
+    CHILD_RELEASE.store(true, Ordering::SeqCst);
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 0);
+}
+
+#[test]
+fn task_join_is_safe_for_concurrent_joiners() {
+    let _g = serial();
+    let handle = unsafe { themis_rt_task_spawn(70014, child_entry(child_sleep_then_status), 21) };
+    assert_ne!(handle, 0);
+    let first = thread::spawn(move || task_join(handle));
+    let second = thread::spawn(move || task_join(handle));
+    assert_eq!(first.join().expect("first joiner thread"), 21);
+    assert_eq!(second.join().expect("second joiner thread"), 21);
+    // The completion cell keeps the status for later idempotent joins.
+    assert_eq!(task_join(handle), 21);
+}
+
+#[test]
+fn task_child_panic_is_reported_as_failure_status() {
+    let _g = serial();
+    let handle = unsafe { themis_rt_task_spawn(70007, child_entry(child_panic), 0) };
+    assert_ne!(handle, 0);
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, -2);
+}
+
+#[test]
 fn task_checkpoint_and_cancel_state_machine() {
     let _g = serial();
     let scope = 70003;
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 0);
+    assert_eq!(
+        unsafe { themis_rt_task_set_deadline(scope, clock_monotonic() + 10_000_000_000) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 0);
     assert_eq!(unsafe { themis_rt_task_cancel(scope) }, 0);
+    // Cancellation takes precedence over the deadline.
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 1);
     assert_eq!(unsafe { themis_rt_task_cancel(scope) }, 0);
     assert_eq!(unsafe { themis_rt_task_cancel(0) }, 1);
@@ -239,11 +375,80 @@ fn task_checkpoint_and_cancel_state_machine() {
 }
 
 #[test]
+fn task_deadline_setter_expires_at_checkpoint() {
+    let _g = serial();
+    // A zero deadline is already reached.
+    assert_eq!(unsafe { themis_rt_task_set_deadline(70008, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_task_checkpoint(70008) }, 2);
+
+    // A future deadline is normal until the monotonic clock reaches it.
+    let scope = 70009;
+    let deadline = clock_monotonic() + 40_000_000;
+    assert_eq!(unsafe { themis_rt_task_set_deadline(scope, deadline) }, 0);
+    assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 0);
+    thread::sleep(Duration::from_millis(80));
+    assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 2);
+
+    // Setting a later deadline replaces the earlier one.
+    assert_eq!(
+        unsafe { themis_rt_task_set_deadline(scope, clock_monotonic() + 10_000_000_000) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 0);
+
+    // Invalid setter arguments are refused and leave no deadline behind.
+    assert_eq!(unsafe { themis_rt_task_set_deadline(0, 1) }, 1);
+    assert_eq!(unsafe { themis_rt_task_set_deadline(-3, 1) }, 1);
+    assert_eq!(unsafe { themis_rt_task_set_deadline(70010, -1) }, 1);
+    assert_eq!(unsafe { themis_rt_task_checkpoint(70010) }, 0);
+    assert_eq!(task_set_deadline(70011, 5), 0);
+    assert_eq!(task_checkpoint(70011), 2);
+}
+
+#[test]
+fn task_child_observes_cancellation_and_deadline() {
+    let _g = serial();
+    CHILD_CANCEL_OBSERVED.store(false, Ordering::SeqCst);
+    let cancel_scope = 70012;
+    let handle = unsafe {
+        themis_rt_task_spawn(
+            cancel_scope,
+            child_entry(child_observe_cancel),
+            cancel_scope,
+        )
+    };
+    assert_ne!(handle, 0);
+    assert_eq!(unsafe { themis_rt_task_cancel(cancel_scope) }, 0);
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 0);
+    assert!(CHILD_CANCEL_OBSERVED.load(Ordering::SeqCst));
+
+    CHILD_DEADLINE_OBSERVED.store(false, Ordering::SeqCst);
+    let deadline_scope = 70013;
+    let handle = unsafe {
+        themis_rt_task_spawn(
+            deadline_scope,
+            child_entry(child_observe_deadline),
+            deadline_scope,
+        )
+    };
+    assert_ne!(handle, 0);
+    assert_eq!(
+        unsafe { themis_rt_task_set_deadline(deadline_scope, clock_monotonic() + 20_000_000) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_task_join(handle) }, 0);
+    assert!(CHILD_DEADLINE_OBSERVED.load(Ordering::SeqCst));
+}
+
+#[test]
 fn task_spawn_on_cancelled_scope_is_refused() {
     let _g = serial();
     let scope = 70004;
     assert_eq!(unsafe { themis_rt_task_cancel(scope) }, 0);
-    assert_eq!(unsafe { themis_rt_task_spawn(scope, 0, 0) }, 0);
+    assert_eq!(
+        unsafe { themis_rt_task_spawn(scope, child_entry(child_ok), 0) },
+        0
+    );
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope) }, 1);
 }
 
@@ -361,13 +566,20 @@ fn task_scopes_are_independent() {
     let _g = serial();
     let scope_a = 80001;
     let scope_b = 80002;
-    assert_eq!(unsafe { themis_rt_task_spawn(scope_a, 0, 0) } != 0, true);
-    assert_eq!(unsafe { themis_rt_task_spawn(scope_b, 0, 0) } != 0, true);
+    let entry = child_entry(child_ok);
+    let a = unsafe { themis_rt_task_spawn(scope_a, entry, 0) };
+    let b = unsafe { themis_rt_task_spawn(scope_b, entry, 0) };
+    assert_ne!(a, 0);
+    assert_ne!(b, 0);
+    assert_eq!(unsafe { themis_rt_task_join(a) }, 0);
+    assert_eq!(unsafe { themis_rt_task_join(b) }, 0);
     assert_eq!(unsafe { themis_rt_task_cancel(scope_a) }, 0);
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope_a) }, 1);
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope_b) }, 0);
-    assert_ne!(unsafe { themis_rt_task_spawn(scope_b, 0, 0) }, 0);
-    assert_eq!(unsafe { themis_rt_task_spawn(scope_a, 0, 0) }, 0);
+    let c = unsafe { themis_rt_task_spawn(scope_b, entry, 0) };
+    assert_ne!(c, 0);
+    assert_eq!(unsafe { themis_rt_task_join(c) }, 0);
+    assert_eq!(unsafe { themis_rt_task_spawn(scope_a, entry, 0) }, 0);
 }
 
 const SAMPLE_META: &[u8] = br#"{"abi_profile_version":"0.0.1","export_table":{"exports":[{"export_name":"a","kind":"fn","native_symbol":"themis_pkg","symbol_id":"f0","version":1},{"export_name":"b","kind":"fn","native_symbol":"themis_pkg__b","symbol_id":"f1","version":1}],"schema_version":"0.0.7"},"generation_id":"g-1","module_id":"std.test.introspect","record_kind":"module_meta","schema_version":"1.0"}"#;
@@ -1000,6 +1212,51 @@ fn process_identity_selectors_and_refusals() {
 }
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[allow(dead_code)]
+mod sigterm_probe {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static HITS: AtomicUsize = AtomicUsize::new(0);
+
+    extern "C" fn handler(_sig: i32) {
+        HITS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    extern "C" {
+        fn signal(sig: i32, handler: usize) -> usize;
+    }
+
+    /// Installs a counting SIGTERM handler and returns the previous one so the
+    /// test can observe real self-signal delivery without terminating.
+    pub fn install() -> usize {
+        unsafe { signal(15, handler as *const () as usize) }
+    }
+
+    pub fn restore(previous: usize) {
+        unsafe {
+            signal(15, previous);
+        }
+    }
+
+    pub fn hits() -> usize {
+        HITS.load(Ordering::SeqCst)
+    }
+
+    /// Waits briefly for the delivered signal's handler to run on whichever
+    /// thread receives the process-directed SIGTERM (a test binary runs its
+    /// tests on worker threads, so delivery may not be on the caller).
+    pub fn wait_for(target: usize) -> bool {
+        for _ in 0..2000 {
+            if HITS.load(Ordering::SeqCst) >= target {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        false
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 #[test]
 fn process_terminate_v1_scope_records_self_request() {
     let _g = serial();
@@ -1007,8 +1264,12 @@ fn process_terminate_v1_scope_records_self_request() {
     assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
     assert!(!termination_requested());
 
+    // The host delivers SIGTERM to the calling process; install a counting
+    // handler so the test observes the delivery instead of terminating.
+    let previous = sigterm_probe::install();
     assert_eq!(unsafe { themis_rt_process_terminate(cap, 0, 15) }, 0);
     assert!(termination_requested());
+    assert!(sigterm_probe::wait_for(1), "SIGTERM handler did not run");
     // Target other than 0 is outside the V1 profile.
     assert_eq!(unsafe { themis_rt_process_terminate(cap, 1, 15) }, 3);
     assert_eq!(unsafe { themis_rt_process_terminate(cap, -1, 15) }, 3);
@@ -1027,8 +1288,13 @@ fn process_terminate_v1_scope_records_self_request() {
     let cap2 = process_control_cap();
     assert_eq!(unsafe { themis_rt_process_terminate(cap2, 0, 15) }, 0);
     assert!(termination_requested());
+    assert!(
+        sigterm_probe::wait_for(2),
+        "second SIGTERM handler did not run"
+    );
     assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
     assert!(!termination_requested());
+    sigterm_probe::restore(previous);
 }
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]

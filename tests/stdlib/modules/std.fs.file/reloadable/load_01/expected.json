@@ -47,6 +47,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_fs_read_bytes_raw",
+          "native_symbol": "themis_std_x2efs_x2efile__rt_x5ffs_x5fread_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "file_open",
           "native_symbol": "themis_std_x2efs_x2efile__file_x5fopen",
           "visibility": "global"
@@ -59,6 +64,11 @@
         {
           "export_name": "file_read",
           "native_symbol": "themis_std_x2efs_x2efile__file_x5fread",
+          "visibility": "global"
+        },
+        {
+          "export_name": "file_read_into",
+          "native_symbol": "themis_std_x2efs_x2efile__file_x5fread_x5finto",
           "visibility": "global"
         },
         {

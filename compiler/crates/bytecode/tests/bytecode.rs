@@ -103,8 +103,8 @@ fn vm_dec_01() {
 
     assert_eq!(encode(&container), valid);
     assert_eq!(container.magic, "THEMISVM");
-    assert_eq!(container.format_version, "0.0.1");
-    assert_eq!(container.schema_version, "0.0.1");
+    assert_eq!(container.format_version, "0.0.2");
+    assert_eq!(container.schema_version, "0.0.2");
     assert_eq!(container.header.module_id, "fixture.bytecode.minimal");
     assert_eq!(container.header.generation_id, "gen.fixture.0001");
     assert_eq!(container.header.tir_hash.canonicalization_version, "0.0.5");
@@ -153,11 +153,11 @@ fn vm_dec_02() {
     expect_err(&encode(&wrong_magic), ErrorCode::Magic);
 
     let mut wrong_format = base.clone();
-    wrong_format.format_version = "0.0.2".to_string();
+    wrong_format.format_version = "9.9.9".to_string();
     expect_err(&encode(&wrong_format), ErrorCode::FormatVersion);
 
     let mut wrong_schema = base.clone();
-    wrong_schema.schema_version = "0.0.2".to_string();
+    wrong_schema.schema_version = "9.9.9".to_string();
     expect_err(&encode(&wrong_schema), ErrorCode::SchemaVersion);
 
     expect_err(

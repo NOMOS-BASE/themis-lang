@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.runtime_evidence.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "runtime_evidence_version": "0.0.1",
   "evidence_class": "test",
   "build_artifact_hash": {

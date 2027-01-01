@@ -1,12 +1,12 @@
 # Themis Intermediate Representation (TIR) Schema Companion Artifact
 
 **Document ID:** THEMIS-TIR-SCHEMA-001  
-**Version:** 0.0.8  
+**Version:** 0.0.9  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §7.1, §7.2, §7.3  
-**Date:** 31 December 2026  
+**Date:** 1 January 2027  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §7.1](../architecture/themis-architecture-spec.md))  
-**Schema version:** 0.0.8  
-**Canonical form version:** 0.0.8
+**Schema version:** 0.0.9  
+**Canonical form version:** 0.0.9
 
 ## 0. Authority and scope
 
@@ -18,7 +18,7 @@ kept separate from every optimizer normal form
 ([DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)).
 
 The owning specification remains the single normative definition of the TIR schema and
-its canonicalization; this artifact publishes the concrete v0.0.8 schema surface, the
+its canonicalization; this artifact publishes the concrete v0.0.9 schema surface, the
 canonical form, the hashed encoding, the hash input, the digest record and the golden
 fixture corpus. If this artifact and the owning specification differ, the owning
 specification wins.
@@ -50,8 +50,8 @@ functions of [THEMIS-LANG-LDS-001 §4.5](../language/themis-language-design-spec
 `shl`, `shr` over 64-bit two's-complement wrapping patterns, with a shift count reduced
 modulo 64) — and the optional module metadata field `recursion_budget` `{limit, source}`
 that records the recursion depth budget of [THEMIS-LANG-LDS-001 §4.6](../language/themis-language-design-spec.md).
-The closed instruction kind set grows from 38 to 47 kinds. The model has 22 type kinds,
-47 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds,
+The closed instruction kind set grew from 38 to 47 kinds in 0.0.8 and grows to 53 in 0.0.9. The model has 22 type kinds,
+53 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds,
 8 declaration kinds and 3 export kinds. The grammar artifact THEMIS-GRAMMAR-001
 (version 0.0.38) is unchanged by this version: the nine instruction kinds lower
 predeclared functions written with the existing call syntax, and the recursion budget adds
@@ -59,13 +59,28 @@ no loop construct. v0.0.8 does **not** include a parser, a compiler or a type ch
 does not include fresh type variables, inference constraints or diagnostics: those belong
 to the compiler and the diagnostic record, never to TIR.
 
+Scope of v0.0.9. This version is the additive MINOR extension of v0.0.8 for the V1.1/V1.2
+closure prerequisites (work package WP-27: static capability rights, Bytes conversion
+primitives, first-class function values and indirect calls). It keeps every v0.0.8 rule and
+adds: the optional `requires` right list on a `grant` capability argument; two allocating
+bytes conversion instructions `bytes_from_text` and `text_from_bytes`; the bytes equality
+instruction `bytes_eq`; the function reference instruction `fn_ref`; the indirect call
+instruction `call_indirect`; and the allocating one-byte constructor `byte_text`. The closed instruction kind set grows from 47 to 53 kinds. The
+model has 22 type kinds, 53 instruction kinds, 11 switch pattern kinds, 5 terminator kinds,
+7 region kinds, 8 declaration kinds and 3 export kinds. The grammar artifact THEMIS-GRAMMAR-001
+(version 0.0.39, grammar v1.2) adds the keyword `requires` and the grant parameter
+requirement annotation that this version records in TIR arguments. v0.0.9 does **not**
+include a parser, a compiler or a type checker, and does not include fresh type variables,
+inference constraints or diagnostics: those belong to the compiler and the diagnostic
+record, never to TIR.
+
 Normative keywords MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have the meanings defined
 in [THEMIS-LANG-LDS-001 §0.1](../language/themis-language-design-spec.md). The schema
 is ASCII-only and written in English.
 
 ## 1. Model
 
-The model is the closed-world data model of schema v0.0.8. The JSON Schema in
+The model is the closed-world data model of schema v0.0.9. The JSON Schema in
 [`themis-tir-schema.schema.json`](themis-tir-schema.schema.json) and the structural
 validation in [`scripts/tir_ref.py`](../../scripts/tir_ref.py) enforce the same
 constraints: every object rejects unknown fields.
@@ -74,8 +89,8 @@ constraints: every object rejects unknown fields.
 
 | Field | Type | Rule |
 |---|---|---|
-| `tir_schema_version` | string | MUST be `"0.0.8"`; any other required version, including `"0.0.7"`, `"0.0.6"`, `"0.0.5"`, `"0.0.4"`, `"0.0.3"`, `"0.0.2"` and `"0.0.1"`, is rejected (TIR-21). |
-| `canonical_form_version` | string | MUST be `"0.0.8"`; see §4 for its independent bump rule. |
+| `tir_schema_version` | string | MUST be `"0.0.9"` for a 0.0.9 document. The producer and the reference validators accept the additive compatibility window `"0.0.7"`, `"0.0.8"` and `"0.0.9"`; every other required version, including `"0.0.6"`, `"0.0.5"`, `"0.0.4"`, `"0.0.3"`, `"0.0.2"` and `"0.0.1"`, is rejected (TIR-21). |
+| `canonical_form_version` | string | MUST be `"0.0.9"` for a 0.0.9 document (the same compatibility window as `tir_schema_version` applies); see §4 for its independent bump rule. |
 | `source_revision` | string | Non-empty shared source-revision identifier; the same identifier is used by the package manifest and lock record ([DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)). |
 | `module` | object | One module, defined in §1.2. |
 
@@ -90,7 +105,7 @@ variable, diagnostic or producer local name may appear in a TIR document.
 | `generation_id` | string | Reserved generation ID placeholder from the first schema version (D-01, D-13); carried opaquely as a non-empty string. |
 | `module_name` | string | Module name, non-empty; kept so the canonical module header is reconstructable. |
 | `aliasing` | string | The single declared aliasing model name (V1: `tree_borrows`), non-empty. |
-| `export_table` | object | `{schema_version, exports}`; `schema_version` MUST be `"0.0.8"`; `exports` is an array of entries defined below. The table MAY be empty. |
+| `export_table` | object | `{schema_version, exports}`; `schema_version` MUST be `"0.0.9"` (same compatibility window); `exports` is an array of entries defined below. The table MAY be empty. |
 | `declarations` | array | Source-order declaration records (may be empty only in a module with no declarations; every function requires a `fn` declaration, so a module with functions has at least those). |
 | `metadata` | object | Required metadata block (§1.2.3). |
 | `functions` | array | Non-empty array of functions, defined in §1.4. |
@@ -243,7 +258,7 @@ A `record` type object MAY carry two optional fields `name` (identifier) and `ar
 | `display_name` | string | Display name, non-empty. |
 | `visibility` | string | Closed set: `public`, `private`. |
 | `signature` | object | `{params, result}`; `params` is an array of type objects and `result` is a type object. |
-| `arguments` | array | Entry typed SSA values `{id, name, type, modifier?}`; `id` matches `^v[0-9]+$`; `name` is the source parameter name, matching `^[A-Za-z_][A-Za-z0-9_]*$`, unique within `arguments`; optional `modifier` is a closed set value `move`, `allocator`, `grant`, `region` or `cancel` (absent for a plain parameter; any other value is rejected, TIR-21); count and types MUST equal `signature.params` in order. |
+| `arguments` | array | Entry typed SSA values `{id, name, type, modifier?, requires?}`; `id` matches `^v[0-9]+$`; `name` is the source parameter name, matching `^[A-Za-z_][A-Za-z0-9_]*$`, unique within `arguments`; optional `modifier` is a closed set value `move`, `allocator`, `grant`, `region` or `cancel` (absent for a plain parameter; any other value is rejected, TIR-21); optional `requires` (schema 0.0.9) is a non-empty, duplicate-free array of rights from the closed set `read`, `write`, `call`, `attenuate` in canonical order, allowed only when `modifier` is `grant` and `type` is a `capability` type; count and types MUST equal `signature.params` in order. |
 | `entry_block` | string | Block id of the entry block; MUST resolve within the function and that block MUST declare `params: []`. |
 | `regions` | array | Non-empty array of regions (§1.5). |
 | `coverage` | object | Per-function coverage marker triple plus optional obligation marker (§1.8); MUST be present on every function and carries `effects`, `capabilities` and `regions`. |
@@ -356,7 +371,7 @@ is the instruction result type.
 Const values are restricted to these scalar kinds; `const` instructions and `const`
 declarations with any other type kind are rejected.
 
-#### 1.6.2 Instructions (47 kinds)
+#### 1.6.2 Instructions (53 kinds)
 
 | `kind` | Fields | Typing rule |
 |---|---|---|
@@ -407,6 +422,12 @@ declarations with any other type kind are rejected.
 | `bytes_slice` | `id`, `bytes`, `start`, `end`, `allocator`, `region`, `type` | `bytes` resolves to a `bytes` value; `start` and `end` resolve to `i64` values; `allocator` and `region` follow the `text_slice` rule; `type` is an `option` type whose `element` is `bytes`; the result is `some(s)` with the bytes `[start, end)` for `0 <= start <= end <= bytes_len(bytes)` and `none` otherwise (§1.6.4). |
 | `bytes_concat` | `id`, `left`, `right`, `allocator`, `region`, `type` | `left` and `right` resolve to `bytes` values; `allocator` and `region` follow the `text_slice` rule; `type` is `bytes`; the result is a fresh value with the bytes of `left` followed by the bytes of `right`. |
 | `int_bitwise` | `id`, `op`, `operands`, `type` | `op` is from the closed set `xor`, `and`, `or`, `not`, `shl`, `shr`; `operands` is an array of value ids: exactly two `i64` values for `xor`, `and`, `or`, `shl` and `shr`, exactly one `i64` value for `not`; `type` is `i64`; wrapping two's-complement rules in §1.6.4. |
+| `bytes_from_text` | `id`, `text`, `allocator`, `region`, `type` | `text` resolves to a `text` value; `allocator` and `region` follow the `text_slice` rule; `type` is `bytes`; the result is a fresh `Bytes` of the bytes of `text` copied unchanged (§1.6.5). |
+| `text_from_bytes` | `id`, `bytes`, `allocator`, `region`, `type` | `bytes` resolves to a `bytes` value; `allocator` and `region` follow the `text_slice` rule; `type` is `text`; the result is a fresh `Text` of the bytes of `bytes` copied unchanged with no UTF-8 validation (§1.6.5). |
+| `bytes_eq` | `id`, `op`, `operands`, `type` | `operands` is an array of exactly two `bytes` values; `op` is `eq` or `ne`; `type` is `bool`; the result is byte-wise equality (`eq`) or its negation (`ne`) of the two byte sequences (§1.6.5). |
+| `fn_ref` | `id`, `symbol`, `type` | `symbol` is the function id `f<n>` of a non-generic module function; `type` is an `fn` type that equals the referenced function's `signature` (params and result) and the referenced function MUST NOT be generic (§1.6.6). |
+| `call_indirect` | `id`, `callee`, `arguments`, `type` | `callee` resolves to a value of `fn` type; `arguments` count and types equal the callee `fn` type `params` in order; `type` equals the callee `fn` type `result`; no effects are carried (§1.6.6). |
+| `byte_text` | `id`, `n`, `allocator`, `region`, `type` | `n` resolves to an `i64` value; `allocator` and `region` follow the `text_slice` rule; `type` is an `option` type whose `element` is `text`; the result is `some(t)` with `t` a fresh one-byte `text` whose single byte is `n` for `0 <= n <= 255` and `none` otherwise (§1.6.5). |
 
 #### 1.6.3 `binop` operator typing rules
 
@@ -456,6 +477,57 @@ returns a deterministic function of its operand values; failure is carried in th
 - **Operand arity.** `not` is the only one-operand `int_bitwise` operation; a two-operand
   `not` and a one-operand `xor`, `and`, `or`, `shl` or `shr` are rejected by the
   closed-world structural validation.
+
+### 1.6.5 Bytes conversion and equality instruction typing rules
+
+The three conversion and equality instructions of schema 0.0.9 carry the V1.1 closure
+primitives of [THEMIS-LANG-LDS-001 §4.5](../language/themis-language-design-spec.md)
+(`bytes_from_text`, `text_from_bytes`, and `Bytes` equality lowered to `bytes_eq`). They
+are total on their declared operand types and have no effect; the two allocating
+conversions also allocate a fresh value.
+
+- **`bytes_from_text`.** Copies the `text_len(text)` bytes of `text` unchanged into a
+  fresh `bytes` value allocated through the explicit allocator in the named region. The
+  result has `bytes_len` equal to `text_len(text)`; no encoding validation is performed.
+- **`text_from_bytes`.** Copies the `bytes_len(bytes)` bytes of `bytes` unchanged into a
+  fresh `text` value allocated through the explicit allocator in the named region. The
+  conversion is total and byte-oriented: no UTF-8 validation, replacement or rejection is
+  performed, mirroring the byte-indexed `text_slice` rule.
+- **Allocation.** `bytes_from_text` and `text_from_bytes` carry `allocator` and `region`
+  under the same rules as `text_concat`/`bytes_concat` and the `alloc` instruction:
+  `allocator` is the source identifier of the allocator value in scope and `region` names a
+  `region_alloc` or `arena` region of the function; there is no implicit allocator
+  (DR-LDS-O06).
+- **`byte_text`.** For `0 <= n <= 255` the result is `some(t)` where `t` is a fresh
+  one-byte `text` whose single byte value is `n`; for every other `n` (including a
+  negative value) the result is `none`. The one-byte text is allocated through the
+  explicit allocator in the named region under the same rule as `text_slice`, so a
+  pure-source program can construct any byte value (including byte values that never
+  occur in valid UTF-8) and then convert it to `Bytes` with `bytes_from_text`.
+- **`bytes_eq`.** Both operands resolve to `bytes` values; `op` is from the closed set
+  `eq`, `ne`; `type` is `bool`; `eq` holds exactly when the two byte sequences have equal
+  length and equal bytes at every offset and `ne` is its negation. The instruction is
+  total, allocates nothing and has no effect.
+
+### 1.6.6 Function values and indirect calls
+
+`fn_ref` and `call_indirect` of schema 0.0.9 carry first-class function values of the
+`fn` type kind of §1.2 (`{"kind":"fn","params":[...],"result":...}`).
+
+- **`fn_ref`.** `symbol` is the function id `f<n>` of a non-generic function in
+  `module.functions`. `type` MUST equal the referenced function's signature rendered as
+  an `fn` type, with `params` equal to the signature parameter types in order and `result`
+  equal to the signature result type. A `fn_ref` to an unknown function, to a generic
+  function, or with a mismatched `fn` type is rejected (TIR-22).
+- **`call_indirect`.** `callee` resolves to a value of `fn` type. `arguments` is an array
+  of value ids whose count and types MUST equal the callee `fn` type `params` in order,
+  and `type` MUST equal the callee `fn` type `result`. The callee value is produced by
+  `fn_ref`, by a function parameter of `fn` type, or by a `let`/control-flow join over
+  values of the same `fn` type. `call_indirect` carries no effects, no export name and no
+  separate target signature field: the `fn` type on the callee value is the signature.
+- **Function-value passing.** A function value is an ordinary typed SSA value: it may be
+  passed as a function argument of `fn` type, stored in a `let`, returned and selected by
+  control flow under the normal type-agreement rules.
 
 ### 1.7 Terminators (5 kinds)
 
@@ -663,13 +735,13 @@ array MUST be strictly ascending by identity (bytewise string order). Because a 
 alias participates in this text rendering (`record#0[i64]` for an aliased generic
 record), re-baselining a record alias preserves the specialization identity text.
 
-### 1.11 Entity coverage matrix of v0.0.8
+### 1.11 Entity coverage matrix of v0.0.9
 
 The entity labels `TIR-01` to `TIR-16` follow the TIR schema draft
 ([`docs/design/tir-schema-draft.md`](../../docs/design/tir-schema-draft.md)); the draft
 is design input only.
 
-| Entity | v0.0.8 status | Notes |
+| Entity | v0.0.9 status | Notes |
 |---|---|---|
 | TIR-01 module and symbol identity | Core | `module_id`, `module_name`, `symbol_id`, `display_name`, `visibility`, source-order declarations and export table. |
 | TIR-02 types and generic instances | Core | 22 type kinds including `region`, `arena`, `capability`, `result` and `option`, generic parameters and bounds, lifetime/region parameter lists, structural records with optional record alias, nominal enums, specialization identities. |
@@ -699,7 +771,7 @@ canonical TIR. The review projection serializes the model of §1 directly:
 - Strings use JCS escaping: short escapes for control characters, `\u00xx` with
   lowercase hex for the remaining control characters, literal UTF-8 for all other
   characters, no lone surrogates.
-- Numbers: v0.0.8 has JSON integers only (i64 values, array sizes, const budgets,
+- Numbers: v0.0.9 has JSON integers only (i64 values, array sizes, const budgets,
   export versions and similar). Integers serialize as plain decimal digits. Float
   values are canonical decimal strings, so a JSON floating-point literal or a non-finite
   literal is rejected; there is no `1.0` or exponent form in a TIR projection.
@@ -709,8 +781,8 @@ canonical TIR. The review projection serializes the model of §1 directly:
 
 The closed-world JSON Schema for this projection is
 [`spec/tir/themis-tir-schema.schema.json`](themis-tir-schema.schema.json) (JSON Schema
-draft 2020-12, `$id` `urn:themis:tir-schema:0.0.8`, `additionalProperties: false` at
-every object; 22 type kinds, 47 instruction kinds, 11 switch pattern kinds with recursive
+draft 2020-12, `$id` `urn:themis:tir-schema:0.0.9`, `additionalProperties: false` at
+every object; 22 type kinds, 53 instruction kinds, 11 switch pattern kinds with recursive
 nested patterns, 5 terminator kinds, 7 region kinds,
 8 declaration kinds and 3 export kinds; trait method signatures carry named parameters,
 arguments carry an optional `modifier`, switch arms carry the Result/Option pattern kinds
@@ -719,8 +791,10 @@ arguments carry an optional `modifier`, switch arms carry the Result/Option patt
 carries `effects`, `capabilities` and `regions`, and a function carries an optional
 `low_level` marker, the nine primitive instruction kinds `text_len`, `text_byte_at`,
 `text_slice`, `text_concat`, `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat` and
-`int_bitwise` with their `option` result types, and the optional `recursion_budget`
-metadata record). Structural rules that JSON Schema cannot express (unique ids, unique argument names, unique
+`int_bitwise` with their `option` result types, the six schema 0.0.9 instruction kinds
+`bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect` and `byte_text`, the
+optional `requires` right list on a grant capability argument, and the optional
+`recursion_budget` metadata record). Structural rules that JSON Schema cannot express (unique ids, unique argument names, unique
 lifetime parameter names, unique cancel tokens and task names, unique runtime check ids and
 path ids with the arm-record/node pairing, unique trait method parameter names, impl generic and lifetime parameter scope,
 record alias resolution and structural field agreement, reference resolution, borrow region
@@ -770,16 +844,16 @@ domain_separation_tag
 ||| canonical_cbor_bytes
 ```
 
-Byte-exact definitions for v0.0.8:
+Byte-exact definitions for v0.0.9:
 
 - `domain_separation_tag`: the fixed 18-byte ASCII string `themis-tir-hash-v0`
   (hex `7468656d69732d7469722d686173682d7630`). It prevents substitution of this
   digest with any other hash of the project.
 - `length_prefix(s)`: `u32be(len(utf8(s))) || utf8(s)`, a four-byte big-endian
   unsigned byte length of the UTF-8 encoded string followed by the UTF-8 bytes.
-- `tir_schema_version`: the `tir_schema_version` field of the document (`"0.0.8"`).
+- `tir_schema_version`: the `tir_schema_version` field of the document (`"0.0.9"`).
 - `canonicalization_version`: the `canonical_form_version` field of the document
-  (`"0.0.8"`). The hash input field name of D-01 and the `canonical_form_version` field
+  (`"0.0.9"`). The hash input field name of D-01 and the `canonical_form_version` field
   of D-10 name the same version value.
 - `source_revision`: the shared source-revision identifier of §1.1.
 - `canonical_cbor_bytes`: the deterministic CBOR encoding of §3.1.
@@ -797,7 +871,7 @@ Every recorded `tir_hash` is the object
 
 | Field | Rule |
 |---|---|
-| `canonicalization_version` | Equals the `canonical_form_version` used to hash; `"0.0.8"` for this publication. |
+| `canonicalization_version` | Equals the `canonical_form_version` used to hash; `"0.0.9"` for this publication. |
 | `hash_algorithm` | Closed set: `sha-256` (default, FIPS 180-4) or `blake3` (allowed alternative). The selected algorithm is named in the record. |
 | `digest` | Lowercase hexadecimal digest of the §3.3 hash input under `hash_algorithm`. SHA-256 digests are 64 lowercase hex characters. |
 
@@ -968,11 +1042,30 @@ the change record is this section, the §7 revision-history row, the compatibili
 in `CHANGELOG.md` and the Documentation Index update. Every rule of v0.0.7 other than
 these additions is unchanged.
 
+Migration from 0.0.8 to 0.0.9. v0.0.9 is an additive MINOR bump of the schema surface for
+the V1.1/V1.2 closure prerequisites (WP-27). It adds the optional `requires` right list on
+a `grant` capability argument (the rights a boundary supplies to the function, recorded
+from the grammar v1.2 grant parameter annotation), two allocating bytes conversion
+instruction kinds (`bytes_from_text`, `text_from_bytes`), the bytes equality instruction
+kind `bytes_eq`, the function reference instruction kind `fn_ref`, and the indirect call
+instruction kind `call_indirect`, and the one-byte constructor `byte_text` (53 instruction kinds). The change is additive: no
+existing field, rule, canonical byte or closed-set member changes, and every v0.0.8
+document whose two version fields are updated validates unchanged. Because the version
+tuple is bound into the hash input and the published version fields changed,
+`canonical_form_version` is bumped to `0.0.9` in the same publication and every positive
+fixture digest is re-baselined under the tuple (`0.0.9`, `0.0.9`); the producer and the
+reference validators accept the additive compatibility window `"0.0.7"`, `"0.0.8"` and
+`"0.0.9"` and reject every other version tuple (TIR-21). Hashes from earlier tuples are
+never compared with 0.0.9 hashes. No OPEN decision is modified or resolved by this bump;
+consistent with the prior publications 0.0.2 to 0.0.8 under DR-ARCH-D10, the change
+record is this section, the §7 revision-history row and the language specification
+revision record. Every rule of v0.0.8 other than these additions is unchanged.
+
 ## 5. Fixtures and expected hashes
 
 Fixtures live under `spec/tir/fixtures/` and are canonical JSON review projection files
 in the exact JCS bytes of §2 (no trailing newline). Each positive fixture has a digest
-record under `tir_schema_version` `0.0.8`, `canonical_form_version` `0.0.8`,
+record under `tir_schema_version` `0.0.9`, `canonical_form_version` `0.0.9`,
 `hash_algorithm` `sha-256` in
 [`expected-tir-hashes.json`](fixtures/expected-tir-hashes.json). Source revisions in the
 fixtures are synthetic strings of the form `fixture:tir-NN`.
@@ -981,55 +1074,55 @@ fixtures are synthetic strings of the form `fixture:tir-NN`.
 
 | Fixture | Subject | `hash_algorithm` | `digest` |
 |---|---|---|---|
-| [`TIR-01.json`](fixtures/TIR-01.json) | hello with `let` and `binop`: `let x = arg + 1; return x` | `sha-256` | `650b3bd42c6d22a77a6958a48d9b9b0c9a234b4b190a7985bf3ce6ae7efaf3dd` |
-| [`TIR-02.json`](fixtures/TIR-02.json) | `if`/`else` as `cond_br` over two return blocks with booleans | `sha-256` | `ec1645152982af89d8cfdefff65e8ce4d4f19544957d4dad8f2b2b1cdefb633c` |
-| [`TIR-03.json`](fixtures/TIR-03.json) | `call` from a public function to a private callee with matching signature | `sha-256` | `a21b022cb0bdf001febae7c7eb3753748ed4cc79e4e276004a35735f65762029` |
-| [`TIR-04.json`](fixtures/TIR-04.json) | block and region skeleton: two regions, `br`, `unreachable`, `unit` | `sha-256` | `7e45bc187fc7f467fc4497dc25880c0bf4f873e3358797d6664d1db7a31b8b50` |
-| [`TIR-05.json`](fixtures/TIR-05.json) | module identity with versioned export table (`kind: fn`, `version: 1`) and `generation_id` | `sha-256` | `c1785f598b5a8eb937db74f87b48cb3ca8a20451d2b2e770f0eca476b993ce19` |
-| [`TIR-06.json`](fixtures/TIR-06.json) | analysis coverage markers separating `absent`, `present` and `incomplete`; `bool` result | `sha-256` | `d32b517f2987c38d475d390e582bee4ed850ce6013fde88e4481ebf5d3db23d1` |
-| [`TIR-07.json`](fixtures/TIR-07.json) | record type (structural), record literal and `field` access; record declaration | `sha-256` | `05bd6f4dd66a2a0e544baa12ba3224bb4587959cfec8f42c4a9c1fb6beca3377` |
-| [`TIR-08.json`](fixtures/TIR-08.json) | enum declaration, `variant`, `switch` with variant arms and `variant_payload` | `sha-256` | `37106617c13802af9a081f9335bcbdbd25997d6826b93bcae3ab20ce934967ac` |
-| [`TIR-09.json`](fixtures/TIR-09.json) | tuple type and tuple literal | `sha-256` | `9f4ae5e7063ff45198bcbe74e53b365489f1fae8fcdc27d191298a973334e469` |
-| [`TIR-10.json`](fixtures/TIR-10.json) | array type and `array_literal` with element type and size | `sha-256` | `23e9efafed544900a72ba47a3bc84417afc5db7402728d5f323135a7659fab84` |
-| [`TIR-11.json`](fixtures/TIR-11.json) | slice type parameter and let pass-through | `sha-256` | `2b2ef57b89163cc49e88c58180010ce5d8c27e4528b0ec9a03ea26b1563c4ca2` |
-| [`TIR-12.json`](fixtures/TIR-12.json) | shared and mutable borrows in one named region | `sha-256` | `38d7f8625250a946a1a7d60d998a3ad4f7a9fbdda309223812a46e3640083058` |
-| [`TIR-13.json`](fixtures/TIR-13.json) | linear type pass-through and atomic wrap instruction | `sha-256` | `effdbab31f7a251b1f5224160910d8ae7c934b476c66954b1cfa47d971068b13` |
-| [`TIR-14.json`](fixtures/TIR-14.json) | function type value in signature and let | `sha-256` | `a9df14b2b1b3fd5c8aac18afe247bffbae7ad5428fdf9fb1bd4cb1b81351ef6f` |
-| [`TIR-15.json`](fixtures/TIR-15.json) | generic function with param type and bound, specialization identity call, build-profile budget and cap sources | `sha-256` | `832c7dd8f5879b59bc4037523ee7ecb04c9989b86653881abdbd35586e389ded` |
-| [`TIR-16.json`](fixtures/TIR-16.json) | const declarations, `const_ref`, Float/Text/Bytes literals | `sha-256` | `775dcac504a6c25401f7ec8a799429624755f268e027f1c4df1bc4d52a66ee14` |
-| [`TIR-17.json`](fixtures/TIR-17.json) | `load_atomic`, `store_atomic` and `cas` on the `seq` tier | `sha-256` | `b3d37f8e5889d5a7defd6224f264601a4b9a1dde80d9a409a2f212e02a443db3` |
-| [`TIR-18.json`](fixtures/TIR-18.json) | `load_atomic`, `store_atomic` and `cas` on the `relaxed` tier | `sha-256` | `02b94230b29e6ffa7794ca3eb8211fb5ebb951b351ed9806f25244e91716db6d` |
-| [`TIR-19.json`](fixtures/TIR-19.json) | `dispatch` to an `export_name` fn export with signature agreement | `sha-256` | `b5f98c94f5845b2c4e852c92f9203edad8d63d3b6213126ccdf380d534495c6e` |
-| [`TIR-20.json`](fixtures/TIR-20.json) | `region_alloc` region with `name` and `allocator` and the matching instruction | `sha-256` | `29585c2d6a593794cb58afa2d507c577bed4fe795b0065eb5007d62ffa8ef657` |
-| [`TIR-21.json`](fixtures/TIR-21.json) | `scope` region with `scope_name` on its first block | `sha-256` | `3f5bce6f4023bc69e47a232517bbe249fbf990f291eaf72e649ed44d0abfbe22` |
-| [`TIR-22.json`](fixtures/TIR-22.json) | module with record, enum, trait, impl, capability, grant, const, fn declarations and fn/capability/const exports | `sha-256` | `2a2eb32b243f8c55739b31bf67a9c729076bf2047ade35e3647e30664774196f` |
-| [`TIR-23.json`](fixtures/TIR-23.json) | `unsupported_construct` for module-level `load "mod/path"` | `sha-256` | `6f52d54c694b1241438f793e4316ab31609c7a80672c1da6f4274be03371deda` |
-| [`TIR-24.json`](fixtures/TIR-24.json) | `unsupported_construct` for module-level `unload some_mod` | `sha-256` | `3dca10e05cdd80f26053118ba74b145cdba2310017b42e90347d6471cf1658b4` |
-| [`TIR-25.json`](fixtures/TIR-25.json) | `if` expression join: `cond_br` to branch blocks with `args` into one join block parameter | `sha-256` | `7751c1fc697a5fa91e9e9d292c060ffaca260aad32fb9f2a9a4591dd4c845149` |
-| [`TIR-26.json`](fixtures/TIR-26.json) | `match` expression join: `switch` arms pass `args` into one shared join block parameter | `sha-256` | `036c10b3efc7418e02d1e44cc6a6b6774611f8416c3a6e618a99be9be35ff5a9` |
-| [`TIR-27.json`](fixtures/TIR-27.json) | loop body with a block parameter accumulator and a back-edge `br` with `args` | `sha-256` | `ed13592b8d5d5826b168bc0d04c34eb9c39295e67d82dd27e7e36bade2d43efd` |
-| [`TIR-28.json`](fixtures/TIR-28.json) | all 13 `binop` operators plus `unary not` over one function | `sha-256` | `433ab3ef7852aac64b3cc407cf4928f8dc17e23d9b697580ee9b88ed0687d62c` |
-| [`TIR-29.json`](fixtures/TIR-29.json) | named record alias `box<Int>` in signature with structural `fields` matching the declaration; `field` read | `sha-256` | `e39004ee63ffaef40c8c23c83e75de0a5246d909084e9a396cbbfd20af39039b` |
-| [`TIR-30.json`](fixtures/TIR-30.json) | record pattern arm `card { num: k, tag: _ }` plus `scrutinee_field` for `k` | `sha-256` | `8c91ca129fd638745fd0d3d515515087c5413d92980d038bd6085ee298af9b11` |
-| [`TIR-31.json`](fixtures/TIR-31.json) | nested record/variant pattern with a nested record pattern and `variant_payload.name`; refutable record arm with `default` | `sha-256` | `b086a0d42f445c96383ba37279254c9dbe69fde78eea702594ca522db772b79c` |
-| [`TIR-32.json`](fixtures/TIR-32.json) | variant payload binder `name` `n` on `variant_payload` in a variant arm | `sha-256` | `574b16ecd5dc6fe88f592c6d394741c69c7c6e307d12fd5c5522763c92092df2` |
-| [`TIR-33.json`](fixtures/TIR-33.json) | trait method signature with named parameter `item` over trait parameter `t`; generic `impl [t] stamp for t` whose method function carries `generic_params` `[]` and uses `param t` in its signature and arguments | `sha-256` | `4b7b426cb2753ab19d96c1731a297446225b7e8aef634041a9ea0f7972e7ca4f` |
-| [`TIR-34.json`](fixtures/TIR-34.json) | function `take` with `move`, `allocator` and `grant` argument modifiers | `sha-256` | `0883a3a7ff2da43f2dbc01a40b6e83d6f674eead6b5132e0f827ea7c151352c0` |
-| [`TIR-35.json`](fixtures/TIR-35.json) | impl method function with its own generic parameter `u` distinct from the impl generic parameter `t`; scope covers both | `sha-256` | `1fad5b5bb16397b155131114bfaf9c7465bc852b07be23ea8017a9e73246e74c` |
-| [`TIR-36.json`](fixtures/TIR-36.json) | irrefutable record pattern arm `card { num: k, tag: _ }` followed by an unreachable `wildcard` arm (TIR-36) | `sha-256` | `b360b27b1ba53b09cd8268b03d5cf915feca6d78d02c4ae476a354cd06748d60` |
-| [`TIR-37.json`](fixtures/TIR-37.json) | reference with named lifetime/region parameter `r_a` and a borrow in that region | `sha-256` | `921b0b924e0a7633eb1a4dca2d2267509b9f7b4722894280c1787bde4657897d` |
-| [`TIR-38.json`](fixtures/TIR-38.json) | `region_alloc` and `arena` regions with explicit allocator `al0` and the `alloc` instruction | `sha-256` | `862edbb13111786d89ab494239787d346874c835249af56739687ed560e75c70` |
-| [`TIR-39.json`](fixtures/TIR-39.json) | structured `scope` region with `collect_all` policy, timeout literal and cancel token, `task` region, `task_spawn`, `task_join`, `scope_join` and `cancel` checkpoint with path id | `sha-256` | `3e0f6def3c26bd7d6036c155bc1a5f05d491904a8616a122d8e4c50937b2c751` |
-| [`TIR-40.json`](fixtures/TIR-40.json) | atomic `load_atomic`, `store_atomic` and `cas` over both the `seq` and `relaxed` tiers | `sha-256` | `c75b62cea4749feac909a65a140078830f79cea3ee99a862e407715d31a04987` |
-| [`TIR-41.json`](fixtures/TIR-41.json) | `Result` `ok`/`err`/`convert` and `propagate` with `conversion_relation_id` resolved against module `conversion_relations` | `sha-256` | `808d20b63fe185b614bc488278767286685902ee2301409d02d4c410f6b0e345` |
-| [`TIR-42.json`](fixtures/TIR-42.json) | capability class `network`, grant `audit`, `capability_grant`, `capability_derive` rights subset and `capability_revoke` | `sha-256` | `3f27ec4ecb93260c000a075184950ff2c19761eff50a456cd76f696aab65e545` |
-| [`TIR-43.json`](fixtures/TIR-43.json) | `panic` site with `resource_exhaustion` class, `abort` termination, traceable `runtime_check_id`, runtime check record and `obligations` marker `partial` | `sha-256` | `53ff674c7897cd058703628b07161598b204004b788d48f429925c41918f7e63` |
-| [`TIR-44.json`](fixtures/TIR-44.json) | `switch` arm with a `failure_path` record (`result_failure_return`, `return_error`, node value and conversion relation id) | `sha-256` | `516736f5321a16b26d188785d57e81394ca908c93e448ad9c8b7da3e12cb9e4a` |
-| [`TIR-45.json`](fixtures/TIR-45.json) | `Result` switch with `ok(binding)` and `err(binding)` arms, `payload` bindings and a `failure_path` record paired with the `propagate` node | `sha-256` | `145eaeb0cab17cd5c7747d8eab2e146419da185057d11010ff5eba6a2d2802a1` |
-| [`TIR-46.json`](fixtures/TIR-46.json) | `Option` switch with `some(binding)` and `none` arms, a `payload` binding and a `failure_path` record paired with the `propagate` node | `sha-256` | `7b82aabbc6118061229662d8e3f95ebd0c51de55efe0a546a288305b21fe4294` |
-| [`TIR-47.json`](fixtures/TIR-47.json) | `propagate` and `convert` with a declared conversion relation `text -> bytes` whose target error type differs from the operand error type | `sha-256` | `e74022895f22e0af158cc239e01ee5544c9bdae50d2797676ecb324181f69e41` |
-| [`TIR-48.json`](fixtures/TIR-48.json) | `arena` region block handle `rr` used as the borrow region of a borrow type and a `borrow` instruction (no lifetime parameters) | `sha-256` | `70e2086dd182caa78ecb1a637f151e2002ddef8039fa9a3823693d4cf911c433` |
-| [`TIR-49.json`](fixtures/TIR-49.json) | `low_level` function stays in `module.functions` with `low_level` true and `incomplete` coverage markers; a `dispatch` function carries `incomplete` effects and capabilities | `sha-256` | `66c5303b8f70ebd20f9564eb1b15b8b9b5f7fdf63d365025ca3e0bf30075c64b` |
+| [`TIR-01.json`](fixtures/TIR-01.json) | hello with `let` and `binop`: `let x = arg + 1; return x` | `sha-256` | `1b37d2f543474b988798781d0bbe6a319c8660ef62926e91cef194f09a767faf` |
+| [`TIR-02.json`](fixtures/TIR-02.json) | `if`/`else` as `cond_br` over two return blocks with booleans | `sha-256` | `e33c679714febe4f4b624b88af5173028d8646e74754afd37ec9494e20da793e` |
+| [`TIR-03.json`](fixtures/TIR-03.json) | `call` from a public function to a private callee with matching signature | `sha-256` | `df86575548885cd8ff10975f9be2fb69a8f3ad92721b8e3b3bcd7be3d7e255b2` |
+| [`TIR-04.json`](fixtures/TIR-04.json) | block and region skeleton: two regions, `br`, `unreachable`, `unit` | `sha-256` | `bff643d7463e65dd0a441924ed1bf65d03a8695ff54f3d81a52340708ba54efb` |
+| [`TIR-05.json`](fixtures/TIR-05.json) | module identity with versioned export table (`kind: fn`, `version: 1`) and `generation_id` | `sha-256` | `797c749881021cb1590dfd051ce6f7126308700e0ca3aa042a67a3c88a95664c` |
+| [`TIR-06.json`](fixtures/TIR-06.json) | analysis coverage markers separating `absent`, `present` and `incomplete`; `bool` result | `sha-256` | `e8dab7bf099dff127c12c049f0347951a9c4337e9834d74af710406ced4afac2` |
+| [`TIR-07.json`](fixtures/TIR-07.json) | record type (structural), record literal and `field` access; record declaration | `sha-256` | `b9c964b1de3d0c86d9bb7a349e1175531d79602a4f21be6addd56905a8198782` |
+| [`TIR-08.json`](fixtures/TIR-08.json) | enum declaration, `variant`, `switch` with variant arms and `variant_payload` | `sha-256` | `1f54f423191ec409985c6d905d64cb6d070f70400c6c5fe4c0b0a1377a2dd954` |
+| [`TIR-09.json`](fixtures/TIR-09.json) | tuple type and tuple literal | `sha-256` | `c18b4fb538e0e3d7a5330d4aa53912b07d0aa9fc09f4bfd3d260f9c781602966` |
+| [`TIR-10.json`](fixtures/TIR-10.json) | array type and `array_literal` with element type and size | `sha-256` | `1f96a443549a5218808fc49a7a8cbbfb972d8a4ccb9785815c90186932db65f9` |
+| [`TIR-11.json`](fixtures/TIR-11.json) | slice type parameter and let pass-through | `sha-256` | `562606e3d08efe8934fbe52da7c9353a9e1aea0068160499f36ddd959932ac15` |
+| [`TIR-12.json`](fixtures/TIR-12.json) | shared and mutable borrows in one named region | `sha-256` | `bc0bf3f67b4e3a82e02d8d3b52c241d6cceced24ea92093a37f3270bd99d6599` |
+| [`TIR-13.json`](fixtures/TIR-13.json) | linear type pass-through and atomic wrap instruction | `sha-256` | `44f72c7cb445224a9228c5cd21cf5a908abab037b6c8d9973fab9041c64a52ac` |
+| [`TIR-14.json`](fixtures/TIR-14.json) | function type value in signature and let | `sha-256` | `5f32f29cbe91325eb32deee073a7722479606a0a80dc4b32c6eff2a41c3688a0` |
+| [`TIR-15.json`](fixtures/TIR-15.json) | generic function with param type and bound, specialization identity call, build-profile budget and cap sources | `sha-256` | `c60eec036232223dd98ee0b4da689d91c0392868bf3df6ae191cef65fcdbb817` |
+| [`TIR-16.json`](fixtures/TIR-16.json) | const declarations, `const_ref`, Float/Text/Bytes literals | `sha-256` | `e383448dd6e8087a2cdbd1a4bed898bf8d2c8e3fd61543c35fe5a9fcf9f21fd9` |
+| [`TIR-17.json`](fixtures/TIR-17.json) | `load_atomic`, `store_atomic` and `cas` on the `seq` tier | `sha-256` | `8f10c8fa28b522ffaf28a86d74f3f63e731a33d24b7fb89fc130b0fb140695ef` |
+| [`TIR-18.json`](fixtures/TIR-18.json) | `load_atomic`, `store_atomic` and `cas` on the `relaxed` tier | `sha-256` | `6b278f43a4710f957985e1aa3262a12ac3a5637b4a1aaddc61674dec13f6a66e` |
+| [`TIR-19.json`](fixtures/TIR-19.json) | `dispatch` to an `export_name` fn export with signature agreement | `sha-256` | `eb5eb34e15c5ade391654d9064ea1b66d0f26a4bf7bf573b8c066a38eceb0255` |
+| [`TIR-20.json`](fixtures/TIR-20.json) | `region_alloc` region with `name` and `allocator` and the matching instruction | `sha-256` | `8fc47e62e0cece4ee1083e936053cb7e5b0e0a712923f9ffd0242db57e9b0dbe` |
+| [`TIR-21.json`](fixtures/TIR-21.json) | `scope` region with `scope_name` on its first block | `sha-256` | `ca49c6990244e0b6a59a192eb83cec32dd15178d1f534e24656230be5f21e188` |
+| [`TIR-22.json`](fixtures/TIR-22.json) | module with record, enum, trait, impl, capability, grant, const, fn declarations and fn/capability/const exports | `sha-256` | `1734fe7d6dd0badfe00e72affa7552d0a631c5b6b959d1ce8096cb9279c1747d` |
+| [`TIR-23.json`](fixtures/TIR-23.json) | `unsupported_construct` for module-level `load "mod/path"` | `sha-256` | `758c8c53ec4121146b96beeb265471d9f20a4e5657840abb6d2c98b85781118c` |
+| [`TIR-24.json`](fixtures/TIR-24.json) | `unsupported_construct` for module-level `unload some_mod` | `sha-256` | `7c062c72e48d9d32c7c7b0e00791a4b7a5ab09545f9440315a0ac42f667c9886` |
+| [`TIR-25.json`](fixtures/TIR-25.json) | `if` expression join: `cond_br` to branch blocks with `args` into one join block parameter | `sha-256` | `bb50234f60ccf5da40c67c634ff009c5396fb4509e6ee14d3e9529e7e0edca37` |
+| [`TIR-26.json`](fixtures/TIR-26.json) | `match` expression join: `switch` arms pass `args` into one shared join block parameter | `sha-256` | `e56ba70bc0604836bf46faa82467214789f33cb873438c94b1e2ff007f16af2a` |
+| [`TIR-27.json`](fixtures/TIR-27.json) | loop body with a block parameter accumulator and a back-edge `br` with `args` | `sha-256` | `9910132321fbaa714b768615500b1e907bb509d77c4856f2df209f36c0261761` |
+| [`TIR-28.json`](fixtures/TIR-28.json) | all 13 `binop` operators plus `unary not` over one function | `sha-256` | `568a9ef0d5fbdc49a6e76d13bbdc489d49463e05af0c0cf840e056f394af8940` |
+| [`TIR-29.json`](fixtures/TIR-29.json) | named record alias `box<Int>` in signature with structural `fields` matching the declaration; `field` read | `sha-256` | `10af0193be413da7dc2c01ff696f7034e8b3d59fe9026d629034176dfb922460` |
+| [`TIR-30.json`](fixtures/TIR-30.json) | record pattern arm `card { num: k, tag: _ }` plus `scrutinee_field` for `k` | `sha-256` | `d46108b4221caccddd763906f18f570e0e2d1fe49c4acb931b303f6e78f909ca` |
+| [`TIR-31.json`](fixtures/TIR-31.json) | nested record/variant pattern with a nested record pattern and `variant_payload.name`; refutable record arm with `default` | `sha-256` | `eda2d960c26ba12a2891fe629980f9fc2b6acf6d342f8315cdec1ea1a9572de8` |
+| [`TIR-32.json`](fixtures/TIR-32.json) | variant payload binder `name` `n` on `variant_payload` in a variant arm | `sha-256` | `e23017a11875f4ad7ee3bac4436366a757fcfbe11a130350705358eb8d9c4aa0` |
+| [`TIR-33.json`](fixtures/TIR-33.json) | trait method signature with named parameter `item` over trait parameter `t`; generic `impl [t] stamp for t` whose method function carries `generic_params` `[]` and uses `param t` in its signature and arguments | `sha-256` | `5e32b764f4bf389b2d08eb1f1b05a790f18a8265ca359ae19a34e5c5b5573783` |
+| [`TIR-34.json`](fixtures/TIR-34.json) | function `take` with `move`, `allocator` and `grant` argument modifiers | `sha-256` | `4e497b94709fc3f03cb5aff768fd00ac8ce35822f0ec020f40d8ec8e29d87412` |
+| [`TIR-35.json`](fixtures/TIR-35.json) | impl method function with its own generic parameter `u` distinct from the impl generic parameter `t`; scope covers both | `sha-256` | `f4ab0978b4478a60a0bda3c0119b09d814c0120f9446fb41861aa5e845a8374e` |
+| [`TIR-36.json`](fixtures/TIR-36.json) | irrefutable record pattern arm `card { num: k, tag: _ }` followed by an unreachable `wildcard` arm (TIR-36) | `sha-256` | `66ba647318d8d36a8f202c8787c1af2c593e8c1529c0416146b6fdb2fb5a1513` |
+| [`TIR-37.json`](fixtures/TIR-37.json) | reference with named lifetime/region parameter `r_a` and a borrow in that region | `sha-256` | `3546c478630607463b8487b056a27c8bad6138eadf71f5746922e19253c3bdaa` |
+| [`TIR-38.json`](fixtures/TIR-38.json) | `region_alloc` and `arena` regions with explicit allocator `al0` and the `alloc` instruction | `sha-256` | `7c852087e797505a8bb54442b3eec3596c169f962468e11924fb5b71f942708f` |
+| [`TIR-39.json`](fixtures/TIR-39.json) | structured `scope` region with `collect_all` policy, timeout literal and cancel token, `task` region, `task_spawn`, `task_join`, `scope_join` and `cancel` checkpoint with path id | `sha-256` | `3ca6bf1fb7ce8e1541ce9fe85c5301c6289547213a3253de6483f78ecbf248fa` |
+| [`TIR-40.json`](fixtures/TIR-40.json) | atomic `load_atomic`, `store_atomic` and `cas` over both the `seq` and `relaxed` tiers | `sha-256` | `9f8dd7188f29dd291a9d55dcd4e243e037243e731af62481a534ded209c3c832` |
+| [`TIR-41.json`](fixtures/TIR-41.json) | `Result` `ok`/`err`/`convert` and `propagate` with `conversion_relation_id` resolved against module `conversion_relations` | `sha-256` | `d653797b1c5d566721c43a8e4ea2621b884999dfc9b95e683798dc7ec4cf87d7` |
+| [`TIR-42.json`](fixtures/TIR-42.json) | capability class `network`, grant `audit`, `capability_grant`, `capability_derive` rights subset and `capability_revoke` | `sha-256` | `6d644ef5a31dcf0132a98e1edeaa924f1447c0871d8869f300195560469b8639` |
+| [`TIR-43.json`](fixtures/TIR-43.json) | `panic` site with `resource_exhaustion` class, `abort` termination, traceable `runtime_check_id`, runtime check record and `obligations` marker `partial` | `sha-256` | `acea4c917b59fa30009d35770a8cec2053d09b14ff053f1ab4c6363252918b9f` |
+| [`TIR-44.json`](fixtures/TIR-44.json) | `switch` arm with a `failure_path` record (`result_failure_return`, `return_error`, node value and conversion relation id) | `sha-256` | `b2b8dc8e0738fe65112224b32e388a66034b411457c971d3d88db8ea332ac2f0` |
+| [`TIR-45.json`](fixtures/TIR-45.json) | `Result` switch with `ok(binding)` and `err(binding)` arms, `payload` bindings and a `failure_path` record paired with the `propagate` node | `sha-256` | `54f87272631e6bdfb6defce3152b246e23be2efbf7202616bdc169138a26590e` |
+| [`TIR-46.json`](fixtures/TIR-46.json) | `Option` switch with `some(binding)` and `none` arms, a `payload` binding and a `failure_path` record paired with the `propagate` node | `sha-256` | `4b290b5e17704867daeecc1d51a02c139da0d5c93f5ed484b3fa5c19db3c4788` |
+| [`TIR-47.json`](fixtures/TIR-47.json) | `propagate` and `convert` with a declared conversion relation `text -> bytes` whose target error type differs from the operand error type | `sha-256` | `8d4dc47ac2830c06000b8da2e2ebea677909c82ab464462b20aeca48de4b4fbf` |
+| [`TIR-48.json`](fixtures/TIR-48.json) | `arena` region block handle `rr` used as the borrow region of a borrow type and a `borrow` instruction (no lifetime parameters) | `sha-256` | `0540efed39dbd0b0bfe9fdce52ed697afc435a7a6e2f0dc456e565468d70e33f` |
+| [`TIR-49.json`](fixtures/TIR-49.json) | `low_level` function stays in `module.functions` with `low_level` true and `incomplete` coverage markers; a `dispatch` function carries `incomplete` effects and capabilities | `sha-256` | `ccf42eb773806dbfbd9f0c3fe8f998476aa897f599a384f6f0edfd424f623ee5` |
 
 ### 5.2 Negative fixtures (32)
 
@@ -1071,7 +1164,7 @@ fixtures are synthetic strings of the form `fixture:tir-NN`.
 The expected file is a canonical JCS document:
 
 ```json
-{"canonicalization_version":"0.0.8","fixtures":{"TIR-01.json":{"canonicalization_version":"0.0.8","digest":"650b3bd42c6d22a77a6958a48d9b9b0c9a234b4b190a7985bf3ce6ae7efaf3dd","hash_algorithm":"sha-256"}},"hash_algorithm":"sha-256","tir_schema_version":"0.0.8"}
+{"canonicalization_version":"0.0.9","fixtures":{"TIR-01.json":{"canonicalization_version":"0.0.9","digest":"1b37d2f543474b988798781d0bbe6a319c8660ef62926e91cef194f09a767faf","hash_algorithm":"sha-256"}},"hash_algorithm":"sha-256","tir_schema_version":"0.0.9"}
 ```
 
 The digest values in the tables and in the expected file MUST be the exact output of
@@ -1080,7 +1173,7 @@ re-baseline rules of §4.
 
 ## 6. Conformance and compatibility fixtures
 
-Golden fixture matrix of v0.0.8:
+Golden fixture matrix of v0.0.9:
 
 - **Same-version round trip.** For every positive fixture, the reference tool decodes
   the canonical CBOR bytes, re-encodes them, and compares bytes; any difference fails
@@ -1091,10 +1184,11 @@ Golden fixture matrix of v0.0.8:
   (TIR-HASH-01, TIR-HASH-02).
 - **Negative fixtures.** Every negative fixture MUST be rejected by the schema-aware
   validate operation and MUST NOT appear in the expected hash map.
-- **Version gate.** A document that is structurally v0.0.8 but declares
-  `tir_schema_version` or `canonical_form_version` `"0.0.7"`, `"0.0.6"`, `"0.0.5"`, `"0.0.4"`,
-  `"0.0.3"`, `"0.0.2"` or `"0.0.1"` is rejected
-  (TIR-21).
+- **Version gate.** A document that is structurally v0.0.9 but declares
+  `tir_schema_version` or `canonical_form_version` `"0.0.6"`, `"0.0.5"`, `"0.0.4"`,
+  `"0.0.3"`, `"0.0.2"` or `"0.0.1"` is rejected (TIR-21); the additive compatibility
+  window accepts `"0.0.7"`, `"0.0.8"` and `"0.0.9"` and hashes are compared only within
+  the tuple that produced them.
 
 The fixture set exercises conformance test IDs `TIR-HASH-01`, `TIR-HASH-02`,
 `TIR-CBOR-01`, `TIR-JCS-01`, `TIR-SCHEMA-01`, `TIR-SCHEMA-02`, `TIR-18`, `TIR-19`,
@@ -1141,3 +1235,4 @@ record and every negative fixture is rejected; otherwise it exits 1.
 | 0.0.6 | 31 December 2026 | Additive MINOR Stage B extension for grammar v1.1 (DR-LDS-O05, O06, O07, O08, O09, O10, O13, O14, DR-LDS-D04, DR-ASR-D16, DR-ASR-D17): five new type kinds (`region`, `arena`, `capability`, `result`, `option`; 22 type kinds); optional `lifetime_params` on function, record, enum, trait, trait method and impl declarations with the named-region borrow rule; optional module `termination`, `low_level`, `runtime_checks` and `conversion_relations`; optional capability `class` and grant `audit`; optional function `runtime_check_ids`; optional coverage `obligations` (`proven`, `absent`, `partial`); optional switch-arm `failure_path` with unique D-16 `path_id` and optional `path_id` on `cancel` and `panic`; `arena` and `task` region kinds (7 region kinds); required scope `policy`, `timeout` and `cancel_token`; argument modifiers `region` and `cancel`; fifteen new instruction kinds (`alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; 37 instruction kinds); closed effect keyword set; const_value JSON Schema disjunction corrected to `anyOf`; canonical form version 0.0.6; fixtures TIR-01 to TIR-44 re-baselined and TIR-N01 to TIR-N28 under the 0.0.6 version tuple (new TIR-37 to TIR-44 and TIR-N25 to TIR-N28). | THEMIS-TIR-SCHEMA-001 |
 | 0.0.7 | 31 December 2026 | MINOR extension closing the seven TIR representation gaps of the Stage B conformance suites (WP-07, WP-08, WP-09 exit criteria): four Result/Option switch pattern kinds (`ok`, `err`, `some`, `none`; 11 switch pattern kinds) with optional `binding` on `ok`/`err`/`some`, recursive nested Result/Option sub-patterns, scrutinee-type agreement and the `payload` instruction (38 instruction kinds); required `path_id` on `propagate` and `convert` and a required `failure_path` on every `err` and `none` arm, with the arm record and its propagate/convert node sharing one D-16 path id, one `conversion_relation_id` and the node value id; the per-function `coverage` triple `{effects, capabilities, regions}` (region coverage keeps the pair) with `incomplete` required for `low_level` functions (all three markers) and `dispatch` functions (`effects`, `capabilities`); per-function `low_level` marker with `module.low_level` consistency; the `propagate` return rule aligned with DR-LDS-O07/O-08 (`T'` equals `T`, `E'` equals `E` or the declared conversion relation `E -> E'`); borrow region rule admitting the `region_alloc`/`arena` region handle of the same function (DR-LDS-O06); clarifying note that only the closed eleven-name effect set is accepted (no legacy `io`, `state`, `heap`); canonical form version 0.0.7; fixtures TIR-01 to TIR-49 re-baselined and TIR-N01 to TIR-N32 under the 0.0.7 version tuple (new TIR-45 to TIR-49 and TIR-N29 to TIR-N32). | THEMIS-TIR-SCHEMA-001 |
 | 0.0.8 | 31 December 2026 | Additive MINOR extension carrying the V1 language prerequisites of BP-Q-11 into canonical TIR: nine primitive instruction kinds (`text_len`, `text_byte_at`, `text_slice`, `text_concat`, `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat`, `int_bitwise` with closed `op` set `xor`, `and`, `or`, `not`, `shl`, `shr` over 64-bit two's-complement wrapping patterns and a modulo-64 shift count; 47 instruction kinds) typed by the new §1.6.4; the optional metadata field `recursion_budget` `{limit, source}` for the recursion depth budget of [THEMIS-LANG-LDS-001 §4.6] with the depth-exhaustion `resource_quota`/`panic_record` runtime check rule; canonical form version 0.0.8; fixtures TIR-01 to TIR-49 re-baselined and TIR-N01 to TIR-N32 under the 0.0.8 version tuple; the grammar artifact is unchanged. | THEMIS-TIR-SCHEMA-001 |
+| 0.0.9 | 1 January 2027 | Additive MINOR extension for the V1.1/V1.2 closure prerequisites (WP-27): optional `requires` right list on a `grant` capability argument (schema 0.0.8+ reader compatibility window `0.0.7`/`0.0.8`/`0.0.9`); six new instruction kinds `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect` and `byte_text` (53 instruction kinds); `fn` values and indirect calls; canonical form version 0.0.9; all 49 positive fixtures and 32 negative fixtures re-baselined under the 0.0.9 tuple with `expected-tir-hashes.json` recomputed; grammar v1.2 `requires` annotation and LDS section 4.5/8.2 recorded. | THEMIS-TIR-SCHEMA-001 |

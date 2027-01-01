@@ -1,6 +1,6 @@
-//! Themis host runtime ABI (THEMIS-ABI-001 0.4.0 section 3.4).
+//! Themis host runtime ABI (THEMIS-ABI-001 0.5.0 section 3.4).
 //!
-//! Exposes the 47 C symbols expected by compiled Themis modules. Each
+//! Exposes the 58 C symbols expected by compiled Themis modules. Each
 //! `#[no_mangle] pub extern "C" fn` is a thin wrapper over a public Rust API
 //! function so the same semantics can be exercised without FFI.
 //!
@@ -10,19 +10,25 @@
 //! refusal stubs on every other target so the ubuntu CI still builds and
 //! tests. The eleven WP-24 network symbols (net 9, tls_handshake 1,
 //! net_resolve 1) follow the same macOS cfg with portable stubs (`-10`, and
-//! `-8` for `tls_handshake`). Intentionally skipped in this card: no real
-//! signal delivery in `process_terminate` (V1 records a self request only),
-//! no runtime revocation of provisioned root grants, no partial copies into
-//! caller buffers, no TLS provider (`tls_handshake` always returns `-8`), and
-//! DNS resolution returns only an address count.
+//! `-8` for `tls_handshake`). The 0.5.0 symbols add host-buffer handles
+//! (`buf_len`/`buf_copy`/`buf_release`, portable across targets), receive-byte
+//! producers (`net_recv_bytes`, `net_udp_recv_bytes`, `fs_read_bytes`,
+//! `fs_dir_name_bytes`), `tls_accept`, `tls_loopback`, `net_resolve_addr` and
+//! `task_set_deadline`; the macOS TLS provider is
+//! Security.framework SecureTransport with certificate verification by
+//! default (see `tls.rs`). Intentionally skipped: no runtime revocation of
+//! provisioned root grants and no partial copies into caller buffers.
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod macos;
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+mod tls;
 
 use std::alloc::{alloc as raw_alloc, dealloc as raw_dealloc, Layout};
 use std::collections::HashMap;
 use std::io::{self, Write};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Capability class identifiers provisioned from `entry_grants`.
@@ -66,6 +72,8 @@ enum HandleEntry {
     DirEntry(EntryData),
     #[allow(dead_code)]
     Net(NetData),
+    #[allow(dead_code)]
+    HostBuf(HostBufData),
 }
 
 #[allow(dead_code)]
@@ -80,7 +88,20 @@ enum NetData {
     UdpSocket {
         socket: std::net::UdpSocket,
     },
-    Tls,
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    TlsStream {
+        session: Arc<Mutex<crate::tls::TlsSession>>,
+    },
+}
+
+/// A host-owned byte buffer addressed by a positive handle (ABI 0.5.0
+/// host-buffer convention). `ptr` is an allocation from the allocator handle
+/// `heap` of `cap` bytes carrying `len` live bytes (`0 <= len <= cap`).
+struct HostBufData {
+    ptr: i64,
+    len: i64,
+    cap: i64,
+    heap: i64,
 }
 
 struct CapabilityData {
@@ -128,6 +149,7 @@ struct EntryData {
     mtime_ns: i64,
     mode: i64,
     name_len: i64,
+    name: Vec<u8>,
 }
 
 struct ArenaData {
@@ -135,16 +157,67 @@ struct ArenaData {
 }
 
 struct TaskData {
-    scope: i64,
-    status: i64,
-    joined: bool,
+    completion: Arc<TaskCompletion>,
+    thread: Option<JoinHandle<()>>,
+}
+
+/// Completion cell shared with a running child thread. The child records its
+/// status once and wakes every joiner; a joiner that took the OS thread handle
+/// joins it before reading the status.
+struct TaskCompletion {
+    status: Mutex<Option<i64>>,
+    ready: Condvar,
+}
+
+impl TaskCompletion {
+    fn new() -> Self {
+        TaskCompletion {
+            status: Mutex::new(None),
+            ready: Condvar::new(),
+        }
+    }
+
+    /// Records the child status if no status has been recorded yet.
+    fn finish(&self, status: i64) {
+        let mut guard = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            *guard = Some(status);
+        }
+        self.ready.notify_all();
+    }
+
+    /// Blocks until the child status is available.
+    fn wait(&self) -> i64 {
+        let mut guard = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if let Some(status) = *guard {
+                return status;
+            }
+            guard = self.ready.wait(guard).unwrap_or_else(|e| e.into_inner());
+        }
+    }
 }
 
 #[derive(Default)]
 struct ScopeData {
     cancelled: bool,
+    /// Absolute monotonic deadline in nanoseconds, when the scope declares one.
+    deadline_ns: Option<i64>,
     tasks: Vec<i64>,
 }
+
+/// Child entry point convention for `themis_rt_task_spawn`: a C-ABI function
+/// taking the opaque `env_ptr` and returning the child status (0 success,
+/// nonzero failure). The body runs on its own host thread. The `C-unwind`
+/// entry ABI is call-compatible with C/LLVM-generated Themis functions and
+/// lets a Rust child panic be caught and reported as a failure status instead
+/// of aborting the process.
+type TaskEntry = unsafe extern "C-unwind" fn(i64) -> i64;
+
+/// `themis_rt_task_join` status for an invalid or unknown handle.
+const TASK_STATUS_INVALID: i64 = -1;
+/// `themis_rt_task_join` status when a child body panics.
+const TASK_STATUS_PANIC: i64 = -2;
 
 impl Runtime {
     fn new() -> Self {
@@ -364,11 +437,13 @@ fn copy_out_bytes(bytes: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
     len
 }
 
-/// `themis_rt_fini`: releases every arena allocation and drops arena entries,
-/// closes and drops generation-scoped file/directory/directory-entry/network
-/// handles, flushes stdout/stderr, and returns `status & 0xFF`. Capabilities,
-/// tasks and module metadata are preserved. Idempotent.
+/// `themis_rt_fini`: releases every arena allocation and host-buffer
+/// allocation, drops arena and host-buffer entries, closes and drops
+/// generation-scoped file/directory/directory-entry/network handles, flushes
+/// stdout/stderr, and returns `status & 0xFF`. Capabilities, tasks and module
+/// metadata are preserved. Idempotent.
 pub fn finish_runtime(status: i64) -> i32 {
+    let mut released_buffers: Vec<HostBufData> = Vec::new();
     {
         let mut rt = state();
         let release_handles: Vec<i64> = rt
@@ -380,12 +455,14 @@ pub fn finish_runtime(status: i64) -> i32 {
                 HandleEntry::Dir(_) => Some(*h),
                 HandleEntry::DirEntry(_) => Some(*h),
                 HandleEntry::Net(_) => Some(*h),
+                HandleEntry::HostBuf(_) => Some(*h),
                 _ => None,
             })
             .collect();
         for handle in release_handles {
             match rt.handles.remove(&handle) {
                 Some(HandleEntry::Arena(data)) => dealloc_arena(data),
+                Some(HandleEntry::HostBuf(data)) => released_buffers.push(data),
                 Some(HandleEntry::File(_))
                 | Some(HandleEntry::Dir(_))
                 | Some(HandleEntry::DirEntry(_))
@@ -396,6 +473,9 @@ pub fn finish_runtime(status: i64) -> i32 {
                 _ => {}
             }
         }
+    }
+    for data in released_buffers {
+        rt_free(data.heap, data.ptr, data.cap, 1);
     }
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
@@ -653,13 +733,18 @@ pub fn log_write_record(sink: i64, severity: i64, payload: &[u8]) -> i32 {
     0
 }
 
-/// `themis_rt_task_spawn`: registers a child task handle under a positive
-/// task scope, auto-creating the scope. Refuses (returns 0) for non-positive
-/// scopes or cancelled scopes. No thread is created in this card; `fn_ptr` and
-/// `env_ptr` are stored by the ABI but execution belongs to the wiring card.
+/// `themis_rt_task_spawn`: launches one child task body on its own host
+/// thread under a positive task scope, auto-creating the scope. `fn_ptr` is a
+/// C-ABI code pointer with signature `(env_ptr: i64) -> i64` (the child
+/// returns 0 on success and a nonzero failure status); `env_ptr` is passed to
+/// the body unchanged. Returns the positive task handle immediately, or 0 on
+/// refusal: non-positive scope, already-cancelled scope, non-positive
+/// `fn_ptr` (ABI UB-10; valid code addresses are positive), or a failed thread
+/// launch. The child body is still executed when
+/// the scope is later cancelled; cancellation is cooperative through
+/// `task_checkpoint` and does not preempt a running child.
 pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
-    let _ = (fn_ptr, env_ptr);
-    if scope <= 0 {
+    if scope <= 0 || fn_ptr <= 0 {
         return 0;
     }
     let mut rt = state();
@@ -667,31 +752,55 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
         return 0;
     }
     let handle = rt.alloc_handle();
+    let completion = Arc::new(TaskCompletion::new());
+    let child_completion = Arc::clone(&completion);
+    // The ABI fixes `fn` as an 8-byte code pointer; `fn_ptr` is nonzero here.
+    let entry: TaskEntry = unsafe { std::mem::transmute(fn_ptr as usize as *const ()) };
+    let thread = std::thread::Builder::new()
+        .name(format!("themis-task-{handle}"))
+        .spawn(move || {
+            // Catch unwinding so a panicking child is reported as a failure
+            // status instead of tearing down the host runtime process.
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+                entry(env_ptr)
+            }));
+            child_completion.finish(result.unwrap_or(TASK_STATUS_PANIC));
+        });
+    let thread = match thread {
+        Ok(thread) => thread,
+        Err(_) => return 0,
+    };
     let scope_data = rt.scopes.entry(scope).or_default();
     scope_data.tasks.push(handle);
     rt.handles.insert(
         handle,
         HandleEntry::Task(TaskData {
-            scope,
-            status: 0,
-            joined: false,
+            completion,
+            thread: Some(thread),
         }),
     );
     handle
 }
 
-/// `themis_rt_task_join`: marks a live task handle joined and returns its
-/// status. Status convention: 0 success, -1 invalid handle. Idempotent.
+/// `themis_rt_task_join`: waits for a child task to finish and returns its
+/// status. Status convention: 0 success; a nonzero child status is propagated
+/// unchanged; -1 for an invalid or unknown handle; -2 when the child body
+/// panicked. Idempotent and safe for concurrent joiners: the first joiner
+/// joins the OS thread, later joiners wait on the shared completion cell.
 pub fn task_join(handle: i64) -> i64 {
-    let mut rt = state();
-    match rt.handles.get_mut(&handle) {
-        Some(HandleEntry::Task(task)) => {
-            let _ = task.scope;
-            task.joined = true;
-            task.status
+    let (completion, thread) = {
+        let mut rt = state();
+        match rt.handles.get_mut(&handle) {
+            Some(HandleEntry::Task(task)) => (Arc::clone(&task.completion), task.thread.take()),
+            _ => return TASK_STATUS_INVALID,
         }
-        _ => -1,
+    };
+    if let Some(thread) = thread {
+        if thread.join().is_err() {
+            completion.finish(TASK_STATUS_PANIC);
+        }
     }
+    completion.wait()
 }
 
 /// `themis_rt_task_cancel`: cancels a positive task scope, auto-creating it.
@@ -706,18 +815,39 @@ pub fn task_cancel(scope: i64) -> i32 {
     0
 }
 
-/// `themis_rt_task_checkpoint`: returns 1 if the positive scope is cancelled
-/// and 0 otherwise (also 0 for non-positive scopes). Deadline return value 2
-/// is not implemented in this card because no deadline setter exists; only 0
-/// and 1 are ever returned.
+/// `themis_rt_task_set_deadline`: sets the absolute monotonic deadline (in
+/// nanoseconds, the same basis as `themis_rt_clock_monotonic`) of a positive
+/// task scope, auto-creating the scope like [`task_cancel`]. Returns 0 on
+/// success, 1 for a non-positive scope or a negative deadline. Replaces any
+/// earlier deadline of the scope.
+pub fn task_set_deadline(scope: i64, deadline_ns: i64) -> i32 {
+    if scope <= 0 || deadline_ns < 0 {
+        return 1;
+    }
+    let mut rt = state();
+    let scope_data = rt.scopes.entry(scope).or_default();
+    scope_data.deadline_ns = Some(deadline_ns);
+    0
+}
+
+/// `themis_rt_task_checkpoint`: cancellation and deadline checkpoint for a
+/// positive scope. Returns 1 when the scope's cancel token is cancelled
+/// (cancellation takes precedence over the deadline), 2 when a deadline was
+/// set and the monotonic clock has reached or passed it, and 0 otherwise.
+/// Non-positive and unknown scopes return 0.
 pub fn task_checkpoint(scope: i64) -> i32 {
     if scope <= 0 {
         return 0;
     }
+    let now = clock_monotonic();
     let rt = state();
     match rt.scopes.get(&scope) {
         Some(s) if s.cancelled => 1,
-        _ => 0,
+        Some(s) => match s.deadline_ns {
+            Some(deadline_ns) if now >= deadline_ns => 2,
+            _ => 0,
+        },
+        None => 0,
     }
 }
 
@@ -1178,6 +1308,12 @@ pub extern "C" fn themis_rt_task_checkpoint(scope: i64) -> i32 {
     task_checkpoint(scope)
 }
 
+/// `themis_rt_task_set_deadline` wrapper (ABI 0.5.0 task deadline setter).
+#[no_mangle]
+pub extern "C" fn themis_rt_task_set_deadline(scope: i64, deadline_ns: i64) -> i32 {
+    task_set_deadline(scope, deadline_ns)
+}
+
 /// `themis_rt_module_meta` wrapper. Copies metadata into `out_ptr` only when
 /// the whole value fits in `out_cap`; no partial copies are made. Returns the
 /// metadata length or 0 when unknown or when the output buffer is unsuitable.
@@ -1426,7 +1562,9 @@ pub fn process_identity(cap: i64, selector: i64) -> i64 {
     }
 }
 
-/// `themis_rt_process_terminate`. On non-macOS targets returns `-4`.
+/// `themis_rt_process_terminate`. On macOS records the self termination
+/// request and delivers `SIGTERM` to the calling process; on non-macOS targets
+/// returns `-4`.
 pub fn process_terminate(cap: i64, target: i64, signal: i64) -> i32 {
     #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
     {
@@ -1452,8 +1590,9 @@ pub fn random_fill(source: i64, ptr: i64, len: i64) -> i64 {
     }
 }
 
-/// True when a V1 self termination request has been recorded since the last
-/// `process_init`. The request is recorded only; no signal is delivered.
+/// True when a self termination request has been recorded since the last
+/// `process_init`. The macOS host also delivers `SIGTERM` to the calling
+/// process when the request is accepted.
 pub fn termination_requested() -> bool {
     state().terminate_requested
 }
@@ -1810,6 +1949,282 @@ pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_s
     }
 }
 
+// --- 0.5.0 host-buffer convention and new network symbols ------------------
+//
+// A host buffer is a host-owned byte buffer addressed by a positive handle
+// `< 2^32` in the host runtime handle table (`0` is never valid). Producers
+// allocate the bytes from the explicit allocator handle they are given (or
+// the default heap `0`) and return the handle; the module observes the bytes
+// with `_themis_rt_buf_len`, copies them into a module-provided buffer with
+// `_themis_rt_buf_copy` and releases the buffer with `_themis_rt_buf_release`.
+// The accessors are portable (no platform dependency).
+
+/// Inserts a host-buffer entry for a live allocation `(ptr, cap)` carrying
+/// `len` bytes owned by allocator `heap`. Returns the positive handle or
+/// `None` when the handle table is exhausted.
+#[allow(dead_code)]
+pub(crate) fn insert_host_buf(heap: i64, ptr: i64, len: i64, cap: i64) -> Option<i64> {
+    let mut rt = state();
+    let handle = rt.alloc_handle();
+    if handle <= 0 || handle >= (1i64 << 32) {
+        return None;
+    }
+    rt.handles.insert(
+        handle,
+        HandleEntry::HostBuf(HostBufData {
+            ptr,
+            len,
+            cap,
+            heap,
+        }),
+    );
+    Some(handle)
+}
+
+/// `themis_rt_buf_len`: byte length of a live host buffer `>= 0`, or `-1` for
+/// an unknown or released handle.
+pub fn buf_len(handle: i64) -> i64 {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::HostBuf(data)) => data.len,
+        _ => -1,
+    }
+}
+
+/// `themis_rt_buf_copy`: copies the whole buffer into the module-provided
+/// buffer `(out_ptr, out_cap)` only when `out_ptr > 0` and the whole value fits
+/// (`out_cap >= len`); no partial copy is made. Returns the full byte length
+/// (a length query when `out_ptr == 0` or the buffer is too small), or `-1`
+/// for an unknown or released handle.
+pub fn buf_copy(handle: i64, out_ptr: i64, out_cap: i64) -> i64 {
+    let rt = state();
+    let data = match rt.handles.get(&handle) {
+        Some(HandleEntry::HostBuf(data)) => data,
+        _ => return -1,
+    };
+    if data.len < 0 || data.len > data.cap || (data.len > 0 && data.ptr <= 0) {
+        return -1;
+    }
+    let len = data.len as usize;
+    if out_ptr > 0 && out_cap >= data.len && len > 0 {
+        // SAFETY: `data.ptr` is a live allocation of `data.len` bytes owned by
+        // the runtime and the caller supplies a writable buffer of at least
+        // `data.len` bytes per the host-call contract.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                data.ptr as usize as *const u8,
+                out_ptr as usize as *mut u8,
+                len,
+            );
+        }
+    }
+    data.len
+}
+
+/// `themis_rt_buf_release`: releases a live host buffer and its allocation;
+/// returns `0` on success and `-1` for an unknown or already-released handle.
+pub fn buf_release(handle: i64) -> i64 {
+    let data = {
+        let mut rt = state();
+        match rt.handles.get(&handle) {
+            Some(HandleEntry::HostBuf(_)) => match rt.handles.remove(&handle) {
+                Some(HandleEntry::HostBuf(data)) => Some(data),
+                _ => None,
+            },
+            _ => None,
+        }
+    };
+    match data {
+        Some(data) => {
+            rt_free(data.heap, data.ptr, data.cap, 1);
+            0
+        }
+        None => -1,
+    }
+}
+
+/// `themis_rt_net_recv_bytes`: reads up to `max_len` (closed `1..65536`)
+/// bytes from a live connection handle into a host buffer allocated from the
+/// explicit allocator handle `heap` and returns the host-buffer handle. Its
+/// `_themis_rt_buf_len` is the byte count read (`0` = orderly EOF). Failures
+/// are the NET ordinals `-1`, `-3`, `-4`, `-10`. On non-macOS targets `-10`.
+pub fn net_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_recv_bytes(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, heap, max_len, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_udp_recv_bytes`: same contract as `net_recv_bytes` for a
+/// bound UDP socket handle (one datagram). On non-macOS targets `-10`.
+pub fn net_udp_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_udp_recv_bytes(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, heap, max_len, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_tls_accept`: accepts one raw TCP connection from a listening
+/// handle and completes a server-side TLS handshake with the PEM certificate
+/// `cert` and PEM private key `key`; returns a TLS connection handle usable by
+/// `net_send`/`net_recv`/`net_close`, or a negative NET ordinal. On non-macOS
+/// targets `-10`.
+pub fn tls_accept(
+    cap: i64,
+    listener: i64,
+    cert: &[u8],
+    key: &[u8],
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::tls_accept(cap, listener, cert, key, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, listener, cert, key, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_tls_loopback`: runs a client TLS handshake against an in-process
+/// server TLS handshake over a fresh loopback TCP pair with the PEM
+/// certificate chain `cert` and PEM private key `key`; returns the packed
+/// `(server_handle << 32) | client_handle` pair of TLS connection handles, or
+/// a negative NET ordinal (`-10` unsupported parameter or malformed identity,
+/// `-5` invalid server name, `-9` trust anchors, `-7` verification failure,
+/// `-8` other handshake failure, `-3` timeout, `-4` cancelled). On non-macOS
+/// targets `-10`.
+#[allow(clippy::too_many_arguments)]
+pub fn tls_loopback(
+    cap: i64,
+    cert: &[u8],
+    key: &[u8],
+    server_name: &[u8],
+    anchors: &[u8],
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::tls_loopback(
+            cap,
+            cert,
+            key,
+            server_name,
+            anchors,
+            verify_mode,
+            opt_in,
+            entropy_source,
+            timeout_ms,
+            cancel_scope,
+        )
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (
+            cap,
+            cert,
+            key,
+            server_name,
+            anchors,
+            verify_mode,
+            opt_in,
+            entropy_source,
+            timeout_ms,
+            cancel_scope,
+        );
+        -10
+    }
+}
+
+/// `themis_rt_net_resolve_addr`: resolves `name` under `family` (closed 0/1/2)
+/// and returns a host buffer holding the formatted address text of the
+/// 0-based element `index` (IPv4 dotted quad or canonical compressed IPv6).
+/// A negative index is `-5`; an index at or above the resolved count is `-6`;
+/// no address is `-6`; timeout `-3`; cancelled `-4`; refused `-10`. On
+/// non-macOS targets `-10`.
+pub fn net_resolve_addr(
+    cap: i64,
+    name: &[u8],
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_resolve_addr(cap, name, family, index, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, name, family, index, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_fs_read_bytes`: requires the `read` right and a live file
+/// handle; reads up to `max_len` (closed `1..65536`) bytes into a host buffer
+/// allocated from the explicit allocator handle `heap` (0 = default heap) and
+/// returns the host-buffer handle (`0` live length at EOF), or a negative FS
+/// ordinal (`-3`, `-4`, `-5`, `-6`). On non-macOS targets `-4`.
+pub fn fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_read_bytes(cap, handle, heap, max_len)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, heap, max_len);
+        -4
+    }
+}
+
+/// `themis_rt_fs_dir_name_bytes`: requires the `read` right and a live
+/// directory-entry token; returns a host buffer (allocated from the explicit
+/// allocator handle `heap`, 0 = default heap) holding the entry name bytes,
+/// or a negative FS ordinal (`-3`, `-4`, `-5`, `-6`). On non-macOS targets
+/// `-4`.
+pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_dir_name_bytes(cap, token, heap)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, token, heap);
+        -4
+    }
+}
+
 /// `themis_rt_net_bind` wrapper.
 #[no_mangle]
 pub extern "C" fn themis_rt_net_bind(
@@ -1986,4 +2401,149 @@ pub extern "C" fn themis_rt_net_resolve(
         Some(name) => net_resolve(cap, name, family, timeout_ms, cancel_scope),
         None => -5,
     }
+}
+
+/// `themis_rt_net_recv_bytes` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_recv_bytes(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_udp_recv_bytes` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_udp_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_udp_recv_bytes(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_tls_accept` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_tls_accept(
+    cap: i64,
+    listener: i64,
+    cert_ptr: i64,
+    cert_len: i64,
+    key_ptr: i64,
+    key_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let cert = match bytes_from_raw(cert_ptr, cert_len) {
+        Some(cert) => cert,
+        None => return -10,
+    };
+    let key = match bytes_from_raw(key_ptr, key_len) {
+        Some(key) => key,
+        None => return -10,
+    };
+    tls_accept(cap, listener, cert, key, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_tls_loopback` wrapper.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn themis_rt_tls_loopback(
+    cap: i64,
+    cert_ptr: i64,
+    cert_len: i64,
+    key_ptr: i64,
+    key_len: i64,
+    server_name_ptr: i64,
+    server_name_len: i64,
+    anchors_ptr: i64,
+    anchors_len: i64,
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let cert = match bytes_from_raw(cert_ptr, cert_len) {
+        Some(cert) => cert,
+        None => return -10,
+    };
+    let key = match bytes_from_raw(key_ptr, key_len) {
+        Some(key) => key,
+        None => return -10,
+    };
+    let server_name = match bytes_from_raw(server_name_ptr, server_name_len) {
+        Some(name) => name,
+        None => return -5,
+    };
+    let anchors = match bytes_from_raw(anchors_ptr, anchors_len) {
+        Some(anchors) => anchors,
+        None => return -9,
+    };
+    tls_loopback(
+        cap,
+        cert,
+        key,
+        server_name,
+        anchors,
+        verify_mode,
+        opt_in,
+        entropy_source,
+        timeout_ms,
+        cancel_scope,
+    )
+}
+
+/// `themis_rt_net_resolve_addr` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_resolve_addr(
+    cap: i64,
+    name_ptr: i64,
+    name_len: i64,
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    match bytes_from_raw(name_ptr, name_len) {
+        Some(name) => net_resolve_addr(cap, name, family, index, timeout_ms, cancel_scope),
+        None => -5,
+    }
+}
+
+/// `themis_rt_fs_read_bytes` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
+    fs_read_bytes(cap, handle, heap, max_len)
+}
+
+/// `themis_rt_fs_dir_name_bytes` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
+    fs_dir_name_bytes(cap, token, heap)
+}
+
+/// `themis_rt_buf_len` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_buf_len(handle: i64) -> i64 {
+    buf_len(handle)
+}
+
+/// `themis_rt_buf_copy` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_buf_copy(handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    buf_copy(handle, buf_ptr, buf_len)
+}
+
+/// `themis_rt_buf_release` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_buf_release(handle: i64) -> i64 {
+    buf_release(handle)
 }

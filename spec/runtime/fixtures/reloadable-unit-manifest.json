@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.reloadable_unit_manifest.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "module_id": "fixture.revevo.order",
   "generation": "fixture.revevo.order@g2",
   "tier": "L4",
@@ -10,12 +10,35 @@
     "hash_algorithm": "sha-256",
     "digest": "0f3a2b7c9d1e4f5061728394a5b6c7d8e9f00112233445566778899aabbccdde"
   },
-  "bytecode_version": "0.0.1",
+  "bytecode_version": "0.0.2",
   "abi_profile": {
     "abi_profile_version": "0.0.1",
     "target_triple": "arm64-apple-macosx14.0.0",
-    "structures": ["fat_value", "handle", "scalar"]
+    "structures": ["fat_value", "handle", "record", "scalar"]
   },
+  "field_layout": [
+    {
+      "record": "Order",
+      "field": "amount",
+      "offset": 8,
+      "size": 8,
+      "type": "i64"
+    },
+    {
+      "record": "Order",
+      "field": "id",
+      "offset": 0,
+      "size": 8,
+      "type": "i64"
+    },
+    {
+      "record": "Order",
+      "field": "note",
+      "offset": 16,
+      "size": 16,
+      "type": "text"
+    }
+  ],
   "dispatch_slots": [
     {
       "export_name": "place_order",

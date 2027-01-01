@@ -164,7 +164,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.8");
+    assert_eq!(schema_version(document), "0.0.9");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -4673,4 +4673,243 @@ fn grant_parameter_lowering_and_round_trip() {
         call_args[1].as_str(),
         seven.get("id").and_then(Value::as_str)
     );
+}
+
+#[test]
+fn requires_annotation_lowers_into_grant_argument() {
+    let outcome = assert_ok(
+        r#"  capability net_cap network
+  grant net_cap at boundary main
+  export version 1 fn send (grant c: capability net_cap requires write, read) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn receive (grant c: capability net_cap requires read) -> Int effects network do
+    ret 1
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let send = &functions(document)[0];
+    let arguments = send
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    let grant = &arguments[0];
+    assert_eq!(
+        grant.get("modifier").and_then(Value::as_str),
+        Some("grant"),
+        "first argument is the grant capability parameter"
+    );
+    assert_eq!(
+        grant.get("requires"),
+        Some(&Value::Array(vec![
+            Value::String("read".to_string()),
+            Value::String("write".to_string()),
+        ])),
+        "requires list is recorded in canonical right order"
+    );
+    let receive = &functions(document)[1];
+    let receive_args = receive
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert_eq!(
+        receive_args[0].get("requires"),
+        Some(&Value::Array(vec![Value::String("read".to_string())]))
+    );
+    // A grant argument without the annotation has no requires field.
+    let plain = assert_ok(
+        r#"  capability net_cap network
+  grant net_cap at boundary main
+  export version 1 fn send_plain (grant c: capability net_cap) -> Int effects network do
+    ret 0
+  end"#,
+    );
+    let plain_doc = plain.tir.as_ref().expect("tir");
+    let plain_args = functions(plain_doc)[0]
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert!(plain_args[0].get("requires").is_none());
+}
+
+#[test]
+fn bytes_conversion_primitives_and_equality_lower_to_tir() {
+    let outcome = assert_ok(
+        r#"  fn bytes_ops (t: Text, raw: Bytes, allocator heap: Allocator) -> Bool effects memory_mutate do
+    region rr alloc heap do
+      let b: Bytes = bytes_from_text(t, heap)
+      let s: Text = text_from_bytes(raw, heap)
+      let c: Bytes = bytes_concat(b, bytes_from_text(s, heap), heap)
+      let same: Bool = b eq b
+      let diff: Bool = b ne c
+      ret same and diff
+    end
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    assert_eq!(schema_version(document), "0.0.9");
+    let function = &functions(document)[0];
+    let kinds = instruction_kinds(function);
+    assert!(
+        kinds.contains(&"bytes_from_text".to_string()),
+        "{:?}",
+        kinds
+    );
+    assert!(
+        kinds.contains(&"text_from_bytes".to_string()),
+        "{:?}",
+        kinds
+    );
+    assert!(kinds.contains(&"bytes_eq".to_string()), "{:?}", kinds);
+    // Bytes equality carries the eq/ne op; the allocating conversions carry the
+    // explicit allocator identifier and the enclosing region name.
+    let mut eq_ops = Vec::new();
+    let mut conversion_regions = Vec::new();
+    for function_region in function
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(function_region) {
+            for instr in instructions(block) {
+                match instr.get("kind").and_then(Value::as_str) {
+                    Some("bytes_eq") => eq_ops.push(
+                        instr
+                            .get("op")
+                            .and_then(Value::as_str)
+                            .expect("bytes_eq op")
+                            .to_string(),
+                    ),
+                    Some("bytes_from_text") | Some("text_from_bytes") => {
+                        assert_eq!(instr.get("allocator").and_then(Value::as_str), Some("heap"));
+                        conversion_regions.push(
+                            instr
+                                .get("region")
+                                .and_then(Value::as_str)
+                                .expect("region")
+                                .to_string(),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    eq_ops.sort();
+    assert_eq!(eq_ops, vec!["eq".to_string(), "ne".to_string()]);
+    assert!(!conversion_regions.is_empty());
+    assert!(conversion_regions.iter().all(|name| name == "rr"));
+}
+
+#[test]
+fn function_value_and_indirect_call_lower_to_tir() {
+    let outcome = assert_ok(
+        r#"  fn add_one (x: Int) -> Int effects none do
+    ret x add 1
+  end
+  fn apply (g: fn (Int) -> Int, x: Int) -> Int effects none do
+    ret g(x)
+  end
+  fn driver (x: Int) -> Int effects none do
+    let h: fn (Int) -> Int = add_one
+    let a: Int = apply(h, x)
+    let b: Int = h(x)
+    ret a add b
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let driver = &functions(document)[2];
+    let kinds = instruction_kinds(driver);
+    assert!(kinds.contains(&"fn_ref".to_string()), "{:?}", kinds);
+    assert!(kinds.contains(&"call_indirect".to_string()), "{:?}", kinds);
+    for block in blocks(region(driver, 0)) {
+        for instr in instructions(block) {
+            if instr.get("kind").and_then(Value::as_str) == Some("fn_ref") {
+                assert_eq!(instr.get("symbol").and_then(Value::as_str), Some("f0"));
+                assert_eq!(
+                    instr
+                        .get("type")
+                        .and_then(|ty| ty.get("kind"))
+                        .and_then(Value::as_str),
+                    Some("fn")
+                );
+            }
+            if instr.get("kind").and_then(Value::as_str) == Some("call_indirect") {
+                assert!(instr.get("callee").is_some());
+                assert!(instr.get("arguments").is_some());
+            }
+        }
+    }
+    // The parameter of fn type in `apply` is an ordinary fn-typed argument.
+    let apply = &functions(document)[1];
+    let apply_args = apply
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert_eq!(
+        apply_args[0]
+            .get("type")
+            .and_then(|ty| ty.get("kind"))
+            .and_then(Value::as_str),
+        Some("fn")
+    );
+}
+
+#[test]
+fn explicit_allocator_parameter_is_recorded_for_region_allocation() {
+    // The lowerer records the explicit allocator identifier and the enclosing
+    // region; LLVM lowering resolves the explicit allocator handle first so the
+    // allocated Text outlives the lexical region block.
+    let outcome = assert_ok(
+        r#"  export version 1 fn joined (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rj alloc heap do
+      ret text_concat(a, b, heap)
+    end
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let mut found = false;
+    for block in blocks(region(function, 1)) {
+        for instr in instructions(block) {
+            if instr.get("kind").and_then(Value::as_str) == Some("text_concat") {
+                assert_eq!(instr.get("allocator").and_then(Value::as_str), Some("heap"));
+                assert_eq!(instr.get("region").and_then(Value::as_str), Some("rj"));
+                found = true;
+            }
+        }
+    }
+    assert!(found, "text_concat must be lowered in the region block");
+}
+
+#[test]
+fn byte_text_lowers_with_explicit_allocator_and_region() {
+    let outcome = assert_ok(
+        r#"  fn one_byte (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rr alloc heap do
+      let t: Option<Text> = byte_text(n, heap)
+      ret match t { some(x) -> x, none -> "?" }
+    end
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let mut found = false;
+    for function_region in function
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(function_region) {
+            for instr in instructions(block) {
+                if instr.get("kind").and_then(Value::as_str) == Some("byte_text") {
+                    assert_eq!(instr.get("allocator").and_then(Value::as_str), Some("heap"));
+                    assert_eq!(instr.get("region").and_then(Value::as_str), Some("rr"));
+                    assert_eq!(instr.get("n").and_then(Value::as_str), Some("v0"));
+                    found = true;
+                }
+            }
+        }
+    }
+    assert!(found, "byte_text instruction must be emitted");
 }

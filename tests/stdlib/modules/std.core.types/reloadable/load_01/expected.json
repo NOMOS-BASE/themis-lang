@@ -92,6 +92,16 @@
           "visibility": "global"
         },
         {
+          "export_name": "bytes_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bytes_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bytes_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bytes_x5fne",
+          "visibility": "global"
+        },
+        {
           "export_name": "unit_eq",
           "native_symbol": "themis_std_x2ecore_x2etypes__unit_x5feq",
           "visibility": "global"

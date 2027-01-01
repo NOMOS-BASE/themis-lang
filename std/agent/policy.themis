@@ -23,10 +23,13 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
   //   policy with a subset rights mask would pass; the observable refusal is
   //   the missing-right clause (policy masks 4/8/12/15 denied on the
   //   provisioned filesystem boundary grant rights 3).
-  // - RECORDED GAP attenuated rights (design 2.3, Q6): no capability_derive
-  //   lowering exists, so an attenuated capability cannot be executed; the
-  //   attenuated-rights clause of the refusal is not exercisable and the
-  //   rights-missing clause carries STD-E-AGT-08.
+  // - Attenuated rights (WP-29 closure, design 2.3 Q6): runtime attenuation
+  //   (capability_derive) still has no LLVM lowering, so an attenuated
+  //   capability cannot be executed at runtime; the static rule covers the
+  //   attenuated-rights clause: a grant parameter that declares
+  //   `requires read` is rejected with CAP-RIGHT-ABSENT when the caller's live
+  //   capability binding lacks `read` (for example a write-only attenuation).
+  //   The rights-missing runtime clause still carries STD-E-AGT-08.
   // - RECORDED GAP policy without audit marker is a result code: the
   //   non-attenuable root-grant classes 3, 4 and 5 declared without an audit
   //   marker return STD-E-AGT-09 as a Result code (section 14.2, 14.3; a
@@ -43,7 +46,7 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
   // because a grant parameter is admitted only on an entry function (P1);
   // effects none (P3); the right mask is checked against the live boundary
   // grant (returns 1 when live and carrying every right, 0 otherwise).
-  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap, rights_mask: Int) -> Int effects none do
+  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap requires read, rights_mask: Int) -> Int effects none do
     ret 0
   end
 
@@ -159,13 +162,13 @@ module agent_policy id "std.agent.policy" generation 1 aliasing tree_borrows do
   // failure -> STD-E-AGT-09; then the host capability check of the policy
   // rights mask against the live boundary grant: 1 admits ok(rights_mask), 0
   // refuses closed with STD-E-AGT-08 (a policy restricts and grants nothing).
-  export version 1 fn policy_check (grant c: capability policy_cap, p: agent_policy) -> Result <Int, Text> effects none do
+  export version 1 fn policy_check (grant c: capability policy_cap requires read, p: agent_policy) -> Result <Int, Text> effects none do
     ret match policy_validate(p) { ok(_) -> if rt_capability_check_raw(p.rights_mask) eq 1 then ok(p.rights_mask) else err("STD-E-AGT-08"), err(m) -> err(m) }
   end
 
   // Looks up the policy for a tool tag and evaluates the capability value
   // against it; absent entry -> STD-E-AGT-08 via policy_lookup.
-  export version 1 fn policy_check_tool (grant c: capability policy_cap, table: policy_table, tool_tag: Int) -> Result <Int, Text> effects none do
+  export version 1 fn policy_check_tool (grant c: capability policy_cap requires read, table: policy_table, tool_tag: Int) -> Result <Int, Text> effects none do
     ret match policy_lookup(table, tool_tag) { ok(p) -> policy_check(p), err(m) -> err(m) }
   end
 end

@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-OS-01",
   "phase": "build",
-  "description": "Process arguments, environment and identity under a granted audited process_control root grant: harness fixed argv argc 2, arg[1] byte length 18, THEMIS_STDLIB_FIXTURE value length 13, identity selectors 1..4 (pid and ppid positive, uid and euid non-negative), and a V1 self termination request (target 0, signal 15) that records the request without exiting.",
+  "description": "Process arguments, environment and identity under a granted audited process_control root grant: harness fixed argv argc 2, arg[1] byte length 18 and actual bytes \"themis-fixture-arg\" copied into a caller Text buffer, THEMIS_STDLIB_FIXTURE value length 13 and actual bytes \"fixture-value\" copied into a caller Text buffer, and identity selectors 1..4 (pid and ppid positive, uid and euid non-negative).",
   "source": {
     "module_source": "std/os/process.themis",
     "driver": "tests/stdlib/modules/std.os.process/positive/args_env_identity/driver.themis"
@@ -19,14 +19,16 @@
           "process_arg_count",
           "process_arg",
           "process_env",
-          "process_identity",
-          "process_terminate"
+          "process_arg_into",
+          "process_env_into",
+          "process_identity"
         ],
         "arguments": [],
         "expected_result": 0,
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

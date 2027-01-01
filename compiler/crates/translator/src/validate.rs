@@ -950,11 +950,13 @@ pub(crate) fn validate_report_with_flags(
                         "The provenance evidence_package_hash differs from assurance_package_hash.",
                     ));
                 }
-                if get_str(provenance, "tir_schema_version") != Some("0.0.8") {
+                let provenance_tir_version =
+                    get_str(provenance, "tir_schema_version").unwrap_or("");
+                if !crate::generate::TIR_VERSIONS.contains(&provenance_tir_version) {
                     findings.push(finding(
                         "TRP-VR-10",
                         "provenance",
-                        "The provenance tir_schema_version must be 0.0.8.",
+                        "The provenance tir_schema_version must be a supported TIR schema version (0.0.7, 0.0.8 or 0.0.9).",
                     ));
                 }
                 let tctl = report.get("tctl_validation");

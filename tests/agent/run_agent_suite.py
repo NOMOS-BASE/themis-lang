@@ -1043,9 +1043,9 @@ def c_run_compiler_tir(ctx: Ctx):
         res = resp["result"]
         ctx.eq(res.get("success"), True, optimization + " success true")
         ctx.eq(res.get("target"), "tir", optimization + " target tir")
-        ctx.eq(res.get("tir_schema_version"), "0.0.8", optimization + " tir_schema_version")
+        ctx.eq(res.get("tir_schema_version"), "0.0.9", optimization + " tir_schema_version")
         ctx.eq(res.get("source_revision"), ctx.rev["main"], optimization + " source_revision echo")
-        ctx.digest_record(res.get("tir_hash"), optimization + " tir_hash", "0.0.8")
+        ctx.digest_record(res.get("tir_hash"), optimization + " tir_hash", "0.0.9")
         ctx.eq(res.get("artifact_hash"), None, optimization + " artifact_hash null for tir target")
         ctx.eq(res.get("diagnostics"), [], optimization + " diagnostics empty")
 
@@ -1113,17 +1113,17 @@ def c_run_verifier_rejects(ctx: Ctx):
     rc, out, resp = ctx.call_tir(
         "req-ag26",
         "run_verifier",
-        '{ "tir_schema_version": "0.0.8", "functions": [] }',
+        '{ "tir_schema_version": "0.0.9", "functions": [] }',
     )
     ctx.eq(rc, 1, "non-canonical exit code 1")
     ctx.envelope(resp, "req-ag26", "run_verifier", False)
     e = ctx.error(resp, "AGENT-ERR-NON-CANONICAL-TIR")
-    ctx.eq(e.get("details", {}).get("canonical_form_version"), "0.0.8", "details canonical_form_version")
+    ctx.eq(e.get("details", {}).get("canonical_form_version"), "0.0.9", "details canonical_form_version")
     # canonical bytes but invalid TIR content: ok=true with success=false diagnostics
     rc, out, resp = ctx.call_tir(
         "req-ag26b",
         "run_verifier",
-        '{"functions":[],"tir_schema_version":"0.0.8"}',
+        '{"functions":[],"tir_schema_version":"0.0.9"}',
     )
     ctx.eq(rc, 0, "invalid canonical TIR returns ok=true exit 0")
     ctx.envelope(resp, "req-ag26b", "run_verifier", True)
@@ -1191,7 +1191,7 @@ def c_diagnostics_remediation(ctx: Ctx):
     res = resp["result"]
     ctx.eq(res.get("source_revision"), ctx.rev["bad"], "source_revision echo")
     ctx.eq(res.get("diagnostics_schema_version"), "1.2", "diagnostics_schema_version 1.2")
-    ctx.eq(res.get("registry_version"), "0.0.5", "registry_version 0.0.5")
+    ctx.eq(res.get("registry_version"), "0.0.6", "registry_version 0.0.6")
     ctx.eq(res.get("remediation_grades"), GRADES, "four remediation grades in order")
     diags = res.get("diagnostics")
     ctx.chk(isinstance(diags, list) and len(diags) > 0, "diagnostics non-empty")
@@ -1235,10 +1235,10 @@ def c_tir_canonical_ok(ctx: Ctx):
     ctx.eq(rc, 0, "exit code 0")
     ctx.envelope(resp, "req-ag33", "tir_validate_canonicalize", True)
     res = resp["result"]
-    ctx.eq(res.get("tir_schema_version"), "0.0.8", "tir_schema_version 0.0.8")
-    ctx.eq(res.get("canonical_form_version"), "0.0.8", "canonical_form_version 0.0.8")
+    ctx.eq(res.get("tir_schema_version"), "0.0.9", "tir_schema_version 0.0.9")
+    ctx.eq(res.get("canonical_form_version"), "0.0.9", "canonical_form_version 0.0.9")
     ctx.eq(res.get("source_revision"), ctx.rev["main"], "source_revision echo")
-    ctx.digest_record(res.get("tir_hash"), "tir_hash", "0.0.8")
+    ctx.digest_record(res.get("tir_hash"), "tir_hash", "0.0.9")
     ctx.eq(res.get("canonical_tir"), ctx.tir_obj, "canonical_tir equals input TIR object")
     provenance = res.get("provenance")
     ctx.eq(sorted(provenance.keys()), ["producer", "producer_version", "source_revision"], "provenance keys")
@@ -1255,18 +1255,18 @@ def c_tir_canonical_reject(ctx: Ctx):
     rc, out, resp = ctx.call_tir(
         "req-ag34",
         "tir_validate_canonicalize",
-        '{ "tir_schema_version": "0.0.8", "functions": [] }',
+        '{ "tir_schema_version": "0.0.9", "functions": [] }',
         extra,
     )
     ctx.eq(rc, 1, "non-canonical exit code 1")
     ctx.envelope(resp, "req-ag34", "tir_validate_canonicalize", False)
     e = ctx.error(resp, "AGENT-ERR-NON-CANONICAL-TIR")
-    ctx.eq(e.get("details", {}).get("canonical_form_version"), "0.0.8", "details canonical_form_version")
+    ctx.eq(e.get("details", {}).get("canonical_form_version"), "0.0.9", "details canonical_form_version")
     ctx.chk("violations" not in e.get("details", {}) or isinstance(e["details"]["violations"], list), "details violations list or absent")
     rc, out, resp = ctx.call_tir(
         "req-ag35",
         "tir_validate_canonicalize",
-        '{"functions":[],"tir_schema_version":"0.0.8"}',
+        '{"functions":[],"tir_schema_version":"0.0.9"}',
         extra,
     )
     ctx.eq(rc, 1, "invalid canonical TIR exit code 1")
@@ -1570,7 +1570,7 @@ case("AG17", "apply_typed_patch unknown relative path and out-of-range span reje
 case("AG18", "semantic_diff wording-only change stays textual and semantically equivalent", "THEMIS-AGENT-001 8; AG-VR-11", c_diff_wording)
 case("AG19", "semantic_diff separates semantic and textual sections with closed classes", "THEMIS-AGENT-001 8; AG-VR-11", c_diff_separation)
 case("AG20", "semantic_diff detects retype signature and type facts as contract_change", "THEMIS-AGENT-001 8; AG-VR-11", c_diff_retype)
-case("AG21", "run_compiler target tir none and tir-opt return digest record and 0.0.8", "THEMIS-AGENT-001 5.2; AG-VR-15", c_run_compiler_tir)
+case("AG21", "run_compiler target tir none and tir-opt return digest record and 0.0.9", "THEMIS-AGENT-001 5.2; AG-VR-15", c_run_compiler_tir)
 case("AG23", "run_compiler type failure returns ok=true success=false with diagnostics", "THEMIS-AGENT-001 3, 5.2; AG-VR-17", c_run_compiler_failure)
 case("AG24", "run_compiler bytecode and native-arm64 return AGENT-ERR-UNSUPPORTED", "THEMIS-AGENT-001 4, 5", c_run_compiler_unsupported)
 case("AG25", "run_verifier canonical TIR returns verifier, sorted claims and evidence refs", "THEMIS-AGENT-001 5, 5.2; AG-VR-17", c_run_verifier)

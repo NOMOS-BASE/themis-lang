@@ -16,11 +16,25 @@ module proto_websocket id "std.proto.websocket" generation 1 aliasing tree_borro
   //   head parse, frame header parse, frame boundary check, stream chunk check,
   //   close-code validation and parse) need no capability and declare no host
   //   effect.
-  // - Recorded gaps (not fabricated): Sec-WebSocket-Accept SHA-1+base64
-  //   derivation blocked (no SHA-1/base64 primitive); payload masking/frame
-  //   encode blocked (needs byte constructor + allocator); server->client frame
-  //   bytes not observable via recv (Q7) so rt_net_recv is not bound.
-  //   Reopening: 5.8 items 2 and 4.
+  // - Closure (ABI 0.5.0, WP-28): Sec-WebSocket-Accept is derived in pure
+  //   source by ws_accept_key (SHA-1 over key + GUID, base64 of the 20-byte
+  //   digest) with SHA-1/Base64 implemented over the predeclared Int bitwise
+  //   primitives and the byte_text/Text allocation primitives; ws_sha1_hex
+  //   exposes the SHA-1 test surface; ws_frame_encode builds complete masked
+  //   client frames or unmasked server frames (7-bit and 16-bit lengths) with
+  //   payload masking via int_xor; ws_read_frame parses a complete frame
+  //   (client->server masked or server->client unmasked) and returns the
+  //   unmasked payload Text. The network operations bind the ABI 0.5.0
+  //   host-buffer receive symbols and the loopback bind/listen/accept symbols,
+  //   so server->client frame bytes are observable in module code through
+  //   rt_net_recv_bytes and the buffer accessors.
+  // - Allocation: every operation that allocates (ws_accept_key, ws_sha1_hex,
+  //   ws_frame_encode, ws_read_frame) takes the explicit `allocator heap:
+  //   Allocator` parameter and allocates inside a lexical region; no ambient
+  //   heap is acquired. Bounded decode: ws_read_frame supports payloads up to
+  //   256 bytes and 7-bit/16-bit length forms; a 64-bit length form returns
+  //   STD-E-PRO-03 (unsupported) and a payload above 256 or above frame_max
+  //   returns STD-E-PRO-09.
   // - Bounded parsing: identical bounds to std.proto.http: request line and
   //   every header line at most 256 bytes, at most 16 headers, header block at
   //   most 1024 bytes, total head at most 1284 bytes. A larger or unterminated
@@ -62,13 +76,42 @@ module proto_websocket id "std.proto.websocket" generation 1 aliasing tree_borro
   grant net_cap at boundary main
 
   // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
-  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap requires call, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap requires write, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
   export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Bound loopback and host-buffer intrinsics (ABI 0.5.0): themis_rt_net_bind /
+  // _listen / _accept / _recv / _recv_bytes and the host-buffer accessors
+  // themis_rt_buf_len / _buf_copy / _buf_release, used by the upgrade + frame
+  // loopback exchange fixtures.
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap requires call, host: Text, port: Int, transport: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap requires call, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap requires call, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects memory_mutate do
     ret 0
   end
 
@@ -352,12 +395,233 @@ module proto_websocket id "std.proto.websocket" generation 1 aliasing tree_borro
   // validated before any host call. conn > 0 reuses the connection; conn <= 0
   // opens one via themis_rt_net_connect. Host negatives map via
   // proto_error_code; a new connection is closed when the send fails.
-  export version 1 fn ws_client_upgrade (grant c: capability net_cap, conn: Int, host: Text, port: Int, request: Text, frame_max: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+  export version 1 fn ws_client_upgrade (grant c: capability net_cap requires call, write, conn: Int, host: Text, port: Int, request: Text, frame_max: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
     let hres: Result <ws_upgrade, Text> = if frame_max lt 1 then err("STD-E-PRO-03") else ws_parse_upgrade_request(request)
     let hcode: Text = match hres { ok(_) -> "", err(m) -> m }
     let cst: Int = if hcode eq "" then if conn gt 0 then conn else rt_net_connect_raw(host, port, timeout_ms, cancel_scope) else 0 sub 99
     let sst: Int = if (hcode eq "") and (cst ge 0) then rt_net_send_raw(cst, request, timeout_ms, cancel_scope) else 0 sub 99
     let cl: Int = if (hcode eq "") and (cst ge 0) and (sst lt 0) and (conn le 0) then rt_net_close_raw(cst) else 0
     ret if not (hcode eq "") then err(hcode) else if cst lt 0 then err(proto_error_code(cst)) else if sst lt 0 then err(proto_error_code(sst)) else ok(cst)
+  end
+
+  // --- SHA-1 (RFC 3174), base64 (RFC 4648), Sec-WebSocket-Accept and frames
+  // --- (ABI 0.5.0 closure) -------------------------------------------------
+
+  // Rotates a 32-bit word left by n bits (1 <= n <= 31), masked to 32 bits.
+  fn rotl32 (x: Int, n: Int) -> Int effects none do
+    let v: Int = int_and(x, 4294967295)
+    ret int_and(int_or(int_shl(v, n), int_shr(v, 32 sub n)), 4294967295)
+  end
+
+  // SHA-1 state (five 32-bit words).
+  record sha1_state { a: Int, b: Int, c: Int, d: Int, e: Int }
+
+  // One SHA-1 round at step t (0..79) over the sliding 16-word schedule
+  // w0..w15 (window w[t]..w[t+15]); recurses until t == 79 and returns the
+  // state after the round. The next schedule word is
+  // rotl(w13 xor w8 xor w2 xor w0, 1) and shifts into the window.
+  fn sha1_round (t: Int, a: Int, b: Int, c: Int, d: Int, e: Int, w0: Int, w1: Int, w2: Int, w3: Int, w4: Int, w5: Int, w6: Int, w7: Int, w8: Int, w9: Int, w10: Int, w11: Int, w12: Int, w13: Int, w14: Int, w15: Int) -> sha1_state effects none do
+    let f: Int = if t lt 20 then int_or(int_and(b, c), int_and(int_not(b), d)) else if t lt 40 then int_xor(int_xor(b, c), d) else if t lt 60 then int_or(int_or(int_and(b, c), int_and(b, d)), int_and(c, d)) else int_xor(int_xor(b, c), d)
+    let k: Int = if t lt 20 then 1518500249 else if t lt 40 then 1859775393 else if t lt 60 then 2400959708 else 3395469782
+    let temp: Int = int_and(rotl32(a, 5) add f add e add k add w0, 4294967295)
+    let nw: Int = rotl32(int_xor(int_xor(w13, w8), int_xor(w2, w0)), 1)
+    ret if t eq 79 then { a: temp, b: a, c: rotl32(b, 30), d: c, e: d } else sha1_round(t add 1, temp, a, rotl32(b, 30), c, d, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, nw)
+  end
+
+  // Byte at global position g of the padded SHA-1 message for an input `msg`
+  // of n bytes with `total` padded bytes: input bytes, 0x80, zero padding and
+  // the 8-byte big-endian bit length at the end of the final block.
+  fn sha1_pad_byte (msg: Text, n: Int, g: Int, total: Int) -> Int effects none do
+    ret if g lt n then byte_or(msg, g, 0) else if g eq n then 128 else if g ge total sub 8 then int_and(int_shr(n mul 8, (total sub 1 sub g) mul 8), 255) else 0
+  end
+
+  // Big-endian 32-bit word i of block `block` of the padded message.
+  fn sha1_word (msg: Text, n: Int, block: Int, i: Int, total: Int) -> Int effects none do
+    let g: Int = block mul 64 add i mul 4
+    ret int_or(int_shl(sha1_pad_byte(msg, n, g, total), 24), int_or(int_shl(sha1_pad_byte(msg, n, g add 1, total), 16), int_or(int_shl(sha1_pad_byte(msg, n, g add 2, total), 8), sha1_pad_byte(msg, n, g add 3, total))))
+  end
+
+  // Processes one 64-byte block into the running digest h0..h4.
+  fn sha1_block (msg: Text, n: Int, block: Int, total: Int, h0: Int, h1: Int, h2: Int, h3: Int, h4: Int) -> sha1_state effects none do
+    let s: sha1_state = sha1_round(0, h0, h1, h2, h3, h4, sha1_word(msg, n, block, 0, total), sha1_word(msg, n, block, 1, total), sha1_word(msg, n, block, 2, total), sha1_word(msg, n, block, 3, total), sha1_word(msg, n, block, 4, total), sha1_word(msg, n, block, 5, total), sha1_word(msg, n, block, 6, total), sha1_word(msg, n, block, 7, total), sha1_word(msg, n, block, 8, total), sha1_word(msg, n, block, 9, total), sha1_word(msg, n, block, 10, total), sha1_word(msg, n, block, 11, total), sha1_word(msg, n, block, 12, total), sha1_word(msg, n, block, 13, total), sha1_word(msg, n, block, 14, total), sha1_word(msg, n, block, 15, total))
+    ret { a: int_and(h0 add s.a, 4294967295), b: int_and(h1 add s.b, 4294967295), c: int_and(h2 add s.c, 4294967295), d: int_and(h3 add s.d, 4294967295), e: int_and(h4 add s.e, 4294967295) }
+  end
+
+  // Process blocks block..blocks-1 into the digest (input bound n <= 119
+  // bytes, i.e. at most two 64-byte blocks: 56..119 bytes needs two blocks).
+  fn sha1_blocks (msg: Text, n: Int, block: Int, blocks: Int, total: Int, h0: Int, h1: Int, h2: Int, h3: Int, h4: Int) -> sha1_state effects none do
+    let s: sha1_state = sha1_block(msg, n, block, total, h0, h1, h2, h3, h4)
+    ret if block add 1 ge blocks then s else sha1_blocks(msg, n, block add 1, blocks, total, s.a, s.b, s.c, s.d, s.e)
+  end
+
+  // SHA-1 digest of the first n bytes of msg (n <= 119).
+  fn sha1_digest (msg: Text, n: Int) -> sha1_state effects none do
+    let blocks: Int = if n le 55 then 1 else 2
+    let total: Int = blocks mul 64
+    ret sha1_blocks(msg, n, 0, blocks, total, 1732584193, 4023233417, 2562383102, 271733878, 3285377520)
+  end
+
+  // Byte k (0..19) of the 20-byte digest in big-endian word order.
+  fn state_byte (s: sha1_state, k: Int) -> Int effects none do
+    ret if k lt 4 then int_and(int_shr(s.a, 24 sub k mul 8), 255) else if k lt 8 then int_and(int_shr(s.b, 24 sub (k sub 4) mul 8), 255) else if k lt 12 then int_and(int_shr(s.c, 24 sub (k sub 8) mul 8), 255) else if k lt 16 then int_and(int_shr(s.d, 24 sub (k sub 12) mul 8), 255) else int_and(int_shr(s.e, 24 sub (k sub 16) mul 8), 255)
+  end
+
+  // One lowercase hex character for a nibble 0..15.
+  fn hex_char (v: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rh alloc heap do
+      ret match text_slice("0123456789abcdef", int_and(v, 15), int_and(v, 15) add 1, heap) { some(c) -> c, none -> "" }
+    end
+  end
+
+  // Lowercase hex of digest bytes k..19.
+  fn hex_state_from (s: sha1_state, k: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rh alloc heap do
+      let b: Int = state_byte(s, k)
+      ret if k ge 20 then "" else text_concat(hex_char(int_shr(b, 4), heap), text_concat(hex_char(int_and(b, 15), heap), hex_state_from(s, k add 1, heap), heap), heap)
+    end
+  end
+
+  // One base64 alphabet character for a 6-bit value 0..63.
+  fn b64_char (v: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret match text_slice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", int_and(v, 63), int_and(v, 63) add 1, heap) { some(c) -> c, none -> "" }
+    end
+  end
+
+  // Base64 of the 20-byte digest, groups g..6 (the last group carries two
+  // bytes and one '=' pad).
+  fn b64_digest_from (s: sha1_state, g: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let b0: Int = if g mul 3 lt 20 then state_byte(s, g mul 3) else 0
+      let b1: Int = if g mul 3 add 1 lt 20 then state_byte(s, g mul 3 add 1) else 0
+      let b2: Int = if g mul 3 add 2 lt 20 then state_byte(s, g mul 3 add 2) else 0
+      let c0: Int = int_shr(b0, 2)
+      let c1: Int = int_or(int_shl(int_and(b0, 3), 4), int_shr(b1, 4))
+      let c2: Int = int_or(int_shl(int_and(b1, 15), 2), int_shr(b2, 6))
+      let c3: Int = int_and(b2, 63)
+      let grp: Text = if g eq 6 then text_concat(b64_char(c0, heap), text_concat(b64_char(c1, heap), text_concat(b64_char(c2, heap), "=", heap), heap), heap) else text_concat(b64_char(c0, heap), text_concat(b64_char(c1, heap), text_concat(b64_char(c2, heap), b64_char(c3, heap), heap), heap), heap)
+      ret if g ge 7 then "" else text_concat(grp, b64_digest_from(s, g add 1, heap), heap)
+    end
+  end
+
+  // SHA-1 hex test surface: lowercase hex of the SHA-1 digest of `input`
+  // (bounded to 119 bytes; a longer input returns STD-E-PRO-03).
+  export version 1 fn ws_sha1_hex (input: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let n: Int = text_len(input)
+    region rh alloc heap do
+      let s: sha1_state = sha1_digest(input, n)
+      let h: Text = if n le 119 then hex_state_from(s, 0, heap) else ""
+      ret if n gt 119 then err("STD-E-PRO-03") else ok(h)
+    end
+  end
+
+  // Derives Sec-WebSocket-Accept (RFC 6455 section 4.2.2) from the 24-byte
+  // client Sec-WebSocket-Key: base64(SHA-1(key + "258EAFA5-E914-47DA-95CA-
+  // C5AB0DC85B11")). A key whose length is not 24 bytes returns
+  // STD-E-PRO-09. The 28-byte accept value is returned as a Text of ASCII
+  // base64 characters.
+  export version 1 fn ws_accept_key (key: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let kn: Int = text_len(key)
+    region ra alloc heap do
+      let msg: Text = if kn eq 24 then text_concat(key, "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", heap) else ""
+      let s: sha1_state = sha1_digest(msg, text_len(msg))
+      let acc: Text = if kn eq 24 then b64_digest_from(s, 0, heap) else ""
+      ret if kn ne 24 then err("STD-E-PRO-09") else ok(acc)
+    end
+  end
+
+  // One byte as a Text (byte_text primitive), with "" when the value is
+  // outside 0..255 (never happens for a masked byte and fixture inputs).
+  fn byte_char (b: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rz alloc heap do
+      ret match byte_text(b, heap) { some(x) -> x, none -> "" }
+    end
+  end
+
+  // Four mask-key bytes (or fewer padded with byte 0) as a Text.
+  fn mask_text (mask: Text, heap: Allocator) -> Text effects memory_mutate do
+    region rm alloc heap do
+      ret text_concat(byte_char(byte_or(mask, 0, 0), heap), text_concat(byte_char(byte_or(mask, 1, 0), heap), text_concat(byte_char(byte_or(mask, 2, 0), heap), byte_char(byte_or(mask, 3, 0), heap), heap), heap), heap)
+    end
+  end
+
+  // Encodes data bytes data_start..data_start+plen-1 into a Text, masking each
+  // byte with key byte (i mod 4) of the 4-byte mask Text `mask` when `masked`
+  // is 1.
+  fn frame_payload_from (data: Text, data_start: Int, mask: Text, plen: Int, masked: Int, i: Int, heap: Allocator) -> Text effects memory_mutate do
+    region rp alloc heap do
+      let rest: Text = if i ge plen then "" else frame_payload_from(data, data_start, mask, plen, masked, i add 1, heap)
+      let b0: Int = byte_or(data, data_start add i, 0)
+      let mb: Int = if masked eq 1 then int_xor(b0, byte_or(mask, i rem 4, 0)) else b0
+      let c: Text = if i ge plen then "" else byte_char(mb, heap)
+      ret if i ge plen then "" else text_concat(c, rest, heap)
+    end
+  end
+
+  // Encodes a complete WebSocket frame: FIN = 1, closed opcode {0,1,2,8,9,10},
+  // payload length at most frame_max and at most 65535 (7-bit form up to 125,
+  // 16-bit extended form above), masked when mask_key is exactly 4 bytes (a
+  // client frame) and unmasked when mask_key is empty (a server frame). The
+  // frame bytes are returned as a Text (arbitrary bytes through byte_text):
+  // header, [mask key], [masked payload]. Errors: frame_max < 1 or opcode
+  // outside the closed set -> STD-E-PRO-03; mask_key length not in {0,4} ->
+  // STD-E-PRO-09; payload above frame_max -> STD-E-PRO-09; payload above
+  // 65535 -> STD-E-PRO-03 (unsupported length form).
+  export version 1 fn ws_frame_encode (opcode: Int, payload: Text, mask_key: Text, frame_max: Int, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let plen: Int = text_len(payload)
+    let mn: Int = text_len(mask_key)
+    let op_ok: Bool = (opcode eq 0) or (opcode eq 1) or (opcode eq 2) or (opcode eq 8) or (opcode eq 9) or (opcode eq 10)
+    let mask_ok: Bool = (mn eq 0) or (mn eq 4)
+    let masked: Int = if mn eq 4 then 1 else 0
+    let all_ok: Bool = op_ok and mask_ok and (frame_max ge 1) and (plen le frame_max) and (plen le 65535)
+    region re alloc heap do
+      let h0: Text = byte_char(int_or(128, opcode), heap)
+      let mbit: Int = if masked eq 1 then 128 else 0
+      let h1: Text = if plen le 125 then byte_char(int_or(mbit, plen), heap) else byte_char(int_or(mbit, 126), heap)
+      let ext: Text = if plen le 125 then "" else text_concat(byte_char(int_and(int_shr(plen, 8), 255), heap), byte_char(int_and(plen, 255), heap), heap)
+      let maskb: Text = if masked eq 1 then mask_text(mask_key, heap) else ""
+      let body: Text = if all_ok then frame_payload_from(payload, 0, maskb, plen, masked, 0, heap) else ""
+      let frame: Text = if all_ok then text_concat(h0, text_concat(h1, text_concat(ext, text_concat(maskb, body, heap), heap), heap), heap) else ""
+      ret if not op_ok then err("STD-E-PRO-03") else if not mask_ok then err("STD-E-PRO-09") else if frame_max lt 1 then err("STD-E-PRO-03") else if plen gt frame_max then err("STD-E-PRO-09") else if plen gt 65535 then err("STD-E-PRO-03") else ok(frame)
+    end
+  end
+
+  // True when the wire masked bit equals the expected value (1 for a
+  // client->server frame, 0 for a server->client frame).
+  fn mask_ok_frame (masked: Int, expect_masked: Int) -> Bool effects none do
+    ret masked eq expect_masked
+  end
+
+  // Decoded frame value: FIN bit, opcode and the payload Text (unmasked when
+  // the wire frame was masked).
+  record ws_message { fin: Int, opcode: Int, payload: Text }
+
+  // Parses a complete frame and returns its unmasked payload: expect_masked 1
+  // for a client->server frame (masked bit must be 1, payload XORed with the
+  // 4 mask-key bytes carried in the frame), 0 for a server->client frame. A
+  // masked-bit mismatch, payload above frame_max or above the 256-byte decode
+  // bound, or a 64-bit length form returns STD-E-PRO-09 / STD-E-PRO-03; malformed
+  // or truncated headers return STD-E-PRO-01 as in ws_parse_frame_header.
+  export version 1 fn ws_read_frame (frame: Text, expect_masked: Int, frame_max: Int, allocator heap: Allocator) -> Result <ws_message, Text> effects memory_mutate do
+    let n: Int = text_len(frame)
+    let b0: Int = byte_or(frame, 0, 0)
+    let b1: Int = byte_or(frame, 1, 0)
+    let fin: Int = int_and(int_shr(b0, 7), 1)
+    let rsv: Int = int_and(b0, 112)
+    let opcode: Int = int_and(b0, 15)
+    let op_ok: Bool = (opcode eq 0) or (opcode eq 1) or (opcode eq 2) or (opcode eq 8) or (opcode eq 9) or (opcode eq 10)
+    let masked: Int = int_and(int_shr(b1, 7), 1)
+    let len7: Int = int_and(b1, 127)
+    let ext: Int = if len7 lt 126 then 0 else if len7 eq 126 then 2 else 8
+    let payload_len: Int = if len7 lt 126 then len7 else if len7 eq 126 then (byte_or(frame, 2, 0) mul 256 add byte_or(frame, 3, 0)) else 0 sub 1
+    let mask_start: Int = 2 add ext
+    let payload_start: Int = mask_start add (if masked eq 1 then 4 else 0)
+    let total: Int = payload_start add payload_len
+    let valid: Bool = (frame_max ge 1) and (n ge 2) and (rsv eq 0) and op_ok and (len7 ne 127) and mask_ok_frame(masked, expect_masked) and (payload_len ge 0) and (payload_len le frame_max) and (payload_len le 256) and (total le n)
+    region rd alloc heap do
+      let mk: Text = if (masked eq 1) and (mask_start add 4 le n) then match text_slice(frame, mask_start, mask_start add 4, heap) { some(x) -> x, none -> "" } else ""
+      let payload: Text = if valid then frame_payload_from(frame, payload_start, mk, payload_len, masked, 0, heap) else ""
+      ret if frame_max lt 1 then err("STD-E-PRO-03") else if n lt 2 then err("STD-E-PRO-01") else if rsv ne 0 then err("STD-E-PRO-01") else if not op_ok then err("STD-E-PRO-03") else if len7 eq 127 then err("STD-E-PRO-03") else if (len7 eq 126) and (n lt 4) then err("STD-E-PRO-01") else if masked ne expect_masked then err("STD-E-PRO-09") else if payload_len gt frame_max then err("STD-E-PRO-09") else if payload_len gt 256 then err("STD-E-PRO-09") else if total gt n then err("STD-E-PRO-01") else ok({ fin: fin, opcode: opcode, payload: payload })
+    end
   end
 end

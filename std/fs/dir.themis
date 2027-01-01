@@ -46,10 +46,18 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   //   Unix epoch, 4 mode bits, 5 entry name length in bytes); a selector
   //   outside the closed set returns STD-E-FS-04 without calling the host.
   //   The named wrappers dir_entry_kind/size/mtime_ns/mode/name_length call
-  //   dir_entry_stat with the fixed selector. Gap recorded (Q7 ruling): the
-  //   language cannot observe the entry name bytes read back from the host, so
-  //   the name length is the only name property exposed; reopening: language
-  //   Bytes/Text construction from a host buffer.
+  //   dir_entry_stat with the fixed selector.
+  // - Entry name byte observability (WP-29 closure of the Q7 gap):
+  //   dir_entry_name_into fetches the entry name bytes through the ABI 0.5.0
+  //   host-buffer symbol `_themis_rt_fs_dir_name_bytes` (explicit allocator
+  //   handle `heap` for the host buffer), observes the length with
+  //   `_themis_rt_buf_len`, copies the whole host buffer into a caller-supplied
+  //   Text buffer with `_themis_rt_buf_copy` and releases it with
+  //   `_themis_rt_buf_release`. The caller allocates the Text buffer from its
+  //   own explicit allocator inside its own region and reads the bytes with
+  //   text_len / text_byte_at / text_slice; no bytes are allocated or returned
+  //   by this module. An empty destination buffer is STD-E-FS-04 without
+  //   calling the host.
   // - Allocator: no operation of this module allocates a module-owned buffer
   //   (the host keeps the entry list and returns one token at a time), so no
   //   `heap` parameter and no rt_alloc_raw/rt_free_raw intrinsics are needed;
@@ -58,14 +66,15 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   //   parameter model admits a `grant` parameter only at an entry boundary
   //   (exported fn or main); their source bodies are never executed, the
   //   binder rewrites every intra-module call site to the host call.
-  // - Known gap (STD-FS-03 read-rights clause, Q6 ruling): the host enforces
-  //   the `write` right on themis_rt_fs_dir_create/remove (capability_check
-  //   mask 2) and the module maps the refused status to STD-E-FS-03, but the
-  //   compiler has no static operation-rights rule and no LLVM lowering for
-  //   capability_derive, so the "attenuated read-only capability rejects a
-  //   write operation" clause cannot be executed from a fixture today; it is
-  //   recorded as a known gap in FEATURE-MAP.md (reopening: capability_derive
-  //   lowering and an operation-rights annotation on signatures).
+  // - Static capability rights (WP-29 closure of the STD-FS-03 read-only
+  //   clause): dir_open, dir_next, entry metadata and name queries declare a
+  //   grant parameter `requires read`; dir_create and dir_remove declare
+  //   `requires write`; a read-only attenuated binding that reaches dir_create
+  //   is statically rejected with CAP-RIGHT-ABSENT (capability fixture
+  //   attenuated_read_only_write). The host still enforces the `write` right on
+  //   themis_rt_fs_dir_create/remove (a refused capability maps to
+  //   STD-E-FS-03). Runtime attenuation (capability_derive) still has no LLVM
+  //   lowering; the static rule covers the attenuated-rights clause.
 
   // Exported capability: the host provisions the root filesystem grant from
   // the metadata entry_grants record (ABI 3.5, section 7.1).
@@ -74,22 +83,40 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
 
   // Bound intrinsics: host symbols themis_rt_fs_dir_* and the shared
   // themis_rt_fs_stat/close (ABI 3.4, section 3).
-  export version 1 fn rt_fs_dir_open_raw (grant cap: capability filesystem_cap, path: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_open_raw (grant cap: capability filesystem_cap requires read, path: Text) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_next_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_next_raw (grant cap: capability filesystem_cap requires read, handle: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_create_raw (grant cap: capability filesystem_cap, path: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_create_raw (grant cap: capability filesystem_cap requires write, path: Text) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_dir_remove_raw (grant cap: capability filesystem_cap, path: Text, mode: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_dir_remove_raw (grant cap: capability filesystem_cap requires write, path: Text, mode: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap requires read, handle: Int, selector: Int) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_close_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+    ret 0
+  end
+
+  // Bound intrinsic: host symbol themis_rt_fs_dir_name_bytes (ABI 0.5.0)
+  // returning a host-buffer handle holding the entry name bytes.
+  export version 1 fn rt_fs_dir_name_bytes_raw (grant cap: capability filesystem_cap requires read, token: Int, heap: Int) -> Int effects filesystem do
+    ret 0
+  end
+
+  // Bound host-buffer accessors: themis_rt_buf_len / themis_rt_buf_copy /
+  // themis_rt_buf_release (ABI 0.5.0, portable).
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects none do
     ret 0
   end
 
@@ -101,21 +128,21 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
 
   // Open the directory at `path`. Returns a positive directory handle or a
   // section 8.3 error code (STD-E-FS-06 when the path is not a directory).
-  export version 1 fn dir_open (grant c: capability filesystem_cap, path: Text) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_open (grant c: capability filesystem_cap requires read, path: Text) -> Result <Int, Text> effects filesystem do
     let status: Int = rt_fs_dir_open_raw(path)
     ret if status lt 0 then err(fs_error_code(status)) else ok(status)
   end
 
   // Advance the directory cursor. Returns a positive directory-entry token, 0
   // when the directory is exhausted, or a section 8.3 error code.
-  export version 1 fn dir_next (grant c: capability filesystem_cap, handle: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_next (grant c: capability filesystem_cap requires read, handle: Int) -> Result <Int, Text> effects filesystem do
     let status: Int = rt_fs_dir_next_raw(handle)
     ret if status lt 0 then err(fs_error_code(status)) else ok(status)
   end
 
   // Create one directory at `path` (not recursive). Returns unit or a section
   // 8.3 error code (an existing path maps to STD-E-FS-04, closest code).
-  export version 1 fn dir_create (grant c: capability filesystem_cap, path: Text) -> Result <Unit, Text> effects filesystem do
+  export version 1 fn dir_create (grant c: capability filesystem_cap requires write, path: Text) -> Result <Unit, Text> effects filesystem do
     let status: Int = rt_fs_dir_create_raw(path)
     ret if status lt 0 then err(fs_error_code(status)) else ok(unit)
   end
@@ -123,7 +150,7 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   // Remove the directory or file at `path`; mode closed: 0 remove an empty
   // directory, 1 remove a file. A mode outside the closed set returns
   // STD-E-FS-04; a kind mismatch returns STD-E-FS-06.
-  export version 1 fn dir_remove (grant c: capability filesystem_cap, path: Text, mode: Int) -> Result <Unit, Text> effects filesystem do
+  export version 1 fn dir_remove (grant c: capability filesystem_cap requires write, path: Text, mode: Int) -> Result <Unit, Text> effects filesystem do
     let mode_ok: Bool = (mode eq 0) or (mode eq 1)
     let status: Int = if mode_ok then rt_fs_dir_remove_raw(path, mode) else 0 sub 4
     ret if mode_ok then (if status lt 0 then err(fs_error_code(status)) else ok(unit)) else err("STD-E-FS-04")
@@ -133,31 +160,51 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   // other), 2 size in bytes, 3 mtime in nanoseconds since the Unix epoch,
   // 4 mode bits, 5 entry name length in bytes. A selector outside the closed
   // entry selectors returns STD-E-FS-04.
-  export version 1 fn dir_entry_stat (grant c: capability filesystem_cap, token: Int, selector: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_stat (grant c: capability filesystem_cap requires read, token: Int, selector: Int) -> Result <Int, Text> effects filesystem do
     let selector_ok: Bool = (selector eq 1) or (selector eq 2) or (selector eq 3) or (selector eq 4) or (selector eq 5)
     let status: Int = if selector_ok then rt_fs_stat_raw(token, selector) else 0 sub 4
     ret if selector_ok then (if status lt 0 then err(fs_error_code(status)) else ok(status)) else err("STD-E-FS-04")
   end
 
   // Named scalar entry accessor (selector 1 kind).
-  export version 1 fn dir_entry_kind (grant c: capability filesystem_cap, token: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_kind (grant c: capability filesystem_cap requires read, token: Int) -> Result <Int, Text> effects filesystem do
     ret dir_entry_stat(token, 1)
   end
   // Named scalar entry accessor (selector 2 size in bytes).
-  export version 1 fn dir_entry_size (grant c: capability filesystem_cap, token: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_size (grant c: capability filesystem_cap requires read, token: Int) -> Result <Int, Text> effects filesystem do
     ret dir_entry_stat(token, 2)
   end
   // Named scalar entry accessor (selector 3 mtime in nanoseconds).
-  export version 1 fn dir_entry_mtime_ns (grant c: capability filesystem_cap, token: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_mtime_ns (grant c: capability filesystem_cap requires read, token: Int) -> Result <Int, Text> effects filesystem do
     ret dir_entry_stat(token, 3)
   end
   // Named scalar entry accessor (selector 4 mode bits).
-  export version 1 fn dir_entry_mode (grant c: capability filesystem_cap, token: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_mode (grant c: capability filesystem_cap requires read, token: Int) -> Result <Int, Text> effects filesystem do
     ret dir_entry_stat(token, 4)
   end
   // Named scalar entry accessor (selector 5 entry name length in bytes).
-  export version 1 fn dir_entry_name_length (grant c: capability filesystem_cap, token: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn dir_entry_name_length (grant c: capability filesystem_cap requires read, token: Int) -> Result <Int, Text> effects filesystem do
     ret dir_entry_stat(token, 5)
+  end
+
+  // Copy the whole entry name of `token` into the caller-supplied Text buffer
+  // `buf` through the host-buffer API (ABI 0.5.0) and return the name byte
+  // length. The host allocates a bounded host buffer from the explicit
+  // allocator handle `heap`; the module copies the whole host buffer into `buf`
+  // and releases it before returning. An empty buffer returns STD-E-FS-04
+  // without calling the host; an unknown or closed token maps the host status
+  // (STD-E-FS-05); a kind mismatch maps STD-E-FS-06; a refused capability
+  // returns STD-E-FS-03. The caller reads the copied bytes with text_len /
+  // text_byte_at / text_slice.
+  export version 1 fn dir_entry_name_into (grant c: capability filesystem_cap requires read, token: Int, heap: Int, buf: Text) -> Result <Int, Text> effects filesystem, memory_mutate do
+    let cap: Int = text_len(buf)
+    let buf_ok: Bool = cap gt 0
+    let h: Int = if buf_ok then rt_fs_dir_name_bytes_raw(token, heap) else 0 sub 4
+    let ok_h: Bool = h gt 0
+    let len: Int = if ok_h then rt_buf_len_raw(h) else 0 sub 1
+    let copied: Int = if ok_h and (len ge 0) then rt_buf_copy_raw(h, buf) else 0 sub 1
+    let released: Int = if ok_h then rt_buf_release_raw(h) else 0
+    ret if not buf_ok then err("STD-E-FS-04") else if h lt 0 then err(fs_error_code(h)) else if len lt 0 then err("STD-E-FS-04") else if copied ne len then err("STD-E-FS-04") else ok(len)
   end
 
   // Close a directory handle or a directory-entry token. A second close or an

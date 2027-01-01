@@ -53,28 +53,32 @@ module proto_codec id "std.proto.codec" generation 1 aliasing tree_borrows do
   //   byte. A tenth-byte continuation is outside the accepted form and returns
   //   STD-E-PRO-08. Re-opening: a 64-bit varint form when an unsigned 64-bit
   //   result representation exists.
-  // - Recorded gaps (not fabricated; design 5.4 and 5.9 PARTIAL verdict):
-  //   * ENCODE IS NOT IMPLEMENTED. `codec_encode_u64_le (value: Int, out_limit:
-  //     Int, allocator heap: Allocator) -> Result<Text, Text>` and every other
-  //     encode operation (section 12.2 "bounded encode and decode"; STD-PRO-01
-  //     "a codec round trip encodes and decodes a value") are blocked: source
-  //     grammar v1 has no byte-to-Text constructor, no Bytes literal (design
-  //     5.8 item 2) and no int-to-byte Text primitive (a 256-branch literal
-  //     lookup would be huge and still
-  //     needs the allocator value that design 5.8 item 1 unblocks). No encode
-  //     fixture exists and no fixture claims an encode result; the positive
-  //     fixture exercises the decode side and the size/selector surface only.
-  //     Re-opening: a predeclared byte constructor (or Bytes literal) plus
-  //     harness allocator provisioning, then add the encode operations, an
-  //     encode/round-trip fixture, and `codec_encode_u64_le`.
-  //   * STREAM CODEC TIMEOUT/CANCEL PARAMETER SHAPE (STD-PRO-04): section 12.2
-  //     names a "codec operation over a stream" with a timeout parameter, but
-  //     this module declares no host effect and binds no host symbol, so a
-  //     blocking stream codec does not exist here; the `out_limit` output
-  //     bound of an encode operation is part of the same encode gap. Recorded
-  //     in FEATURE-MAP under STD-PRO-04; the bounded decode surface
-  //     (input bound 4096, offset bounds, selector bounds) is covered by the
-  //     must_bounds fixtures.
+  // - Encode side (ABI 0.5.0 closure): the encode operations are implemented
+  //   in pure source over the predeclared Bytes primitives (`byte_text` for a
+  //   one-byte Text from a 0..255 byte value, `bytes_from_text` to turn it
+  //   into a Bytes value, `bytes_concat` to append) with the explicit
+  //   `allocator heap: Allocator` parameter and a lexical region; no ambient
+  //   heap is acquired. `codec_encode_u64_le`, `codec_encode_u32_le`,
+  //   `codec_encode_u16_le`, `codec_encode_i64_le`, `codec_encode_u64_be`,
+  //   `codec_encode_u32_be`, `codec_encode_u16_be`, `codec_encode_select`
+  //   (closed selector set 1..7) and `codec_encode_varint` (unsigned LEB128
+  //   value 0..2^63-1 bounded by max_bytes 1..9) return `Result <Bytes, Text>`.
+  //   Every encode takes the declared output limit `out_limit`: a negative
+  //   limit or a produced encoding longer than `out_limit` returns
+  //   STD-E-PRO-08; an unsupported format selector or max_bytes outside 1..9
+  //   returns STD-E-PRO-03; a negative varint value returns STD-E-PRO-08.
+  //   `text_from_bytes (encoded, heap)` returns the encoded bytes as Text for
+  //   the decode side, so an encode/decode round trip is a pure computation
+  //   (the encode fixture exercises it).
+  // - Stream-shaped codec note (section 12.2, section 12.4): this module is a
+  //   pure bounded function over caller-supplied byte slices and declares no
+  //   host effect, so it exposes no blocking stream codec and therefore no
+  //   timeout/cancel parameter of its own; the timeout/cancel parameter shape
+  //   of section 12.2 applies to the protocol stream operations
+  //   (std.proto.http http_stream_read, std.proto.websocket streaming chunk
+  //   checks and the server lifecycle), which carry the explicit timeout_ms and
+  //   cancel_scope parameters. `out_limit` is the declared encode output
+  //   bound.
 
   // Declared input bound in bytes for every decode operation (section 12.2
   // "declared input and output limits").
@@ -203,5 +207,118 @@ module proto_codec id "std.proto.codec" generation 1 aliasing tree_borrows do
   export version 1 fn codec_decode_varint (input: Text, offset: Int, max_bytes: Int) -> Result <varint, Text> effects none do
     let n: Int = text_len(input)
     ret if (max_bytes lt 1) or (max_bytes gt 9) then err("STD-E-PRO-03") else if n gt 4096 then err("STD-E-PRO-08") else if offset lt 0 then err("STD-E-PRO-08") else varint_step(input, offset, max_bytes, 0, 0)
+  end
+
+  // --- Encode side (ABI 0.5.0 closure) -------------------------------------
+
+  // A one-byte Bytes value for a 0..255 byte (byte_text + bytes_from_text on
+  // the explicit allocator, inside a lexical region).
+  fn encode_byte (b: Int, heap: Allocator) -> Bytes effects memory_mutate do
+    region r1 alloc heap do
+      ret match byte_text(b, heap) { some(t) -> bytes_from_text(t, heap), none -> bytes_from_text("", heap) }
+    end
+  end
+
+  // Little-endian fixed-width encoding of the low `width` bytes of value:
+  // byte i is (value >> (8*i)) & 255, appended to acc.
+  fn encode_le (value: Int, index: Int, width: Int, acc: Bytes, heap: Allocator) -> Bytes effects memory_mutate do
+    region r2 alloc heap do
+      let b: Int = int_and(int_shr(value, index mul 8), 255)
+      let next: Bytes = bytes_concat(acc, encode_byte(b, heap), heap)
+      ret if index add 1 ge width then next else encode_le(value, index add 1, width, next, heap)
+    end
+  end
+
+  // Big-endian fixed-width encoding of the low `width` bytes of value: byte i
+  // is (value >> (8*(width-1-i))) & 255, appended to acc.
+  fn encode_be (value: Int, index: Int, width: Int, acc: Bytes, heap: Allocator) -> Bytes effects memory_mutate do
+    region r3 alloc heap do
+      let b: Int = int_and(int_shr(value, (width sub 1 sub index) mul 8), 255)
+      let next: Bytes = bytes_concat(acc, encode_byte(b, heap), heap)
+      ret if index add 1 ge width then next else encode_be(value, index add 1, width, next, heap)
+    end
+  end
+
+  // Empty Bytes value on the explicit allocator.
+  fn empty_bytes (heap: Allocator) -> Bytes effects memory_mutate do
+    region r4 alloc heap do
+      ret bytes_from_text("", heap)
+    end
+  end
+
+  // Encodes a fixed-width value: format 1/2/3/4 little-endian widths 8/4/2/8,
+  // formats 5/6/7 big-endian widths 8/4/2. Returns STD-E-PRO-03 for a selector
+  // outside 1..7 and STD-E-PRO-08 for a negative out_limit or out_limit below
+  // the width.
+  export version 1 fn codec_encode_select (value: Int, format: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    let width: Int = if format eq 1 then 8 else if format eq 2 then 4 else if format eq 3 then 2 else if format eq 4 then 8 else if format eq 5 then 8 else if format eq 6 then 4 else if format eq 7 then 2 else 0 sub 1
+    region r5 alloc heap do
+      let acc: Bytes = empty_bytes(heap)
+      let res: Result <Bytes, Text> = if (format lt 1) or (format gt 7) then err("STD-E-PRO-03") else if (out_limit lt 0) or (out_limit lt width) then err("STD-E-PRO-08") else if format le 4 then ok(encode_le(value, 0, width, acc, heap)) else ok(encode_be(value, 0, width, acc, heap))
+      ret res
+    end
+  end
+
+  // Encodes an unsigned 64-bit little-endian word (the 64-bit pattern of
+  // value); out_limit below 8 (or negative) -> STD-E-PRO-08.
+  export version 1 fn codec_encode_u64_le (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 1, out_limit, heap)
+  end
+
+  // Encodes an unsigned 32-bit little-endian word (low 32 bits of value).
+  export version 1 fn codec_encode_u32_le (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 2, out_limit, heap)
+  end
+
+  // Encodes an unsigned 16-bit little-endian word (low 16 bits of value).
+  export version 1 fn codec_encode_u16_le (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 3, out_limit, heap)
+  end
+
+  // Encodes a signed 64-bit little-endian word (same 64-bit pattern).
+  export version 1 fn codec_encode_i64_le (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 4, out_limit, heap)
+  end
+
+  // Encodes an unsigned 64-bit big-endian word.
+  export version 1 fn codec_encode_u64_be (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 5, out_limit, heap)
+  end
+
+  // Encodes an unsigned 32-bit big-endian word.
+  export version 1 fn codec_encode_u32_be (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 6, out_limit, heap)
+  end
+
+  // Encodes an unsigned 16-bit big-endian word.
+  export version 1 fn codec_encode_u16_be (value: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    ret codec_encode_select(value, 7, out_limit, heap)
+  end
+
+  // One unsigned LEB128 step: low 7 bits of the remaining value, continuation
+  // bit set while more bytes follow; bounded by max_bytes and by the 9-byte
+  // unsigned 63-bit form. Appends to acc.
+  fn varint_emit (value: Int, count: Int, max_bytes: Int, acc: Bytes, heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    region r6 alloc heap do
+      let low: Int = int_and(value, 127)
+      let more: Bool = value ge 128
+      let b: Int = if more then int_or(low, 128) else low
+      let acc2: Bytes = bytes_concat(acc, encode_byte(b, heap), heap)
+      let count2: Int = count add 1
+      ret if count2 gt max_bytes then err("STD-E-PRO-08") else if count2 gt 9 then err("STD-E-PRO-08") else if not more then ok(acc2) else varint_emit(int_shr(value, 7), count2, max_bytes, acc2, heap)
+    end
+  end
+
+  // Encodes an unsigned LEB128 varint (7 payload bits per byte, low bits
+  // first, continuation bit high) for a non-negative value in 0..2^63-1.
+  // max_bytes outside 1..9 -> STD-E-PRO-03; negative value, negative
+  // out_limit, an encoding needing more than max_bytes or more than 9 bytes,
+  // or a produced encoding longer than out_limit -> STD-E-PRO-08.
+  export version 1 fn codec_encode_varint (value: Int, max_bytes: Int, out_limit: Int, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    region r7 alloc heap do
+      let acc: Bytes = empty_bytes(heap)
+      let res: Result <Bytes, Text> = if (max_bytes lt 1) or (max_bytes gt 9) then err("STD-E-PRO-03") else if value lt 0 then err("STD-E-PRO-08") else if out_limit lt 0 then err("STD-E-PRO-08") else varint_emit(value, 0, max_bytes, acc, heap)
+      ret match res { ok(b) -> if bytes_len(b) gt out_limit then err("STD-E-PRO-08") else ok(b), err(m) -> err(m) }
+    end
   end
 end

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/capability/read_only_right_refusal",
+  "module_id": "std.http.server",
+  "kind": "capability",
+  "conformance_id": "STD-HTT-03",
+  "phase": "check",
+  "description": "A network capability attenuated to { read } reaches server_serve_one, whose grant parameter requires the read, write and call rights: themis-check rejects the call with CAP-RIGHT-ABSENT (the read-only attenuation refusal clause of STD-HTT-03 for a server serve).",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/capability/read_only_right_refusal/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-RIGHT-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

@@ -2,11 +2,11 @@
 
 ## Recorded run
 
-- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.8
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.9
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
 - Fixture count: 46 (`find tests/tir -name expected.json | wc -l` = 46)
 - Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
-  run time (`schema=0.0.8 canonical=0.0.8` on this run). A missing or
+  run time (`schema=0.0.9 canonical=0.0.9` on this run). A missing or
   unreadable schema artifact or missing header line aborts the run with a
   `FAIL:` message.
 
@@ -21,6 +21,16 @@
 
 The runner exits 0 and prints `ALL 46 FIXTURES PASS`. Two consecutive runs
 produced the same result.
+
+## TIR 0.0.9 re-baseline
+
+Under TIR 0.0.9 (WP-27 static capability rights, Bytes conversion primitives,
+Bytes equality, function values and indirect calls; 53 instruction kinds) the
+runner was re-run unchanged: all 46 fixtures lower, print and round-trip and
+the run records `schema=0.0.9 canonical=0.0.9`. The tracked per-fixture
+`expected.json` files hold symbols/codes rather than version strings, and the
+negative TIR documents are rebuilt from the current lowering output through
+their schema-neutral `mutation`; fixture count is unchanged at 46.
 
 ## TIR 0.0.8 re-baseline
 

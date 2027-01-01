@@ -6,14 +6,14 @@ module core_types id "std.core.types" generation 1 aliasing tree_borrows do
   //
   // Design choices of this module:
   // - Comparisons cover Int (eq, ne, lt, le, gt, ge), Float (eq, ne, lt, le, gt,
-  //   ge), Bool (eq, ne), Text (eq, ne) and Unit (eq is always true, ne is always
-  //   false because Unit has exactly one value). Reason: the closed comparison
-  //   operands of THEMIS-TIR-001 section 4.2 (i64, f64, bool, text); Unit is a
-  //   constant comparison with no operand load. Bytes comparison is a V1 gap:
-  //   typeck accepts `bytes eq bytes` but TIR-22 rejects eq/ne on Bytes and the
-  //   artifact defines no Bytes equality semantics. Reopening: add bytes_eq and
-  //   bytes_ne when a compiler/spec card defines bytes equality (TIR schema,
-  //   validator and LLVM emit).
+  //   ge), Bool (eq, ne), Text (eq, ne), Bytes (eq, ne; bytewise, TIR 0.0.9
+  //   `bytes_eq`) and Unit (eq is always true, ne is always false because Unit
+  //   has exactly one value). Reason: the closed comparison operands of
+  //   THEMIS-TIR-001 section 4.2 over the closed V1 scalar set; Unit is a
+  //   constant comparison with no operand load. WP-29 closure: Bytes comparison
+  //   is now available through `bytes_eq` / `bytes_ne`, which allocate nothing
+  //   and take no allocator; Bytes values are constructed by the caller with
+  //   `bytes_from_text` over its own explicit allocator.
   // - Total conversions: bool_to_int (false -> 0, true -> 1) and bool_to_text
   //   (false -> "false", true -> "true"). Checked conversion: int_to_bool maps
   //   only 0 and 1; any other Int returns err("STD-E-COR-04").
@@ -80,6 +80,15 @@ module core_types id "std.core.types" generation 1 aliasing tree_borrows do
     ret a eq b
   end
   export version 1 fn text_ne (a: Text, b: Text) -> Bool effects none do
+    ret a ne b
+  end
+
+  // Bytes comparison primitives (bytewise equality over the byte length;
+  // TIR 0.0.9 bytes_eq with op eq|ne; pure, no allocation, no allocator).
+  export version 1 fn bytes_eq (a: Bytes, b: Bytes) -> Bool effects none do
+    ret a eq b
+  end
+  export version 1 fn bytes_ne (a: Bytes, b: Bytes) -> Bool effects none do
     ret a ne b
   end
 

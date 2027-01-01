@@ -5,6 +5,8 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
+> **V1.1/V1.2 closure in progress.** This guide describes the working tree on branch `v1.1-closure`. TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O1`/`-O2` are closure-work candidate evidence; GATE-14 and GATE-15 have no gate records yet and the release set stays 0.1.0. Where a printed output below was refreshed on this working tree, the guide says so; the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+
 ## 0. Purpose and scope
 
 This guide takes you from a clone of the repository to a native macOS Apple
@@ -12,9 +14,12 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.1.0, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the V1 release
-condition of the build plan is met; the project claims no production readiness
-and sets no 1.0.0 version. The native path covers one target (macOS Apple
+0.1.0; all thirteen gates GATE-01 to GATE-13 were recorded `Passed` at the 0.1.0
+release and the V1 release condition of the build plan was met there. The
+additive V1.1/V1.2 closure (WP-26 to WP-35; gates GATE-14 and GATE-15) is in
+progress on branch `v1.1-closure` and has **no gate record yet**; the current
+tree is candidate evidence, not a released state. The project claims no
+production readiness and sets no 1.0.0 version. The native path covers one target (macOS Apple
 Silicon ARM64) and one small defined-behaviour subset of TIR, described in [6.
 Scope and limitations](#6-scope-and-limitations).
 
@@ -57,9 +62,10 @@ themis-build: BUILD-E-TOOLCHAIN-PIN: clang version does not match the pinned too
 
 You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 (`themis-llc`, called by `themis-build`) and the pinned `/usr/bin/clang`
-compiles and links that text. The driver accepts only `-O0`: LLVM optimisation
-passes are not in the trusted computing base, and any other level fails with
-`BUILD-E-UNSUPPORTED-OPT`.
+compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
+each level's pass set is declared in the build record and in the TCB manifests
+(`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
+The 0.1.0 release recorded `-O0` only; the closure work adds `-O1` and `-O2`.
 
 ## 2. Build the compiler
 
@@ -414,7 +420,7 @@ compiler/target/release/themis-lower --json examples/hello.themis > hello.tir.js
 exit=0
 ```
 
-The document starts with `{"canonical_form_version":"0.0.8","module":{"aliasing":"tree_borrows",...`
+The document starts with `{"canonical_form_version":"0.0.9","module":{"aliasing":"tree_borrows",...`
 and records `module_id` `themis.examples.hello`, one function `themis_main`
 and the export table.
 
@@ -425,7 +431,7 @@ compiler/target/release/tir-check --document hello.tir.json; echo "exit=$?"
 ```
 
 ```
-{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+{"canonicalization_version":"0.0.9","digest":"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344","hash_algorithm":"sha-256"}
 exit=0
 ```
 
@@ -440,13 +446,14 @@ compiler/target/release/tir-verify --json hello.tir.json; echo "exit=$?"
 
 `tir-verify` prints one JSON document and exits with status `0` when the verdict
 is `pass`. For `hello.tir.json` the document reports `"verdict":"pass"`, the
-verifier `themis-verify` 0.1.0, the ruleset `themis-verify.obligations.v2`
-0.1.0, TIR schema `0.0.8` and one claim per obligation. Nine claims are
-reported: `VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`,
-`VR-ERR` are `proven_static`; `VR-CAP` and `VR-EFF` are `unknown` with rule
-`CAP-ANALYSIS-INCOMPLETE` and `EFF-ANALYSIS-INCOMPLETE` because coverage of
-capabilities and effects is incomplete at this revision. An `unknown` claim
-never counts as `absent` or as a proven obligation.
+verifier `themis-verify` 0.1.0, the ruleset `themis-verify.obligations.v3`
+0.2.0, TIR schema `0.0.9`, canonical form `0.0.9` and one claim per obligation.
+Eleven claims are reported (`VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`,
+`VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`, `VR-EXH`, `VR-ABI`) and all
+are `proven_static` for the hello program. Coverage is bounded: an `unknown`
+claim never counts as `absent` or as a proven obligation, and the residual
+unknown triggers are documented in
+[`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 
 ### Step 6: print canonical source from the TIR document
 
@@ -526,7 +533,10 @@ source revision that the host does not have and answers with
 ### The agent benchmark
 
 `themis-bench` runs the sealed corpus `v1` and the seed manifests with the two
-deterministic transcript arms:
+deterministic transcript arms (report schema 1.0). The benchmark artifact 0.0.5
+adds report schema 2.0 and the model-backed `model_runner_arm` driven through an
+external `--model-runner <cmd>` process; the recorded baseline is the built-in
+deterministic stub (`--model-runner stub`), not a real language model:
 
 ```
 compiler/target/release/themis-bench run --seed 1 --both
@@ -539,7 +549,7 @@ seed_manifest_version: v1
 seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22
 seeds: 1
 report_id: report-seed-1-arm-both
-report_content_hash: 1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9
+report_content_hash: 9185aeb4836e5ddf4651e930907d7d4d240aba1ae960930daa1815871d7a5395
 threshold_state: fixed
 solved_counts: syntax_reference_arm=24 cold_start_arm=24
 metric                           syntax_reference_arm  cold_start_arm
@@ -549,8 +559,8 @@ generation_tokens                50.958333             43.333333
 context_size                     798.125               105.125
 repair_iterations                0.208333              0.041667
 regression_rate                  0.0                   0.0
-build_time                       0.0                   0.0
-verification_cost                0.0                   0.0
+build_time                       2.208333              2.708333
+verification_cost                0.958333              1.25
 ```
 
 Both arms are deterministic transcript arms that make no model call: the
@@ -572,12 +582,16 @@ State your expectations against these recorded limits.
   General programs outside the subset are not claimed to execute end to end
   (`docs/plan/build-plan.md`, Declared limitations).
 - **One target.** Native execution targets macOS Apple Silicon ARM64 with
-  `/usr/bin/clang` Apple clang 21.0.0. The driver supports `-O0` only; LLVM
-  optimisation passes are outside the trusted computing base.
+  `/usr/bin/clang` Apple clang 21.0.0. The 0.1.0 release recorded `-O0` only;
+  the closure work supports `-O0` (default), `-O1` and `-O2` with the pass sets
+  declared in the build record and TCB manifests. `DB-1.0` is not reached:
+  the shared native/VM/reference subset stays `DB-0.1`.
 - **No standalone VM command.** The bytecode and VM crates are reached through
-  the conformance runner and through `themis-runtime` (L4 bytecode tier).
-  L0 to L3 `aot_native` units are outside the Stage F loader and are rejected
-  with `REVO-ERR-TIER`.
+  the conformance runner and through `themis-runtime` (L4 bytecode tier). The
+  0.1.0 release record rejected L0 to L3 `aot_native` units with `REVO-ERR-TIER`;
+  THEMIS-REVEVO-001 0.1.0 (closure work) adds the L0 to L3 native path through a
+  process-isolated native executable bridge, with the DECIDED limit of §9.3
+  item 8: no in-process Mach-O loading, nullary `i64` entry points only.
 - **Exit status carries the program result.** The three positive examples
   return a result through the exit status and print nothing to standard output.
   The ABI profile passes no `argv` to `themis_main`; module code reaches the
@@ -586,14 +600,19 @@ State your expectations against these recorded limits.
 - **Varargs are outside the profile.** A variadic declaration is rejected at
   parse time with `SYN-EXPECTED-IDENT` (case `ABI-25` in
   [`tests/native/FEATURE-MAP.md`](../tests/native/FEATURE-MAP.md)).
-- **Executable bytes are not reproducible.** Two builds produce equal IR text,
-  span table, source map, provenance and object file; the linked Mach-O
-  executable differs in its UUID (`reproducible_binary=false`, recorded in
-  [`tests/native/RESULTS.md`](../tests/native/RESULTS.md)).
-- **Verifier coverage is bounded.** `tir-verify` reports `unknown` for
-  obligations outside its declared logic; `VR-CAP` and `VR-EFF` are `unknown`
-  for the hello program. Obligations outside the declared logic never count as
-  proven.
+- **Executable bytes.** The 0.1.0 record was not byte-reproducible: the linked
+  Mach-O executable differed in its UUID (`reproducible_binary=false`). The
+  closure work makes the linked executable byte-reproducible
+  (`reproducible_binary=true`); the recorded run is in
+  [`tests/native/RESULTS.md`](../tests/native/RESULTS.md) and is candidate
+  evidence until GATE-15 is recorded.
+- **Verifier coverage is bounded.** `tir-verify` ruleset
+  `themis-verify.obligations.v3` 0.2.0 reports all 11 obligation ids and
+  `proven_static` for the hello program, but it reports `unknown` for
+  constructs outside its declared logic (for example dynamic dispatch effects,
+  indirect calls inside task regions and low-level or unsupported constructs).
+  Unknown claims never count as proven; see
+  [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 - **Agent interface limits.** `run_compiler` supports the `tir` and `tir-opt`
   targets and answers `AGENT-ERR-UNSUPPORTED` for the `bytecode` and
   `native-arm64` targets; the bridge operations `translator_report` and
@@ -603,8 +622,9 @@ State your expectations against these recorded limits.
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
   with fixtures under [`tests/stdlib/`](../tests/stdlib/RESULTS.md). The
   examples in this guide use only the core subset and none of the standard
-  library. The QA gaps recorded in `tests/stdlib/README.md` are declared
-  limitations.
+  library. The QA gaps recorded in `tests/stdlib/README.md` were declared
+  limitations of the 0.1.0 GATE-13 record; the V1.1 closure is still in progress
+  and the tracked result has not yet been re-recorded.
 - **Design stage.** The specification set is at version 0.1.0; the project is
   an early design with V1 gate records and sets no 1.0.0 version. Do not treat
   the compiler as production-ready.
@@ -618,7 +638,7 @@ State your expectations against these recorded limits.
 | [Language Design Specification](../spec/language/themis-language-design-spec.md) | Source syntax, types, memory, effects and concurrency. |
 | [Themis Grammar v1](../spec/grammar/themis-grammar-v1.md) | Accepted grammar and the closed supported subset. |
 | [Apple ARM64 ABI Profile and Execution Model](../spec/abi/themis-abi-arm64.md) | Entry point, exit-status mapping, symbol naming, host runtime symbols and the defined-behaviour boundary. |
-| [TIR Schema](../spec/tir/themis-tir-schema.md) and [VM Bytecode Format](../spec/bytecode/themis-bytecode.md) | Canonical TIR 0.0.8 and the bytecode container and instruction set. |
+| [TIR Schema](../spec/tir/themis-tir-schema.md) and [VM Bytecode Format](../spec/bytecode/themis-bytecode.md) | Canonical TIR 0.0.9 and the bytecode container and instruction set. |
 | [Diagnostics Schema and Code Registry](../spec/diagnostics/themis-diagnostics-registry.md) | Stable diagnostic codes and their text. |
 | [Native Conformance Suite](../tests/native/RESULTS.md) and its [feature map](../tests/native/FEATURE-MAP.md) | Recorded native, ABI, debug, provenance, VM and negative results. |
 | [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |

@@ -2,12 +2,15 @@
 
 //! Predeclared core functions of THEMIS-LANG-LDS-001 section 4.5.
 //!
-//! The fourteen names are predeclared functions of the core prelude written
+//! The seventeen names are predeclared functions of the core prelude written
 //! with the existing call syntax (no grammar production, keyword or
 //! punctuation token is added). They are byte-oriented Text/Bytes operations
 //! and wrapping 64-bit Int bitwise operations; the four allocating functions
 //! take the explicit allocator argument and must be called inside a lexical
-//! region or arena block (checked by the region pass).
+//! region or arena block (checked by the region pass). The bytes conversion
+//! names of the V1.1 closure (`bytes_from_text`, `text_from_bytes`) and the
+//! one-byte constructor `byte_text` allocate a fresh value through the explicit
+//! allocator in the enclosing region.
 
 use crate::ty::{Prim, Ty};
 
@@ -84,6 +87,24 @@ pub(crate) fn lookup(name: &str) -> Option<PredeclaredSig> {
             params: vec![bytes(), bytes(), allocator()],
             ret: bytes(),
             allocator_param: Some(2),
+        }),
+        "bytes_from_text" => Some(PredeclaredSig {
+            name: "bytes_from_text",
+            params: vec![text(), allocator()],
+            ret: bytes(),
+            allocator_param: Some(1),
+        }),
+        "text_from_bytes" => Some(PredeclaredSig {
+            name: "text_from_bytes",
+            params: vec![bytes(), allocator()],
+            ret: text(),
+            allocator_param: Some(1),
+        }),
+        "byte_text" => Some(PredeclaredSig {
+            name: "byte_text",
+            params: vec![int(), allocator()],
+            ret: option(text()),
+            allocator_param: Some(1),
         }),
         "int_xor" => Some(PredeclaredSig {
             name: "int_xor",

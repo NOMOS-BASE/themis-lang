@@ -1,0 +1,104 @@
+// HTTP server closure: wire head parsed from received bytes, dynamic response
+// bodies with the explicit allocator, and a genuine concurrent in-flight
+// handler drained through the structured task scope (real host thread +
+// deadline/checkpoint).
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_len_eq (a: Text, b: Text) -> Bool effects none do
+  ret (text_len(a) eq text_len(b)) and fx_bytes_eq(a, b, 0, text_len(b))
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, task_control, cancel, clock, memory_mutate do
+  region rx alloc heap do
+    let z16: Text = "AAAAAAAAAAAAAAAA"
+    let z32: Text = text_concat(z16, z16, heap)
+    let z64: Text = text_concat(z32, z32, heap)
+    let z128: Text = text_concat(z64, z64, heap)
+
+    // Dynamic response serializer: status 200 with an explicit allocator; any
+    // other status is refused with STD-E-HTT-06.
+    let sr: Result <Text, Text> = server_serialize_response(200, "hi", heap)
+    let ser_ok: Bool = match sr { ok(t) -> fx_len_eq(t, "HTTP/1.1 200 OKu{D}u{A}Content-Length: 2u{D}u{A}u{D}u{A}hi"), err(_) -> false }
+    let sr2: Result <Text, Text> = server_serialize_response(404, "hi", heap)
+    let ser_bad_ok: Bool = match sr2 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-06" }
+
+    // Loopback listener for the serve path.
+    let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+    let port: Int = int_shr(rb, 32)
+    let listener: Int = int_and(rb, 4294967295)
+    let listen_ok: Bool = (port gt 0) and (listener gt 0) and (rt_net_listen_raw(listener, 8, 1000, 0) eq 0)
+
+    // GET / -> handler tag 1 -> body "welcome": one connection whose head is
+    // parsed from the wire bytes and whose response is built dynamically.
+    let c1: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+    let req1: Text = "GET / HTTP/1.1u{D}u{A}Host: localhostu{D}u{A}u{D}u{A}"
+    let q1: Int = rt_net_send_raw(c1, req1, 2000, 0)
+    let st1: Result <server_state, Text> = server_start(server_new())
+    let s1: server_state = match st1 { ok(v) -> v, err(_) -> server_new() }
+    let r1: Result <Int, Text> = server_serve_drain(s1, listener, 5000, 9001, 500, heap)
+    let resp1: Text = "HTTP/1.1 200 OKu{D}u{A}Content-Length: 7u{D}u{A}u{D}u{A}welcome"
+    let hb1: Int = rt_net_recv_bytes_raw(c1, 0, text_len(z128), 2000, 0)
+    let n1: Int = rt_buf_len_raw(hb1)
+    let cp1: Int = rt_buf_copy_raw(hb1, z128)
+    let rl1: Int = rt_buf_release_raw(hb1)
+    let body1: Text = match text_slice(z128, 0, n1, heap) { some(x) -> x, none -> "" }
+    let ok1: Bool = match r1 { ok(n) -> (n eq text_len(resp1)) and (n1 eq text_len(resp1)) and (cp1 eq n1) and (rl1 eq 0) and fx_bytes_eq(body1, resp1, 0, text_len(resp1)), err(_) -> false }
+
+    // POST /echo -> handler tag 2 -> dynamic body "echo:/echo".
+    let c2: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+    let req2: Text = "POST /echo HTTP/1.1u{D}u{A}Host: localhostu{D}u{A}u{D}u{A}"
+    let q2: Int = rt_net_send_raw(c2, req2, 2000, 0)
+    let s2: server_state = match server_start(server_new()) { ok(v) -> v, err(_) -> server_new() }
+    let r2: Result <Int, Text> = server_serve_drain(s2, listener, 5000, 9002, 500, heap)
+    let resp2: Text = "HTTP/1.1 200 OKu{D}u{A}Content-Length: 10u{D}u{A}u{D}u{A}echo:/echo"
+    let hb2: Int = rt_net_recv_bytes_raw(c2, 0, text_len(z128), 2000, 0)
+    let n2: Int = rt_buf_len_raw(hb2)
+    let cp2: Int = rt_buf_copy_raw(hb2, z128)
+    let rl2: Int = rt_buf_release_raw(hb2)
+    let body2: Text = match text_slice(z128, 0, n2, heap) { some(x) -> x, none -> "" }
+    let ok2: Bool = match r2 { ok(n) -> (n eq text_len(resp2)) and (n2 eq text_len(resp2)) and (cp2 eq n2) and (rl2 eq 0) and fx_bytes_eq(body2, resp2, 0, text_len(resp2)), err(_) -> false }
+
+    // Drain budget expires while the handler task is in flight: STD-E-HTT-08.
+    let c3: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+    let q3: Int = rt_net_send_raw(c3, req1, 2000, 0)
+    let s3: server_state = match server_start(server_new()) { ok(v) -> v, err(_) -> server_new() }
+    let r3: Result <Int, Text> = server_serve_drain(s3, listener, 5000, 9003, 1, heap)
+    let ok3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-08" }
+
+    // Handler timeout expires while the handler task is in flight:
+    // STD-E-HTT-10.
+    let c4: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+    let q4: Int = rt_net_send_raw(c4, req1, 2000, 0)
+    let s4: server_state = match server_start(server_new()) { ok(v) -> v, err(_) -> server_new() }
+    let r4: Result <Int, Text> = server_serve_drain(s4, listener, 1, 9004, 5000, heap)
+    let ok4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-10" }
+
+    // Deterministic pre-checks: handler timeout 0 -> STD-E-HTT-10; drain 0 ->
+    // STD-E-HTT-08; cancelled scope -> STD-E-NET-04; never started ->
+    // STD-E-HTT-07; shutting down -> STD-E-HTT-09.
+    let s5: server_state = match server_start(server_new()) { ok(v) -> v, err(_) -> server_new() }
+    let r5: Result <Int, Text> = server_serve_drain(s5, listener, 0, 9005, 500, heap)
+    let ok5: Bool = match r5 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-10" }
+    let r6: Result <Int, Text> = server_serve_drain(s5, listener, 5000, 9006, 0, heap)
+    let ok6: Bool = match r6 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-08" }
+    let canc: Int = rt_task_cancel_raw(9007)
+    let r7: Result <Int, Text> = server_serve_drain(s5, listener, 5000, 9007, 500, heap)
+    let ok7: Bool = (canc eq 0) and match r7 { ok(_) -> false, err(m) -> m eq "STD-E-NET-04" }
+    let never: server_state = server_new()
+    let r8: Result <Int, Text> = server_serve_drain(never, listener, 5000, 9008, 500, heap)
+    let ok8: Bool = match r8 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-07" }
+    let down: server_state = { phase: 2, drain_ms: 0, started: true }
+    let r9: Result <Int, Text> = server_serve_drain(down, listener, 5000, 9009, 500, heap)
+    let ok9: Bool = match r9 { ok(_) -> false, err(m) -> m eq "STD-E-HTT-09" }
+
+    let cl1: Int = rt_net_close_raw(c1)
+    let cl2: Int = rt_net_close_raw(c2)
+    let cl3: Int = rt_net_close_raw(c3)
+    let cl4: Int = rt_net_close_raw(c4)
+    let cl5: Int = rt_net_close_raw(listener)
+    let closed: Bool = (cl1 eq 0) and (cl2 eq 0) and (cl3 eq 0) and (cl4 eq 0) and (cl5 eq 0)
+    ret if not ser_ok then 61 else if not ser_bad_ok then 62 else if not listen_ok then 63 else if not ok1 then 64 else if not ok2 then 65 else if not ok3 then 66 else if not ok4 then 67 else if not ok5 then 68 else if not ok6 then 69 else if not ok7 then 70 else if not ok8 then 71 else if not ok9 then 72 else if not closed then 73 else 0
+  end
+end

@@ -66,6 +66,51 @@
           "export_name": "codec_decode_varint",
           "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fvarint",
           "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_select",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fselect",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u64_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu64_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u32_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu32_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u16_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu16_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_i64_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fi64_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u64_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu64_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u32_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu32_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_u16_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fu16_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_encode_varint",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fencode_x5fvarint",
+          "visibility": "global"
         }
       ]
     }

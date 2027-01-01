@@ -1,0 +1,6 @@
+{
+  "description": "TIR 0.0.9 DB-1.0 bytes_from_text/text_from_bytes/bytes_eq: round-trip and bytes-literal equality hold (eq true, ne false) -> 16 on native, reference evaluator and VM",
+  "exit": 16,
+  "group": "wp27",
+  "value": 16
+}

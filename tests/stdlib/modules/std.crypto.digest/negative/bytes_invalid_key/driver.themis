@@ -1,0 +1,12 @@
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  region rb alloc heap do
+    let bk65: Bytes = bytes_from_text("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", heap)
+    let ba: Bytes = bytes_from_text("abc", heap)
+    let btag: Bytes = bytes_from_text("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", heap)
+    let r1: Result <digest32, Text> = hmac_sha256_bytes_digest(bk65, ba, heap)
+    let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    let r2: Result <Unit, Text> = verify_tag_bytes(btag, ba, bk65, heap)
+    let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    ret if e1 and e2 then 902 else 1
+  end
+end

@@ -143,12 +143,14 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
             "VR-ERR",
         ] {
             let expected = match (name.as_str(), id) {
-                ("TIR-06.json", "VR-EFF") | ("TIR-06.json", "VR-CAP") => "unknown",
-                ("TIR-19.json", "VR-EFF") | ("TIR-19.json", "VR-CAP") => "unknown",
                 ("TIR-49.json", "VR-EFF")
                 | ("TIR-49.json", "VR-CAP")
                 | ("TIR-49.json", "VR-RGN")
                 | ("TIR-49.json", "VR-ERR") => "unknown",
+                ("TIR-23.json", "VR-EFF")
+                | ("TIR-23.json", "VR-CAP")
+                | ("TIR-24.json", "VR-EFF")
+                | ("TIR-24.json", "VR-CAP") => "unknown",
                 ("TIR-23.json", "VR-RGN") | ("TIR-23.json", "VR-ERR") => "unknown",
                 ("TIR-24.json", "VR-RGN") | ("TIR-24.json", "VR-ERR") => "unknown",
                 _ => "pass",
@@ -164,7 +166,7 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
         for id in ["VR-EXH", "VR-ABI"] {
             assert_eq!(
                 report.obligation_status(id),
-                Some("unsupported"),
+                Some("pass"),
                 "{} {}",
                 name,
                 id
@@ -175,11 +177,11 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
         }
     }
     let report = verify_bytes(&read_fixture("TIR-06.json"));
-    assert_eq!(report.obligation_status("VR-EFF"), Some("unknown"));
-    assert_eq!(report.obligation_status("VR-CAP"), Some("unknown"));
+    assert_eq!(report.obligation_status("VR-EFF"), Some("pass"));
+    assert_eq!(report.obligation_status("VR-CAP"), Some("pass"));
     assert_eq!(report.obligation_status("VR-STRUCT"), Some("pass"));
-    assert_eq!(report.obligation_status("VR-EXH"), Some("unsupported"));
-    assert_eq!(report.obligation_status("VR-ABI"), Some("unsupported"));
+    assert_eq!(report.obligation_status("VR-EXH"), Some("pass"));
+    assert_eq!(report.obligation_status("VR-ABI"), Some("pass"));
 }
 
 #[test]
@@ -194,10 +196,10 @@ fn differential_record_is_deterministic_and_canonical() {
     assert!(first.starts_with(
         "{\"agree\":true,\"compiler\":\"pass\",\"diagnostics\":[],\"fixture\":\"TIR-01.json\",\"obligations\":{"
     ));
-    assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
-    assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
+    assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v3\""));
+    assert!(first.contains("\"ruleset_version\":\"0.2.0\""));
     assert!(first.contains("\"schema_version\":\"1.2\""));
-    assert!(first.contains("\"tir_schema_version\":\"0.0.8\""));
+    assert!(first.contains("\"tir_schema_version\":\"0.0.9\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
@@ -261,7 +263,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(|v| v.as_str()),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     let diagnostics = map
         .get("diagnostics")
@@ -324,8 +326,8 @@ fn cli_output_is_deterministic_and_exits_zero() {
     assert_eq!(first.stdout, second.stdout);
     let stdout = String::from_utf8(first.stdout).expect("utf8 stdout");
     assert!(stdout.contains("\"VR-OWN\":\"pass\""));
-    assert!(stdout.contains("\"VR-EXH\":\"unsupported\""));
-    assert!(stdout.contains("\"VR-ABI\":\"unsupported\""));
+    assert!(stdout.contains("\"VR-EXH\":\"pass\""));
+    assert!(stdout.contains("\"VR-ABI\":\"pass\""));
     assert!(!stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
     assert_eq!(stdout.lines().count(), 81);

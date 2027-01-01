@@ -224,7 +224,7 @@ pub fn run_frozen_corpus(dir: &Path, inject_mismatch: bool) -> Result<RunResult,
         corpus_cases.push((name.clone(), bytes));
         output_cases.push((name.clone(), final_bytes));
 
-        let original_exec = match eval::document_to_vm(&checked.document) {
+        let original_exec = match eval::document_to_vm_db10(&checked.document) {
             Ok(exec) => exec,
             Err(_) => {
                 unsupported_count += 1;
@@ -232,7 +232,7 @@ pub fn run_frozen_corpus(dir: &Path, inject_mismatch: bool) -> Result<RunResult,
             }
         };
         let output_document = mutated.as_ref().unwrap_or(&optimized.document);
-        let output_exec = match eval::document_to_vm(output_document) {
+        let output_exec = match eval::document_to_vm_db10(output_document) {
             Ok(exec) => exec,
             Err(error) => {
                 defects.push(Defect {
@@ -275,11 +275,11 @@ pub fn run_frozen_corpus(dir: &Path, inject_mismatch: bool) -> Result<RunResult,
 
     let duration_ms = started.elapsed().as_millis() as u64;
     let defect_count = defects.len();
-    let limitations = "Empirical differential execution over the frozen positive TIR fixtures; cases counts all inspected corpus documents; unsupported_count documents outside DB-0.1 or not representable by the reference projection to the themis-vm interpreter (no br and no cond_br branch args) are never approximated; the run compares original versus tir-opt optimized output through themis-tir-opt.eval on both sides (the reference TIR evaluator path only); the bytecode compiler path and the native path are not exercised by this differential run.";
+    let limitations = "Empirical differential execution over the frozen positive TIR fixtures; cases counts all inspected corpus documents; unsupported_count documents outside DB-1.0 or not representable by the reference projection to the themis-vm interpreter (no br and no cond_br branch args) are never approximated; the run compares original versus tir-opt optimized output through themis-tir-opt.eval on both sides (the reference TIR evaluator path only); the bytecode compiler path and the native path are not exercised by this differential run.";
     let record = build_record(
         "PRES-RUN-TIR-OPT-FROZEN-001",
         "frozen_corpus",
-        "frozen-corpus-tir-fixtures-0.0.8-db01",
+        "frozen-corpus-tir-fixtures-0.0.9-db10",
         digest_cases(&corpus_cases),
         "frozen_corpus",
         None,
@@ -380,14 +380,14 @@ pub fn run_fuzz(cases: usize, seed: u64, inject_mismatch: bool) -> Result<RunRes
         corpus_cases.push((name.clone(), original_bytes));
         output_cases.push((name.clone(), final_bytes));
 
-        let original_exec = match eval::document_to_vm(document) {
+        let original_exec = match eval::document_to_vm_db10(document) {
             Ok(exec) => exec,
             Err(_) => {
                 unsupported_count += 1;
                 continue;
             }
         };
-        let output_exec = match eval::document_to_vm(&output_document) {
+        let output_exec = match eval::document_to_vm_db10(&output_document) {
             Ok(exec) => exec,
             Err(error) => {
                 defects.push(Defect {
@@ -432,7 +432,7 @@ pub fn run_fuzz(cases: usize, seed: u64, inject_mismatch: bool) -> Result<RunRes
     let defect_count = defects.len();
     let run_id = format!("PRES-RUN-TIR-OPT-FUZZ-{}-S{}", cases, seed);
     let corpus_id = format!("tir-opt-fuzz-cases{}-seed{}", cases, seed);
-    let limitations = "Empirical differential execution over the deterministic themis-tir-opt.subset-generator restricted to DB-0.1; deterministic seed; 6 argument vectors per generated program (or one empty vector for nullary programs); cases equals the number of generated programs; unsupported programs are never approximated.";
+    let limitations = "Empirical differential execution over the deterministic themis-tir-opt.subset-generator (DB-0.1 programs, which are inside DB-1.0); deterministic seed; 6 argument vectors per generated program (or one empty vector for nullary programs); cases equals the number of generated programs; unsupported programs are never approximated.";
     let record = build_record(
         &run_id,
         "differential_fuzz",

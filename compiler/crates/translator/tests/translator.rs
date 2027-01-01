@@ -559,7 +559,7 @@ fn provenance_fields_are_complete_and_consistent() {
     );
     assert_eq!(
         provenance.get("tir_schema_version").unwrap().as_str(),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     let generated_from: Vec<&str> = provenance
         .get("generated_from")

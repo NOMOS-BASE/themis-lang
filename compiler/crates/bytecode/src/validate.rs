@@ -189,6 +189,12 @@ pub enum TypeToken {
     I64,
     Bool,
     Unit,
+    /// DB-1.0 (bytecode 0.0.2): the byte-oriented `text` type.
+    Text,
+    /// DB-1.0 (bytecode 0.0.2): the `bytes` type.
+    Bytes,
+    /// DB-1.0 (bytecode 0.0.2): a first-class function value.
+    Fn,
 }
 
 impl TypeToken {
@@ -197,6 +203,9 @@ impl TypeToken {
             TypeToken::I64 => "i64",
             TypeToken::Bool => "bool",
             TypeToken::Unit => "unit",
+            TypeToken::Text => "text",
+            TypeToken::Bytes => "bytes",
+            TypeToken::Fn => "fn",
         }
     }
 }
@@ -206,8 +215,19 @@ fn parse_type_token(value: &Json) -> Option<TypeToken> {
         "i64" => Some(TypeToken::I64),
         "bool" => Some(TypeToken::Bool),
         "unit" => Some(TypeToken::Unit),
+        "text" => Some(TypeToken::Text),
+        "bytes" => Some(TypeToken::Bytes),
+        "fn" => Some(TypeToken::Fn),
         _ => None,
     }
+}
+
+/// Lowercase even-length hexadecimal, the TIR `bytes` constant literal form.
+fn is_lowercase_hex(text: &str) -> bool {
+    text.len() % 2 == 0
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -321,6 +341,9 @@ fn literal_matches(ty: TypeToken, value: &Json) -> bool {
         TypeToken::I64 => parse_i64(value).is_some(),
         TypeToken::Bool => matches!(value, Json::Bool(_)),
         TypeToken::Unit => matches!(value, Json::Str(text) if text == "unit"),
+        TypeToken::Text => matches!(value, Json::Str(_)),
+        TypeToken::Bytes => matches!(value, Json::Str(text) if is_lowercase_hex(text)),
+        TypeToken::Fn => false,
     }
 }
 
@@ -386,6 +409,30 @@ enum Item {
         callee: String,
         args: Vec<String>,
     },
+    BytesFromText {
+        id: String,
+        text: String,
+    },
+    TextFromBytes {
+        id: String,
+        bytes: String,
+    },
+    BytesEq {
+        id: String,
+        #[allow(dead_code)]
+        op: BytesCmp,
+        lhs: String,
+        rhs: String,
+    },
+    FnRef {
+        id: String,
+        symbol: String,
+    },
+    CallIndirect {
+        id: String,
+        callee: String,
+        args: Vec<String>,
+    },
     Block {
         label: String,
         body: Body,
@@ -410,6 +457,13 @@ enum BinOp {
     Mul,
     Eq,
     Lt,
+}
+
+/// `bytes_eq` comparison selector of bytecode 0.0.2 (`eq` or `ne`).
+#[derive(Clone, Copy)]
+enum BytesCmp {
+    Eq,
+    Ne,
 }
 
 impl BinOp {
@@ -652,6 +706,64 @@ fn parse_item(value: &Json) -> Result<Item, ()> {
             }
             Ok(Item::Call { id, callee, args })
         }
+        "bytes_from_text" => {
+            if !exact_keys(map, &["op", "id", "text"]) {
+                return Err(());
+            }
+            Ok(Item::BytesFromText {
+                id: required_string(map, "id")?,
+                text: required_string(map, "text")?,
+            })
+        }
+        "text_from_bytes" => {
+            if !exact_keys(map, &["op", "id", "bytes"]) {
+                return Err(());
+            }
+            Ok(Item::TextFromBytes {
+                id: required_string(map, "id")?,
+                bytes: required_string(map, "bytes")?,
+            })
+        }
+        "bytes_eq" => {
+            if !exact_keys(map, &["op", "id", "cmp", "lhs", "rhs"]) {
+                return Err(());
+            }
+            let op = match map.get("cmp").and_then(Json::as_str) {
+                Some("eq") => BytesCmp::Eq,
+                Some("ne") => BytesCmp::Ne,
+                _ => return Err(()),
+            };
+            Ok(Item::BytesEq {
+                id: required_string(map, "id")?,
+                op,
+                lhs: required_string(map, "lhs")?,
+                rhs: required_string(map, "rhs")?,
+            })
+        }
+        "fn_ref" => {
+            if !exact_keys(map, &["op", "id", "symbol"]) {
+                return Err(());
+            }
+            Ok(Item::FnRef {
+                id: required_string(map, "id")?,
+                symbol: required_string(map, "symbol")?,
+            })
+        }
+        "call_indirect" => {
+            if !exact_keys(map, &["op", "id", "callee", "args"]) {
+                return Err(());
+            }
+            let args_json = map.get("args").and_then(Json::as_arr).ok_or(())?;
+            let mut args = Vec::with_capacity(args_json.len());
+            for arg in args_json {
+                args.push(non_empty_str(arg).ok_or(())?);
+            }
+            Ok(Item::CallIndirect {
+                id: required_string(map, "id")?,
+                callee: required_string(map, "callee")?,
+                args,
+            })
+        }
         "block" | "loop" => {
             if !exact_keys(map, &["op", "label", "body"]) {
                 return Err(());
@@ -727,7 +839,12 @@ fn scan_value_ids(body: &Body, seen: &mut BTreeSet<String>) -> bool {
             Item::Const { id, .. }
             | Item::Let { id, .. }
             | Item::Binop { id, .. }
-            | Item::Call { id, .. } => {
+            | Item::Call { id, .. }
+            | Item::BytesFromText { id, .. }
+            | Item::TextFromBytes { id, .. }
+            | Item::BytesEq { id, .. }
+            | Item::FnRef { id, .. }
+            | Item::CallIndirect { id, .. } => {
                 if !seen.insert(id.clone()) {
                     return true;
                 }
@@ -805,12 +922,33 @@ fn v5_body(body: &Body, scopes: &mut Vec<BTreeSet<String>>) -> Result<(), Valida
                 }
                 declare_scope(scopes, id);
             }
-            Item::Call { id, args, .. } => {
+            Item::Call { id, args, .. } | Item::CallIndirect { id, args, .. } => {
                 for arg in args {
                     if !visible(scopes, arg) {
                         return Err(ValidationCode::UndeclaredValue);
                     }
                 }
+                declare_scope(scopes, id);
+            }
+            Item::BytesFromText { id, text } => {
+                if !visible(scopes, text) {
+                    return Err(ValidationCode::UndeclaredValue);
+                }
+                declare_scope(scopes, id);
+            }
+            Item::TextFromBytes { id, bytes } => {
+                if !visible(scopes, bytes) {
+                    return Err(ValidationCode::UndeclaredValue);
+                }
+                declare_scope(scopes, id);
+            }
+            Item::BytesEq { id, lhs, rhs, .. } => {
+                if !visible(scopes, lhs) || !visible(scopes, rhs) {
+                    return Err(ValidationCode::UndeclaredValue);
+                }
+                declare_scope(scopes, id);
+            }
+            Item::FnRef { id, .. } => {
                 declare_scope(scopes, id);
             }
             Item::Block { body, .. } | Item::Loop { body, .. } => {
@@ -927,6 +1065,51 @@ fn v6_body(
                     declare_type(scopes, id, None);
                 }
             }
+            Item::BytesFromText { id, text } => {
+                if let Some(ty) = lookup_type(scopes, text) {
+                    if ty != TypeToken::Text {
+                        return Err(ValidationCode::TypeMismatch);
+                    }
+                }
+                declare_type(scopes, id, Some(TypeToken::Bytes));
+            }
+            Item::TextFromBytes { id, bytes } => {
+                if let Some(ty) = lookup_type(scopes, bytes) {
+                    if ty != TypeToken::Bytes {
+                        return Err(ValidationCode::TypeMismatch);
+                    }
+                }
+                declare_type(scopes, id, Some(TypeToken::Text));
+            }
+            Item::BytesEq { id, lhs, rhs, .. } => {
+                for operand in [lhs, rhs] {
+                    if let Some(ty) = lookup_type(scopes, operand) {
+                        if ty != TypeToken::Bytes {
+                            return Err(ValidationCode::TypeMismatch);
+                        }
+                    }
+                }
+                declare_type(scopes, id, Some(TypeToken::Bool));
+            }
+            Item::FnRef { id, .. } => {
+                declare_type(scopes, id, Some(TypeToken::Fn));
+            }
+            Item::CallIndirect { id, callee, args } => {
+                if let Some(ty) = lookup_type(scopes, callee) {
+                    if ty != TypeToken::Fn {
+                        return Err(ValidationCode::TypeMismatch);
+                    }
+                }
+                for arg in args {
+                    // The callee signature is not a static bytecode type token;
+                    // argument types are checked at execution time.
+                    let _ = lookup_type(scopes, arg);
+                }
+                // The result type of an indirect call is only known at run time
+                // (it is the called function's declared result); flow checks
+                // skip values of unknown type, like an unresolved direct call.
+                declare_type(scopes, id, None);
+            }
             Item::Block { body, .. } | Item::Loop { body, .. } => {
                 scopes.push(BTreeMap::new());
                 let outcome = v6_body(body, result, scopes, exports, decls);
@@ -991,6 +1174,9 @@ fn v7_body(
                     }
                 }
             }
+            Item::CallIndirect { callee, .. } => {
+                let _ = callee;
+            }
             Item::Block { body, .. } | Item::Loop { body, .. } => {
                 v7_body(body, exports, decls)?;
             }
@@ -1008,7 +1194,11 @@ fn v7_body(
     Ok(())
 }
 
-fn v8_body(body: &Body, exports: &BTreeMap<&str, &str>) -> Result<(), ValidationCode> {
+fn v8_body(
+    body: &Body,
+    exports: &BTreeMap<&str, &str>,
+    decls: &BTreeMap<&str, &FuncDecl>,
+) -> Result<(), ValidationCode> {
     for item in &body.items {
         match item {
             Item::Call { callee, .. } => {
@@ -1016,16 +1206,22 @@ fn v8_body(body: &Body, exports: &BTreeMap<&str, &str>) -> Result<(), Validation
                     return Err(ValidationCode::UnknownCallee);
                 }
             }
+            Item::FnRef { symbol, .. } => {
+                // A function reference names a module function id directly.
+                if !decls.contains_key(symbol.as_str()) {
+                    return Err(ValidationCode::UnknownCallee);
+                }
+            }
             Item::Block { body, .. } | Item::Loop { body, .. } => {
-                v8_body(body, exports)?;
+                v8_body(body, exports, decls)?;
             }
             Item::If {
                 then_body,
                 else_body,
                 ..
             } => {
-                v8_body(then_body, exports)?;
-                v8_body(else_body, exports)?;
+                v8_body(then_body, exports, decls)?;
+                v8_body(else_body, exports, decls)?;
             }
             _ => {}
         }
@@ -1430,7 +1626,7 @@ pub fn validate(container: &Container) -> Result<ValidatedModule, ValidationErro
     // V8 unknown callee
     for function in &module.functions {
         if let Some(body) = bodies.get(function.function_id.as_str()) {
-            v8_body(body, &exports).map_err(reject)?;
+            v8_body(body, &exports, &decls).map_err(reject)?;
         }
     }
 

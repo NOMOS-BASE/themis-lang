@@ -19,6 +19,9 @@ fn type_token(ty: ValueType) -> &'static str {
         ValueType::I64 => "i64",
         ValueType::Bool => "bool",
         ValueType::Unit => "unit",
+        ValueType::Text => "text",
+        ValueType::Bytes => "bytes",
+        ValueType::Fn => "fn",
     }
 }
 
@@ -32,11 +35,17 @@ fn op_token(op: BinOp) -> &'static str {
     }
 }
 
-fn literal_json(value: Value) -> String {
+fn literal_json(value: &Value) -> String {
     match value {
         Value::I64(number) => number.to_string(),
         Value::Bool(flag) => flag.to_string(),
         Value::Unit => q("unit"),
+        Value::Text(bytes) => q(&String::from_utf8_lossy(bytes)),
+        Value::Bytes(bytes) => q(&bytes
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect::<String>()),
+        Value::Fn(id) => q(id),
     }
 }
 
@@ -91,6 +100,29 @@ enum BItem {
         callee: String,
         args: Vec<String>,
     },
+    BytesFromText {
+        id: String,
+        text: String,
+    },
+    TextFromBytes {
+        id: String,
+        bytes: String,
+    },
+    BytesEq {
+        id: String,
+        cmp: &'static str,
+        lhs: String,
+        rhs: String,
+    },
+    FnRef {
+        id: String,
+        symbol: String,
+    },
+    CallIndirect {
+        id: String,
+        callee: String,
+        args: Vec<String>,
+    },
     Block {
         label: String,
         body: BBody,
@@ -129,7 +161,7 @@ fn item_json(item: &BItem) -> String {
             "{{\"op\":\"const\",\"id\":{},\"type\":{},\"literal\":{}}}",
             q(id),
             q(type_token(value.value_type())),
-            literal_json(*value)
+            literal_json(value)
         ),
         BItem::Let { id, value } => {
             format!("{{\"op\":\"let\",\"id\":{},\"value\":{}}}", q(id), q(value))
@@ -145,6 +177,37 @@ fn item_json(item: &BItem) -> String {
             let args = args.iter().map(|arg| q(arg)).collect::<Vec<_>>().join(",");
             format!(
                 "{{\"op\":\"call\",\"id\":{},\"callee\":{},\"args\":[{}]}}",
+                q(id),
+                q(callee),
+                args
+            )
+        }
+        BItem::BytesFromText { id, text } => format!(
+            "{{\"op\":\"bytes_from_text\",\"id\":{},\"text\":{}}}",
+            q(id),
+            q(text)
+        ),
+        BItem::TextFromBytes { id, bytes } => format!(
+            "{{\"op\":\"text_from_bytes\",\"id\":{},\"bytes\":{}}}",
+            q(id),
+            q(bytes)
+        ),
+        BItem::BytesEq { id, cmp, lhs, rhs } => format!(
+            "{{\"op\":\"bytes_eq\",\"id\":{},\"cmp\":{},\"lhs\":{},\"rhs\":{}}}",
+            q(id),
+            q(cmp),
+            q(lhs),
+            q(rhs)
+        ),
+        BItem::FnRef { id, symbol } => format!(
+            "{{\"op\":\"fn_ref\",\"id\":{},\"symbol\":{}}}",
+            q(id),
+            q(symbol)
+        ),
+        BItem::CallIndirect { id, callee, args } => {
+            let args = args.iter().map(|arg| q(arg)).collect::<Vec<_>>().join(",");
+            format!(
+                "{{\"op\":\"call_indirect\",\"id\":{},\"callee\":{},\"args\":[{}]}}",
                 q(id),
                 q(callee),
                 args
@@ -482,7 +545,7 @@ fn vm_diff_01() {
             ty,
             vec![tir_block(
                 "b0",
-                vec![tir_cst("v0", value)],
+                vec![tir_cst("v0", value.clone())],
                 Terminator::Return("v0".to_string()),
             )],
         )]);
@@ -492,13 +555,13 @@ fn vm_diff_01() {
             &[(
                 "f0",
                 BBody {
-                    items: vec![cst("v0", value)],
+                    items: vec![cst("v0", value.clone())],
                     term: Some(BTerm::Return("v0".to_string())),
                 },
             )],
         );
         assert_diff(&tir, &container, "f0", &[]);
-        assert_eq!(execute_container(&container, "f0", &[]), Ok(value));
+        assert_eq!(execute_container(&container, "f0", &[]), Ok(value.clone()));
     }
 
     let let_tir = tir_module(vec![tir_fn(
@@ -946,26 +1009,38 @@ fn vm_diff_01() {
     assert_diff(&loop_tir, &loop_container, "fn.loop", &[Value::Bool(true)]);
     assert_diff(&loop_tir, &loop_container, "fn.loop", &[Value::Bool(false)]);
 
-    let rec_tir = rec_tir();
-    let rec_bytes = rec_container();
-    for depth in [0, 1, 5, 255] {
-        assert_diff(&rec_tir, &rec_bytes, "fn.rec", &[Value::I64(depth)]);
-        assert_eq!(
-            execute_container(&rec_bytes, "fn.rec", &[Value::I64(depth)]),
-            Ok(Value::I64(0))
-        );
-    }
-    assert_diff(&rec_tir, &rec_bytes, "fn.rec", &[Value::I64(256)]);
-    let tir_error = eval(&rec_tir, "fn.rec", &[Value::I64(256)]).expect_err("tir depth trap");
-    assert_eq!(tir_error.code, VmErrorCode::CallDepthExceeded);
-    expect_vm_code(
-        execute_container(&rec_bytes, "fn.rec", &[Value::I64(256)]),
-        "VM-08",
-    );
-    expect_vm_code(
-        run_bytes(&encode(&rec_bytes), "fn.rec", &[Value::I64(256)]),
-        "VM-08",
-    );
+    // DB-1.0 widens `Value`, so the 256-frame recursion check runs on a
+    // thread with a declared stack (the release harness runs on the main
+    // thread stack).
+    let handle = std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(|| {
+            let rec_tir = rec_tir();
+            let rec_bytes = rec_container();
+            for depth in [0, 1, 5, 255] {
+                assert_diff(&rec_tir, &rec_bytes, "fn.rec", &[Value::I64(depth)]);
+                assert_eq!(
+                    execute_container(&rec_bytes, "fn.rec", &[Value::I64(depth)]),
+                    Ok(Value::I64(0))
+                );
+            }
+            assert_diff(&rec_tir, &rec_bytes, "fn.rec", &[Value::I64(256)]);
+            let tir_error =
+                eval(&rec_tir, "fn.rec", &[Value::I64(256)]).expect_err("tir depth trap");
+            assert_eq!(tir_error.code, VmErrorCode::CallDepthExceeded);
+            expect_vm_code(
+                execute_container(&rec_bytes, "fn.rec", &[Value::I64(256)]),
+                "VM-08",
+            );
+            expect_vm_code(
+                run_bytes(&encode(&rec_bytes), "fn.rec", &[Value::I64(256)]),
+                "VM-08",
+            );
+        })
+        .expect("spawn recursion test thread");
+    handle
+        .join()
+        .expect("recursion differential thread panicked");
 }
 
 #[test]
@@ -1091,7 +1166,13 @@ fn runtime_error_codes_stable_over_bytecode() {
             },
         )],
     );
-    expect_vm_code(execute_container(&depth_container, "fn.loop", &[]), "VM-08");
+    let depth_result = std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(move || execute_container(&depth_container, "fn.loop", &[]))
+        .expect("spawn depth test thread")
+        .join()
+        .expect("depth test thread panicked");
+    expect_vm_code(depth_result, "VM-08");
 
     let ok_container = build_container(
         &[func("fn.ok", &[("v0", ValueType::I64)], ValueType::I64)],

@@ -26,6 +26,10 @@ record.
   (`REVO-ERR-HEALTH-ECHO`).
 - `src/archive.rs` — retained generation archives under
   `<durable-dir>/archives/<generation>/` with SHA-256 digest verification.
+  Archives are carrier-agnostic: `tier`, `carrier`, `bytecode_version` and
+  the `artifact_kind` (`bytecode_container`, `native_object`, `module_meta`
+  or `tir`) are retained verbatim, so an L2 `aot_native` generation is
+  archived and rolled back like an L4 bytecode one.
 - `src/state.rs` — atomic durable files (`state.json`, `evidence.json`,
   `replacement_log.json`, `pending.json`, `running.marker`, `state-store/`).
 - `src/worker.rs` — process transport (`std::process::Command`, newline-

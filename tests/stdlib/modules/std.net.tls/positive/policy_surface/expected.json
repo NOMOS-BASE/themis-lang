@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-NET-01",
   "phase": "build",
-  "description": "Policy surface only (TLS handshake positive clause is a recorded gap, WP-24 Q3): tls_verify_anchors accepts a well-guarded BEGIN/END anchor blob (ok(0)); under the granted network capability a loopback connection is opened and tls_handshake with verify_mode 1 (verify default) and valid anchors reaches the host policy boundary and returns STD-E-NET-08 (handshake failed, no TLS provider in V1, never a fabricated success); result 0.",
+  "description": "TLS policy surface: tls_verify_anchors accepts the BEGIN/END CERTIFICATE guard blob; the closed policy checks reject verify_mode 3, verify_mode 2 without opt_in 1, entropy_source 5 and an empty/unguarded anchors blob with STD-E-NET-10/STD-E-NET-09, and an empty server name with STD-E-NET-05, all before any host handshake. The real handshake, verification and opt-in paths are covered by positive/verify_by_default_handshake, positive/opt_in_disable and the negative TLS fixtures; result 0.",
   "source": {
     "module_source": "std/net/tls.themis",
     "driver": "tests/stdlib/modules/std.net.tls/positive/policy_surface/driver.themis"
@@ -16,8 +16,8 @@
         "export_name": "fixture_check",
         "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
         "exercises": [
-          "tls_verify_anchors",
-          "tls_handshake"
+          "tls_handshake",
+          "tls_verify_anchors"
         ],
         "arguments": [],
         "expected_result": 0,

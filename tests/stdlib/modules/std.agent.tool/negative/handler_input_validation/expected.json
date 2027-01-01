@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/handler_input_validation",
+  "module_id": "std.agent.tool",
+  "conformance_id": "STD-AGT-02",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Typed multi-field and list argument validation for function-value handlers: a missing argument returns STD-E-AGT-05, a kind mismatch STD-E-AGT-04, a recorded Int outside 0..100, a Text longer than 8 bytes, a list length of 5 and an out-of-range list element (11 and -1) STD-E-06, and an encoded size above max_input_bytes STD-E-07; valid record (7, \"ok\"), empty list and four-element list (1,2,3,4 sum 10) controls return ok, and no rejected call invokes the handler.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/handler_input_validation/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_invoke_handler"
+        ],
+        "arguments": [],
+        "expected_result": 1306,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-06"
+  }
+}

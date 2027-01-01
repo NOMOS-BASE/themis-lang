@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-HTT-02",
   "phase": "build",
-  "description": "No registered route matches the path -> STD-E-HTT-01 (1201): GET /missing, a longer path /users/42/extra against the parameterized /users/{id}, an empty parameter segment /users/, a path without the leading slash, the empty path, an empty table, a case-mismatched segment /USERs/42 and a path longer than the declared 256-byte path bound. Control: GET /users/42 -> 7 and POST /users -> 8 still match.",
+  "description": "STD-HTT-02 route_not_found with handler function values: an unmatched path, a path with an extra segment, a trailing slash, a relative path, an empty path, a non-ASCII-case path and a 257-byte path all return STD-E-HTT-01 and no handler is called; the control routes GET /users/{id} (h7) and POST /users (h8) still call their handlers and return handler status 7/8 with the request path echoed; result 1201.",
   "source": {
     "module_source": "std/http/router.themis",
     "driver": "tests/stdlib/modules/std.http.router/negative/route_not_found/driver.themis"

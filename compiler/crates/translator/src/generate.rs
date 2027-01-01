@@ -38,7 +38,7 @@ const BASIS_KINDS: [&str; 8] = [
 
 const ARGUMENT_MODIFIERS: [&str; 5] = ["move", "allocator", "grant", "region", "cancel"];
 
-const TIR_VERSIONS: [&str; 2] = ["0.0.7", "0.0.8"];
+pub(crate) const TIR_VERSIONS: [&str; 3] = ["0.0.7", "0.0.8", "0.0.9"];
 
 const DEFAULT_TIMESTAMP: &str = "2026-12-31T00:00:00Z";
 
@@ -1156,7 +1156,7 @@ pub fn generate_report(tir: &Value, options: &GenerateOptions) -> Result<Value, 
             ]),
         ),
         ("tir_hash", tir_hash.clone()),
-        ("tir_schema_version", string("0.0.8")),
+        ("tir_schema_version", string(tir_version)),
         ("evidence_package_hash", package_hash.clone()),
         ("source_revision", string(&source_revision)),
         ("translator_version", string(TRANSLATOR_VERSION)),

@@ -1406,12 +1406,27 @@ impl<'a> Emitter<'a> {
         ));
     }
 
+    /// Resolve the allocator handle an allocating instruction allocates from.
+    ///
+    /// An explicit allocator parameter/handle (`allocator heap: Allocator`)
+    /// wins: the allocation goes through that handle directly and outlives the
+    /// call (host heap handle 0 is the process-lifetime default heap), so a
+    /// value such as a joined path or a converted Bytes returned from the
+    /// function is not freed by the lexical region block that enclosed the
+    /// allocating call. The region/arena handle is used only when the allocator
+    /// identifier names the enclosing region itself (no allocator parameter of
+    /// that name is in scope), which keeps the DR-LDS-O06 region-bounded
+    /// allocation rule for region-owned allocators. Reopening condition: a
+    /// region-escape rule for allocator-parameter allocations.
     fn allocator_handle_for(
         &mut self,
         allocator_ident: &str,
         region_name: &str,
         buf: &mut String,
     ) -> Result<String, LowerError> {
+        if let Some(arg_id) = self.allocator_args.get(allocator_ident).cloned() {
+            return self.scalar_operand(&arg_id);
+        }
         let region_id = self.regions_info.iter().find_map(|(rid, info)| {
             if info.name.as_deref() == Some(region_name)
                 && matches!(info.kind.as_str(), "region_alloc" | "arena")
@@ -1427,9 +1442,6 @@ impl<'a> Emitter<'a> {
                 buf.push_str(&format!("  {} = load i64, ptr {}, align 8\n", tmp, slot));
                 return Ok(tmp);
             }
-        }
-        if let Some(arg_id) = self.allocator_args.get(allocator_ident).cloned() {
-            return self.scalar_operand(&arg_id);
         }
         Ok("0".to_string())
     }
@@ -1571,6 +1583,169 @@ impl<'a> Emitter<'a> {
         ));
         self.bytes_copy_used = true;
         self.store_fat_pointer(&slot, 0, &dst, &total, buf);
+        let _ = block_id;
+        self.insert_repr(id, Repr::Slot(slot));
+        Ok(())
+    }
+
+    /// `bytes_from_text` / `text_from_bytes`: fresh allocated value of the
+    /// source bytes through the explicit allocator in the named region. Text
+    /// and Bytes share the fat-pointer representation `(ptr, len)`; the copy
+    /// is byte-for-byte and validates no UTF-8 (THEMIS-LANG-LDS-001 4.5).
+    fn lower_bytes_conversion(
+        &mut self,
+        id: &str,
+        kind: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let source_field = if kind == "bytes_from_text" {
+            "text"
+        } else {
+            "bytes"
+        };
+        let source_id = req_str(instr, source_field)?;
+        let allocator_ident = req_str(instr, "allocator")?.to_string();
+        let region_name = req_str(instr, "region")?.to_string();
+        let source_slot = self.place_ptr(source_id, buf)?;
+        let (source_ptr, source_len) = self.load_text_parts(&source_slot, buf)?;
+        let ty = req(instr, "type")?.clone();
+        let l = self.layout(&ty)?;
+        let llty = self.llty(&ty)?;
+        let slot = format!("%{}.slot", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            slot, llty, l.align
+        ));
+        let allocator = self.allocator_handle_for(&allocator_ident, &region_name, buf)?;
+        let size = self.fresh_temp();
+        let raw = self.fresh_temp();
+        let dst = self.fresh_temp();
+        buf.push_str(&format!("  {} = add i64 {}, 1\n", size, source_len));
+        buf.push_str(&format!(
+            "  {} = call i64 @themis_rt_alloc(i64 {}, i64 {}, i64 1)\n",
+            raw, allocator, size
+        ));
+        self.alloc_used = true;
+        buf.push_str(&format!("  {} = inttoptr i64 {} to ptr\n", dst, raw));
+        buf.push_str(&format!(
+            "  call void @themis_bytes_copy(ptr {}, ptr {}, i64 {})\n",
+            dst, source_ptr, source_len
+        ));
+        self.bytes_copy_used = true;
+        self.store_fat_pointer(&slot, 0, &dst, &source_len, buf);
+        let _ = block_id;
+        self.insert_repr(id, Repr::Slot(slot));
+        Ok(())
+    }
+
+    /// `bytes_eq`: byte-wise equality of two `bytes` fat pointers. The helper
+    /// is the same byte-wise compare the Text `eq`/`ne` binop uses.
+    fn lower_bytes_eq(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let op = req_str(instr, "op")?;
+        if op != "eq" && op != "ne" {
+            return Err(unsupported(format!(
+                "bytes_eq op {} at {}.{}.{}",
+                op, self.current_fn_id, block_id, id
+            )));
+        }
+        let operands = req_array(instr, "operands")?;
+        if operands.len() != 2 {
+            return Err(fail("LLVM-E-VALIDATION", "bytes_eq operand count"));
+        }
+        let left_id = operands[0]
+            .as_str()
+            .ok_or_else(|| fail("LLVM-E-VALIDATION", "bytes_eq operand id"))?;
+        let right_id = operands[1]
+            .as_str()
+            .ok_or_else(|| fail("LLVM-E-VALIDATION", "bytes_eq operand id"))?;
+        let left_slot = self.place_ptr(left_id, buf)?;
+        let right_slot = self.place_ptr(right_id, buf)?;
+        let (ap, al) = self.load_text_parts(&left_slot, buf)?;
+        let (bp, bl) = self.load_text_parts(&right_slot, buf)?;
+        self.text_eq_used = true;
+        if op == "eq" {
+            buf.push_str(&format!(
+                "  %{} = call i8 @themis_text_eq(ptr {}, i64 {}, ptr {}, i64 {})\n",
+                id, ap, al, bp, bl
+            ));
+        } else {
+            let tmp = self.fresh_temp();
+            buf.push_str(&format!(
+                "  {} = call i8 @themis_text_eq(ptr {}, i64 {}, ptr {}, i64 {})\n",
+                tmp, ap, al, bp, bl
+            ));
+            buf.push_str(&format!("  %{} = xor i8 {}, 1\n", id, tmp));
+        }
+        let _ = block_id;
+        self.insert_repr(id, Repr::Val(format!("%{}", id)));
+        Ok(())
+    }
+
+    /// `byte_text` (TIR 0.0.9): `some(t)` where `t` is a fresh one-byte Text
+    /// whose single byte is `n` for `0 <= n <= 255`, and `none` otherwise. The
+    /// one-byte Text is allocated through the explicit allocator in the named
+    /// region (same rule as `text_slice`), with a trailing zero byte; the
+    /// result is the tagged option aggregate `{i64, {ptr, i64}}`.
+    fn lower_byte_text(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let n_id = req_str(instr, "n")?;
+        let n = self.scalar_operand(n_id)?;
+        let allocator_ident = req_str(instr, "allocator")?.to_string();
+        let region_name = req_str(instr, "region")?.to_string();
+        let ty = req(instr, "type")?.clone();
+        let l = self.layout(&ty)?;
+        let llty = self.llty(&ty)?;
+        let slot = format!("%{}.slot", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            slot, llty, l.align
+        ));
+        let c0 = self.fresh_temp();
+        let c1 = self.fresh_temp();
+        let valid = self.fresh_temp();
+        buf.push_str(&format!("  {} = icmp sle i64 0, {}\n", c0, n));
+        buf.push_str(&format!("  {} = icmp sle i64 {}, 255\n", c1, n));
+        buf.push_str(&format!("  {} = and i1 {}, {}\n", valid, c0, c1));
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        buf.push_str(&format!(
+            "  br i1 {}, label %prim.ok.{}, label %prim.no.{}\n",
+            valid, k, k
+        ));
+        buf.push_str(&format!("prim.ok.{}:\n", k));
+        let allocator = self.allocator_handle_for(&allocator_ident, &region_name, buf)?;
+        let raw = self.fresh_temp();
+        let dst = self.fresh_temp();
+        let byte = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = call i64 @themis_rt_alloc(i64 {}, i64 2, i64 1)\n",
+            raw, allocator
+        ));
+        self.alloc_used = true;
+        buf.push_str(&format!("  {} = inttoptr i64 {} to ptr\n", dst, raw));
+        buf.push_str(&format!("  {} = trunc i64 {} to i8\n", byte, n));
+        buf.push_str(&format!("  store i8 {}, ptr {}, align 1\n", byte, dst));
+        buf.push_str(&format!("  store i64 1, ptr {}, align 8\n", slot));
+        self.store_fat_pointer(&slot, 8, &dst, "1", buf);
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.no.{}:\n", k));
+        buf.push_str(&format!("  store i64 0, ptr {}, align 8\n", slot));
+        self.store_fat_pointer(&slot, 8, "null", "0", buf);
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.end.{}:\n", k));
         let _ = block_id;
         self.insert_repr(id, Repr::Slot(slot));
         Ok(())
@@ -1914,6 +2089,8 @@ impl<'a> Emitter<'a> {
             "cas" => self.lower_cas(&id, instr, block_id, buf)?,
             "dispatch" => self.lower_dispatch(&id, instr, block_id, buf)?,
             "call" => self.lower_call(&id, instr, block_id, buf)?,
+            "fn_ref" => self.lower_fn_ref(&id, instr, block_id, buf)?,
+            "call_indirect" => self.lower_call_indirect(&id, instr, block_id, buf)?,
             "ok" | "err" | "some" | "none" => {
                 self.lower_constructor(&id, &kind, instr, block_id, buf)?
             }
@@ -1934,6 +2111,11 @@ impl<'a> Emitter<'a> {
             "bytes_slice" => self.lower_slice(&id, instr, block_id, buf, "bytes")?,
             "text_concat" => self.lower_concat(&id, instr, block_id, buf)?,
             "bytes_concat" => self.lower_concat(&id, instr, block_id, buf)?,
+            "bytes_from_text" | "text_from_bytes" => {
+                self.lower_bytes_conversion(&id, &kind, instr, block_id, buf)?
+            }
+            "bytes_eq" => self.lower_bytes_eq(&id, instr, block_id, buf)?,
+            "byte_text" => self.lower_byte_text(&id, instr, block_id, buf)?,
             "int_bitwise" => self.lower_int_bitwise(&id, instr, block_id, buf)?,
             "capability_grant" => self.lower_capability_grant(&id, instr, block_id, buf)?,
             "convert" => self.lower_convert(&id, instr, block_id, buf)?,
@@ -2806,7 +2988,10 @@ impl<'a> Emitter<'a> {
 
     fn host_param_accepts(host_type: HostType, tir_kind: &str) -> bool {
         match host_type {
-            HostType::I64 => matches!(tir_kind, "i64" | "capability"),
+            // A first-class function value (`fn (...) -> ...`) is an integer-class
+            // pointer at the ABI boundary: a bound host call passing a function
+            // value passes its address as i64 (ptrtoint at the call site).
+            HostType::I64 => matches!(tir_kind, "i64" | "capability" | "fn"),
             HostType::I32 => tir_kind == "i64",
             HostType::Text => tir_kind == "text",
             HostType::Void => false,
@@ -2942,8 +3127,24 @@ impl<'a> Emitter<'a> {
             match host_type {
                 HostType::I64 => {
                     let operand = self.scalar_operand(arg_id)?;
-                    param_lltys.push("i64".to_string());
-                    rendered_args.push(format!("i64 {}", operand));
+                    let arg_kind = self
+                        .value_type(arg_id)?
+                        .get("kind")
+                        .and_then(Value::as_str)
+                        .map(|kind| kind.to_string())
+                        .unwrap_or_default();
+                    if arg_kind == "fn" {
+                        // fn values and fn-typed parameters are opaque ptr SSA
+                        // values; the bound i64 parameter receives the function
+                        // address as an i64 register (ABI section 1.3).
+                        let raw = self.fresh_temp();
+                        buf.push_str(&format!("  {} = ptrtoint ptr {} to i64\n", raw, operand));
+                        param_lltys.push("i64".to_string());
+                        rendered_args.push(format!("i64 {}", raw));
+                    } else {
+                        param_lltys.push("i64".to_string());
+                        rendered_args.push(format!("i64 {}", operand));
+                    }
                 }
                 HostType::I32 => {
                     let operand = self.scalar_operand(arg_id)?;
@@ -3172,6 +3373,150 @@ impl<'a> Emitter<'a> {
                 ReprKind::None => {
                     buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
                     self.emit_depth_exit(buf);
+                    self.insert_repr(id, Repr::Unit);
+                }
+            },
+        }
+        Ok(())
+    }
+
+    /// `fn_ref`: the address of a module function as a first-class function
+    /// value. Function values are opaque `ptr` scalars; the address is
+    /// materialised through `ptrtoint`/`inttoptr` so it lives in an SSA
+    /// register and can be passed, stored and called indirectly.
+    fn lower_fn_ref(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let target_id = req_str(instr, "symbol")?;
+        let symbol = self.fn_symbols.get(target_id).cloned().ok_or_else(|| {
+            fail(
+                "LLVM-E-ABI",
+                format!("fn_ref target {} has no symbol", target_id),
+            )
+        })?;
+        let raw = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = ptrtoint ptr {} to i64\n",
+            raw,
+            llvm_symbol_ref(&symbol)
+        ));
+        buf.push_str(&format!("  %{} = inttoptr i64 {} to ptr\n", id, raw));
+        let _ = block_id;
+        self.insert_repr(id, Repr::Val(format!("%{}", id)));
+        Ok(())
+    }
+
+    /// `call_indirect`: a call through a first-class function value. The
+    /// callee operand has a static `fn (...)` type that supplies the parameter
+    /// and result types; the argument ABI coercion and sret/aggregate result
+    /// handling mirror the direct `call` lowering.
+    fn lower_call_indirect(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let callee_id = req_str(instr, "callee")?;
+        let callee_ty = self.value_type(callee_id)?;
+        if callee_ty.get("kind").and_then(Value::as_str) != Some("fn") {
+            return Err(fail(
+                "LLVM-E-VALIDATION",
+                format!(
+                    "call_indirect callee is not a fn value at {}.{}.{}",
+                    self.current_fn_id, block_id, id
+                ),
+            ));
+        }
+        let callee = self.operand_val(callee_id, buf)?;
+        let params = req_array(&callee_ty, "params")?.clone();
+        let arg_ids = req_array(instr, "arguments")?.clone();
+        let mut rendered_args = Vec::new();
+        for (index, param_ty) in params.iter().enumerate() {
+            let l = self.layout(param_ty)?;
+            if l.size == 0 {
+                continue;
+            }
+            let arg_id = arg_ids
+                .get(index)
+                .and_then(Value::as_str)
+                .ok_or_else(|| fail("LLVM-E-VALIDATION", "call_indirect argument missing"))?;
+            let operand = self.param_operand(param_ty, arg_id, buf)?;
+            rendered_args.push(operand);
+        }
+        let args_text = rendered_args.join(", ");
+        let result_ty = req(instr, "type")?.clone();
+        let ret_layout = self.layout(&result_ty)?;
+        let ret_abi = if ret_layout.size == 0 {
+            None
+        } else {
+            Some(self.ret_abi(&result_ty)?)
+        };
+        let mut sret_slot = None;
+        let mut agg_slot = None;
+        match &ret_abi {
+            Some(RetAbi::Sret(llty)) => {
+                let slot = format!("%{}.slot", id);
+                buf.push_str(&format!(
+                    "  {} = alloca {}, align {}\n",
+                    slot, llty, ret_layout.align
+                ));
+                sret_slot = Some(slot);
+            }
+            Some(RetAbi::Native(llty)) => {
+                if self.regex_kind(&result_ty)? == ReprKind::Aggregate {
+                    let slot = format!("%{}.slot", id);
+                    buf.push_str(&format!(
+                        "  {} = alloca {}, align {}\n",
+                        slot, llty, ret_layout.align
+                    ));
+                    agg_slot = Some(slot);
+                }
+            }
+            None => {}
+        }
+        if ret_layout.size == 0 {
+            buf.push_str(&format!("  call void {}({})\n", callee, args_text));
+            self.insert_repr(id, Repr::Unit);
+            return Ok(());
+        }
+        match ret_abi.unwrap() {
+            RetAbi::Sret(ret_llty) => {
+                let slot = sret_slot.unwrap();
+                let sep = if args_text.is_empty() { "" } else { ", " };
+                buf.push_str(&format!(
+                    "  call void {}(ptr sret({}) align {} {}{}{})\n",
+                    callee, ret_llty, ret_layout.align, slot, sep, args_text
+                ));
+                self.insert_repr(id, Repr::Slot(slot));
+            }
+            RetAbi::Native(ret_llty) => match self.regex_kind(&result_ty)? {
+                ReprKind::Scalar => {
+                    buf.push_str(&format!(
+                        "  %{} = call {} {}({})\n",
+                        id, ret_llty, callee, args_text
+                    ));
+                    self.insert_repr(id, Repr::Val(format!("%{}", id)));
+                }
+                ReprKind::Aggregate => {
+                    let tmp = self.fresh_temp();
+                    buf.push_str(&format!(
+                        "  {} = call {} {}({})\n",
+                        tmp, ret_llty, callee, args_text
+                    ));
+                    let slot = agg_slot.unwrap();
+                    buf.push_str(&format!(
+                        "  store {} {}, ptr {}, align {}\n",
+                        ret_llty, tmp, slot, ret_layout.align
+                    ));
+                    self.insert_repr(id, Repr::Slot(slot));
+                }
+                ReprKind::None => {
+                    buf.push_str(&format!("  call void {}({})\n", callee, args_text));
                     self.insert_repr(id, Repr::Unit);
                 }
             },

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/handler_elapsed_timeout",
+  "module_id": "std.agent.tool",
+  "conformance_id": "STD-AGT-02",
+  "kind": "negative",
+  "phase": "build",
+  "description": "Elapsed invocation timeout (WP-29 closure of Q6): tool_invoke_handler arms the scope deadline from the monotonic clock and measures elapsed time around the function-value handler. The slow handler (Fibonacci recursion taking over 1 ms) with timeout_ms 1 returns STD-E-AGT-10 (1310) even though it never observes a checkpoint; timeout_ms 0 returns STD-E-AGT-10; the same handler with timeout_ms 1000 returns ok(handler_tag 4, ival 2178309); a cancelled scope 7 returns STD-E-AGT-11 before the handler runs.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/handler_elapsed_timeout/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_invoke_handler"
+        ],
+        "arguments": [],
+        "expected_result": 1310,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-10"
+  }
+}

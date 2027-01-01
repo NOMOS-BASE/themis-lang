@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-TST-01",
   "phase": "build",
-  "description": "Passing assertion with a structured outcome, a valid test case declaration, and read-only module metadata introspection over module_id (FNV-1a-64 digest), generation_id (FNV-1a-64 digest), export_table (export count) and metadata record length via the bound host symbols.",
+  "description": "Passing assertion with a structured outcome, a valid test case declaration, and read-only module metadata introspection: FNV-1a-64 digests, export count and record length via the host value symbol; the metadata record is copied into a caller-supplied Text buffer with meta_self_into and its bytes are asserted with metadata_contains for module_id, generation_id and export_table content; keyed introspect_meta accepts the real metadata Text key and rejects an empty or absent key with STD-E-TST-03.",
   "source": {
     "module_source": "std/test/introspect.themis",
     "driver": "tests/stdlib/modules/std.test.introspect/positive/introspect_and_assert/driver.themis"
@@ -24,8 +24,8 @@
           "generation_id_hash",
           "export_count",
           "metadata_byte_length",
-          "meta_self_length",
-          "meta_record_length",
+          "meta_self_into",
+          "metadata_contains",
           "introspect_meta"
         ],
         "arguments": [],
@@ -33,6 +33,7 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

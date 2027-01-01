@@ -869,6 +869,9 @@ fn map_type_token(token: TypeToken) -> ValueType {
         TypeToken::I64 => ValueType::I64,
         TypeToken::Bool => ValueType::Bool,
         TypeToken::Unit => ValueType::Unit,
+        TypeToken::Text => ValueType::Text,
+        TypeToken::Bytes => ValueType::Bytes,
+        TypeToken::Fn => ValueType::Fn,
     }
 }
 

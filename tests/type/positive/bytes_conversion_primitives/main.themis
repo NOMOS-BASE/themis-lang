@@ -1,0 +1,13 @@
+module m id "themis.type.bytes_conversion_primitives" generation 1 aliasing tree_borrows do
+  fn roundtrip_check (t: Text, raw: Bytes, allocator heap: Allocator) -> Bool effects memory_mutate do
+    region rr alloc heap do
+      let b: Bytes = bytes_from_text(t, heap)
+      let s: Text = text_from_bytes(raw, heap)
+      let c: Bytes = bytes_concat(b, bytes_from_text(s, heap), heap)
+      let one: Text = match byte_text(65, heap) { some(x) -> x, none -> "?" }
+      let same: Bool = b eq b
+      let diff: Bool = b ne c
+      ret same and diff and (text_len(one) eq 1)
+    end
+  end
+end

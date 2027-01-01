@@ -22,6 +22,6 @@ pub use proof::{build_proof, check_proof};
 pub use verify::{
     change_class_report_to_json, classify_change_pair, report_to_json, verify_bytes, ChangeClass,
     ChangeClassReport, Obligation, Verdict, VerificationReport, CHANGE_CLASS_CODE,
-    CHANGE_CLASS_RULESET, CHANGE_CLASS_RULESET_VERSION,
+    CHANGE_CLASS_RULESET, CHANGE_CLASS_RULESET_VERSION, RULESET, RULESET_VERSION,
 };
 pub use vocab::Cell;

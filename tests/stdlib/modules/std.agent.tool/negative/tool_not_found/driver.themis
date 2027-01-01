@@ -26,7 +26,7 @@ fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none d
   ret match r { ok(_) -> false, err(m) -> m eq code }
 end
 
-export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
   let t0: tool_table = tool_new()
   let empty_find: Bool = fx_find_err(t0, "missing", "STD-E-AGT-03")
   let t1: tool_table = fx_add(t0, fx_decl("known_tool"))

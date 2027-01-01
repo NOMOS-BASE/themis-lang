@@ -23,6 +23,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_resolve_addr_raw",
+          "native_symbol": "themis_std_x2enet_x2edns__rt_x5fnet_x5fresolve_x5faddr_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "dns_name_valid",
           "native_symbol": "themis_std_x2enet_x2edns__dns_x5fname_x5fvalid",
           "visibility": "global"
@@ -30,6 +35,11 @@
         {
           "export_name": "dns_resolve",
           "native_symbol": "themis_std_x2enet_x2edns__dns_x5fresolve",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dns_resolve_addr",
+          "native_symbol": "themis_std_x2enet_x2edns__dns_x5fresolve_x5faddr",
           "visibility": "global"
         }
       ]

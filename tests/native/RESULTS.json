@@ -179,129 +179,405 @@
   "abi_suite_hash": "770866912b59d34297bf7bdf41c78a0a17441c1c11b7cf20a1fa3e55a4069538",
   "cases": [
     {
+      "case": "TIR fixtures are canonical JCS bytes (no trailing newline)",
+      "detail": "12 tir.json fixtures byte-equal their canonical projection",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
       "case": "arith",
-      "detail": "exit=49 ref=value:i64:49 vm=value:i64:49; exe_bit_identical=False",
+      "detail": "exit=49 ref=value:i64:49 vm=value:i64:49; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "arith_negative_operand",
-      "detail": "exit=206 ref=value:i64:-50 vm=value:i64:-50; exe_bit_identical=False",
+      "detail": "exit=206 ref=value:i64:-50 vm=value:i64:-50; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "bool_eq_false",
-      "detail": "exit=1 ref=value:i64:1 vm=value:i64:1; exe_bit_identical=False",
+      "detail": "exit=1 ref=value:i64:1 vm=value:i64:1; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "bool_via_call",
-      "detail": "exit=55 ref=value:i64:55 vm=value:i64:55; exe_bit_identical=False",
+      "detail": "exit=55 ref=value:i64:55 vm=value:i64:55; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "call_chain3",
-      "detail": "exit=13 ref=value:i64:13 vm=value:i64:13; exe_bit_identical=False",
+      "detail": "exit=13 ref=value:i64:13 vm=value:i64:13; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "call_depth_exceed",
-      "detail": "signal=-5 native=trap:VM-08 ref=trap:VM-08 vm=trap:VM-08; exe_bit_identical=False; record_kind=resource_quota",
+      "detail": "signal=-5 native=trap:VM-08 ref=trap:VM-08 vm=trap:VM-08; exe_bit_identical=True (byte-reproducible); record_kind=resource_quota",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "call_depth_ok",
-      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "call_helper",
-      "detail": "exit=14 ref=value:i64:14 vm=value:i64:14; exe_bit_identical=False",
+      "detail": "exit=14 ref=value:i64:14 vm=value:i64:14; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "cond_br",
-      "detail": "exit=11 ref=value:i64:11 vm=value:i64:11; exe_bit_identical=False",
+      "detail": "exit=11 ref=value:i64:11 vm=value:i64:11; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "const_ret",
-      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "exit_mask_300",
-      "detail": "exit=44 ref=value:i64:300 vm=value:i64:300; exe_bit_identical=False",
+      "detail": "exit=44 ref=value:i64:300 vm=value:i64:300; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "exit_negative",
-      "detail": "exit=255 ref=value:i64:-1 vm=value:i64:-1; exe_bit_identical=False",
+      "detail": "exit=255 ref=value:i64:-1 vm=value:i64:-1; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "exit_zero",
-      "detail": "exit=0 ref=value:i64:0 vm=value:i64:0; exe_bit_identical=False",
+      "detail": "exit=0 ref=value:i64:0 vm=value:i64:0; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "export_ret",
-      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "let_alias",
-      "detail": "exit=20 ref=value:i64:20 vm=value:i64:20; exe_bit_identical=False",
+      "detail": "exit=20 ref=value:i64:20 vm=value:i64:20; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "no_overflow_normal",
-      "detail": "exit=37 ref=value:i64:37 vm=value:i64:37; exe_bit_identical=False",
+      "detail": "exit=37 ref=value:i64:37 vm=value:i64:37; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "overflow_add",
-      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=True (byte-reproducible); record_kind=overflow",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "overflow_mul",
-      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=True (byte-reproducible); record_kind=overflow",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "overflow_sub",
-      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=True (byte-reproducible); record_kind=overflow",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "recursive_factorial",
-      "detail": "exit=120 ref=value:i64:120 vm=value:i64:120; exe_bit_identical=False",
+      "detail": "exit=120 ref=value:i64:120 vm=value:i64:120; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
       "status": "pass"
     },
     {
       "case": "two_helpers",
-      "detail": "exit=18 ref=value:i64:18 vm=value:i64:18; exe_bit_identical=False",
+      "detail": "exit=18 ref=value:i64:18 vm=value:i64:18; exe_bit_identical=True (byte-reproducible)",
       "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "arith [O1]",
+      "detail": "native=exit:49 ref=value:i64:49 vm=value:i64:49; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "arith [O2]",
+      "detail": "native=exit:49 ref=value:i64:49 vm=value:i64:49; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "arith_negative_operand [O1]",
+      "detail": "native=exit:206 ref=value:i64:-50 vm=value:i64:-50; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "arith_negative_operand [O2]",
+      "detail": "native=exit:206 ref=value:i64:-50 vm=value:i64:-50; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "bool_eq_false [O1]",
+      "detail": "native=exit:1 ref=value:i64:1 vm=value:i64:1; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "bool_eq_false [O2]",
+      "detail": "native=exit:1 ref=value:i64:1 vm=value:i64:1; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "bool_via_call [O1]",
+      "detail": "native=exit:55 ref=value:i64:55 vm=value:i64:55; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "bool_via_call [O2]",
+      "detail": "native=exit:55 ref=value:i64:55 vm=value:i64:55; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_chain3 [O1]",
+      "detail": "native=exit:13 ref=value:i64:13 vm=value:i64:13; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_chain3 [O2]",
+      "detail": "native=exit:13 ref=value:i64:13 vm=value:i64:13; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_exceed [O1]",
+      "detail": "native=trap:VM-08 ref=trap:VM-08 vm=trap:VM-08; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_exceed [O2]",
+      "detail": "native=trap:VM-08 ref=trap:VM-08 vm=trap:VM-08; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_ok [O1]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_ok [O2]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_helper [O1]",
+      "detail": "native=exit:14 ref=value:i64:14 vm=value:i64:14; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "call_helper [O2]",
+      "detail": "native=exit:14 ref=value:i64:14 vm=value:i64:14; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "cond_br [O1]",
+      "detail": "native=exit:11 ref=value:i64:11 vm=value:i64:11; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "cond_br [O2]",
+      "detail": "native=exit:11 ref=value:i64:11 vm=value:i64:11; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "const_ret [O1]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "const_ret [O2]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_mask_300 [O1]",
+      "detail": "native=exit:44 ref=value:i64:300 vm=value:i64:300; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_mask_300 [O2]",
+      "detail": "native=exit:44 ref=value:i64:300 vm=value:i64:300; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_negative [O1]",
+      "detail": "native=exit:255 ref=value:i64:-1 vm=value:i64:-1; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_negative [O2]",
+      "detail": "native=exit:255 ref=value:i64:-1 vm=value:i64:-1; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_zero [O1]",
+      "detail": "native=exit:0 ref=value:i64:0 vm=value:i64:0; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "exit_zero [O2]",
+      "detail": "native=exit:0 ref=value:i64:0 vm=value:i64:0; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "export_ret [O1]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "export_ret [O2]",
+      "detail": "native=exit:42 ref=value:i64:42 vm=value:i64:42; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "let_alias [O1]",
+      "detail": "native=exit:20 ref=value:i64:20 vm=value:i64:20; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "let_alias [O2]",
+      "detail": "native=exit:20 ref=value:i64:20 vm=value:i64:20; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "no_overflow_normal [O1]",
+      "detail": "native=exit:37 ref=value:i64:37 vm=value:i64:37; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "no_overflow_normal [O2]",
+      "detail": "native=exit:37 ref=value:i64:37 vm=value:i64:37; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_add [O1]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_add [O2]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_mul [O1]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_mul [O2]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_sub [O1]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_sub [O2]",
+      "detail": "native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "recursive_factorial [O1]",
+      "detail": "native=exit:120 ref=value:i64:120 vm=value:i64:120; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "recursive_factorial [O2]",
+      "detail": "native=exit:120 ref=value:i64:120 vm=value:i64:120; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "two_helpers [O1]",
+      "detail": "native=exit:18 ref=value:i64:18 vm=value:i64:18; two builds IR/span/map/prov/object/exe identical=True; opt_level=O1 llvm_pass_flags=['-O1']; reproducible_binary=true; recipe=themis.native_build.v1+O1",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "two_helpers [O2]",
+      "detail": "native=exit:18 ref=value:i64:18 vm=value:i64:18; two builds IR/span/map/prov/object/exe identical=True; opt_level=O2 llvm_pass_flags=['-O2']; reproducible_binary=true; recipe=themis.native_build.v1+O2",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "pinned clang optimisation pipeline changes code (O1)",
+      "detail": "21/21 e2e executables differ from the -O0 build",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "pinned clang optimisation pipeline changes code (O2)",
+      "detail": "21/21 e2e executables differ from the -O0 build",
+      "group": "opt",
+      "status": "pass"
+    },
+    {
+      "case": "themis-build --opt O3 rejected (BUILD-E-UNSUPPORTED-OPT)",
+      "detail": "rc=1 stderr='themis-build: BUILD-E-UNSUPPORTED-OPT: optimisation level O3 is not supported by themis-build (supported: -O0 (default),'; no artifacts written=True",
+      "group": "opt",
       "status": "pass"
     },
     {
@@ -551,8 +827,14 @@
       "status": "pass"
     },
     {
-      "case": "two builds: IR/provenance/object identical, exe reproducible flag",
-      "detail": "IR/provenance/object byte-identical; exe bytes equal=False (Mach-O UUID differs; reproducible_binary=false)",
+      "case": "two builds (app, app2): every artifact incl. linked exe byte-identical",
+      "detail": "IR/span_table/sourcemap/provenance/object/exe byte-identical=True; build record output digests equal and hash exe=True; reproducible_binary=true",
+      "group": "provenance",
+      "status": "pass"
+    },
+    {
+      "case": "linked exe: runs, LC_UUID + ad-hoc signature, no debug map/temp path",
+      "detail": "runs rc=49; LC_UUID=True; LC_CODE_SIGNATURE=True; adhoc=True; Identifier=themis_out; N_OSO entries=0; temp path absent=True",
       "group": "provenance",
       "status": "pass"
     },
@@ -765,102 +1047,181 @@
       "detail": "reference=unsupported projection=binop 'div' is outside DB-0.1",
       "group": "wp12",
       "status": "pass"
+    },
+    {
+      "case": "bytes_conversion [3-path DB-1.0: native O0/O1/O2 = reference = VM]",
+      "detail": "native exit=16 at O0/O1/O2; two -O0 builds byte-identical=True; ref=value:i64:16; vm=value:i64:16; bytecode 0.0.2 container validated (sha256=be76c494d777)",
+      "group": "wp27",
+      "status": "pass"
+    },
+    {
+      "case": "call_indirect [3-path DB-1.0: native O0/O1/O2 = reference = VM]",
+      "detail": "native exit=42 at O0/O1/O2; two -O0 builds byte-identical=True; ref=value:i64:42; vm=value:i64:42; bytecode 0.0.2 container validated (sha256=626d9e612146)",
+      "group": "wp27",
+      "status": "pass"
     }
   ],
   "record_kind": "native_suite_report",
   "schema_version": "1.0",
   "stable_hashes": {
     "abi_suite/sha256": "ebc6939a3b0beb16f52dc8795b47497537aff63f34bba296c8749de68aad2fb6",
-    "e2e/arith/ir_sha256": "32d37a614653892270c6bd322d8648b132b91df6e35bbb382919e21b3c5dab3e",
-    "e2e/arith/provenance_sha256": "354164d1742e23580703a9dfeb7a8a078fbdf1500432dc3524623ad9994be070",
+    "e2e/arith/exe_sha256": "06b8ceb5c7f4a53af05d833d2cb8a08bd9864ad149f8109e4f0a8c73a54a7590",
+    "e2e/arith/ir_sha256": "2bb84245cb8c64d3857bdf23fe8f53a89704aa351048c8fc94186e714be47661",
+    "e2e/arith/provenance_sha256": "3aa378863ad36d1df5aa171b2fbd8efd3dc674fa7b29abdad1d41644f707ab44",
     "e2e/arith/source_map_sha256": "b379449716f63ff58034e79b948365d8722b6a99a1f1243a47565b87f449feed",
-    "e2e/arith/span_table_sha256": "fa82ec8076720c0f1f8650f02d8e461d24dd472fe15c5725cdba60e2c3ef9650",
-    "e2e/arith_negative_operand/ir_sha256": "2e738db45f029e3ab2df468e512eebce19708521fb1e7c379def70883e634cd7",
-    "e2e/arith_negative_operand/provenance_sha256": "fb8ddf20fbe39850c393f07c58b55672100560f6678106f53320ab76b4b43c66",
+    "e2e/arith/span_table_sha256": "64f99a0ed7e37a8d0b0b6e56ac3e9728cfd614442f16c7748e1238a1b1529adb",
+    "e2e/arith_negative_operand/exe_sha256": "6e84607db50f5aa8eb7b19aa0638b57536093b6c8e0d1fba00ad099aa585a407",
+    "e2e/arith_negative_operand/ir_sha256": "10edbda20d8dfb84738ebaaa5466cf2d641e7cd8b10123d4c61662c791d6afb3",
+    "e2e/arith_negative_operand/provenance_sha256": "68d1216317a008eeed466d068191099affa941a01b1d194df3d073e0a7e740d6",
     "e2e/arith_negative_operand/source_map_sha256": "6f6da99472b2230e47f2a8938015a03466168c9b720db1af14edfa6e768836b7",
-    "e2e/arith_negative_operand/span_table_sha256": "6aaf488236b7b1ed6c6cb5f4ba51eb1cc5872b769dc9892cbd8d7bdd82f8c829",
-    "e2e/bool_eq_false/ir_sha256": "d189adea80b9d26f6902c935bd3f9bb8f485b55af3c3a2055e565498845d9bac",
-    "e2e/bool_eq_false/provenance_sha256": "9343d815e86e2539c2b0e0b8d9f7b5a532d88d541fafd8fcd7d0936e10bb78c0",
+    "e2e/arith_negative_operand/span_table_sha256": "80ed894c6ccfaa9d9add74fde497f1cc2160b7dafb167b51d314b2c033d337c5",
+    "e2e/bool_eq_false/exe_sha256": "7ad41ebe734cd170fb342260e000c390cc57bfd53fcfffb73f4d37a7440e07a9",
+    "e2e/bool_eq_false/ir_sha256": "1223d6c492a92de69ede81ca6e47fcb0c452bc20ce654376c6ae4c24c75a89dc",
+    "e2e/bool_eq_false/provenance_sha256": "3ee8645535f02b9e9d62d3907cbba1c863b936724d4e9bb1c001b22610c47ba6",
     "e2e/bool_eq_false/source_map_sha256": "de0017102f6d7c3531624fc698a948f8c16ffffcea1453652f68f2d997fa70d2",
-    "e2e/bool_eq_false/span_table_sha256": "73dd092109706ea44c902b16b4cd0affa1912371fafa44be17d60665407911c2",
-    "e2e/bool_via_call/ir_sha256": "d484c2733a7e3067b8ce49a6371c4360ba287f8d25900aaad41bf00aa6452e70",
-    "e2e/bool_via_call/provenance_sha256": "bd0e97df19f5169ac6fcda4e8e2bdbb9bf018ca8ffbaf78e958d5a0c9ebe7f74",
+    "e2e/bool_eq_false/span_table_sha256": "6ab3a800b8c2b352da26b6c9e5a48e0edb71dd056d62cbacf2b72c5a54f075f6",
+    "e2e/bool_via_call/exe_sha256": "f87e5674b9a449509e05bea902d5c0cc507c15a28eee6f0de6f7e436563ecc23",
+    "e2e/bool_via_call/ir_sha256": "69f37d600595a4dfd14208a53dfaa7f8768709db1c51d3462d0ffbe0f6714408",
+    "e2e/bool_via_call/provenance_sha256": "a914811249d3b4b85060740afc948aba4c9d172aebe1f5b25a201e0942c08666",
     "e2e/bool_via_call/source_map_sha256": "59e032046fd8491edde8bcfb38c444f645b999181bd02eaf8bcd5c3188b67f42",
-    "e2e/bool_via_call/span_table_sha256": "a9fdace70d08e65c1514f5d76556ac5ee3cc486b7d69997ae38a49c2a7318aab",
-    "e2e/call_chain3/ir_sha256": "7b65c9c6a2d233fcfe12a4be275193aded4bf5897afaa07e49c0c7c2137ec5ff",
-    "e2e/call_chain3/provenance_sha256": "81e32c914f145c5c96372379fdc37e58d5a6cdc38e01a4908080f8f8fd7c563a",
+    "e2e/bool_via_call/span_table_sha256": "b2ff0d94ad3ef894a77539bce3928f7c989a607645927180d415ba5a192938ee",
+    "e2e/call_chain3/exe_sha256": "a78d21a1f15c11bcf3def68ef1bcf2aa349ffc9fd96466246804a00753a104cb",
+    "e2e/call_chain3/ir_sha256": "537cb080ddec3b70532f4349c3e0e61cb40615b0c7d0466fc3c900a45463685a",
+    "e2e/call_chain3/provenance_sha256": "9afb652f12d5d40739d2cc089d6a00d763efa66671ea740fda50b1f6c47ec730",
     "e2e/call_chain3/source_map_sha256": "fc1505d9252e7f8fb436d4702748e07ca0c2b30501045f0c58f7f599e4b3dd04",
-    "e2e/call_chain3/span_table_sha256": "3dcab52351ccfae78e311a87f3fdaec1c0974051d8bca6532ff31249afe45c4b",
-    "e2e/call_depth_exceed/ir_sha256": "db3d9443ded82775b58765e082052e9df21fe14e656464ad9c535df5913d7134",
-    "e2e/call_depth_exceed/provenance_sha256": "904396bd4ab15f5e8453fcfaefb89cc786f3db725b430c37a500a4bb00d0452a",
+    "e2e/call_chain3/span_table_sha256": "0e483731183d4e17a04df65fdd47fdfa194b1b90bb5b66673e7ec087a1f0428c",
+    "e2e/call_depth_exceed/exe_sha256": "ab3fc7ef6e07f4f53c04e3e1520cb5802de2a6256caa2dcd2826b72148e80b04",
+    "e2e/call_depth_exceed/ir_sha256": "a210be8c496e50df3e9f26caa81603e9dd70ba8686a225aa601cbb60c8750ec3",
+    "e2e/call_depth_exceed/provenance_sha256": "01273eb5b76830a9bf5b35aa1ec2aebf5879c7b06d1b7ad930fa55db94576259",
     "e2e/call_depth_exceed/source_map_sha256": "099d17c52e3e98a1946300a66ccaf78fdfea215962a0c60789e321899d11c5bf",
-    "e2e/call_depth_exceed/span_table_sha256": "f840d7945e1ec57427154a0f7d790ce2370711c0c10aa44ea4705846aade579e",
-    "e2e/call_depth_ok/ir_sha256": "80e55baa93050f743749d2fd5fbf650aeb7d78a87f1260410bf244f44363bcd6",
-    "e2e/call_depth_ok/provenance_sha256": "15b52dd48a99fcf91edf7f05437eb203d893a3a6a8533a4514bc9aee8525d37e",
+    "e2e/call_depth_exceed/span_table_sha256": "f83ebd7e89c62190ddf6b6ea577227e094e02ab9f0b3278783270ddaebf45b48",
+    "e2e/call_depth_ok/exe_sha256": "f5a55707450ff69000e1a2c46ac2516fc780390f689b92ab8ca35fe1a4db65db",
+    "e2e/call_depth_ok/ir_sha256": "691f3e9d4c73e7a4d7695a4b8a289317ff7db7d54217f0c9f71c4e00e19c1db8",
+    "e2e/call_depth_ok/provenance_sha256": "51fc708fedd197f1267394c565ff683d34d54d1ec006e72743d892dab6b2d9b6",
     "e2e/call_depth_ok/source_map_sha256": "d88956563826d1e5399e0d9df6996335aa11d2a2bd0cb995ae8c571c782bb360",
-    "e2e/call_depth_ok/span_table_sha256": "81eaaecd8f3f4b09153556d34e6bdbebd22fdede24d9db06891c648d7ad4e4db",
-    "e2e/call_helper/ir_sha256": "41f4094871c03466e3e05346e483ec564caab37005c4e52ad1cb57c7829f8734",
-    "e2e/call_helper/provenance_sha256": "3a8523b273b24d83d288e15ee1848c33555ebbc26565483bacde2654b2f9b7f3",
+    "e2e/call_depth_ok/span_table_sha256": "d3baff0da83a920e0fc512057611dd6106204f551d0247e80f2db480856984fe",
+    "e2e/call_helper/exe_sha256": "9169f7d4c9cdd05b5af340519f79542c9e17be537173e490703e1f10a8dc196a",
+    "e2e/call_helper/ir_sha256": "f6f540510da35b12a818d61b7fb313e939de41b8aeedc142f462999974074225",
+    "e2e/call_helper/provenance_sha256": "cb99d71fbcaa75e8cb7d19b6d80ee61a00756902a807a6c6458a4f9a883eeaca",
     "e2e/call_helper/source_map_sha256": "99e77cdf3067a229c95148b11733e486cb99d57a4f558fe3e055b393ac023899",
-    "e2e/call_helper/span_table_sha256": "d3363e18d2995a1194989b980f478d11e3ca00ee77831bee07edff2939293c8b",
-    "e2e/cond_br/ir_sha256": "d5026f73056cfaf266b200dac9e44cb0cf9be47461c7a3b4af21384c3eefb087",
-    "e2e/cond_br/provenance_sha256": "251ffc7f835ec4d7bc24e609aefe109140f045bc7e4ede3fa220747a8012a702",
+    "e2e/call_helper/span_table_sha256": "798d1b98562adfb356fd354eae9233f6bfdcb35d4bbf7354fa4d9c8fd54474c7",
+    "e2e/cond_br/exe_sha256": "6fe8b646fbfd89d3e38b4ecbc074a8edf9ea0e34214fa3f87050337c010acc05",
+    "e2e/cond_br/ir_sha256": "f00f5e3bbd0058d5ae36ffdf8809f33ae462a50929ebdde62f5ecb84e3f880b6",
+    "e2e/cond_br/provenance_sha256": "b1254a9fa5cafe1195f42594306938f2f532a9ce3e1d1b5a94a69093f35b864c",
     "e2e/cond_br/source_map_sha256": "8a3dfadc633aeaea48d47bec723483ec51ed0e2290edd6116a63dd0beeea45bd",
-    "e2e/cond_br/span_table_sha256": "6a5326b12e28fe4edcd9d134e921ffc9fec9f004b556a00b10875077be5ce04e",
-    "e2e/const_ret/ir_sha256": "738bce439e8ad3132f384ee26fe34a5b4a99922eb9ecd469575104848ec197c5",
-    "e2e/const_ret/provenance_sha256": "96be93f7ccf89bec6ade4374eb2b2e9a695cf8dcbc84709b36d07de915bcafdc",
+    "e2e/cond_br/span_table_sha256": "46c47af704bbb2b240d4472caef5b48534cba5746fc4a3f5bd0fc4e0a6f7a456",
+    "e2e/const_ret/exe_sha256": "a86a5be2feeba132fed6c656c2be15af254b4bca7ad60b45dd67c3e304b8dd17",
+    "e2e/const_ret/ir_sha256": "a0c407082d676b94ef92ead42409e7575470e1c4d0387dd637b3bcb525b86497",
+    "e2e/const_ret/provenance_sha256": "23ed6b86ecb0116daab9cac65aa866d6a929c9a3c1abb155a39a7d1b194b5bc3",
     "e2e/const_ret/source_map_sha256": "790229c55c70ee218fb2add6bdc864fadc644cf97a418234c8f966642c942c3c",
-    "e2e/const_ret/span_table_sha256": "9405265ca55437593067de893f1b146ddfc030341bd4c19a19864e152bcc8aa5",
-    "e2e/exit_mask_300/ir_sha256": "55c5450ad7ad46866ae22cec5c8aca3a755ed67ca4acf69ba052a13d3f2959b2",
-    "e2e/exit_mask_300/provenance_sha256": "9ee7c72c3b59274f78e31c45f3ab068e7fc89cd1686b1e50d963be7516a1c846",
+    "e2e/const_ret/span_table_sha256": "c5cd647a0bcb6cdcb9636557aae238c063a6d57da3160add513b457086550d9a",
+    "e2e/exit_mask_300/exe_sha256": "acfcdd183a71ef6f37e1088fe4f5d25677dc1c47de0c145c3823b11a6c5446e5",
+    "e2e/exit_mask_300/ir_sha256": "6044562e6bd0dea1def8b408a7d6c3a4bc8d292785918cadd74c7d3bd5dedb6b",
+    "e2e/exit_mask_300/provenance_sha256": "ef36674cde045c30a61c62cc9d6690f21259ac81e17ccf79060d91c53270b1d0",
     "e2e/exit_mask_300/source_map_sha256": "20a2adec6f5296bf50999ccb6e7b1e9d2f958bec3eccc5fafc03c20e115e1619",
-    "e2e/exit_mask_300/span_table_sha256": "86b91cd820245fb3de43f852af3739374c0c86e2201a665c6a12c56a507fc7fd",
-    "e2e/exit_negative/ir_sha256": "be8cdb56342e0e646ac83187a8600ff7ab03ffb8b3c011eb97753fd8a5cd748f",
-    "e2e/exit_negative/provenance_sha256": "173ee422495137942c80fa623d413270e1e6c23d9c9023a1334d98603adbb7c5",
+    "e2e/exit_mask_300/span_table_sha256": "ca4eb61b0236b2cf0ab6ba585e9309a9362ce5be306bdcf28fe92da5b13a9418",
+    "e2e/exit_negative/exe_sha256": "1b043af3f9b0ab7029112e904b4f9428b4ef13d04cb6ad994f8a60d7d1271db4",
+    "e2e/exit_negative/ir_sha256": "0f863082f5a7d551079addb481446c86a8dd2560d570d4cfd82e82c1a90f3260",
+    "e2e/exit_negative/provenance_sha256": "2e8e8a78e478ffb989c200bfebf20efba26fc194a5db0b3cb323433acf1bc078",
     "e2e/exit_negative/source_map_sha256": "cde19c1db901ab570d2f29c652409e5078aa7ec39813416ad4066ab6a3a15ffc",
-    "e2e/exit_negative/span_table_sha256": "e70eb86f55aecefbb4c2a2ae9efcdc6fff596bda0cf31873d4b65c8ebee1a17d",
-    "e2e/exit_zero/ir_sha256": "4982b19d3236f56ec2bc18231e8ce4cace659abb20b568c569c9348ce3f46345",
-    "e2e/exit_zero/provenance_sha256": "b23fdffeb9040d55e614a8f4013a9e0a387d8d259d56d7a28bbfe84de4765fee",
+    "e2e/exit_negative/span_table_sha256": "f14d5e339ed6503e13ddccfa978043aea092da34d375ec733e961cdd30aebad5",
+    "e2e/exit_zero/exe_sha256": "7e5a093e15698825a527fc9622f6e036597958704f8a91a2070e13fb92684d5c",
+    "e2e/exit_zero/ir_sha256": "6edc8d7aac1cc63b81393371ea79767f3d25ccf9ff25eba48c3470cd8615fef1",
+    "e2e/exit_zero/provenance_sha256": "89180522f09d9f1b04433209e54275b5fe09b4027c70cede9b37a7ef4fc29415",
     "e2e/exit_zero/source_map_sha256": "c260bbd1770400ce3774c8a655702771242e8224495d7e97134d50302747637e",
-    "e2e/exit_zero/span_table_sha256": "b28acc6f6ac107529f23536970040e1e0a8ab7ceda50bf6cb4b2905b239fddfd",
-    "e2e/export_ret/ir_sha256": "a5a11628cc7ec09b101572b0f1bfc8d2fb58828fedf62ff7282399807c0d1181",
-    "e2e/export_ret/provenance_sha256": "31ddb726686f99cc2bd64ac886576b2267973deb051a1b2f9ff5f330a76a1ec2",
+    "e2e/exit_zero/span_table_sha256": "a11b59d07b629d045263e57414ff30c0d9e0a0d1f93bf8433fe6138f5a020f73",
+    "e2e/export_ret/exe_sha256": "a89dce456a0378cf4ba483591d769bc39223a1b066b9471e53d3b7e7e72b3ce0",
+    "e2e/export_ret/ir_sha256": "909c566fe7621dcd6aa3e6bbc0d3d8778dba8198d640cffcdcd8cc5e62530df2",
+    "e2e/export_ret/provenance_sha256": "5cc66c1174aba87f64f4d2b955828acc6fb8cbb1049301cbcbd8207d9315bfd8",
     "e2e/export_ret/source_map_sha256": "5e2ea7b46687cd990b5ea5c8aa3e9c75e1b85ab5953f11234558f97b87bfe34a",
-    "e2e/export_ret/span_table_sha256": "91868f82f0b8847251beb7540a44a2d8d1c8b384d9bf4d88eed1d3ee02171058",
-    "e2e/let_alias/ir_sha256": "070340940b89788479dceb898f2a58f81e288eb5fa32199618841a056fe761ce",
-    "e2e/let_alias/provenance_sha256": "07f4082a39fd45f2e01497a9679cc5da87a62c7fc6579f39e0f551eff03b28bc",
+    "e2e/export_ret/span_table_sha256": "48d7567ec660c198bad47fbf6d121818aebbde2fb1198a6caf36341077f14b87",
+    "e2e/let_alias/exe_sha256": "6815860b74fa43d8440abdf147d436bda9c889247c8408a601ab567a056a7194",
+    "e2e/let_alias/ir_sha256": "4d062ad65ccb430dbb22716e88b3d833f1c13b01595cc66b73a8acc41a422e13",
+    "e2e/let_alias/provenance_sha256": "91edfcc03894225ae524eafb16cb8b961c4a9f8af19cf438248dbcd2702000a9",
     "e2e/let_alias/source_map_sha256": "ad4d4d9cf917e9249f910e37687eae55742aab0e6cbc32ad809261ddc9f7868d",
-    "e2e/let_alias/span_table_sha256": "011bc4a75603ec019ef3a6570d141d75afc1e7fece8a2ebe32e4780a39096829",
-    "e2e/no_overflow_normal/ir_sha256": "1657957358e84c54d4c5c241c4c1fb6223462daa69ae230022a56c861a602a00",
-    "e2e/no_overflow_normal/provenance_sha256": "ec427f17439b246459490940165b82518e6852ff95c62612b4bd3a80dfe51adb",
+    "e2e/let_alias/span_table_sha256": "f5ef0b98a28675c3d2ea5ed16bbce20a42770e723336e641cd279b2f20a75a34",
+    "e2e/no_overflow_normal/exe_sha256": "0acb3b5eb3f639e61ec25a40d6175f8a3e9fb4bb13966b2a5fee7de7d7df2471",
+    "e2e/no_overflow_normal/ir_sha256": "87269eac1333a8825ac983e1f511e570e8b4e51038b960046c0233411a5c15f1",
+    "e2e/no_overflow_normal/provenance_sha256": "858054410902bafd3a396b62f8f87f8ad235bb0b492cce8506958c017877fd7c",
     "e2e/no_overflow_normal/source_map_sha256": "55cd1c3ef30c62117b830b0cfb44091795728c1bc7fd4d66caad3ff9b992bda1",
-    "e2e/no_overflow_normal/span_table_sha256": "7dd136884837a58c9aff4432064cd11a477066bb07eae9edd0a7a6ee484463fe",
-    "e2e/overflow_add/ir_sha256": "3bd649f39bfe22c750f462ecacb8a9af308bbddf2cd0be71172dc10b8792fb79",
-    "e2e/overflow_add/provenance_sha256": "6f293b857da6b3eeb3754ec325590bf18aa5ecdf17ca012e8677ac1b58c0340f",
+    "e2e/no_overflow_normal/span_table_sha256": "4dcab182f0c77587c3a20bf4742161ae21fff29f405238f477456dc7b93c810c",
+    "e2e/overflow_add/exe_sha256": "8800839f450dbbb6ce2025e7e5d42e64208796a1d58332c3d6814f33f3ab4e65",
+    "e2e/overflow_add/ir_sha256": "c78a3ca8c9e923bc6d45afd34ce34170e1644692766841807dc2b87fb3585358",
+    "e2e/overflow_add/provenance_sha256": "380421704a140443ee7d1ddb8dad65e736ec621a49b5736a75a59c8283c05a69",
     "e2e/overflow_add/source_map_sha256": "58f86199bf172ef77037270115a295de3347f049ed5d24e120dd76cd4fbbb603",
-    "e2e/overflow_add/span_table_sha256": "215dbd39c656ddf2ca6bd82b0d2190b316738e40e5033ebc03d849ad60b04de0",
-    "e2e/overflow_mul/ir_sha256": "132ec708b21559137b4685ecd5af21c0d660b410cd53fce81c8f23ee5c2ad625",
-    "e2e/overflow_mul/provenance_sha256": "ca005c143ddb619dda5cfa5340637ff3fa19598a65f3a445c5906cc006a3560a",
+    "e2e/overflow_add/span_table_sha256": "d9abf741536ab9657c1a97677cbd6432bd897a4c42884e015147cbcedc36c2be",
+    "e2e/overflow_mul/exe_sha256": "6f618e09ed532009d4936f4ee9148e1fe84a36b0d5de1a85137607ec92c53a3f",
+    "e2e/overflow_mul/ir_sha256": "18cdf1eb8d40463794e9fab62fe35ccc4f7b885ba23b44fa0e9004e66e817085",
+    "e2e/overflow_mul/provenance_sha256": "79809d2c96f4bac738258d735fb3bc805d973dc1e189f8fa0e9f9172d8d7f28e",
     "e2e/overflow_mul/source_map_sha256": "e165b039d38d3b59ccedf71e51ce443e0935ee2d68f77c5460ca7bfdfcea4ae7",
-    "e2e/overflow_mul/span_table_sha256": "6a0170ee4ad78078314a312d9489a73884ddec396b27d47f815862632f140051",
-    "e2e/overflow_sub/ir_sha256": "060eead9f131aaea0e58796f2e2b15a521332381df8d0a9975413a10481ed3ba",
-    "e2e/overflow_sub/provenance_sha256": "56e131e4d3c92ec9092e910e3647c9347e3c29bd13759b60098c2061c9245b95",
+    "e2e/overflow_mul/span_table_sha256": "9aae115a28b0ec62ab6613a2cf8cff404a078bd0a667b9d3bd270c2109d52f45",
+    "e2e/overflow_sub/exe_sha256": "067b0ae3734c60321e6cbc8af02abdd02d92c79e0d29d936e8fbd8a3628cb4c5",
+    "e2e/overflow_sub/ir_sha256": "228381a11e3dc358092da23d3301c0872994e84a1e6f74ef856bc9249fdf420c",
+    "e2e/overflow_sub/provenance_sha256": "6ec70d388c37831aa04e37c89caa52e0f96158c4ef36573a0cb10d2419f7870c",
     "e2e/overflow_sub/source_map_sha256": "4e14cccf4dea8c22859b7f73662f313537f4c2a4518f36c052e6d16adad48f49",
-    "e2e/overflow_sub/span_table_sha256": "77c0e87efe8e0ec0eae3ab54789dcc3a128f7ffec2d7d19304eb103c099427d6",
-    "e2e/recursive_factorial/ir_sha256": "6e0e68ad37ea6ad2b628435ec68f1b1651bc1e9cea348a617461d54def8ef03a",
-    "e2e/recursive_factorial/provenance_sha256": "3580511364fad886656f6f454a8f94db2db79601649d4a8ccfd5c5ae2797a0a9",
+    "e2e/overflow_sub/span_table_sha256": "aa524920fa91633edee505fe83e807c0060af0ef7b41bfbda4c65d9d43bc2f12",
+    "e2e/recursive_factorial/exe_sha256": "89044073e48f2d4c199c0409aab1a890428f8164a1e0be103909977ecbe8df70",
+    "e2e/recursive_factorial/ir_sha256": "6582990f12c1a1b31eb9c65084e4d10c5644b4fa9b033cd0cdfc9e3c94ed7ad4",
+    "e2e/recursive_factorial/provenance_sha256": "7f9339bfcbd3091488831cf4dbf3a7e49e061985684fece4ef4df2d5b7b3b3d0",
     "e2e/recursive_factorial/source_map_sha256": "9258861ef7d19c368075e4eab37d0001e16041e8d58f6ae790b12f7d7d76ceb8",
-    "e2e/recursive_factorial/span_table_sha256": "c5e8440e46668487ef99c40b8142e9fc087b47c7888c38d95d010f73dc5765c1",
-    "e2e/two_helpers/ir_sha256": "a4d0be2f6f4c1731dc747ebb6fb739d807e5212a8ed69a61bff1f25e9ebccaa8",
-    "e2e/two_helpers/provenance_sha256": "14e90d6171fe94d1e580d0235d8eef01b83c90c60ff5acd76a024b9ff7436c4f",
+    "e2e/recursive_factorial/span_table_sha256": "456e510f4e2ec36513ba317eb2869954d9e2b05ab49fbad9528edec5c88f17bd",
+    "e2e/two_helpers/exe_sha256": "d87559b2b828251b44bd2ece87ef3c8c7b7268f61d48449ed7ba47a074a683a3",
+    "e2e/two_helpers/ir_sha256": "d4428b8e4e9030ca7920bebd7fbb6222dace51be1d4bee14f4683161851ead2d",
+    "e2e/two_helpers/provenance_sha256": "682675792245598bf4dca580f94e82debfa6471951fb5fd0d0da024bfc06bd5c",
     "e2e/two_helpers/source_map_sha256": "03323ea1557928d6331ebc17acd337044a6640f72442793ec8cf3685ebc4b652",
-    "e2e/two_helpers/span_table_sha256": "9d4dd68c819806115e6bc88394d876824d5144ea7ad6a15bb293dfa6e2b1ec62"
+    "e2e/two_helpers/span_table_sha256": "24ba1e43b6a477b35190cc81b5cee62022ec38a85d9a98d3c8f1aec7585eaef4",
+    "opt/arith/O1/exe_sha256": "6490b832cc6e8465d40eaf7003391cdb332764108af44dff8fe72752dbc05ef4",
+    "opt/arith/O2/exe_sha256": "6490b832cc6e8465d40eaf7003391cdb332764108af44dff8fe72752dbc05ef4",
+    "opt/arith_negative_operand/O1/exe_sha256": "3bb6401fd89b28b05800d8ba9c9c710dff21d0f2964f98fcb0816e2ecdb87034",
+    "opt/arith_negative_operand/O2/exe_sha256": "3bb6401fd89b28b05800d8ba9c9c710dff21d0f2964f98fcb0816e2ecdb87034",
+    "opt/bool_eq_false/O1/exe_sha256": "0629e80141bd7319f6f313f32d1be366764bd93abd8c38845d6cf306bc40fe6a",
+    "opt/bool_eq_false/O2/exe_sha256": "0629e80141bd7319f6f313f32d1be366764bd93abd8c38845d6cf306bc40fe6a",
+    "opt/bool_via_call/O1/exe_sha256": "867cd58b0240128846b680fb3f8b0d5a7120f071fd682465c3defa2a040555bc",
+    "opt/bool_via_call/O2/exe_sha256": "867cd58b0240128846b680fb3f8b0d5a7120f071fd682465c3defa2a040555bc",
+    "opt/call_chain3/O1/exe_sha256": "1c7cb301920d3cbac4c912e767ba9edf85298fdcde89c7cafcfe5bb5307d63cc",
+    "opt/call_chain3/O2/exe_sha256": "1c7cb301920d3cbac4c912e767ba9edf85298fdcde89c7cafcfe5bb5307d63cc",
+    "opt/call_depth_exceed/O1/exe_sha256": "3bb812a4ccd3015e5759c06ae0a9daa46d7e37669565ce17970f3924f0b05398",
+    "opt/call_depth_exceed/O2/exe_sha256": "3bb812a4ccd3015e5759c06ae0a9daa46d7e37669565ce17970f3924f0b05398",
+    "opt/call_depth_ok/O1/exe_sha256": "f6127ebfb0f5c3f120337204c34700be22cd747dbbb327f64b15de60ba75d07d",
+    "opt/call_depth_ok/O2/exe_sha256": "f6127ebfb0f5c3f120337204c34700be22cd747dbbb327f64b15de60ba75d07d",
+    "opt/call_helper/O1/exe_sha256": "f3d62d02225e7910d9ee5348f519e57186c01dcb8bf1fc19580768c303c2061e",
+    "opt/call_helper/O2/exe_sha256": "f3d62d02225e7910d9ee5348f519e57186c01dcb8bf1fc19580768c303c2061e",
+    "opt/cond_br/O1/exe_sha256": "33d6e987fced6c640243af4383269086acbce90d5d1fdcf83f6a1f33fcebc00f",
+    "opt/cond_br/O2/exe_sha256": "33d6e987fced6c640243af4383269086acbce90d5d1fdcf83f6a1f33fcebc00f",
+    "opt/const_ret/O1/exe_sha256": "2f23961086f208ac935abf0f89566787f0c127a9b219dcc2d2b27e0939acd835",
+    "opt/const_ret/O2/exe_sha256": "2f23961086f208ac935abf0f89566787f0c127a9b219dcc2d2b27e0939acd835",
+    "opt/exit_mask_300/O1/exe_sha256": "9f7ee90bc91118b08e9dacd77bb409de664f19adb5d8431d07fb485ac5b0d929",
+    "opt/exit_mask_300/O2/exe_sha256": "9f7ee90bc91118b08e9dacd77bb409de664f19adb5d8431d07fb485ac5b0d929",
+    "opt/exit_negative/O1/exe_sha256": "77adac512b666d62466a89079cb1985ebbc9ad46d40d4e175b04eeeafb7d871a",
+    "opt/exit_negative/O2/exe_sha256": "77adac512b666d62466a89079cb1985ebbc9ad46d40d4e175b04eeeafb7d871a",
+    "opt/exit_zero/O1/exe_sha256": "81e1e7d27ef82dc0722f302c8ab423aa35e06ae3d66a3fb8d77151044088d3ca",
+    "opt/exit_zero/O2/exe_sha256": "81e1e7d27ef82dc0722f302c8ab423aa35e06ae3d66a3fb8d77151044088d3ca",
+    "opt/export_ret/O1/exe_sha256": "6798f6308923d8d38e90e467fc4301716058b7049da5d9cb24e4447b0010823f",
+    "opt/export_ret/O2/exe_sha256": "6798f6308923d8d38e90e467fc4301716058b7049da5d9cb24e4447b0010823f",
+    "opt/let_alias/O1/exe_sha256": "1d5f8803a7a416106c93e21cd3b3f4396c219a9603b895d0d5f991844581192e",
+    "opt/let_alias/O2/exe_sha256": "1d5f8803a7a416106c93e21cd3b3f4396c219a9603b895d0d5f991844581192e",
+    "opt/no_overflow_normal/O1/exe_sha256": "b9803ee93df6735c49aac30c93251e3494195f6fa3f5e530867a274b54aac5df",
+    "opt/no_overflow_normal/O2/exe_sha256": "b9803ee93df6735c49aac30c93251e3494195f6fa3f5e530867a274b54aac5df",
+    "opt/overflow_add/O1/exe_sha256": "b3b8aeb6ad0eb11e7e2388edadde1828751d7ede503ec9d793e1918a1549efbb",
+    "opt/overflow_add/O2/exe_sha256": "b3b8aeb6ad0eb11e7e2388edadde1828751d7ede503ec9d793e1918a1549efbb",
+    "opt/overflow_mul/O1/exe_sha256": "6fd048d5421b0ee4375ebbbf489a1af7ea385d8707700ce9101b7087367b8570",
+    "opt/overflow_mul/O2/exe_sha256": "6fd048d5421b0ee4375ebbbf489a1af7ea385d8707700ce9101b7087367b8570",
+    "opt/overflow_sub/O1/exe_sha256": "4684ea00f6728b7500d1c7f293c3e1dc86339b9f7c7beac1521a7c786c923797",
+    "opt/overflow_sub/O2/exe_sha256": "4684ea00f6728b7500d1c7f293c3e1dc86339b9f7c7beac1521a7c786c923797",
+    "opt/recursive_factorial/O1/exe_sha256": "11172ddf89393bf0efe6ef8fc85e45fee35ad5771fa436dec4c1bd0f3b3892b1",
+    "opt/recursive_factorial/O2/exe_sha256": "11172ddf89393bf0efe6ef8fc85e45fee35ad5771fa436dec4c1bd0f3b3892b1",
+    "opt/two_helpers/O1/exe_sha256": "be92b13d2ff6cef19fb3a7181b05acac0570cdd47bb811f4702f76bef65a0dff",
+    "opt/two_helpers/O2/exe_sha256": "be92b13d2ff6cef19fb3a7181b05acac0570cdd47bb811f4702f76bef65a0dff",
+    "wp27/bytes_conversion/container_sha256": "be76c494d77759b0b4849ddf7e2c3d15833bcd83ace21562fe29337387c8dcc9",
+    "wp27/bytes_conversion/exe_sha256": "ee6147486d22ece26419ed5182aaf1a5d005eae4a2af22eaa1c47cd0928fd242",
+    "wp27/call_indirect/container_sha256": "626d9e6121463e099d6b5f5375eca7427659b212f301ae10d9c90685bd1d3313",
+    "wp27/call_indirect/exe_sha256": "d93c8eae9cd3b5780d8dec24244089e9b9869ed97cafb4253a2cb18cf7706f54"
   },
   "suite": "tests/native",
   "summary": {
     "failed": 0,
-    "passed": 98,
-    "total": 98
+    "passed": 147,
+    "total": 147
   },
   "toolchain": {
     "clang_build": "clang-2100.5.3.3",

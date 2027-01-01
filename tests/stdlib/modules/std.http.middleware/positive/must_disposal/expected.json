@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-HTT-04",
   "phase": "build",
-  "description": "STD-HTT-04 chain clauses for the pure middleware module (design 6.8: no timeout or cancel exists in a pure chain, the chain clauses carry the row): chain [1, 3, 2, 4] runs in order with 2 headers and 10-byte body and returns the caller-supplied ok response 200/12; the run is deterministic (the same chain, request and handler result return the same response twice); a chain at the declared 8-slot cap built from the closed tag set 1..4 passes and returns the handler result; the empty chain returns the handler result and maps a handler err to STD-E-HTT-06; chain [1, 3, 2, 4] with 0 headers returns STD-E-HTT-05; a forged chain with count 9 returns STD-E-HTT-05 without panicking; earlier chain values are unchanged (counts 4, 0, 1).",
+  "description": "STD-HTT-04 deterministic chain rows with a handler function value: four slots run in order and the handler h_ok is called once per run; repeated runs call the handler deterministically with the same response; the 8-slot cap passes; an empty chain calls the handler; immutable chain values are kept; a handler err maps to STD-E-HTT-06; a short-circuiting slot or a forged chain returns STD-E-HTT-05 without calling the handler (proved with a failing handler); a passing four-slot chain calls the echo handler with req.path length 6 (/items); result 0.",
   "source": {
     "module_source": "std/http/middleware.themis",
     "driver": "tests/stdlib/modules/std.http.middleware/positive/must_disposal/driver.themis"

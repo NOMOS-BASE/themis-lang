@@ -28,22 +28,39 @@ cd tests/type/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 100 FIXTURES PASS
+ALL 104 FIXTURES PASS
 ```
 
 Run twice in a row with the same result (both runs ended with
-`ALL 100 FIXTURES PASS`, exit code 0). Determinism: for every fixture the runner
+`ALL 104 FIXTURES PASS`, exit code 0). Determinism: for every fixture the runner
 executes `themis-check` twice and requires the two stdout byte streams to be
 identical and the two exit codes to match.
 
 | Group | Fixtures | Minimum | Pass | Fail |
 |---|---:|---:|---:|---:|
-| positive | 39 | 28 | 39 | 0 |
-| negative | 32 | 24 | 32 | 0 |
+| positive | 41 | 28 | 41 | 0 |
+| negative | 34 | 24 | 34 | 0 |
 | coherence | 11 | 8 | 11 | 0 |
 | budget | 9 | 8 | 9 | 0 |
 | mono | 9 | 8 | 9 | 0 |
-| total | 100 | 76 | 100 | 0 |
+| total | 104 | 76 | 104 | 0 |
+
+## WP-27 addendum (1 January 2027, TIR 0.0.9)
+
+Four fixtures were added for the WP-27 language prerequisites and the suite was
+re-run on TIR 0.0.9 (104 fixtures, all pass):
+
+- `positive/grant_requires_static_rights`: `requires read` operations accept a
+  `{ read }`-attenuated binding; a `requires` grant parameter may be followed by
+  more parameters.
+- `positive/bytes_conversion_primitives`: `bytes_from_text`,
+  `text_from_bytes`, `byte_text` and `Bytes` `eq`/`ne` type-check inside a
+  region with the explicit allocator.
+- `negative/grant_requires_write_right_absent`: a `{ read }`-attenuated binding
+  calling an operation whose grant parameter `requires write` is rejected with
+  `CAP-RIGHT-ABSENT`.
+- `negative/bytes_ordering_rejected`: ordering comparison on `Bytes` is
+  rejected with `TYP-OPERATOR-MISMATCH`.
 
 ## Why these fixture counts
 
@@ -51,7 +68,7 @@ The counts are above the stated minimums on purpose, so the suite covers every
 feature of the closed DR-LDS-O14 subset and every checker diagnostic rather
 than only sampling them:
 
-- `positive/` (39): each feature bullet in the card has its own small fixture,
+- `positive/` (39 before the WP-27 addendum; 41 with it): each feature bullet in the card has its own small fixture,
   split where a fixture would otherwise mix unrelated constructs: primitives
   and operators, comparison and logic, tuples, records (literal/field and
   pattern match), enums (payload, no payload, wildcard, identifier catch-all),
@@ -61,7 +78,7 @@ than only sampling them:
   relaxed load/store/cas, dispatch, generic functions and records, traits and
   impls, blanket impls and generic bounds, const references, capabilities and
   grants, versioned exports, load/unload, move and borrow.
-- `negative/` (32): one single-error fixture per each of the 20 type diagnostic
+- `negative/` (32 before the WP-27 addendum; 34 with it): one single-error fixture per each of the 20 type diagnostic
   codes (25 fixtures counting the three implicit-conversion rejections and the
   extra duplicate-binding and const-overflow cases), plus 6 multi-error
   fixtures with two codes each. Implicit conversions are rejected in both

@@ -532,11 +532,11 @@ fn metadata_contains_pass_identity() {
     );
     assert_eq!(
         map.get("defined_behaviour_subset").and_then(Value::as_str),
-        Some("DB-0.1")
+        Some("DB-1.0")
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     assert_eq!(map.get("changed").and_then(Value::as_bool), Some(false));
 }
@@ -561,7 +561,7 @@ fn differential_corpus_clean() {
     let result = diff::run_frozen_corpus(&fixtures_dir(), false).unwrap();
     assert_eq!(result.defect_count, 0);
     assert_eq!(result.cases, 49);
-    assert_eq!(result.unsupported_count, 44);
+    assert_eq!(result.unsupported_count, 43);
     let record = result.record.as_object().unwrap();
     assert_eq!(
         record.get("result").and_then(Value::as_str),

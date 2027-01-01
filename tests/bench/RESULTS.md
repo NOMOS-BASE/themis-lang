@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 23
-- Passed: 23
+- Total: 28
+- Passed: 28
 - Failed: 0
 
 ## Metric x arm x threshold (DR-LDS-O15, seed 1)
@@ -22,11 +22,33 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - Reference arm rows met: 8/8 (`syntax_reference_arm`)
 - Candidate arm rows met: 8/8 (`cold_start_arm`)
 - AC-12 outcome implied by the fixed rows: `pass`
-- report_content_hash (seed 1): `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`
+- report_content_hash (seed 1): `b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`
 - corpus_sha256: `0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d`
 - seed_manifest_sha256: `5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22`
 
+## Model arm stub baseline (report schema 2.0, DR-LDS-O15, seed 1)
+
+- record_kind: `themis.benchmark_report.v2` schema_version `2.0`
+- runner: `stub`; model identity `{"model_id": "themis-bench-stub", "model_version": "1.0.0", "provider": "themis-bench"}`
+- candidate arm: `model_runner_arm`; rows met 8/8; AC-12 outcome `pass`
+- harness_version: `0.1.0`; harness_sha256: `6413d201a068e5b65e2d0f7a073af98dd691ca1d910a13100c9a5c3b21eae470`
+- transcript_sha256: `1af75f651b960573f3e09082fdf312c90dcb5cb66d44a3f060d04eb04d2f711c`
+- report_content_hash: `b9ab20d85ac8583699c5d231ce340a0bb193daf902062e2ac56c487045ffcebf`
+- This is a deterministic protocol/schema baseline from the built-in stub, not a real language-model baseline.
+
+| Metric | model_runner_arm | model pass |
+|---|---:|---|
+| first_pass_parse_rate | 1 | PASS |
+| first_pass_verification_success | 1 | PASS |
+| generation_tokens | 41.958333 | PASS |
+| context_size | 798.125 | PASS |
+| repair_iterations | 0 | PASS |
+| regression_rate | 0 | PASS |
+| build_time | measured-class | PASS |
+| verification_cost | measured-class | PASS |
+
 ## Cases
+
 
 | Case | Title | Result | Checks | Spec |
 |---|---|---|---|---|
@@ -53,3 +75,8 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | B21 | harness_sha256 is the DR-LDS-O15 Annex A.2 definition digest, sensitive to version and sources | PASS | 9 | THEMIS-BENCH-001 7.6; BR-VR-20; DR-LDS-O15 A.2 |
 | B22 | template fixture recomputes under independent RFC 8785, agrees with check-benchmark.py and covers the 1e-7 exponent form | PASS | 16 | THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1 |
 | B23 | syntax_reference_arm single-arm report has no candidate: null values, fail outcomes, ac12_outcome fail | PASS | 38 | THEMIS-BENCH-001 5.4, 6.2; BR-VR-16 |
+| B24 | schema 2.0 stub model report: three arms, model_run identity and transcript hash, DR-LDS-O15 rows evaluated on model_runner_arm | PASS | 163 | THEMIS-BENCH-001 5.5, 6.1.1, 6.2, 7; BR-VR-21 to BR-VR-25; DR-LDS-O15 rev 2 |
+| B25 | deterministic stub report is reproducible and the external stub script matches the built-in stub metrics and transcript hash | PASS | 16 | THEMIS-BENCH-001 5.6, 7; BR-13, BR-14 |
+| B26 | schema 2.0 thresholds are evaluated on the model candidate arm, not on the cold-start reference baseline | PASS | 23 | THEMIS-BENCH-001 6.2; BR-VR-23; DR-LDS-O15 |
+| B27 | negative: runner closed stdout, invalid JSON, wrong protocol, changed identity, mismatched files and CLI conflicts are rejected | PASS | 18 | THEMIS-BENCH-001 5.6; BR-13, BR-15 |
+| B28 | model repair attempt: request diagnostic_codes and previous_candidate drive attempt 2, transcript hashes and generation_tokens recompute | PASS | 15 | THEMIS-BENCH-001 5.5, 5.6, 6.3; BR-VR-22, BR-VR-24 |

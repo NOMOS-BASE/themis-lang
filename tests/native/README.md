@@ -32,13 +32,15 @@ Required host tools: `/usr/bin/file`, `/usr/bin/otool`, `/usr/bin/nm`,
 
 ```text
 tests/native/run_native_suite.py         runner (python3 stdlib, ASCII)
-tests/native/bytecode_projection.py      TIR 0.0.8 (DB-0.1 subset) -> THEMIS-BYTECODE-001 container projection
+tests/native/bytecode_projection.py      TIR 0.0.9 (DB-1.0 subset) -> THEMIS-BYTECODE-001 0.0.2 container projection
 tests/native/harness/                    QA harness crate: ref / vm / validate / tir-hash JSON commands
 tests/native/cases/<name>/               e2e cases: main.themis (source) or tir.json (TIR), expected.json
 tests/native/abi/<case>/                 ABI conformance probes: probe.themis, expected.json
 tests/native/debug/multifile/            two-file external span table fixture for CMP-MAP-01
 tests/native/negative/<name>/            unsupported TIR and panic runtime-check cases: tir.json, expected.json
 tests/native/wp12/unsupported_div/       TIR outside DB-0.1 (div) for unsupported reporting
+tests/native/wp27/bytes_conversion/      TIR 0.0.9 DB-1.0 bytes_from_text/text_from_bytes/bytes_eq three-path case
+tests/native/wp27/call_indirect/         TIR 0.0.9 DB-1.0 fn_ref/call_indirect three-path case
 tests/native/RESULTS.json                machine-readable report of the recorded run
 tests/native/ABI_SUITE.json              canonical themis.abi_suite.v1 record (25 cases, evidence_ref, suite_hash)
 tests/native/RESULTS.md                  recorded run tables, hashes and findings
@@ -49,17 +51,19 @@ tests/native/FEATURE-MAP.md              spec clause and exit-criteria coverage 
 
 | Group | What it checks |
 |---|---|
-| `e2e` | 21 programs (17 ANS sources, 4 TIR documents): `themis-build` -> Mach-O arm64 exe -> native exit; two builds equal in IR text, span table, source map, provenance and object; exit or trap equals the TIR reference evaluator and the validated bytecode VM on the same TIR. Trap cases: `overflow_add`, `overflow_mul`, `overflow_sub` (VM-07) and `call_depth_exceed` (VM-08); `call_depth_ok` recurses 250 frames, `no_overflow_normal` stays on the normal exit path |
+| `e2e` | 21 programs (17 ANS sources, 4 TIR documents) plus a TIR-fixture canonicality check (all 12 `tir.json` fixtures are byte-equal to their canonical JCS projection, no trailing newline, so the independent verifier's TIR-18 canonical-byte check accepts them): `themis-build` -> Mach-O arm64 exe -> native exit; two builds (`app`, `app2`) are byte-identical in IR text, span table, source map, provenance, object and the linked executable; exit or trap equals the TIR reference evaluator and the validated bytecode VM on the same TIR. Trap cases: `overflow_add`, `overflow_mul`, `overflow_sub` (VM-07) and `call_depth_exceed` (VM-08); `call_depth_ok` recurses 250 frames, `no_overflow_normal` stays on the normal exit path |
+| `opt` | Optimisation levels `-O1` and `-O2` (default stays `-O0`): every e2e program built twice at each level (`app`, `app2`) is byte-identical at every artifact level including the linked executable; the build record records `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`; provenance binds the level through `recipe_version` (`themis.native_build.v1+O1`/`+O2`) and `reproducible=true`; the optimised native executable agrees with the reference evaluator and the VM; the optimiser changes code relative to `-O0`; `--opt O3` is rejected with `BUILD-E-UNSUPPORTED-OPT` before any artifact |
 | `abi` | 25 ABI suite cases: static checks on the emitted assembly and runtime value checks on the macOS arm64 executable; aggregate checks across all probe listings; plus one check that the `themis.abi_suite.v1` record has 25 cases and a recomputing `suite_hash` |
 | `debug` | ECMA-426 source map schema and trace to the span table, single-table agreement with DWARF 5, two-file fixture, three negative broken-link cases, DWARF sections in `app.o` |
-| `provenance` | `themis.build_provenance.v1` closed record, pinned Apple clang 21.0.0 toolchain, digest bindings, negative floating/minor/missing pins, two-build determinism |
+| `provenance` | `themis.build_provenance.v1` closed record, pinned Apple clang 21.0.0 toolchain, digest bindings, negative floating/minor/missing pins, two-build byte identity of every artifact including the linked executable, and the linked-image properties (runs, content-derived `LC_UUID`, ad-hoc signature, no debug map/temp path) |
 | `negative` | Unsupported TIR rejected with a deterministic code; panic lowers to `_themis_rt_panic` with the exact runtime-check record string, SIGABRT or SIGTRAP |
 | `wp12` | Shared differential corpus (reference evaluator vs VM on the same TIR) and malformed/unvalidated/unsupported bytecode rejection before execution |
+| `wp27` | DB-1.0 three-path differential on the TIR 0.0.9 WP-27 constructs (`bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect`): native at `-O0` (two builds byte-identical)/`-O1`/`-O2`, the reference evaluator (`themis-tir-opt.eval` over `themis-vm`) and the validated bytecode 0.0.2 VM all agree on the expected outcome (16 and 42) |
 
 ## e2e case format
 
 A case directory holds either `main.themis` (ANS source, lowered with
-`themis-lower --json`) or `tir.json` (hand-authored TIR 0.0.8 document), plus
+`themis-lower --json`) or `tir.json` (hand-authored TIR 0.0.9 document), plus
 `expected.json`. A normal case has
 `{"group": "e2e", "value": <i64>, "exit": <value & 0xff>}`. A trap case has
 `{"group": "e2e", "trap": "VM-07" | "VM-08", "check_kind": "overflow" | "resource_quota"}`:
@@ -73,21 +77,27 @@ the reference evaluator DB-0.1 subset, so the reference evaluator, the VM and
 the native exe can still be compared three ways.
 
 Two builds of each case are produced (`app` and `app2` in the work directory):
-IR text, span table, source map, provenance and object must be byte-identical.
-The linked executable bytes are not identical (Mach-O UUID and build record
-digest differ); this matches the upstream recorded decision
-`reproducible_binary=false` and is reported as a note, not a failure.
+IR text, span table, source map, provenance, object and the linked executable
+must be byte-identical. The driver links a fixed-basename intermediate
+(`<tmp>/themis_out`) with `-Wl,-S` (no debug map, so no object paths or mtimes)
+and `-Wl,-reproducible`, then copies it to `-o`; the linker's content-derived
+`LC_UUID` and ad-hoc signature identifier (`themis_out`) are therefore
+independent of the output path and name. `provenance.reproducible` and
+`build.json.reproducible_binary` are `true`; the executable runs.
 
 ## WP-12 shared corpus and bytecode projection
 
 The WP-12 shared corpus is the 21 e2e cases. `bytecode_projection.py` maps a
-canonical TIR document in the closed DB-0.1 subset (const, let, binop with
-add/sub/mul/eq/lt, call, return, cond_br with return-only arms, i64/bool/unit)
-to a THEMIS-BYTECODE-001 container in the JSON framing projection of spec
+canonical TIR document in the closed DB-1.0 subset (DB-0.1: const, let, binop
+with add/sub/mul/eq/lt, call, return, cond_br with return-only arms,
+i64/bool/unit; plus the TIR 0.0.9 WP-27 constructs: const text/bytes,
+bytes_from_text, text_from_bytes, bytes_eq, fn_ref, call_indirect) to a
+THEMIS-BYTECODE-001 0.0.2 container in the JSON framing projection of spec
 section 2 ([bytecode spec](../../spec/bytecode/themis-bytecode.md)). Each
 function id is also exported as a symbol so that VM calls can resolve callees;
-the projection raises `UnsupportedProjection` for anything outside DB-0.1 and
-never approximates. The harness runs the container through `themis_vm::run_bytes`,
+the projection raises `UnsupportedProjection` for anything outside DB-1.0
+(including `byte_text`, `text_len` and the other 0.0.8 text/bytes primitives)
+and never approximates. The harness runs the container through `themis_vm::run_bytes`,
 which decodes and validates before executing; malformed containers, payload-form
 errors and invalid modules are rejected by the decoder or validator and never
 produce a computed value.
@@ -156,13 +166,42 @@ that register, and the `ptr sret({ i64, i64, i64 })` shape in `app.ll`.
 - DWARF 5 is carried by the object `app.o` and the assembly listing; Apple `ld`
   strips DWARF from the linked executable, so the suite inspects `app.o` with
   `dwarfdump`.
+- `-O1`/`-O2` optimise the assembly listing; the source map and DWARF
+  projections are verified on the default `-O0` build in the `debug` group.
+  Rows folded away by the optimiser fall back to the previous emitted line in
+  the source-map projection (the documented rule), while `-O1`/`-O2` builds are
+  checked for byte-reproducibility and differential agreement in `opt`.
 
 ## Current state
 
 The fixtures, span-table fixture, DWARF producer expectation and the
-`themis-llvm` crate constant (`TIR_SCHEMA_VERSION = "0.0.8"`) are on the TIR
-schema 0.0.8 tuple. The suite records 98 cases: 98 pass, 0 fail — e2e 21, abi 26,
-debug 10, provenance 3, negative 3, wp12 35. Two consecutive runs write identical
-`RESULTS.json` bytes; `ABI_SUITE.json` carries the unchanged canonical
-`themis.abi_suite.v1` record (`suite_hash` re-verified). See `RESULTS.md` for the
-full tables, the `suite_hash` and stable hashes.
+`themis-llvm` crate constant (`TIR_SCHEMA_VERSION = "0.0.9"`) are on the TIR
+schema 0.0.9 tuple. The suite records 147 cases: 147 pass, 0 fail — e2e 22
+(21 programs + the TIR-fixture canonicality check), opt 45, abi 26, debug 10,
+provenance 4, negative 3, wp12 35, wp27 2. Two consecutive
+runs write identical `RESULTS.json` bytes; `ABI_SUITE.json` carries the
+unchanged canonical `themis.abi_suite.v1` record (`suite_hash` re-verified).
+The ABI suite runs on the default `-O0` build. See `RESULTS.md` for the full
+tables, the `suite_hash` and stable hashes.
+
+## Optimisation levels and DB-1.0 status
+
+`themis-build` supports `--opt O0` (default), `--opt O1` and `--opt O2`. Each
+level's pass set is declared in `compiler/crates/llvm/src/build.rs`
+(`LLVM_PASSES_O0/O1/O2`, the pinned Apple clang 21.0.0 default pipeline), in
+the build record (`opt_level`, `llvm_pass_flags`, `llvm_passes`) and in the
+`TCB-LLVM-PASSES` entry of the three TCB manifests. The `opt` group proves
+three-path agreement at `-O1`/`-O2` on the 21-case DB-0.1 corpus.
+
+DB-1.0 **is reached** at this revision: DB-1.0 is DB-0.1 plus the TIR 0.0.9
+WP-27 constructs (`bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`,
+`call_indirect`) and the `const` `text`/`bytes` values needed to feed them
+([THEMIS-PRES-001 §5.1](../../spec/preservation/themis-preservation-and-tcb.md)).
+The `wp27` group records the three-path differential: both TIR documents build
+and run natively at `-O0`, `-O1` and `-O2` (two `-O0` builds byte-identical),
+the reference evaluator returns the same outcome, and the projected bytecode
+0.0.2 container validates and runs on the VM with the same outcome. `byte_text`
+(an `Option<Text>` result) and the other 0.0.8 text/bytes primitives remain
+outside DB-1.0 and are reported `unsupported`/`UnsupportedProjection`, never
+approximated; see `spec/preservation/themis-preservation-and-tcb.md` section
+5.3 for the declared subset boundary.

@@ -1,0 +1,7 @@
+export version 1 fn fixture_check (grant c: capability policy_cap) -> capability policy_cap effects task_control, cancel, clock do
+  let d: capability policy_cap = attenuate c { write }
+  let t0: tool_table = tool_new()
+  let in_ok: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 4 }
+  let r: Result <tool_result, Text> = tool_invoke(t0, "missing", in_ok, 64, 1000, 0)
+  ret d
+end

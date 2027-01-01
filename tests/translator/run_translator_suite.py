@@ -8,7 +8,7 @@ Run from any directory:
     python3 tests/translator/run_translator_suite.py
 
 The suite starts from the tracked TIR fixture spec/tir/fixtures/TIR-01.json
-(tir_schema_version 0.0.8) and the tracked evidence mock
+(the current TIR schema version) and the tracked evidence mock
 `fixtures/evidence-mock.json`, mutates reports/inputs per case and asserts
 the JSON output of `themis-translate generate|validate|tctl|review-validate`.
 It never modifies compiler sources, specs or fixtures.
@@ -160,7 +160,10 @@ def ensure_binaries() -> None:
 
 
 def build_probe() -> Path:
-    target_dir = Path(TMP_ROOT) / "probe-target"
+    # Reuse a persistent target directory so repeated runs (for example the
+    # E14 mutation campaign, which runs this suite once per mutant) rebuild
+    # the probe incrementally instead of compiling all dependencies again.
+    target_dir = COMPILER_DIR / "target" / "translator-qa-probe"
     run_cargo(
         [
             "build",
@@ -454,7 +457,7 @@ def t11_provenance_complete_and_consistent(ctx: Context, case: Case) -> None:
     case.require("provenance source_revision equals report source_revision", provenance["source_revision"] == report["source_revision"])
     case.require("provenance evidence hash equals assurance_package_hash", provenance["evidence_package_hash"] == report["assurance_package_hash"])
     case.require("provenance report hash equals report_content_hash", provenance["report_content_hash"] == report["report_content_hash"])
-    case.require("tir_schema_version is 0.0.8", provenance["tir_schema_version"] == "0.0.8", str(provenance["tir_schema_version"]))
+    case.require("tir_schema_version is 0.0.9", provenance["tir_schema_version"] == "0.0.9", str(provenance["tir_schema_version"]))
     case.require("staleness_state is fresh", provenance["staleness_state"] == "fresh", str(provenance["staleness_state"]))
     generated_from = provenance["generated_from"]
     case.require("generated_from includes tir", "tir" in generated_from, str(generated_from))

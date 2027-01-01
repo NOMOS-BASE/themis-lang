@@ -64,7 +64,7 @@ fn cmd_ref(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let exec = match themis_tir_opt::eval::document_to_vm(&document) {
+    let exec = match themis_tir_opt::eval::document_to_vm_db10(&document) {
         Ok(exec) => exec,
         Err(reason) => {
             println!("{{\"ok\":false,\"reason\":{}}}", json_string(&reason));
@@ -107,10 +107,16 @@ fn cmd_vm(args: &[String]) -> i32 {
     let (entry, values) = parse_container_args(&args[1..]);
     match run_bytes(&bytes, &entry, &values) {
         Ok(value) => {
+            let hex = |bytes: &[u8]| -> String {
+                bytes.iter().map(|byte| format!("{:02x}", byte)).collect::<String>()
+            };
             let text = match value {
                 VmValue::I64(n) => format!("value:i64:{}", n),
                 VmValue::Bool(flag) => format!("value:bool:{}", flag),
                 VmValue::Unit => "value:unit".to_string(),
+                VmValue::Text(bytes) => format!("value:text:{}", hex(&bytes)),
+                VmValue::Bytes(bytes) => format!("value:bytes:{}", hex(&bytes)),
+                VmValue::Fn(id) => format!("value:fn:{}", id),
             };
             println!("{{\"status\":\"ok\",\"outcome\":{}}}", json_string(&text));
             0

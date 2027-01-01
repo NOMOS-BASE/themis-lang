@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.deployment_record.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "deployment_id": "deploy-0007",
   "build_artifact_hash": {
     "canonicalization_version": "jcs-rfc8785-1",

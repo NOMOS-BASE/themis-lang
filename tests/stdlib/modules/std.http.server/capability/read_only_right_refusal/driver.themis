@@ -1,0 +1,8 @@
+// A read-only attenuated network capability is rejected statically when it
+// reaches server_serve_one, whose grant parameter requires the read, write and
+// call rights.
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control, cancel, clock do
+  let d: capability net_cap = attenuate c { read }
+  let r: Result <Int, Text> = server_serve_one(server_new(), 0, 1000, 0, 0)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

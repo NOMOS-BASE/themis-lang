@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-CRY-02",
   "phase": "build",
-  "description": "An output buffer length below 1 (0, -1, -16) is not accepted by rand_bytes and returns STD-E-CRY-03 without calling the host symbol.",
+  "description": "Invalid output length -> STD-E-CRY-03 (903): rand_bytes with length 0, -1 or -16, rand_into with an empty Text buffer and rand_bytes_value with length 0, -5 or 1025 each return STD-E-CRY-03.",
   "source": {
     "module_source": "std/crypto/random.themis",
     "driver": "tests/stdlib/modules/std.crypto.random/negative/invalid_length/driver.themis"
@@ -16,13 +16,16 @@
         "export_name": "fixture_check",
         "native_symbol": "themis_std_x2ecrypto_x2erandom__fixture_x5fcheck",
         "exercises": [
-          "rand_bytes"
+          "rand_bytes",
+          "rand_into",
+          "rand_bytes_value"
         ],
         "arguments": [],
         "expected_result": 903,
         "expected_exit_status": 0
       }
     ],
-    "error_code": "STD-E-CRY-03"
+    "error_code": "STD-E-CRY-03",
+    "entry_allocator": true
   }
 }

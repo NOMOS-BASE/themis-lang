@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/negative/name_into_empty_buffer",
+  "module_id": "std.fs.dir",
+  "kind": "negative",
+  "conformance_id": "STD-FS-02",
+  "phase": "build",
+  "description": "dir_entry_name_into with an empty destination Text buffer returns STD-E-FS-04 (704) without calling the host.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/negative/name_into_empty_buffer/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_create",
+          "dir_open",
+          "dir_next",
+          "dir_entry_name_into"
+        ],
+        "arguments": [],
+        "expected_result": 704,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-04"
+  }
+}

@@ -155,8 +155,8 @@ fn fn_value(module_id: &str, blocks: Vec<Value>, extra_regions: Vec<Value>) -> V
 fn document(module_id: &str, function: Value) -> Value {
     let symbol_id = format!("{}/fn#0", module_id);
     obj(vec![
-        ("tir_schema_version", s("0.0.8")),
-        ("canonical_form_version", s("0.0.8")),
+        ("tir_schema_version", s("0.0.9")),
+        ("canonical_form_version", s("0.0.9")),
         ("source_revision", s("sha256:prim-test")),
         (
             "module",
@@ -168,7 +168,7 @@ fn document(module_id: &str, function: Value) -> Value {
                 (
                     "export_table",
                     obj(vec![
-                        ("schema_version", s("0.0.8")),
+                        ("schema_version", s("0.0.9")),
                         (
                             "exports",
                             arr(vec![obj(vec![
@@ -1096,6 +1096,394 @@ fn prim_tir_bytes_concat_and_get() {
         out.status.code(),
         Some(18),
         "bytes_concat len 3 + byte 255 stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// WP-27 (TIR 0.0.9): bytes conversions and equality, function values and
+// indirect calls, and explicit-allocator allocation outliving a region block.
+// ---------------------------------------------------------------------------
+
+fn t_bool() -> Value {
+    obj(vec![("kind", s("bool"))])
+}
+
+fn edge(target: &str) -> Value {
+    obj(vec![("target", s(target)), ("args", arr(vec![]))])
+}
+
+fn cond_br(cond: &str, then_target: &str, else_target: &str) -> Value {
+    obj(vec![
+        ("kind", s("cond_br")),
+        ("cond", s(cond)),
+        ("then", edge(then_target)),
+        ("else", edge(else_target)),
+    ])
+}
+
+#[test]
+fn prim_tir_bytes_conversion_and_equality() {
+    // "ab": bytes_from_text -> 2 bytes; text_from_bytes -> 2 bytes;
+    // bytes eq holds and bytes ne is false. Exit = 2 + 2 + 2 + 10 = 16.
+    let b0 = block(
+        "b0",
+        vec![],
+        vec![inst(
+            "region_alloc",
+            "v0",
+            t_unit(),
+            vec![("region", s("rr")), ("allocator", s("heap"))],
+        )],
+        br("b1", vec![]),
+    );
+    let b1 = block(
+        "b1",
+        vec![],
+        vec![
+            const_text("v1", "ab"),
+            inst("text_len", "v2", t_i64(), vec![("text", s("v1"))]),
+            inst(
+                "bytes_from_text",
+                "v3",
+                t_bytes(),
+                vec![
+                    ("text", s("v1")),
+                    ("allocator", s("heap")),
+                    ("region", s("rr")),
+                ],
+            ),
+            inst("bytes_len", "v4", t_i64(), vec![("bytes", s("v3"))]),
+            inst(
+                "text_from_bytes",
+                "v5",
+                t_text(),
+                vec![
+                    ("bytes", s("v3")),
+                    ("allocator", s("heap")),
+                    ("region", s("rr")),
+                ],
+            ),
+            inst("text_len", "v6", t_i64(), vec![("text", s("v5"))]),
+            inst(
+                "bytes_eq",
+                "v7",
+                t_bool(),
+                vec![("op", s("eq")), ("operands", arr(vec![s("v3"), s("v3")]))],
+            ),
+            inst(
+                "bytes_eq",
+                "v8",
+                t_bool(),
+                vec![("op", s("ne")), ("operands", arr(vec![s("v3"), s("v3")]))],
+            ),
+            inst(
+                "binop",
+                "v9",
+                t_i64(),
+                vec![("op", s("add")), ("operands", arr(vec![s("v2"), s("v4")]))],
+            ),
+            inst(
+                "binop",
+                "v10",
+                t_i64(),
+                vec![("op", s("add")), ("operands", arr(vec![s("v9"), s("v6")]))],
+            ),
+        ],
+        cond_br("v7", "b2", "b3"),
+    );
+    // eq true: add 10 when ne is false, else 100.
+    let b2 = block("b2", vec![], vec![], cond_br("v8", "b4", "b5"));
+    let b3 = block("b3", vec![], vec![const_i64("v11", 99)], ret("v11"));
+    let b4 = block("b4", vec![], vec![const_i64("v12", 100)], ret("v12"));
+    let b5 = block(
+        "b5",
+        vec![],
+        vec![
+            const_i64("v13", 10),
+            inst(
+                "binop",
+                "v14",
+                t_i64(),
+                vec![
+                    ("op", s("add")),
+                    ("operands", arr(vec![s("v10"), s("v13")])),
+                ],
+            ),
+        ],
+        ret("v14"),
+    );
+    let function = fn_value(
+        "themis.prim.tir.bytesconv",
+        vec![b0],
+        vec![region(
+            "r1",
+            "region_alloc",
+            Some("rr"),
+            Some("heap"),
+            vec![b1, b2, b3, b4, b5],
+        )],
+    );
+    let doc = document("themis.prim.tir.bytesconv", function);
+    let out = run_doc("tir-bytes-conv", &doc);
+    assert_eq!(
+        out.status.code(),
+        Some(16),
+        "bytes conversion/equality exit stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn prim_tir_fn_ref_and_call_indirect() {
+    // Both equality tests hold: 6 + 10 = 16 (same expected value as the bytes
+    // conversion test) with the function reference in the module.
+    // Two functions: f0 main uses fn_ref to f1 (add_one) and calls indirectly.
+    let f0_b0 = block(
+        "b0",
+        vec![],
+        vec![
+            inst(
+                "fn_ref",
+                "v0",
+                obj(vec![
+                    ("kind", s("fn")),
+                    ("params", arr(vec![t_i64()])),
+                    ("result", t_i64()),
+                ]),
+                vec![("symbol", s("f1"))],
+            ),
+            const_i64("v1", 41),
+            inst(
+                "call_indirect",
+                "v2",
+                t_i64(),
+                vec![("callee", s("v0")), ("arguments", arr(vec![s("v1")]))],
+            ),
+        ],
+        ret("v2"),
+    );
+    let f1_b0 = block(
+        "b0",
+        vec![],
+        vec![
+            const_i64("v1", 1),
+            inst(
+                "binop",
+                "v2",
+                t_i64(),
+                vec![("op", s("add")), ("operands", arr(vec![s("v0"), s("v1")]))],
+            ),
+        ],
+        ret("v2"),
+    );
+    let main_fn = fn_value("themis.prim.tir.indirect", vec![f0_b0], vec![]);
+    let helper = obj(vec![
+        ("id", s("f1")),
+        ("symbol_id", s("themis.prim.tir.indirect/fn#1")),
+        ("display_name", s("add_one")),
+        ("visibility", s("private")),
+        (
+            "signature",
+            obj(vec![("params", arr(vec![t_i64()])), ("result", t_i64())]),
+        ),
+        (
+            "arguments",
+            arr(vec![obj(vec![
+                ("id", s("v0")),
+                ("name", s("x")),
+                ("type", t_i64()),
+            ])]),
+        ),
+        ("entry_block", s("b0")),
+        (
+            "regions",
+            arr(vec![region("r0", "function_body", None, None, vec![f1_b0])]),
+        ),
+        (
+            "coverage",
+            obj(vec![
+                ("effects", s("absent")),
+                ("capabilities", s("absent")),
+                ("regions", s("absent")),
+                ("obligations", s("absent")),
+            ]),
+        ),
+        ("effects", arr(vec![])),
+        ("generic_params", arr(vec![])),
+        ("lifetime_params", arr(vec![])),
+    ]);
+    let mut doc = document("themis.prim.tir.indirect", main_fn.clone());
+    // Append the helper function and its declaration to the module.
+    {
+        let module = doc
+            .as_object_mut_for_test()
+            .unwrap()
+            .get_mut("module")
+            .unwrap()
+            .as_object_mut_for_test()
+            .unwrap();
+        module
+            .get_mut("functions")
+            .and_then(Value::as_array_mut)
+            .unwrap()
+            .push(helper);
+        module
+            .get_mut("declarations")
+            .and_then(Value::as_array_mut)
+            .unwrap()
+            .push(obj(vec![
+                ("kind", s("fn")),
+                ("symbol_id", s("themis.prim.tir.indirect/fn#1")),
+                ("name", s("add_one")),
+                ("function_id", s("f1")),
+            ]));
+    }
+    let out = run_doc("tir-fn-ref-indirect", &doc);
+    assert_eq!(
+        out.status.code(),
+        Some(42),
+        "indirect call exit stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn prim_source_function_value_indirect_call_and_host_bound_fn_arg() {
+    // Source path: a function value passed as a parameter and called indirectly,
+    // plus a fn value assigned through a let and called directly as a value.
+    let source = "module m id \"themis.prim.fnvalue\" generation 1 aliasing tree_borrows do\n  fn add_one (x: Int) -> Int effects none do\n    ret x add 1\n  end\n  fn apply (g: fn (Int) -> Int, x: Int) -> Int effects none do\n    ret g(x)\n  end\n  export version 1 fn themis_main () -> Int effects none do\n    let h: fn (Int) -> Int = add_one\n    let a: Int = apply(h, 20)\n    let b: Int = h(21)\n    ret a add b\n  end\nend\n";
+    let out = run_source("fn-value-indirect-source", source);
+    assert_eq!(
+        out.status.code(),
+        Some(43),
+        "function-value source exit stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn allocator_parameter_outlives_region_block() {
+    // A function taking `allocator heap: Allocator` and returning a Text
+    // concatenated inside `region rj alloc heap` must allocate through the
+    // allocator parameter handle (not the region arena handle), so the returned
+    // Text is not freed by the region's arena_destroy before the return.
+    let dir = TmpDir::new("alloc-outlives");
+    let src = dir.path().join("main.themis");
+    fs::write(
+        &src,
+        "module m id \"themis.prim.alloc\" generation 1 aliasing tree_borrows do\n  export version 1 fn path_join (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do\n    region rj alloc heap do\n      ret text_concat(a, b, heap)\n    end\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, _table) = load_source_document(&src, dir.path(), None).unwrap();
+    let lowered = crate::lower_document(&document).expect("lower");
+    let ir = lowered.ir;
+    let alloc_calls: Vec<&str> = ir
+        .lines()
+        .filter(|line| line.contains("call i64 @themis_rt_alloc("))
+        .collect();
+    assert!(
+        alloc_calls.len() == 1,
+        "expected exactly one allocation in path_join: {:?}",
+        alloc_calls
+    );
+    // The allocator argument is the function parameter %v2 (argument order:
+    // a -> %v0, b -> %v1, heap -> %v2) passed as an i64 allocator handle.
+    assert!(
+        alloc_calls[0].contains("@themis_rt_alloc(i64 %v2,"),
+        "allocation must use the explicit allocator parameter, got: {}",
+        alloc_calls[0]
+    );
+    assert!(
+        !alloc_calls[0].contains("region."),
+        "allocation must not use the region arena handle, got: {}",
+        alloc_calls[0]
+    );
+    // The region arena is still created and destroyed, but does not own the
+    // returned Text allocation.
+    assert!(ir.contains("@themis_rt_arena_create"));
+    assert!(ir.contains("@themis_rt_arena_destroy"));
+}
+
+trait ValueTestExt {
+    fn as_object_mut_for_test(&mut self) -> Option<&mut BTreeMap<String, Value>>;
+    fn as_array_mut(&mut self) -> Option<&mut Vec<Value>>;
+}
+
+impl ValueTestExt for Value {
+    fn as_object_mut_for_test(&mut self) -> Option<&mut BTreeMap<String, Value>> {
+        match self {
+            Value::Object(map) => Some(map),
+            _ => None,
+        }
+    }
+    fn as_array_mut(&mut self) -> Option<&mut Vec<Value>> {
+        match self {
+            Value::Array(items) => Some(items),
+            _ => None,
+        }
+    }
+}
+
+#[test]
+fn prim_tir_byte_text_some_and_none() {
+    let doc = switch_region_doc(
+        "themis.prim.tir.bytetext",
+        vec![
+            const_i64("v1", 65),
+            inst(
+                "byte_text",
+                "v2",
+                t_option(t_text()),
+                vec![
+                    ("n", s("v1")),
+                    ("allocator", s("heap")),
+                    ("region", s("rr")),
+                ],
+            ),
+        ],
+        "v2",
+        t_text(),
+        vec![inst("text_len", "v91", t_i64(), vec![("text", s("v90"))])],
+        "v91",
+        "v40",
+        vec![],
+    );
+    let out = run_doc("tir-byte-text-some", &doc);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "byte_text(65) must be some(1-byte text) stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let doc = switch_region_doc(
+        "themis.prim.tir.bytetext-none",
+        vec![
+            const_i64("v1", 256),
+            inst(
+                "byte_text",
+                "v2",
+                t_option(t_text()),
+                vec![
+                    ("n", s("v1")),
+                    ("allocator", s("heap")),
+                    ("region", s("rr")),
+                ],
+            ),
+        ],
+        "v2",
+        t_text(),
+        vec![inst("text_len", "v91", t_i64(), vec![("text", s("v90"))])],
+        "v91",
+        "v40",
+        vec![],
+    );
+    let out = run_doc("tir-byte-text-none", &doc);
+    assert_eq!(
+        out.status.code(),
+        Some(40),
+        "byte_text(256) must be none stderr={}",
         String::from_utf8_lossy(&out.stderr)
     );
 }

@@ -12,7 +12,7 @@
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the forty-seven C identifiers of ABI section 3.4 (0.4.0 symbol set)
+//! - `host_symbol`: one of the fifty-eight C identifiers of ABI section 3.4 (0.5.0 symbol set)
 //!   without the Darwin leading underscore;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
 //!   where params are `i64`/`i32`/`text` and the result is `i64`/`i32`/`void`.
@@ -58,10 +58,10 @@ use crate::LowerError;
 
 pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
 pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.2";
-pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.3.0";
+pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.5.0";
 
-/// Closed forty-seven C identifiers of ABI 0.4.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 47] = [
+/// Closed fifty-eight C identifiers of ABI 0.5.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 58] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -109,6 +109,17 @@ pub const HOST_SYMBOLS: [&str; 47] = [
     "themis_rt_net_udp_recv",
     "themis_rt_tls_handshake",
     "themis_rt_net_resolve",
+    "themis_rt_net_recv_bytes",
+    "themis_rt_net_udp_recv_bytes",
+    "themis_rt_tls_accept",
+    "themis_rt_net_resolve_addr",
+    "themis_rt_fs_read_bytes",
+    "themis_rt_fs_dir_name_bytes",
+    "themis_rt_buf_len",
+    "themis_rt_buf_copy",
+    "themis_rt_buf_release",
+    "themis_rt_task_set_deadline",
+    "themis_rt_tls_loopback",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

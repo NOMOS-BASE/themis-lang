@@ -1,52 +1,75 @@
 module net_tls id "std.net.tls" generation 1 aliasing tree_borrows do
   // Themis standard library module std.net.tls (THEMIS-STDLIB-001 section
-  // 11.1, 11.2, 11.4; WP-24 design note M3 section 3.2(d)). Hybrid module: a
-  // granted `network` capability plus one TLS host symbol of ABI 0.4.0
+  // 11.1, 11.2, 11.4; WP-24 design note M3, WP-28 closure). Hybrid module: a
+  // granted `network` capability plus the TLS host symbols of ABI 0.5.0
   // section 3.4 bound through std/host-bindings.json (module_id std.net.tls).
   //
-  // Policy-only V1 (WP-24 Q3 ruling, documented limitation 8 of ABI 9.3):
-  // - The V1 host runtime ships no TLS provider and no TLS peer symbol, so a
-  //   real handshake attempt with valid inputs returns host `-8`
-  //   (STD-E-NET-08). This module NEVER fabricates a completed handshake and
-  //   the positive "TLS connection completes a handshake" clause, the
-  //   STD-E-NET-07 untrusted-chain path and the verify-by-default positive
-  //   clause against a real chain stay recorded gaps (FEATURE-MAP.md). No
-  //   fixture pretends otherwise.
-  // - `tls_verify_anchors` is a pure-source guard check (effect none): a
-  //   non-empty anchors blob carrying a `-----BEGIN CERTIFICATE-----` marker
-  //   followed by a `-----END CERTIFICATE-----` marker returns ok(0); empty
-  //   or unguarded anchors return err("STD-E-NET-09").
-  // - `tls_handshake` validates the closed policy sets in the module before
-  //   calling the bound intrinsic: verify_mode closed {1 verify default,
-  //   2 explicit opt-in disable}; verify_mode 2 requires opt_in == 1 (the
-  //   ONLY path that disables verification); entropy_source closed {0 OS
-  //   entropy}; server_name non-empty; anchors guarded when verification is
-  //   active (verify_mode 1). Any violation returns STD-E-NET-10
-  //   (unsupported parameter), STD-E-NET-05 (invalid server name) or
-  //   STD-E-NET-09 (anchors missing or malformed) without a host call.
-  // - Effects: `network` (host transport symbol) and `random` (the explicit
-  //   entropy_source parameter of section 11.2 and 11.4); a caller whose
-  //   declared effect set omits `random` is rejected by themis-check with
-  //   EFX-OUTSIDE-SET (same pattern as std.crypto.random).
-  // - Error model: every failure is an explicit Result <T, Text> value
-  //   carrying a section 11.3 code; no operation panics. The bound host
-  //   symbol returns >= 0 on success and a negative ordinal -NN; the module
-  //   maps -1..-10 to STD-E-NET-01..10 and any other negative status to
-  //   STD-E-NET-10 (closest listed code).
-  // - Recursion bound (recorded limitation): the anchors guard scan iterates
-  //   by function recursion (V1 has no loop construct); each find frame nests
-  //   one marker compare of at most 27 frames, so an anchors blob longer than
-  //   about 900 bytes exceeds the 1024-frame budget. The trust anchor blob is
-  //   a bounded parameter value; the host also validates the anchors bytes
-  //   over the full blob (its -9 maps to the same STD-E-NET-09).
-  // - Intrinsics: rt_tls_handshake_raw is exported because the grant
-  //   parameter model admits a grant parameter only at an entry boundary; its
-  //   source body is never executed and the binder rewrites every
-  //   intra-module call site to the host call. rt_task_cancel_raw is a
-  //   private intrinsic bound to themis_rt_task_cancel for the cancelled
-  //   fixture recipe (design note section 2.3).
-  // - Deferred (not claimed): TLS record layer, certificate chain
-  //   verification (STD-E-NET-07), TLS connection handle for net_send/recv.
+  // Real TLS provider (ABI 0.5.0): the host implements `themis_rt_tls_handshake`
+  // with macOS Security.framework SecureTransport + SecTrust (TLS 1.2):
+  // - certificate verification is the default (`verify_mode` 1): the peer
+  //   chain is evaluated against the supplied trust anchors only (system roots
+  //   disabled) with an SSL server-name policy for `server_name`; a rejected
+  //   chain or server-name mismatch is host `-7` -> STD-E-NET-07;
+  // - verification can be disabled ONLY by the explicit opt-in pair
+  //   `verify_mode` 2 with `opt_in` 1; any other combination is
+  //   STD-E-NET-10;
+  // - an empty or malformed trust anchor blob with verification active is
+  //   host `-9` -> STD-E-NET-09;
+  // - any other handshake failure is host `-8` -> STD-E-NET-08;
+  // - a successful handshake returns the positive TLS connection handle usable
+  //   by tls_send / tls_recv / tls_recv_bytes / tls_close (net_send, net_recv,
+  //   net_recv_bytes, net_close). The module NEVER fabricates a handshake.
+  //
+  // Public API (all failures are explicit Result <T, Text> values carrying a
+  // section 11.3 code; no operation panics):
+  // - tls_verify_anchors (anchors: Text) -> Result <Int, Text>: pure-source
+  //   guard check (non-empty anchors blob carrying a `-----BEGIN CERTIFICATE-----`
+  //   marker followed by a `-----END CERTIFICATE-----` marker -> ok(0), else
+  //   err("STD-E-NET-09")).
+  // - tls_handshake (grant c, conn, server_name, anchors, verify_mode, opt_in,
+  //   entropy_source, timeout_ms, cancel_scope) -> Result <Int, Text>: policy
+  //   validation in the module before the host call, real client handshake
+  //   over the raw connection handle `conn`; success returns ok(TLS handle).
+  // - tls_accept (grant c, listener, cert, key, timeout_ms, cancel_scope) ->
+  //   Result <Int, Text>: accepts one connection from a listening handle and
+  //   completes a server-side TLS handshake with a PEM certificate chain and
+  //   PEM private key; returns ok(TLS handle).
+  // - tls_loopback (grant c, cert, key, server_name, anchors, verify_mode,
+  //   opt_in, entropy_source, timeout_ms, cancel_scope) -> Result <Int, Text>:
+  //   the in-process loopback TLS peer used by single-threaded fixtures; runs a
+  //   client handshake against a server handshake over a fresh loopback TCP
+  //   pair and returns ok(packed) with `packed = (server_handle << 32) |
+  //   client_handle`; tls_pair_server / tls_pair_client unpack it.
+  // - tls_send (grant c, handle, data, timeout_ms, cancel_scope) ->
+  //   Result <Int, Text>: writes all of `data` on a TLS handle.
+  // - tls_recv (grant c, handle, heap, max_len, timeout_ms, cancel_scope) ->
+  //   Result <Int, Text>: count-only read (0 = orderly EOF) kept for
+  //   compatibility; the received bytes are not observable here.
+  // - tls_recv_bytes (grant c, handle, heap, timeout_ms, cancel_scope, buf) ->
+  //   Result <Int, Text>: reads up to text_len(buf) bytes through a host buffer
+  //   into the caller-supplied writable Text buffer `buf`; the bytes are
+  //   observable with text_byte_at(buf, i).
+  // - tls_close (grant c, handle) -> Result <Unit, Text>: closes a TLS handle.
+  //
+  // Effects: `network` (host transport symbols) and `random` (the explicit
+  // entropy_source parameter of section 11.2 and 11.4); a caller whose declared
+  // effect set omits `random` is rejected by themis-check with EFX-OUTSIDE-SET
+  // (same pattern as std.crypto.random). Buffer copying declares
+  // `memory_mutate`.
+  //
+  // Recursion bound (recorded limitation): the anchors guard scan iterates by
+  // function recursion (V1 has no loop construct); each find frame nests one
+  // marker compare of at most 27 frames, so an anchors blob longer than about
+  // 900 bytes exceeds the 1024-frame budget. The trust anchor blob is a bounded
+  // parameter value; the host validates the anchors bytes as PEM certificates
+  // over the full blob (its -9 maps to the same STD-E-NET-09).
+  //
+  // Intrinsics: the grant-parameter intrinsics are exported because the grant
+  // parameter model admits a grant parameter only at an entry boundary; their
+  // source bodies are never executed and the binder rewrites every
+  // intra-module call site to the host call. rt_task_cancel_raw is a private
+  // intrinsic bound to themis_rt_task_cancel for the cancelled_scope fixture
+  // recipe.
 
   // Exported capability: the host provisions the root network grant from the
   // metadata entry_grants record (ABI 0.3.5 grant model).
@@ -54,30 +77,52 @@ module net_tls id "std.net.tls" generation 1 aliasing tree_borrows do
   grant net_cap at boundary main
 
   // Bound loopback intrinsics: host symbols themis_rt_net_bind / _listen /
-  // _connect / _close (ABI 0.4.0 3.4). Needed only by the fixture drivers,
-  // which are appended to this module source and cannot import std.net.socket
-  // (no cross-module import): the handshake_failed recipe needs a live raw
-  // connection handle from net_connect (the host returns -1 for any handle
-  // that is not a live TcpStream). Deviation from design note 1.3, which
-  // lists tls_handshake plus net_send/net_recv/net_close for a TLS handle:
-  // the V1 host never returns a TLS connection handle, so net_send/net_recv
-  // reuse is deliberately not bound here.
-  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap, host: Text, port: Int, transport: Int) -> Int effects network do
+  // _connect / _send / _recv / _recv_bytes / _close (ABI 0.4.0 and 0.5.0 3.4).
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap requires call, host: Text, port: Int, transport: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap requires call, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap requires call, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap requires call, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap requires write, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
   export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
     ret 0
   end
 
-  // Bound intrinsic: host symbol themis_rt_tls_handshake (ABI 0.4.0 3.4).
-  // Manifest params [i64, i64, text, text, i64, i64, i64, i64, i64].
-  export version 1 fn rt_tls_handshake_raw (grant cap: capability net_cap, conn: Int, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network, random do
+  // Bound TLS intrinsics: host symbols themis_rt_tls_handshake,
+  // themis_rt_tls_accept and themis_rt_tls_loopback (ABI 0.5.0 3.4).
+  export version 1 fn rt_tls_handshake_raw (grant cap: capability net_cap requires call, conn: Int, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network, random do
+    ret 0
+  end
+  export version 1 fn rt_tls_accept_raw (grant cap: capability net_cap requires call, listener: Int, cert: Text, key: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_tls_loopback_raw (grant cap: capability net_cap requires call, cert: Text, key: Text, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network, random do
+    ret 0
+  end
+
+  // Bound host-buffer accessors (ABI 0.5.0 host-buffer convention).
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects memory_mutate do
     ret 0
   end
 
@@ -124,24 +169,127 @@ module net_tls id "std.net.tls" generation 1 aliasing tree_borrows do
     ret if n eq 0 then err("STD-E-NET-09") else if anchors_guarded(anchors) then ok(0) else err("STD-E-NET-09")
   end
 
-  // Performs the TLS handshake policy boundary over a raw connection handle
-  // from net_connect. Declares effects network and random. The closed policy
-  // sets are validated in the module before the host call: verify_mode 1
-  // (verify default) or 2 (explicit disable, opt_in must be 1) -> else
-  // STD-E-NET-10; server_name non-empty -> else STD-E-NET-05; anchors guarded
-  // when verify_mode is 1 -> else STD-E-NET-09; entropy_source closed {0} ->
-  // else STD-E-NET-10. Host failures map to section 11.3 codes: -1 -> 01,
-  // -3 -> 03, -4 -> 04, -5 -> 05, -8 -> 08 (handshake failed: policy-only V1
-  // has no TLS provider, never a fabricated success), -9 -> 09, -10 -> 10.
-  export version 1 fn tls_handshake (grant c: capability net_cap, conn: Int, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network, random do
+  // Shared closed-policy validation: returns 0 when the parameters are in the
+  // closed sets, 10 for an unsupported parameter (verify_mode outside {1,2},
+  // verify_mode 2 without opt_in 1, entropy_source outside {0}), 5 for an
+  // invalid server name (empty, or not matching the host-name lexical form the
+  // host enforces) and 9 for an unguarded/empty anchors blob with verification
+  // active. The host re-validates the same closed sets and the anchors bytes.
+  fn policy_bad (server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int) -> Int effects none do
     let mode_ok: Bool = (verify_mode eq 1) or (verify_mode eq 2)
     let optin_ok: Bool = if verify_mode eq 2 then opt_in eq 1 else true
     let entropy_ok: Bool = entropy_source eq 0
     let params_ok: Bool = mode_ok and optin_ok and entropy_ok
-    let name_ok: Bool = text_len(server_name) gt 0
+    let name_ok: Bool = (text_len(server_name) gt 0) and (text_len(server_name) le 253)
     let guards_ok: Bool = if verify_mode eq 2 then true else anchors_guarded(anchors)
-    let bad: Int = if not params_ok then 10 else if not name_ok then 5 else if not guards_ok then 9 else 0
+    ret if not params_ok then 10 else if not name_ok then 5 else if not guards_ok then 9 else 0
+  end
+
+  // Performs the real TLS client handshake over a raw connection handle from
+  // net_connect. Declares effects network and random. The closed policy sets
+  // are validated in the module before the host call: verify_mode 1 (verify
+  // default) or 2 (explicit opt-in disable, opt_in must be 1) -> else
+  // STD-E-NET-10; server_name lexically valid -> else STD-E-NET-05; anchors
+  // guarded when verify_mode is 1 -> else STD-E-NET-09; entropy_source closed
+  // {0} -> else STD-E-NET-10. Host failures map to section 11.3 codes: -1 ->
+  // 01, -3 -> 03, -4 -> 04, -5 -> 05, -7 -> 07 (certificate verification or
+  // server-name failure), -8 -> 08 (other handshake failure), -9 -> 09,
+  // -10 -> 10. Success returns ok(TLS connection handle) usable with tls_send /
+  // tls_recv / tls_recv_bytes / tls_close.
+  export version 1 fn tls_handshake (grant c: capability net_cap requires call, conn: Int, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network, random do
+    let bad: Int = policy_bad(server_name, anchors, verify_mode, opt_in, entropy_source)
     ret match bad { 0 -> code_host_status(rt_tls_handshake_raw(conn, server_name, anchors, verify_mode, opt_in, entropy_source, timeout_ms, cancel_scope)), 10 -> err("STD-E-NET-10"), 5 -> err("STD-E-NET-05"), _ -> err("STD-E-NET-09") }
+  end
+
+  // Accepts one connection from the listening TCP handle `listener` and
+  // completes a server-side TLS handshake with the PEM certificate chain
+  // `cert` and PEM private key `key` (in-process TLS server peer). Success
+  // returns ok(TLS connection handle); a malformed identity maps host -10 to
+  // STD-E-NET-10, a handshake failure to STD-E-NET-08, timeout to
+  // STD-E-NET-03, cancellation to STD-E-NET-04 and a bad listener handle to
+  // STD-E-NET-01.
+  export version 1 fn tls_accept (grant c: capability net_cap requires call, listener: Int, cert: Text, key: Text, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let pre_ok: Bool = (text_len(cert) gt 0) and (text_len(key) gt 0)
+    let st: Int = if pre_ok then rt_tls_accept_raw(listener, cert, key, timeout_ms, cancel_scope) else 0 sub 10
+    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(tls_error_code(st)) else ok(st)
+  end
+
+  // In-process loopback TLS handshake pair for single-threaded loopback
+  // fixtures: runs a client handshake against a server handshake with the PEM
+  // certificate chain `cert` and PEM private key `key` over a fresh loopback
+  // TCP pair, applying the same closed policy validation as tls_handshake.
+  // Success returns ok(packed) where packed = (server_handle << 32) |
+  // client_handle and both are TLS connection handles; unpack with
+  // tls_pair_server / tls_pair_client. Verification by default (verify_mode 1)
+  // returns STD-E-NET-07 for an untrusted chain or a server-name mismatch and
+  // STD-E-NET-09 for malformed anchors; the explicit opt-in (verify_mode 2,
+  // opt_in 1) is the only path that disables verification.
+  export version 1 fn tls_loopback (grant c: capability net_cap requires call, cert: Text, key: Text, server_name: Text, anchors: Text, verify_mode: Int, opt_in: Int, entropy_source: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network, random do
+    let bad: Int = policy_bad(server_name, anchors, verify_mode, opt_in, entropy_source)
+    let key_ok: Bool = (text_len(cert) gt 0) and (text_len(key) gt 0)
+    let st: Int = if (bad eq 0) and key_ok then rt_tls_loopback_raw(cert, key, server_name, anchors, verify_mode, opt_in, entropy_source, timeout_ms, cancel_scope) else if (bad eq 0) and not key_ok then 0 sub 10 else 0 sub 99
+    ret if bad eq 10 then err("STD-E-NET-10") else if bad eq 5 then err("STD-E-NET-05") else if bad eq 9 then err("STD-E-NET-09") else if st lt 0 then err(tls_error_code(st)) else ok(st)
+  end
+
+  // Server TLS handle from a tls_loopback packed pair.
+  export version 1 fn tls_pair_server (packed: Int) -> Int effects none do
+    ret int_shr(packed, 32)
+  end
+
+  // Client TLS handle from a tls_loopback packed pair.
+  export version 1 fn tls_pair_client (packed: Int) -> Int effects none do
+    ret int_and(packed, 4294967295)
+  end
+
+  // Writes all of `data` to a TLS connection handle and returns the byte count
+  // written; failures map host -1 closed/broken to STD-E-NET-01, -3 timeout to
+  // STD-E-NET-03, -4 cancelled to STD-E-NET-04 and -10 refused write
+  // right/capability to STD-E-NET-10.
+  export version 1 fn tls_send (grant c: capability net_cap requires write, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let st: Int = rt_net_send_raw(handle, data, timeout_ms, cancel_scope)
+    ret if st lt 0 then err(tls_error_code(st)) else ok(st)
+  end
+
+  // Count-only read of up to `max_len` (closed 1..65536) bytes from a TLS
+  // connection handle through a host buffer allocated from the explicit
+  // allocator handle `heap` and released before return; returns ok(byte count)
+  // (0 = orderly EOF). Kept for compatibility; use tls_recv_bytes to observe
+  // the bytes.
+  export version 1 fn tls_recv (grant c: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let st: Int = rt_net_recv_raw(handle, heap, max_len, timeout_ms, cancel_scope)
+    ret if st lt 0 then err(tls_error_code(st)) else ok(st)
+  end
+
+  // Copies a received host buffer into the caller-supplied writable Text
+  // buffer `buf` (capacity max_len), releases the host buffer and returns
+  // ok(byte count) or STD-E-NET-10 for an inconsistent result.
+  fn finish_recv (handle: Int, buf: Text, max_len: Int) -> Result <Int, Text> effects memory_mutate do
+    let n: Int = rt_buf_len_raw(handle)
+    let copied: Int = if (n ge 0) and (n le max_len) then rt_buf_copy_raw(handle, buf) else 0 sub 1
+    let released: Int = rt_buf_release_raw(handle)
+    ret if (n lt 0) or (copied ne n) or (released ne 0) then err("STD-E-NET-10") else ok(n)
+  end
+
+  // Reads up to text_len(buf) bytes from a TLS connection handle into the
+  // caller-supplied writable Text buffer `buf` (closed capacity 1..65536;
+  // a literal is not writable) through a host buffer allocated from the
+  // explicit allocator handle `heap`. Returns ok(bytes read) (0 = orderly EOF)
+  // and the received bytes are observable with text_byte_at(buf, i). Failures:
+  // STD-E-NET-01 closed stream, STD-E-NET-03 timeout, STD-E-NET-04 cancelled,
+  // STD-E-NET-10 bad capacity, inconsistent host-buffer result or refused read
+  // right/capability.
+  export version 1 fn tls_recv_bytes (grant c: capability net_cap requires read, handle: Int, heap: Int, timeout_ms: Int, cancel_scope: Int, buf: Text) -> Result <Int, Text> effects network, memory_mutate do
+    let max_len: Int = text_len(buf)
+    let pre_ok: Bool = (max_len ge 1) and (max_len le 65536)
+    let st: Int = if pre_ok then rt_net_recv_bytes_raw(handle, heap, max_len, timeout_ms, cancel_scope) else 0 sub 10
+    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(tls_error_code(st)) else finish_recv(st, buf, max_len)
+  end
+
+  // Closes a TLS connection handle. Returns ok(unit) or STD-E-NET-01
+  // unknown/already-closed handle, STD-E-NET-10 refused capability.
+  export version 1 fn tls_close (grant c: capability net_cap, handle: Int) -> Result <Unit, Text> effects network do
+    let st: Int = rt_net_close_raw(handle)
+    ret if st lt 0 then err(tls_error_code(st)) else ok(unit)
   end
 
   // Maps a host status of the bound intrinsic to the Result shape: negative

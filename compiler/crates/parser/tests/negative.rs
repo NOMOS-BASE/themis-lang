@@ -386,3 +386,66 @@ fn neg_impl_bang_lexer_pass_through() {
     assert_eq!(diag.actual, "!");
     assert_eq!(diag.span.start_line, 2);
 }
+
+/// Rejection helper for the grammar v1.1+/v1.2 templates that are in
+/// spec/grammar/diagnostics.md but not in the older legacy TEMPLATES subset of
+/// this test module; still asserts the structured diagnostic envelope and span.
+fn check_grammar_v12(source: &[u8], expected_code: &str) -> Vec<Diagnostic> {
+    let result = parse_module(source, "main");
+    assert!(!result.ok, "input must be rejected");
+    assert!(result.module.is_none());
+    for diagnostic in &result.diagnostics {
+        assert_eq!(diagnostic.schema_version, "1.2");
+        assert_eq!(diagnostic.severity, "error");
+        assert_eq!(diagnostic.category, "syntax");
+        assert!(!diagnostic.expected.is_empty());
+        assert!(!diagnostic.actual.is_empty());
+        assert!(!diagnostic.rendered.is_empty());
+        assert_span_valid(&diagnostic.span);
+    }
+    let matched: Vec<Diagnostic> = result
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == expected_code)
+        .cloned()
+        .collect();
+    assert!(
+        !matched.is_empty(),
+        "expected code {}, got {:?}",
+        expected_code,
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.code.clone())
+            .collect::<Vec<_>>()
+    );
+    matched
+}
+
+#[test]
+fn neg_requires_right_outside_closed_set() {
+    let source = wrapped(
+        "  capability net_cap network\n  grant net_cap at boundary main\n  fn send (grant c: capability net_cap requires admin) -> Int effects network do\n    ret 0\n  end\n",
+    );
+    let diags = check_grammar_v12(source.as_bytes(), "SYN-INVALID-CAPABILITY-RIGHT");
+    assert_eq!(diags[0].actual, "admin");
+}
+
+#[test]
+fn neg_requires_duplicate_right() {
+    let source = wrapped(
+        "  capability net_cap network\n  grant net_cap at boundary main\n  fn send (grant c: capability net_cap requires read, read) -> Int effects network do\n    ret 0\n  end\n",
+    );
+    let diags = check_grammar_v12(source.as_bytes(), "SYN-DUPLICATE-RIGHT");
+    assert_eq!(diags[0].actual, "read");
+    assert_eq!(diags[0].related.len(), 1);
+}
+
+#[test]
+fn neg_requires_on_non_grant_parameter() {
+    let source = wrapped(
+        "  capability fs filesystem\n  grant fs at boundary main\n  fn f (c: capability fs requires read) -> Int effects filesystem do\n    ret 0\n  end\n",
+    );
+    let diags = check_grammar_v12(source.as_bytes(), "SYN-UNEXPECTED-TOKEN");
+    assert_eq!(diags[0].actual, "requires");
+}

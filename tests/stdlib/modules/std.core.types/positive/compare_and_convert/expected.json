@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-COR-01",
   "phase": "build",
-  "description": "Core type comparisons and conversions over Int, Float, Bool, Text and Unit.",
+  "description": "Core type comparisons and conversions over Int, Float, Bool, Text, Bytes and Unit: the Bytes entries bytes_eq and bytes_ne compare caller-constructed Bytes values bytewise (equal, unequal, and empty Bytes) without allocating.",
   "source": {
     "module_source": "std/core/types.themis",
     "driver": "tests/stdlib/modules/std.core.types/positive/compare_and_convert/driver.themis"
@@ -32,6 +32,8 @@
           "bool_ne",
           "text_eq",
           "text_ne",
+          "bytes_eq",
+          "bytes_ne",
           "unit_eq",
           "unit_ne",
           "bool_to_int",
@@ -43,6 +45,7 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

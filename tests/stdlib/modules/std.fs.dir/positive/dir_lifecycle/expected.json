@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-FS-01",
   "phase": "build",
-  "description": "Directory lifecycle under a granted filesystem capability: create a directory and one nested entry, open, next returns a token then 0 when exhausted, stat the token name length (9 bytes, entry.tmp) and kind (directory), close token and handle, remove the nested entry and the directory.",
+  "description": "Directory lifecycle under a granted filesystem capability: create a directory and one nested entry, open, next returns a token then 0 when exhausted, stat the token name length (9 bytes, entry.tmp) and kind (directory), copy the entry name bytes into a caller Text buffer with dir_entry_name_into (host-buffer API) and assert the observable bytes \"entry.tmp\", close token and handle, remove the nested entry and the directory.",
   "source": {
     "module_source": "std/fs/dir.themis",
     "driver": "tests/stdlib/modules/std.fs.dir/positive/dir_lifecycle/driver.themis"
@@ -21,6 +21,7 @@
           "dir_next",
           "dir_entry_name_length",
           "dir_entry_kind",
+          "dir_entry_name_into",
           "dir_close",
           "dir_remove"
         ],
@@ -29,6 +30,7 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

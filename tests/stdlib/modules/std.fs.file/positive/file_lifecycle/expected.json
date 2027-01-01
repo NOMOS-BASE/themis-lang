@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-FS-01",
   "phase": "build",
-  "description": "File lifecycle under a granted filesystem capability: open (create, write, read, truncate), write the text payload, seek back to start, read into an explicit allocator buffer, stat kind and size, close.",
+  "description": "File lifecycle under a granted filesystem capability: open (create, write, read, truncate), write the text payload, seek back to start, read into an explicit allocator buffer and return the byte count, seek and read the same bytes into a caller Text buffer with file_read_into (host-buffer API) asserting the observable bytes \"themis\" and an EOF read of 0, stat kind and size, close.",
   "source": {
     "module_source": "std/fs/file.themis",
     "driver": "tests/stdlib/modules/std.fs.file/positive/file_lifecycle/driver.themis"
@@ -20,6 +20,7 @@
           "file_write",
           "file_seek",
           "file_read",
+          "file_read_into",
           "file_stat_kind",
           "file_stat_size",
           "file_close"
@@ -29,6 +30,7 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": null
+    "error_code": null,
+    "entry_allocator": true
   }
 }

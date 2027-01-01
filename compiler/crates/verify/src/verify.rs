@@ -16,11 +16,13 @@ use crate::decoder::{
 };
 use crate::obligations::{evaluate, finalize, obligation_status, Claim, Evidence, Location};
 use crate::proof::{build_proof, check_proof};
-use crate::schema::first_structural_error;
+use crate::schema::{first_structural_error, CANONICAL_FORM_VERSION, TIR_SCHEMA_VERSION};
 
 pub use crate::obligations::OBLIGATION_IDS;
 
 const TIR18: &str = "TIR-18";
+pub const RULESET: &str = "themis-verify.obligations.v3";
+pub const RULESET_VERSION: &str = "0.2.0";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -97,9 +99,10 @@ fn reject_report(code: &'static str, bytes: &[u8], with_diagnostic: bool) -> Ver
         domain: "structural",
         rule_id: code,
         verdict: "failed",
-        proposition:
-            "The document is canonical TIR schema 0.0.8 and passes all independent structural rules"
-                .to_string(),
+        proposition: format!(
+            "The document is canonical TIR schema {} and passes all independent structural rules",
+            TIR_SCHEMA_VERSION
+        ),
         location: Location::default(),
         reason: Some(format!("document rejected with {}", code)),
         evidence_id: "evd_000001".to_string(),
@@ -124,12 +127,16 @@ fn reject_report(code: &'static str, bytes: &[u8], with_diagnostic: bool) -> Ver
 }
 
 fn structural_claim() -> Claim {
-    let proposition =
-        "The document is canonical TIR schema 0.0.8 and passes all independent structural rules"
-            .to_string();
+    let proposition = format!(
+        "The document is canonical TIR schema {} and passes all independent structural rules",
+        TIR_SCHEMA_VERSION
+    );
     let premises = vec![(
         "$".to_string(),
-        "canonical TIR schema 0.0.8 bytes validated".to_string(),
+        format!(
+            "canonical TIR schema {} bytes validated",
+            TIR_SCHEMA_VERSION
+        ),
     )];
     let proof = build_proof(&proposition, "STRUCT-CANONICAL", &premises);
     let (verdict, reason, proof) = match check_proof(&proof, &proposition) {
@@ -321,23 +328,20 @@ pub fn report_to_json(report: &VerificationReport, bytes: &[u8]) -> String {
     let mut map = BTreeMap::new();
     map.insert(
         "canonical_form_version".to_string(),
-        Value::String("0.0.8".to_string()),
+        Value::String(CANONICAL_FORM_VERSION.to_string()),
     );
     map.insert("claims".to_string(), Value::Array(claims));
     map.insert("decoder_bounds".to_string(), Value::Object(bounds));
     map.insert("evidence".to_string(), Value::Array(evidence));
-    map.insert(
-        "ruleset".to_string(),
-        Value::String("themis-verify.obligations.v2".to_string()),
-    );
+    map.insert("ruleset".to_string(), Value::String(RULESET.to_string()));
     map.insert(
         "ruleset_version".to_string(),
-        Value::String("0.1.0".to_string()),
+        Value::String(RULESET_VERSION.to_string()),
     );
     map.insert("tir_hash".to_string(), Value::String(tir_hash));
     map.insert(
         "tir_schema_version".to_string(),
-        Value::String("0.0.8".to_string()),
+        Value::String(TIR_SCHEMA_VERSION.to_string()),
     );
     map.insert(
         "verdict".to_string(),
@@ -715,7 +719,7 @@ pub fn change_class_report_to_json(report: &ChangeClassReport) -> String {
     let mut map = BTreeMap::new();
     map.insert(
         "canonical_form_version".to_string(),
-        Value::String("0.0.8".to_string()),
+        Value::String(CANONICAL_FORM_VERSION.to_string()),
     );
     map.insert(
         "change_class".to_string(),
@@ -807,7 +811,7 @@ pub fn change_class_report_to_json(report: &ChangeClassReport) -> String {
     );
     map.insert(
         "tir_schema_version".to_string(),
-        Value::String("0.0.8".to_string()),
+        Value::String(TIR_SCHEMA_VERSION.to_string()),
     );
     map.insert("verdict".to_string(), Value::String(report.verdict.clone()));
     map.insert(

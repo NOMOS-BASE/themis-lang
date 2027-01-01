@@ -17,16 +17,18 @@ module log_trace id "std.log.trace" generation 1 aliasing tree_borrows do
   // - Record encoding (design choice of this module; reopening): section 6 does
   //   not define a canonical record byte encoding and ABI 3.4
   //   `_themis_rt_log_write` writes the payload bytes verbatim, followed by a
-  //   newline. The canonical payload of an emitted record is the caller-supplied
-  //   byte buffer (payload_ptr, payload_len), passed unmodified to the host; the
-  //   structured record `log_record { severity, event, fields }` carries the
-  //   fields and the caller encodes `event` and `fields` into its own buffer.
-  //   Reason: grammar v1 has no Text concatenation, no Text length or character
-  //   inspection and no address-of-Text/Bytes primitive, so the module cannot
-  //   derive a pointer and length from a Text value. Reopening: encode the
-  //   record inside the module and drop the payload_ptr/payload_len parameters
-  //   when the language provides Text concatenation and a buffer-address
-  //   primitive.
+  //   newline. The module now encodes the record itself: the canonical payload
+  //   of a `log_record` is `event` followed by one space and `fields` when
+  //   `fields` is non-empty, otherwise `event` alone; the canonical payload of
+  //   a `span_record` is its `name`. The payload is built with `text_concat`
+  //   inside a lexical region over the explicit `allocator heap: Allocator`
+  //   parameter of `emit_log_record` and passed to the host as a `Text`
+  //   argument (manifest parameter kind `text`, expanded to the ABI
+  //   `(payload_ptr, payload_len)` pair) while the region is still live; the
+  //   host copies the bytes during the call and never retains the pointer.
+  //   No ambient heap and no caller-supplied raw buffer is needed anymore
+  //   (WP-29 closure of the recorded payload gap). Reopening: JSON or
+  //   key-value field encoding when an owning specification fixes one.
   // - Severity scale (design choice of this module; reopening): a valid
   //   severity is an Int in the closed set 0..=5, ordinal 0 trace, 1 debug,
   //   2 info, 3 warn, 4 error, 5 fatal. ABI 3.4 passes severity as i64 and the
@@ -54,19 +56,16 @@ module log_trace id "std.log.trace" generation 1 aliasing tree_borrows do
   // - Effects: emit_log_record, emit_span_record and the bound intrinsic declare
   //   the closed `logging` effect (section 6.4 logging and tracing effects); the
   //   pure validation helpers declare none.
-  // - Gaps deliberately left (recorded, not claimed): the positive fixture emits
-  //   an empty payload (payload_ptr 0, payload_len 0) to sink 0 because grammar
-  //   v1 cannot produce a payload buffer address; the host writes the record
-  //   line with an empty payload. Payload content cannot be asserted until the
-  //   language primitives named in the encoding reopening exist. The span is not
-  //   attached to a live structured task scope runtime (std.sync.task is not
-  //   implemented yet); scope_id is validated as a positive handle only.
-  //   Reopening: payload round-trip fixture and live task-scope span scoping
-  //   with those primitives and std.sync.task.
+  // - Gaps deliberately left (recorded, not claimed): the span is not attached
+  //   to a live structured task scope runtime; scope_id is validated as a
+  //   positive handle only (reopening: live task-scope span scoping with the
+  //   host task runtime). The payload round-trip is now asserted by the
+  //   positive fixture on stderr sink 0.
 
   // Bound intrinsic: host symbol _themis_rt_log_write (ABI 3.4, signature
-  // (sink:i64, severity:i64, ptr:i64, len:i64) -> i32).
-  fn rt_log_write_raw (sink: Int, severity: Int, ptr: Int, len: Int) -> Int effects logging do
+  // (sink:i64, severity:i64, ptr:i64, len:i64) -> i32). The third manifest
+  // parameter is `text` (payload), expanded to (ptr, len) by the binder.
+  fn rt_log_write_raw (sink: Int, severity: Int, payload: Text) -> Int effects logging do
     ret 1
   end
 
@@ -91,11 +90,18 @@ module log_trace id "std.log.trace" generation 1 aliasing tree_borrows do
     ret if not severity_valid(severity) then err("STD-E-LOG-02") else if not field_name_valid(event) then err("STD-E-LOG-02") else ok({ severity: severity, event: event, fields: fields })
   end
 
-  // Emit a structured log record to the explicit sink; host rejection is STD-E-LOG-01.
-  export version 1 fn emit_log_record (sink: Int, rec: log_record, payload_ptr: Int, payload_len: Int) -> Result <Unit, Text> effects logging do
+  // Emit a structured log record to the explicit sink. The canonical payload
+  // is `event` + " " + `fields` when `fields` is non-empty, otherwise `event`;
+  // it is encoded with text_concat inside a lexical region over the explicit
+  // allocator parameter. Host rejection is STD-E-LOG-01; an invalid record is
+  // STD-E-LOG-02 and never reaches the host.
+  export version 1 fn emit_log_record (sink: Int, rec: log_record, allocator heap: Allocator) -> Result <Unit, Text> effects logging, memory_mutate do
     let valid: Bool = severity_valid(rec.severity) and field_name_valid(rec.event)
-    let rc: Int = if valid then rt_log_write_raw(sink, rec.severity, payload_ptr, payload_len) else 0
-    ret if not valid then err("STD-E-LOG-02") else if rc ne 0 then err("STD-E-LOG-01") else ok(unit)
+    region rp alloc heap do
+      let payload: Text = if rec.fields eq "" then rec.event else text_concat(text_concat(rec.event, " ", heap), rec.fields, heap)
+      let rc: Int = if valid then rt_log_write_raw(sink, rec.severity, payload) else 0
+      ret if not valid then err("STD-E-LOG-02") else if rc ne 0 then err("STD-E-LOG-01") else ok(unit)
+    end
   end
 
   // Start a trace span in a positive structured task scope; invalid input is STD-E-LOG-02.
@@ -113,9 +119,10 @@ module log_trace id "std.log.trace" generation 1 aliasing tree_borrows do
     ret s.active
   end
 
-  // Emit a trace span record to the explicit sink; inactive span is STD-E-LOG-03.
-  export version 1 fn emit_span_record (sink: Int, s: span_record, payload_ptr: Int, payload_len: Int) -> Result <Unit, Text> effects logging do
-    let rc: Int = if s.active then rt_log_write_raw(sink, s.severity, payload_ptr, payload_len) else 0
+  // Emit a trace span record to the explicit sink; the canonical payload is the
+  // span name. An inactive span is STD-E-LOG-03 and never reaches the host.
+  export version 1 fn emit_span_record (sink: Int, s: span_record) -> Result <Unit, Text> effects logging do
+    let rc: Int = if s.active then rt_log_write_raw(sink, s.severity, s.name) else 0
     ret if not s.active then err("STD-E-LOG-03") else if rc ne 0 then err("STD-E-LOG-01") else ok(unit)
   end
 end

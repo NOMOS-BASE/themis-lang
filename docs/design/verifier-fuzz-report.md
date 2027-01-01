@@ -2,7 +2,10 @@
 
 Status: non-normative design and test record.
 
-Date: 31 December 2026
+Date: 1 January 2027
+
+Ruleset: `themis-verify.obligations.v3`, ruleset version `0.2.0`
+(verifier `themis-verify` 0.1.0, TIR schema `0.0.9`).
 
 ## Command
 
@@ -15,7 +18,7 @@ cargo run -q --release -p themis-verify --bin tir-verify -- --fuzz 1000 --seed 1
 Actual output line:
 
 ```
-{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":22,"hangs":0,"mutations":2131,"random":149,"seed":1}
+{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":15,"hangs":0,"mutations":2131,"random":149,"seed":1}
 ```
 
 ## Parameters and result
@@ -30,7 +33,7 @@ Actual output line:
 | Random-byte cases | 149 cases (about 15 percent of 1000), length 0..512 bytes |
 | Crashes | 0 |
 | Hangs | 0 |
-| Measured duration_ms | 22 |
+| Measured duration_ms | 15 |
 | Defects found | none |
 
 ## Harness behavior
@@ -51,6 +54,10 @@ The fuzz engine is `themis_verify::fuzz::run(cases, seed, corpus)`:
 - `tests/obligations.rs` exercises `fuzz_run(300, 1, corpus)` over the fixture
   corpus and the CLI `--fuzz 50 --seed 1`, both with 0 crashes and valid
   canonical JSON output.
+- The tracked conformance suite case V30 in `tests/verify/run_verify_suite.py`
+  runs the CLI `--fuzz 200 --seed 1 --fixtures spec/tir/fixtures` twice,
+  checks deterministic counters (ignoring `duration_ms`), zero crashes and
+  zero hangs, and canonical one-line JSON output.
 
 ## Decoder bounds exercised
 
@@ -74,5 +81,6 @@ observed in the report run or in the seeded unit tests.
 
 This report is a fuzz result record, not a proof of absence of defects. It
 complements the release record in
-[verifier-release-record.md](verifier-release-record.md) and the independent
-obligation tests in `compiler/crates/verify/tests/obligations.rs`.
+[verifier-release-record.md](verifier-release-record.md), the rule tests in
+`compiler/crates/verify/tests/coverage_v3.rs` and the black-box conformance
+suite in `tests/verify/`.

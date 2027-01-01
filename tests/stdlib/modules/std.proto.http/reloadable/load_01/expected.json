@@ -38,6 +38,26 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_bind_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5fbind_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_listen_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5flisten_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_accept_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_bytes_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5frecv_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "http_parse_request_line",
           "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fparse_x5frequest_x5fline",
           "visibility": "global"
@@ -95,6 +115,11 @@
         {
           "export_name": "http_stream_read",
           "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fstream_x5fread",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_stream_write",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fstream_x5fwrite",
           "visibility": "global"
         },
         {

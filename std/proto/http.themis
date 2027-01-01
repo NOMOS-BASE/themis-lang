@@ -51,9 +51,12 @@ module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
   //   encodes the stream state; `remaining <= 0` is a closed or already
   //   consumed body stream and any read on it returns STD-E-PRO-07 without a
   //   host call. A received chunk larger than `remaining` or larger than the
-  //   declared buffer bound `buf_len` fails closed with STD-E-PRO-02. The
-  //   received bytes are not observable in module code (Q7 gap): only the
-  //   byte count is returned.
+  //   declared buffer bound `buf_len` fails closed with STD-E-PRO-02.
+  //   http_stream_read returns the byte count only (kept for compatibility);
+  //   the received bytes are observable through the ABI 0.5.0 host-buffer
+  //   convention: rt_net_recv_bytes_raw / rt_buf_len_raw / rt_buf_copy_raw /
+  //   rt_buf_release_raw copy the received bytes into a caller Text buffer
+  //   (loopback_exchange fixture).
   // - Host error mapping: `proto_error_code` maps host status -3 -> timeout
   //   STD-E-PRO-04, -4 -> cancelled STD-E-PRO-05, -10/-5 -> unsupported
   //   parameter/capability STD-E-PRO-03, any other negative -> STD-E-PRO-01.
@@ -62,15 +65,17 @@ module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
   //   Text inside a lexical region (same rule as std.fs.path path_join); no
   //   ambient heap. Serialized form: `METHOD SP target SP HTTP/1.1 CRLF
   //   Content-Length: N CRLF CRLF` (no Host header because no host parameter
-  //   exists; recorded design choice). Recorded runtime gap (not faked): the
-  //   LLVM lowering resolves the text_concat allocator to the lexical region
-  //   arena handle (compiler/crates/llvm/src/emit.rs:1424-1429) and destroys
-  //   that arena on the return terminator of the region block
-  //   (compiler/crates/llvm/src/emit.rs:891-899), so an allocated Text returned
-  //   past the region is freed before the caller reads it (use-after-free, the
-  //   same shape as std.fs.path path_join). The serializer is compiled and
-  //   type-checked; no call-mode fixture claims it as passing until the
-  //   compiler keeps returned region values alive.
+  //   exists; recorded design choice). Closure (ABI 0.5.0): the allocator
+  //   parameter now uses the explicit allocator handle directly, so an
+  //   allocated Text returned from the region block stays live and the
+  //   serializer result is consumed at runtime by the loopback_exchange
+  //   fixture.
+  // - Loopback exchange (ABI 0.5.0): the module binds themis_rt_net_bind /
+  //   _listen / _accept and the host-buffer receive accessors, so a fixture
+  //   runs http_client_send against a bound loopback listener, observes the
+  //   request head + streamed body bytes, and reads the response bytes;
+  //   http_stream_write writes one bounded body chunk with the timeout/cancel
+  //   pair. Grant parameters carry `requires` rights (call, read, write).
   // - Deferred: std.proto.websocket, std.proto.codec, std.http.*.
 
   // Exported capability: the host provisions the root network grant from the
@@ -79,16 +84,42 @@ module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
   grant net_cap at boundary main
 
   // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
-  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap requires call, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap requires write, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
   export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Bound loopback and host-buffer intrinsics (ABI 0.5.0): themis_rt_net_bind /
+  // _listen / _accept / _recv_bytes and the host-buffer accessors
+  // themis_rt_buf_len / _buf_copy / _buf_release, used by the loopback client
+  // exchange fixture (no listener symbol existed before 0.5.0).
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap requires call, host: Text, port: Int, transport: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap requires call, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap requires call, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects memory_mutate do
     ret 0
   end
 
@@ -347,7 +378,7 @@ module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
   // STD-E-PRO-07; buf_len is the declared buffer bound (closed 1..65536);
   // a chunk count above remaining or above buf_len fails closed with
   // STD-E-PRO-02. Host negatives map via proto_error_code.
-  export version 1 fn http_stream_read (grant c: capability net_cap, conn: Int, heap: Int, buf_len: Int, remaining: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+  export version 1 fn http_stream_read (grant c: capability net_cap requires read, conn: Int, heap: Int, buf_len: Int, remaining: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
     let pre_ok: Bool = (remaining gt 0) and (buf_len ge 1) and (buf_len le 65536)
     let st: Int = if pre_ok then rt_net_recv_raw(conn, heap, buf_len, timeout_ms, cancel_scope) else 0 sub 99
     ret if remaining le 0 then err("STD-E-PRO-07") else if (buf_len lt 1) or (buf_len gt 65536) then err("STD-E-PRO-03") else if st lt 0 then err(proto_error_code(st)) else if (st gt remaining) or (st gt buf_len) then err("STD-E-PRO-02") else ok(st)
@@ -360,7 +391,23 @@ module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
   // any network call. Host negatives map -3 timeout PRO-04, -4 cancelled
   // PRO-05. Success returns ok(connection handle) for reuse; a new connection
   // is closed when the send fails.
-  export version 1 fn http_client_send (grant c: capability net_cap, conn: Int, pool: http_pool, open_count: Int, host: Text, port: Int, request: Text, body_limit: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+  // Streaming body write: writes one bounded body chunk (declared buffer bound
+  // `buf_len`, closed 1..65536) of `chunk` bytes (text_len(chunk)) with
+  // `remaining` body bytes still to write before this chunk. Admission follows
+  // http_stream_chunk_ok: buf_len outside 1..65536 -> STD-E-PRO-03; remaining
+  // <= 0 (closed stream) -> STD-E-PRO-07; chunk longer than remaining or than
+  // buf_len -> STD-E-PRO-02 before any host call. Host send failures map -3
+  // timeout to STD-E-PRO-04, -4 cancelled to STD-E-PRO-05, closed/broken stream
+  // -1 to STD-E-PRO-07, any other negative to STD-E-PRO-01. Returns
+  // ok(chunk byte count).
+  export version 1 fn http_stream_write (grant c: capability net_cap requires write, conn: Int, chunk: Text, remaining: Int, buf_len: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let chunk_len: Int = text_len(chunk)
+    let pre: Text = if (buf_len lt 1) or (buf_len gt 65536) then "STD-E-PRO-03" else if remaining le 0 then "STD-E-PRO-07" else if (chunk_len gt remaining) or (chunk_len gt buf_len) then "STD-E-PRO-02" else ""
+    let st: Int = if pre eq "" then rt_net_send_raw(conn, chunk, timeout_ms, cancel_scope) else 0 sub 99
+    ret if not (pre eq "") then err(pre) else if st lt 0 then err(if st eq (0 sub 3) then "STD-E-PRO-04" else if st eq (0 sub 4) then "STD-E-PRO-05" else if st eq (0 sub 1) then "STD-E-PRO-07" else "STD-E-PRO-01") else ok(st)
+  end
+
+  export version 1 fn http_client_send (grant c: capability net_cap requires call, write, conn: Int, pool: http_pool, open_count: Int, host: Text, port: Int, request: Text, body_limit: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
     let bad_pool: Bool = (pool.max_conns lt 1) or (pool.idle_timeout_ms lt 0) or (open_count lt 0) or (body_limit lt 0)
     let hres: Result <http_request_head, Text> = if bad_pool then err("STD-E-PRO-03") else http_parse_request(request)
     let hcode: Text = match hres { err(m) -> m, ok(hd) -> if (text_len(request) sub hd.body_start) gt body_limit then "STD-E-PRO-02" else "" }

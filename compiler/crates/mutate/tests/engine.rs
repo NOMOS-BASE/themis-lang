@@ -51,6 +51,7 @@ fn spec(id: &str, anchor: &str, replacement: &str) -> MutantSpec {
     MutantSpec {
         id: id.to_string(),
         class: "verifier_rules".to_string(),
+        rule_id: format!("RULE-{}", id.to_uppercase()),
         file: "rule.txt".to_string(),
         anchor: anchor.to_string(),
         operator: "drop-guard".to_string(),

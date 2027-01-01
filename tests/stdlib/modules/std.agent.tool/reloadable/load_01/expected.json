@@ -51,6 +51,11 @@
           "export_name": "tool_invoke",
           "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke",
           "visibility": "global"
+        },
+        {
+          "export_name": "tool_invoke_handler",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke_x5fhandler",
+          "visibility": "global"
         }
       ]
     }

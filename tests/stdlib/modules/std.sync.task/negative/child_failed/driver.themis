@@ -1,4 +1,15 @@
-export version 1 fn fixture_check () -> Int effects task_control do
-  let joined: Result <Int, Text> = scope_join(424242)
-  ret match joined { ok(_) -> 0, err(m) -> if m eq "STD-E-SYN-02" then 302 else 1 }
+fn child_failure (env: Int) -> Int effects none do
+  ret if env eq 5 then 7 else 0
+end
+
+export version 1 fn fixture_check () -> Int effects task_control, clock do
+  let opened: Result <task_scope, Text> = scope_open(42, 1, 10000000000)
+  let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
+  let spawned: Result <Int, Text> = scope_spawn(s, 1, child_failure, 5)
+  let h: Int = match spawned { ok(x) -> x, err(_) -> 0 }
+  let joined: Result <Int, Text> = scope_join(h)
+  let child_failed: Bool = match joined { ok(_) -> false, err(m) -> m eq "STD-E-SYN-02" }
+  let rejected: Result <Int, Text> = scope_join(424242)
+  let rejected_join: Bool = match rejected { ok(_) -> false, err(m) -> m eq "STD-E-SYN-02" }
+  ret if child_failed and rejected_join then 302 else 1
 end

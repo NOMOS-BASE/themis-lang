@@ -1,0 +1,5 @@
+module m id "themis.type.bytes_ordering_rejected" generation 1 aliasing tree_borrows do
+  fn bad (a: Bytes, b: Bytes) -> Bool effects none do
+    ret a lt b
+  end
+end

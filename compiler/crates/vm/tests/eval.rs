@@ -1,5 +1,6 @@
 use themis_vm::{
-    eval, BinOp, Block, Function, Instr, Module, Param, Terminator, Value, ValueType, VmErrorCode,
+    eval, BinOp, Block, BytesEqOp, Function, Instr, Module, Param, Terminator, Value, ValueType,
+    VmErrorCode,
 };
 
 fn block(id: &str, instructions: Vec<Instr>, terminator: Terminator) -> Block {
@@ -283,22 +284,31 @@ fn recursive_call_terminates() {
 
 #[test]
 fn call_depth_exceeded_on_runaway_recursion() {
-    let m = module(vec![function(
-        "loop",
-        vec![],
-        ValueType::Unit,
-        vec![block(
-            "b0",
-            vec![Instr::Call {
-                id: "v0".to_string(),
-                callee: "loop".to_string(),
-                arguments: vec![],
-            }],
-            Terminator::Return("v0".to_string()),
-        )],
-    )]);
-    let error = eval(&m, "loop", &[]).expect_err("recursion must hit the depth limit");
-    assert_eq!(error.code, VmErrorCode::CallDepthExceeded);
+    // DB-1.0 adds byte-sequence and function values to `Value`, so a debug
+    // VM frame is larger; the 256-frame limit is exercised on a thread with a
+    // declared stack (the harness binary runs on the main thread stack).
+    let handle = std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(|| {
+            let m = module(vec![function(
+                "loop",
+                vec![],
+                ValueType::Unit,
+                vec![block(
+                    "b0",
+                    vec![Instr::Call {
+                        id: "v0".to_string(),
+                        callee: "loop".to_string(),
+                        arguments: vec![],
+                    }],
+                    Terminator::Return("v0".to_string()),
+                )],
+            )]);
+            let error = eval(&m, "loop", &[]).expect_err("recursion must hit the depth limit");
+            assert_eq!(error.code, VmErrorCode::CallDepthExceeded);
+        })
+        .expect("spawn test thread");
+    handle.join().expect("recursion test thread panicked");
 }
 
 #[test]
@@ -515,4 +525,142 @@ fn error_invalid_module() {
     let error = eval(&m, "f0", &[]).expect_err("empty module id");
     assert_eq!(error.code, VmErrorCode::InvalidModule);
     assert_eq!(error.code.as_str(), "VM-09");
+}
+
+#[test]
+fn db10_bytes_conversions_and_equality() {
+    let i64_ty = ValueType::I64;
+    let m = module(vec![function(
+        "f0",
+        vec![],
+        i64_ty,
+        vec![
+            block(
+                "b0",
+                vec![
+                    Instr::Const {
+                        id: "v0".to_string(),
+                        value: Value::Text(b"ab".to_vec()),
+                    },
+                    Instr::BytesFromText {
+                        id: "v1".to_string(),
+                        text: "v0".to_string(),
+                    },
+                    Instr::TextFromBytes {
+                        id: "v2".to_string(),
+                        bytes: "v1".to_string(),
+                    },
+                    Instr::BytesFromText {
+                        id: "v3".to_string(),
+                        text: "v2".to_string(),
+                    },
+                    Instr::BytesEq {
+                        id: "v4".to_string(),
+                        op: BytesEqOp::Eq,
+                        operands: ["v1".to_string(), "v3".to_string()],
+                    },
+                    Instr::BytesEq {
+                        id: "v5".to_string(),
+                        op: BytesEqOp::Ne,
+                        operands: ["v1".to_string(), "v1".to_string()],
+                    },
+                ],
+                Terminator::CondBr {
+                    cond: "v4".to_string(),
+                    then_block: "b1".to_string(),
+                    else_block: "b2".to_string(),
+                },
+            ),
+            block(
+                "b1",
+                vec![],
+                Terminator::CondBr {
+                    cond: "v5".to_string(),
+                    then_block: "b2".to_string(),
+                    else_block: "b3".to_string(),
+                },
+            ),
+            const_block("b2", "v6", Value::I64(99)),
+            const_block("b3", "v7", Value::I64(16)),
+        ],
+    )]);
+    assert_eq!(eval(&m, "f0", &[]), Ok(Value::I64(16)));
+}
+
+#[test]
+fn db10_fn_ref_and_call_indirect() {
+    let m = module(vec![
+        function(
+            "f0",
+            vec![],
+            ValueType::I64,
+            vec![block(
+                "b0",
+                vec![
+                    Instr::FnRef {
+                        id: "v0".to_string(),
+                        symbol: "f1".to_string(),
+                    },
+                    Instr::Const {
+                        id: "v1".to_string(),
+                        value: Value::I64(41),
+                    },
+                    Instr::CallIndirect {
+                        id: "v2".to_string(),
+                        callee: "v0".to_string(),
+                        arguments: vec!["v1".to_string()],
+                    },
+                ],
+                Terminator::Return("v2".to_string()),
+            )],
+        ),
+        function(
+            "f1",
+            vec![Param {
+                id: "v0".to_string(),
+                ty: ValueType::I64,
+            }],
+            ValueType::I64,
+            vec![block(
+                "b0",
+                vec![
+                    Instr::Const {
+                        id: "v1".to_string(),
+                        value: Value::I64(1),
+                    },
+                    Instr::BinOp {
+                        id: "v2".to_string(),
+                        op: BinOp::Add,
+                        operands: ["v0".to_string(), "v1".to_string()],
+                    },
+                ],
+                Terminator::Return("v2".to_string()),
+            )],
+        ),
+    ]);
+    assert_eq!(eval(&m, "f0", &[]), Ok(Value::I64(42)));
+
+    // A non-function callee is a deterministic type error (VM-05).
+    let bad = module(vec![function(
+        "f0",
+        vec![],
+        ValueType::I64,
+        vec![block(
+            "b0",
+            vec![
+                Instr::Const {
+                    id: "v0".to_string(),
+                    value: Value::I64(1),
+                },
+                Instr::CallIndirect {
+                    id: "v1".to_string(),
+                    callee: "v0".to_string(),
+                    arguments: vec![],
+                },
+            ],
+            Terminator::Return("v1".to_string()),
+        )],
+    )]);
+    let error = eval(&bad, "f0", &[]).expect_err("non-fn callee must fail");
+    assert_eq!(error.code, VmErrorCode::TypeMismatch);
 }

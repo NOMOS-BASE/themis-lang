@@ -33,6 +33,16 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_process_arg_into_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5farg_x5finto_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_process_env_into_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fenv_x5finto_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "rt_process_identity_raw",
           "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fidentity_x5fraw",
           "visibility": "global"
@@ -55,6 +65,16 @@
         {
           "export_name": "process_env",
           "native_symbol": "themis_std_x2eos_x2eprocess__process_x5fenv",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_arg_into",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5farg_x5finto",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_env_into",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5fenv_x5finto",
           "visibility": "global"
         },
         {

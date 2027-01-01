@@ -63,6 +63,16 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_recv_bytes_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5frecv_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_udp_recv_bytes_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fudp_x5frecv_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "net_bound_port",
           "native_symbol": "themis_std_x2enet_x2esocket__net_x5fbound_x5fport",
           "visibility": "global"
@@ -100,6 +110,16 @@
         {
           "export_name": "net_recv",
           "native_symbol": "themis_std_x2enet_x2esocket__net_x5frecv",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_recv_bytes",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5frecv_x5fbytes",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_udp_recv_bytes",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fudp_x5frecv_x5fbytes",
           "visibility": "global"
         },
         {

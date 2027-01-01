@@ -6,50 +6,41 @@ module test_introspect id "std.test.introspect" generation 1 aliasing tree_borro
   // load-time metadata declared in section 1.1 and acquires no host service.
   //
   // Design choices of this module:
-  // - Hybrid module (design note section 2): five private intrinsics bind ABI
+  // - Hybrid module (design note section 2): three private intrinsics bind ABI
   //   0.2.0 section 3.4 host symbols through std/host-bindings.json (module_id
   //   std.test.introspect): rt_module_meta_raw -> themis_rt_module_meta
-  //   (key_ptr,key_len,out_ptr,out_cap) -> i64, rt_module_meta_self_raw ->
-  //   themis_rt_module_meta_self (out_ptr,out_cap) -> i64,
-  //   rt_module_meta_value_raw -> themis_rt_module_meta_value (field) -> i64,
-  //   rt_alloc_raw -> themis_rt_alloc (allocator,size,align) -> i64 and
-  //   rt_free_raw -> themis_rt_free (allocator,ptr,size,align) -> void. Their
-  //   source bodies are type-checked and never executed: the binder rewrites
-  //   every intra-module call site to the host call. Reopening: skip intrinsic
-  //   bodies when stdlib sources distinguish intrinsics from ordinary functions.
-  // - Metadata introspection approach (design choice of this module; reopening):
-  //   grammar v1 has no address-of, no pointer dereference and no byte read, so
-  //   a module cannot construct the (module_ptr, module_len) key that
-  //   `_themis_rt_module_meta` requires (the key is the exact metadata bytes)
-  //   nor inspect copied metadata bytes. ABI 0.2.0 therefore adds two symbols
-  //   for the module record registered by the most recent `themis_rt_init`:
-  //   `_themis_rt_module_meta_self` copies the record into a caller buffer and
-  //   returns its byte length, and `_themis_rt_module_meta_value(field)` returns
-  //   a scalar field: 1 = FNV-1a-64 of the UTF-8 `module_id`, 2 = FNV-1a-64 of
-  //   the UTF-8 `generation_id`, 3 = `export_table.exports` length, 4 = record
-  //   byte length; -1 for an unknown field or when no module is registered.
-  //   The module exposes the scalar fields as explicit Results
-  //   (`module_id_hash`, `generation_id_hash`, `export_count`,
-  //   `metadata_byte_length`) plus `metadata_available`. A module_id or
-  //   generation_id content comparison is done by the caller against the
-  //   FNV-1a-64 digest of the known identifier text; the module never claims to
-  //   return the identifier bytes themselves. The original keyed symbol
-  //   `_themis_rt_module_meta` stays exposed through `introspect_meta` for a
-  //   caller that holds a metadata key (explicit parameters per section 1.4);
-  //   the module cannot derive such a key itself and rejects an absent key.
-  //   Reopening: return Text/Bytes metadata values and derive the key from the
-  //   module itself when the language gains buffer or address primitives (or an
-  //   owner specification fixes the introspection API shape).
-  // - Metadata buffer (design choice of this module; reopening):
-  //   `meta_self_length` copies into a caller-supplied (out_ptr,out_cap) buffer
-  //   per section 1.4; `meta_record_length` allocates a private 32768-byte,
-  //   8-byte-aligned buffer with the bound raw allocator handle 0 (the ABI 3.4
-  //   raw allocator of `_themis_rt_alloc`), calls `_themis_rt_module_meta_self`,
-  //   and frees the buffer. A registered record larger than 32768 bytes, null
-  //   out buffer, or too-small capacity all make the host return 0, which is
-  //   reported as STD-E-TST-03 (closest listed code, section 1.3). Reopening:
-  //   size the buffer from `_themis_rt_module_meta_value(4)` and a distinct
-  //   buffer-too-small code when the ABI distinguishes it.
+  //   (key text, out text) -> i64, rt_module_meta_self_raw ->
+  //   themis_rt_module_meta_self (out text) -> i64 and
+  //   rt_module_meta_value_raw -> themis_rt_module_meta_value (field) -> i64.
+  //   A `text` manifest parameter expands to the ABI (ptr, len) pair, so the
+  //   module now passes its own Text values directly: the caller supplies the
+  //   buffer to receive the metadata record and the key text for the keyed
+  //   lookup. Their source bodies are type-checked and never executed: the
+  //   binder rewrites every intra-module call site to the host call. Reopening:
+  //   skip intrinsic bodies when stdlib sources distinguish intrinsics from
+  //   ordinary functions.
+  // - Metadata introspection approach (WP-29 closure of the recorded
+  //   buffer-byte gap; reopening as noted): the module exposes the ABI 0.2.0
+  //   scalar fields (`module_id_hash`, `generation_id_hash`, `export_count`,
+  //   `metadata_byte_length`, `metadata_available`), the actual metadata record
+  //   through a caller-supplied Text buffer (`meta_self_into`), a pure byte
+  //   containment query (`metadata_contains`) so module code can assert the
+  //   `module_id`, `generation_id` and `export_table` content of the record,
+  //   and the keyed lookup (`introspect_meta`) with a real Text key and a real
+  //   Text out buffer. Text buffers are allocated by the caller (for example
+  //   with `text_slice(literal, 0, cap, allocator)` inside the caller's own
+  //   region over its explicit allocator) and the host copies the whole record
+  //   into the buffer only when the buffer capacity fits the record; byte reads
+  //   use `text_len` / `text_byte_at` / `text_slice`, so no raw address or
+  //   pointer out-parameter is needed and no ambient heap is acquired here.
+  //   The module never returns metadata allocated in its own lexical region.
+  //   Reopening: return Text values allocated through an explicit allocator
+  //   parameter when allocator-parameter allocations are guaranteed to outlive
+  //   the call.
+  // - No allocation inside this module: `meta_self_into` and `introspect_meta`
+  //   still declare the closed memory effect `memory_mutate` because they copy
+  //   metadata into the caller buffer; the scalar metadata accessors and the
+  //   assertion and declaration primitives declare none and take no allocator.
   // - Error codes (section 7.3, explicit Result values, never a panic):
   //   * a failed assertion returns err("STD-E-TST-01") from `assert_equal`;
   //     `assertion_report` returns the structured outcome record (passed,
@@ -60,10 +51,11 @@ module test_introspect id "std.test.introspect" generation 1 aliasing tree_borro
   //     2 task-scoped are supported) or a duplicate name flagged by the caller;
   //   * an unavailable metadata record (host -1 from `_themis_rt_module_meta_value`,
   //     host 0 from `_themis_rt_module_meta_self` or `_themis_rt_module_meta`,
-  //     or an absent/invalid key) returns STD-E-TST-03. A negative FNV-1a-64
-  //     value is a legitimate hash; only the exact host sentinel -1 is read as
-  //     unavailable (a hash equal to -1 is reported unavailable; reopening: a
-  //     separate presence flag from the host when the ABI adds one).
+  //     an empty key/out buffer, or a buffer too small for the record) returns
+  //     STD-E-TST-03. A negative FNV-1a-64 value is a legitimate hash; only the
+  //     exact host sentinel -1 is read as unavailable (a hash equal to -1 is
+  //     reported unavailable; reopening: a separate presence flag from the host
+  //     when the ABI adds one).
   // - Test case declaration state (design choice of this module; reopening):
   //   the module holds no mutable state across calls, so duplicate-name
   //   detection needs the declaration history; the caller passes the explicit
@@ -72,34 +64,19 @@ module test_introspect id "std.test.introspect" generation 1 aliasing tree_borro
   //   closed Int set 1 (single-thread case) and 2 (task-scoped case, the
   //   DR-LDS-O10 structured scope). Reopening: hold a bounded declaration table
   //   in the module when the language provides a stateful collection value.
-  // - Effects (section 7.4): `meta_self_length`, `meta_record_length` and
-  //   `introspect_meta` declare `memory_mutate` because they copy metadata into
-  //   a buffer; the scalar metadata accessors and the assertion and declaration
-  //   primitives declare none. No OS capability is required.
-  // - Gaps deliberately left (recorded, not claimed): module_id and
-  //   generation_id are observable only as FNV-1a-64 digests and export_table
-  //   only as its export count, because grammar v1 has no buffer byte reader
-  //   and no Text construction from bytes; `introspect_meta` can only reach the
-  //   unavailable-metadata path from source because the module cannot build a
-  //   valid metadata key. Reopening: the language primitives named above.
 
   // Bound intrinsics: host symbols _themis_rt_module_meta,
-  // _themis_rt_module_meta_self, _themis_rt_module_meta_value, _themis_rt_alloc
-  // and _themis_rt_free (ABI 3.4).
-  fn rt_module_meta_raw (key_ptr: Int, key_len: Int, out_ptr: Int, out_cap: Int) -> Int effects memory_mutate do
+  // _themis_rt_module_meta_self and _themis_rt_module_meta_value (ABI 3.4);
+  // manifest parameter kind `text` passes (ptr, len) for the key and out
+  // buffers.
+  fn rt_module_meta_raw (key: Text, out: Text) -> Int effects memory_mutate do
     ret 0
   end
-  fn rt_module_meta_self_raw (out_ptr: Int, out_cap: Int) -> Int effects memory_mutate do
+  fn rt_module_meta_self_raw (out: Text) -> Int effects memory_mutate do
     ret 0
   end
   fn rt_module_meta_value_raw (field: Int) -> Int effects none do
     ret 0
-  end
-  fn rt_alloc_raw (heap: Int, size: Int, align: Int) -> Int effects memory_mutate do
-    ret 0
-  end
-  fn rt_free_raw (heap: Int, ptr: Int, size: Int, align: Int) -> Unit effects memory_mutate do
-    ret unit
   end
 
   // Structured assertion outcome (section 7.2): the passing flag and the
@@ -173,35 +150,55 @@ module test_introspect id "std.test.introspect" generation 1 aliasing tree_borro
     ret if value le 0 then err("STD-E-TST-03") else ok(value)
   end
 
-  // Copy the loaded module's metadata record into the caller-supplied buffer
-  // and return its byte length; a host 0 (no record or buffer too small) is
-  // STD-E-TST-03.
-  export version 1 fn meta_self_length (out_ptr: Int, out_cap: Int) -> Result <Int, Text> effects memory_mutate do
-    let usable: Bool = (out_ptr gt 0) and (out_cap gt 0)
-    let length: Int = if usable then rt_module_meta_self_raw(out_ptr, out_cap) else 0
-    ret if length gt 0 then ok(length) else err("STD-E-TST-03")
-  end
-
-  // Allocate a private metadata buffer with the bound raw allocator, copy the
-  // loaded module's metadata record into it, free it and return its byte
-  // length; host 0 or allocation failure is STD-E-TST-03.
-  export version 1 fn meta_record_length () -> Result <Int, Text> effects memory_mutate do
-    let capacity: Int = 32768
-    let align: Int = 8
-    let ptr: Int = rt_alloc_raw(0, capacity, align)
-    let length: Int = if ptr gt 0 then rt_module_meta_self_raw(ptr, capacity) else 0
-    let freed: Unit = if ptr gt 0 then rt_free_raw(0, ptr, capacity, align) else unit
+  // Copy the loaded module's metadata record into the caller-supplied Text
+  // buffer and return its byte length. The whole record is copied only when
+  // the buffer capacity (text_len(out)) fits it; a host 0 (no record or buffer
+  // too small), an empty buffer or a missing record is STD-E-TST-03. The
+  // caller reads the copied bytes with text_byte_at / text_slice.
+  export version 1 fn meta_self_into (out: Text) -> Result <Int, Text> effects memory_mutate do
+    let cap: Int = text_len(out)
+    let length: Int = if cap gt 0 then rt_module_meta_self_raw(out) else 0
     ret if length gt 0 then ok(length) else err("STD-E-TST-03")
   end
 
   // Keyed metadata lookup through the original ABI 3.4 host symbol
   // `_themis_rt_module_meta`: copy the record registered under the exact key
-  // bytes at (key_ptr, key_len) into the caller buffer; an absent or unknown
-  // key is STD-E-TST-03.
-  export version 1 fn introspect_meta (key_ptr: Int, key_len: Int, out_ptr: Int, out_cap: Int) -> Result <Int, Text> effects memory_mutate do
-    let key_ok: Bool = (key_ptr gt 0) and (key_len gt 0)
-    let out_ok: Bool = (out_ptr gt 0) and (out_cap gt 0)
-    let length: Int = if key_ok and out_ok then rt_module_meta_raw(key_ptr, key_len, out_ptr, out_cap) else 0
+  // bytes of `key` into the caller-supplied Text buffer `out`; an empty key or
+  // out buffer, an absent key or a too-small out buffer is STD-E-TST-03.
+  export version 1 fn introspect_meta (key: Text, out: Text) -> Result <Int, Text> effects memory_mutate do
+    let key_ok: Bool = text_len(key) gt 0
+    let out_ok: Bool = text_len(out) gt 0
+    let length: Int = if key_ok and out_ok then rt_module_meta_raw(key, out) else 0
     ret if length gt 0 then ok(length) else err("STD-E-TST-03")
+  end
+
+  // True when `needle` starts at byte offset `start` of `doc`.
+  fn needle_at (doc: Text, needle: Text, start: Int, i: Int, nlen: Int) -> Bool effects none do
+    ret if i ge nlen then true else match text_byte_at(needle, i) { some(b) -> match text_byte_at(doc, start add i) { some(c) -> if b eq c then needle_at(doc, needle, start, i add 1, nlen) else false, none -> false }, none -> false }
+  end
+
+  // Bounded-depth scan of up to `left` candidate offsets starting at `pos`,
+  // one frame per offset. A false result means no candidate in the block
+  // matched or the end of the record was reached.
+  fn scan_block (doc: Text, needle: Text, pos: Int, last: Int, nlen: Int, left: Int) -> Bool effects none do
+    ret if left le 0 then false else if pos gt last then false else if needle_at(doc, needle, pos, 0, nlen) then true else scan_block(doc, needle, pos add 1, last, nlen, left sub 1)
+  end
+
+  // Bounded-depth containment scan: each frame checks a block of 64 candidate
+  // offsets through scan_block and recurses once per 64 bytes. A metadata
+  // record of about 13 KiB therefore needs about 210 active frames plus at most
+  // 64 block frames and the needle length, well inside the 1024-frame budget;
+  // the scan never recurses once per byte of the record.
+  fn find_from (doc: Text, needle: Text, pos: Int, last: Int, nlen: Int) -> Bool effects none do
+    ret if nlen eq 0 then true else if pos gt last then false else if scan_block(doc, needle, pos, last, nlen, 64) then true else find_from(doc, needle, pos add 64, last, nlen)
+  end
+
+  // Pure byte-containment query over a metadata record copied into a Text
+  // buffer: true when `needle` occurs verbatim in `doc`. It lets module code
+  // assert the module_id, generation_id and export_table content of the record
+  // without allocating or returning a new Text. An empty needle is trivially
+  // contained.
+  export version 1 fn metadata_contains (doc: Text, needle: Text) -> Bool effects none do
+    ret find_from(doc, needle, 0, text_len(doc) sub text_len(needle), text_len(needle))
   end
 end

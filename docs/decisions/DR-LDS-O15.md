@@ -6,8 +6,8 @@ Decision ID: O-15
 Owning specification: THEMIS-LANG-LDS-001 §1, §19.1, §20 AC-12
 Status: DECIDED
 Gate: GATE-D
-Date: 2026-12-31
-Revision: 1 (document version 0.0.2; revision 0 is document version 0.0.1)
+Date: 2027-01-01
+Revision: 2 (document version 0.0.3; revision 1 is document version 0.0.2, revision 0 is document version 0.0.1)
 Approver: maintainer
 Revisit condition: Reopen if the sealed corpus manifest or the fixed seed manifest changes, if the benchmark harness version, its hash or the oracle pins change, if any metric definition, formula, oracle or token-counting rule changes, if a threshold row is changed or added, if the report schema adds an arm (including the first LLM arm), if the build or verifier oracle moves from the in-process proxy to another oracle, or if the reference baseline shows a threshold row to be unachievable. A changed corpus or seed without a new decision record fails GATE-06.
 ```
@@ -24,6 +24,18 @@ unchanged: the eight threshold rows, their operators, the sealed corpus `v1`, th
 fixed seeds `1`, `2` and `3`, the metric set, the pass rule and the metric priority
 order are the same as revision 0. Status stays DECIDED. The numbers in the body below
 are the revision-1 baseline; the revision-0 pins they replace are listed in Annex A.
+
+Revision 2 (document version 0.0.3) applies the revisit condition again after the
+V1.1 closure: the oracle pins move to TIR schema `0.0.9` and verifier ruleset
+`themis-verify.obligations.v3 0.2.0`, the baseline report hashes are re-pinned after `themis-bench` extended its
+`oracle.rs` run-result mapping to the closure VM value kinds (`Text` printed as
+bytes; `Bytes`/`Fn` fail the run check), and report schema `2.0` adds the
+model-backed `model_runner_arm` (report kind
+`themis.benchmark_report.v2`) evaluated against the same eight threshold rows. The
+thresholds, operators, corpus `v1`, seeds `1`, `2`, `3`, metric definitions and the
+`cold_start_arm` candidate rule for schema `1.0` are unchanged. The deterministic stub
+baseline records the protocol/schema behaviour only; a real-model baseline is not
+claimed. Details are in Annex B. Status stays DECIDED.
 
 O-15 fixes the metric set, the sealed corpus, the fixed seeds, the recorded baseline
 and the numeric pass thresholds that acceptance criterion AC-12 of
@@ -82,8 +94,8 @@ member literally named `measured` and are excluded from `report_content_hash`
 | `seed_manifest_sha256` | `5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22` |
 | Fixed seeds | `1`, `2`, `3` |
 | Seed derivation and PRNG | `task-seed-v1`, `xorshift32-v1` |
-| Harness | `themis-bench` version `0.0.3`, `harness_sha256` `37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718` |
-| Oracle pins | `compiler_revision` `themis-compiler 0.0.1`, `tir_schema_version` `0.0.8`, `verifier_ruleset` `themis-verify.obligations.v2 0.1.0`, `diagnostics_schema_version` `1.2`, `agent_api_schema_version` `1.0` |
+| Harness | `themis-bench` version `0.0.3`, `harness_sha256` `f4f60026d94140a6ad0cdc7a75a0078fdde67c4a61c43afe06b887f60f3fae7d` |
+| Oracle pins | `compiler_revision` `themis-compiler 0.0.1`, `tir_schema_version` `0.0.9`, `verifier_ruleset` `themis-verify.obligations.v3 0.2.0`, `diagnostics_schema_version` `1.2`, `agent_api_schema_version` `1.0` |
 
 The corpus and the seed manifest are sealed under their versions. Any change to a task
 record, to the corpus manifest or to the seed manifest creates a new `corpus_version` or
@@ -99,7 +111,7 @@ cd compiler && target/release/themis-bench run --seed 1 --both --out bench.json
 ```
 
 Report identity: `report_id` `report-seed-1-arm-both`, `report_content_hash`
-`1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9` (canonicalization
+`b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4` (canonicalization
 `jcs-rfc8785-1`, digest SHA-256 over the RFC 8785 bytes of the report body),
 `solved_counts` `syntax_reference_arm` 24 of 24 and `cold_start_arm` 24 of 24.
 
@@ -116,8 +128,8 @@ Report identity: `report_id` `report-seed-1-arm-both`, `report_content_hash`
 
 The same binary was also run at seeds 2 and 3 for cross-seed observation
 (`report-seed-2-arm-both`, `report_content_hash`
-`14e2d2ac537ac70e4bc44ba7dc7a8e61490117a86fa8193bf6a62a1fec964a1d`; `report-seed-3-arm-both`,
-`report_content_hash` `352e4b0ad44d8ec970cfe5e2176b0b50879e9c3840a8ac53cdd1c237e14b3a08`):
+`db49608f38829559d4b7699cc175bfc5481c5edd73eed47bf8eb7a01ca88ffcc`; `report-seed-3-arm-both`,
+`report_content_hash` `530b977e160eca76e373411a72792679e173d88712789d04da6601874461d1c8`):
 
 | Metric | syntax seed 2 | cold seed 2 | syntax seed 3 | cold seed 3 |
 |---|---:|---:|---:|---:|
@@ -278,7 +290,8 @@ plan row O-15 and the release set are updated in the same change record.
 
 This record is the benchmark decision itself; its evidence is the seed-1 baseline run
 above (metric by arm table, `report_content_hash`
-`1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`).
+`b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`; the schema `2.0`
+model arm baseline is recorded in Annex B).
 
 - Corpus: `v1`, hash `0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d`,
   24 tasks over four strata.
@@ -324,7 +337,7 @@ This section is a test observation with stated scope and assumptions, not a proo
   oracle pins recorded above.
 - Observation: running `themis-bench run --seed 1 --both` twice over the same fixed inputs
   produces byte-identical deterministic report content and the same `report_content_hash`
-  `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`; the six deterministic
+  `b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`; the six deterministic
   metrics are recomputed from the per-task rows by the harness; the two measured-class
   metrics sit only inside `measured` members (and as the excluded `value` cell of their
   threshold rows); the threshold rows are evaluated exactly against the recorded values
@@ -387,7 +400,7 @@ This section is a test observation with stated scope and assumptions, not a proo
 - Baseline report produced from the harness at
   [compiler/crates/bench](../../compiler/crates/bench/README.md) (corpus `v1`, seed
   manifest `v1`, harness version `0.0.3`); `report_content_hash`
-  `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`.
+  `b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`.
 - [THEMIS-BENCH-001](../../spec/benchmark/themis-benchmark.md) — metric definitions and
   formulas (§4, §6.3), thresholds shape (§6.2, `BR-VR-16`), report template and
   reproducibility rules (§6, §7), arm rules (§5).
@@ -424,6 +437,7 @@ The project owner keeps the override and still decides any change to a DECIDED v
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | Initial record (revision 0): closes O-15 with the eight threshold rows, the sealed corpus `v1`, the fixed seed manifest `v1`, the seed-1 baseline of harness `0.0.1` (reference arm 8 of 8 rows, candidate proxy 3 of 8 rows, AC-12 outcome `fail`) and the pass rule on the candidate arm. | DR-LDS-O15 |
 | 0.0.2 | 31 December 2026 | Revision 1: applies the revisit condition to the harness identity and the recorded baseline. Records the RFC 8785 report content hash pins, the source-definition `harness_sha256` definition and pin, harness version `0.0.3`, the improved candidate arm (`cold_start_arm` meets 8 of 8 rows on the seed-1 baseline; AC-12 outcome `pass`; seeds 2 and 3 also 8 of 8) and the revisit notes. Thresholds, operators, corpus `v1`, seeds `1`, `2`, `3`, metric set, formulas, oracle pins, pass rule and status DECIDED are unchanged. Annex A. | DR-LDS-O15 |
+| 0.0.3 | 1 January 2027 | Revision 2: applies the revisit condition after the V1.1 closure. Re-pins the oracle to TIR `0.0.9` and verifier ruleset `themis-verify.obligations.v3 0.2.0`; re-pins the seed-1/2/3 `report_content_hash` values; records report schema `2.0` (`themis.benchmark_report.v2`) with the model-backed `model_runner_arm`, the deterministic stub baseline and the explicit statement that no real-model baseline is claimed. Thresholds, operators, corpus `v1`, seeds, metric set, formulas, pass rule and status DECIDED are unchanged; AC-12 outcome `pass` is unchanged for the deterministic arm. Annex B. | DR-LDS-O15 |
 
 ## Annex A — Revision 1 (document version 0.0.2): harness re-pin, RFC 8785 report hash and candidate-arm baseline
 
@@ -528,7 +542,8 @@ unchanged threshold table:
   pins (`compiler_revision` `themis-compiler 0.0.1`, `tir_schema_version` `0.0.8`,
   `verifier_ruleset` `themis-verify.obligations.v2 0.1.0`, `diagnostics_schema_version`
   `1.2`, `agent_api_schema_version` `1.0`), the closed two-arm set and the metric priority
-  order.
+  order. (Revision 2 moves the oracle pins to TIR `0.0.9` and verifier ruleset
+  `themis-verify.obligations.v3 0.2.0`; these revision-1 values are history, see Annex B.)
 - The pass rule: the candidate arm is `cold_start_arm` for report schema version `1.0`;
   AC-12 outcome is `pass` exactly when the candidate arm meets all eight rows; seeds 2 and
   3 are replication observations and are not averaged into the baseline.
@@ -559,3 +574,68 @@ unchanged threshold table:
   seeds `1`, `2`, `3`.
 - The two measured-class metrics read 0.0 at 1 ms resolution on every recorded run; their
   rows are tolerance ceilings, so a pass on those rows is expected on the proxy oracle.
+
+
+## Annex B — Revision 2 (document version 0.0.3): V1.1 oracle re-pin and model-backed report schema 2.0
+
+This annex is part of revision 2 of the record. It records the pin changes forced by
+the V1.1 closure (TIR `0.0.9`, verifier ruleset `themis-verify.obligations.v3 0.2.0`),
+the new seed-1/2/3 baseline hashes, and the report schema `2.0` model-arm surface.
+
+### B.1 Oracle pins and deterministic baseline hashes
+
+- Oracle pins: `tir_schema_version` `0.0.9`, `verifier_ruleset`
+  `themis-verify.obligations.v3 0.2.0`; `compiler_revision` `themis-compiler 0.0.1`,
+  `diagnostics_schema_version` `1.2` and `agent_api_schema_version` `1.0` are unchanged.
+- Deterministic baseline report hashes (canonicalization `jcs-rfc8785-1`, SHA-256):
+  seed-1 `b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`,
+  seed-2 `db49608f38829559d4b7699cc175bfc5481c5edd73eed47bf8eb7a01ca88ffcc`,
+  seed-3 `530b977e160eca76e373411a72792679e173d88712789d04da6601874461d1c8`.
+- Seed-1 metrics are unchanged by the re-pin: `cold_start_arm` values
+  `1.0 / 0.958333 / 43.333333 / 105.125 / 0.041667 / 0.0 / 0.0 / 0.0` and
+  `syntax_reference_arm` values
+  `0.916667 / 0.791667 / 50.958333 / 798.125 / 0.208333 / 0.0 / 0.0 / 0.0` for the
+  eight metric rows in table order. All eight threshold rows still pass on both arms;
+  AC-12 outcome remains `pass`.
+- The eight threshold rows and their operators, the sealed corpus `v1`, the fixed seed
+  manifest `v1` and the eight-metric set are unchanged.
+
+### B.2 Report schema 2.0 and the model-backed arm
+
+Report schema `2.0` emits record kind `themis.benchmark_report.v2` and adds the
+`model_runner_arm`. The arm uses a runner protocol (an external command that receives a
+JSON request and returns a JSON response) and records `model_identity`
+(`model_id`, `model_version`, `provider`) and `transcript_sha256`. For schema `1.0`
+reports the candidate arm remains `cold_start_arm`; for schema `2.0` reports the
+candidate arm is `model_runner_arm`. The same eight threshold rows and the same
+corpus `v1` and seeds `1`, `2`, `3` apply.
+
+Deterministic stub baseline (protocol/schema evidence only; it is **not** a real-model
+measurement):
+
+- Runner `stub`; `model_identity` `{model_id: themis-bench-stub, model_version: 1.0.0,
+  provider: themis-bench}`; `transcript_sha256`
+  `1af75f651b960573f3e09082fdf312c90dcb5cb66d44a3f060d04eb04d2f711c`; stub
+  `report_content_hash`
+  `b9ab20d85ac8583699c5d231ce340a0bb193daf902062e2ac56c487045ffcebf`.
+- 24 of 24 tasks solved; metrics `1 / 1 / 41.958333 / 798.125 / 0 / 0` for the first six
+  rows and `0.0 / 0.0` for the measured rows; all eight rows pass.
+- The deterministic template arms remain the recorded AC-12 baseline. A real model-backed
+  baseline requires a runner with model credentials and a sealed transcript; that
+  evidence gap is explicitly not closed by the stub baseline.
+
+### B.3 Template pins
+
+`report.template.fixed.json` digest
+`7100fdf6e9f2967a56eed6b64588af732302646ae91a44191fd1418fc9eea421` and
+`report.template.model.json` digest
+`5793c1ba77bee81caefdb8c05e20d8c2c4a8e0f54567cb135085f5a09f4fdfd3`.
+
+### B.4 What does not change
+
+The eight threshold rows (`first_pass_parse_rate` `ge` 0.875,
+`first_pass_verification_success` `ge` 0.75, `generation_tokens` `le` 60.0,
+`context_size` `le` 800.0, `repair_iterations` `le` 0.25, `regression_rate` `le` 0.0,
+`build_time` `le` 5.0, `verification_cost` `le` 5.0), their operators, the sealed corpus
+`v1`, the fixed seed manifest `v1`, the eight-metric set, the pass rule and the status
+`DECIDED` are unchanged.

@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.0.38",
+  "schema_version": "0.0.39",
   "document_id": "THEMIS-GRAMMAR-CONF-001",
   "candidate": "C2",
   "variant_name": "kw-record-delimited",
@@ -118,7 +118,8 @@
   "grammar_v1_1_part2_plan": {
     "release_set": "0.0.38",
     "decisions": ["DR-LDS-O07", "DR-LDS-O08", "DR-LDS-O09", "DR-LDS-O13", "DR-LDS-O14"],
-    "keywords": 111,
+    "keywords": 112,
+    "grammar_v1_2_note": "artifact 0.0.39 adds the keyword requires and the grant capability parameter annotation requires RIGHT (, RIGHT)*; 112 keywords, 13 punctuation tokens, 18 excluded words, 41 diagnostic templates.",
     "punctuation": 13,
     "reserved_excluded_keywords": 18,
     "diagnostic_templates": 41,

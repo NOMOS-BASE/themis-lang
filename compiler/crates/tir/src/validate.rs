@@ -7,12 +7,13 @@ use crate::json::Value;
 
 // Dual acceptance is an intentional ponytail compatibility window for
 // out-of-scope producer/consumer crates (themis-llvm, tir-opt, native and
-// diagnostics fixtures) that still emit and consume the 0.0.7 tuple. The
-// constants are the 0.0.8 tuple since themis-tir-lower migrated to the 0.0.8
-// schema (primitive instruction kinds and recursion_budget metadata).
-pub const TIR_SCHEMA_VERSION: &str = "0.0.8";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.8";
-const ACCEPTED_SCHEMA_VERSIONS: [&str; 2] = ["0.0.7", "0.0.8"];
+// diagnostics fixtures) that still emit and consume an older tuple. The
+// constants are the 0.0.9 tuple since themis-tir-lower migrated to the 0.0.9
+// schema (requires on grant capability arguments, bytes conversion
+// primitives, bytes equality, function references and indirect calls).
+pub const TIR_SCHEMA_VERSION: &str = "0.0.9";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.9";
+const ACCEPTED_SCHEMA_VERSIONS: [&str; 3] = ["0.0.7", "0.0.8", "0.0.9"];
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -56,7 +57,7 @@ const TYPE_KINDS: [&str; 22] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 47] = [
+const INSTRUCTION_KINDS: [&str; 53] = [
     "const",
     "let",
     "binop",
@@ -104,6 +105,12 @@ const INSTRUCTION_KINDS: [&str; 47] = [
     "bytes_slice",
     "bytes_concat",
     "int_bitwise",
+    "bytes_from_text",
+    "text_from_bytes",
+    "bytes_eq",
+    "fn_ref",
+    "call_indirect",
+    "byte_text",
 ];
 const INT_BITWISE_OPS: [&str; 6] = ["xor", "and", "or", "not", "shl", "shr"];
 const TERMINATOR_KINDS: [&str; 5] = ["return", "br", "cond_br", "switch", "unreachable"];
@@ -3786,7 +3793,7 @@ fn validate_function(
         if !check_optional_keys(
             argument,
             &["id", "name", "type"],
-            &["modifier"],
+            &["modifier", "requires"],
             &arg_path,
             errors,
         ) {
@@ -3841,6 +3848,84 @@ fn validate_function(
             errors,
             &context.records_by_name,
         );
+        // `requires` (schema 0.0.9): the rights a boundary grants to a `grant`
+        // capability parameter; a closed, non-empty, duplicate-free subset of
+        // read/write/call/attenuate in canonical order.
+        if let Some(requires_value) = argument.get("requires") {
+            let requires_path = format!("{}.requires", arg_path);
+            let is_grant_capability = argument.get("modifier").and_then(Value::as_str)
+                == Some("grant")
+                && t.as_ref()
+                    .and_then(|t| t.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("capability");
+            if !is_grant_capability {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &requires_path,
+                    "requires is allowed only on a grant capability argument",
+                );
+            }
+            match requires_value.as_array() {
+                None => issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &requires_path,
+                    "expected array",
+                ),
+                Some(items) => {
+                    if items.is_empty() {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir21,
+                            &requires_path,
+                            "expected non-empty array",
+                        );
+                    }
+                    let mut seen: Vec<&str> = Vec::new();
+                    let mut last_index: Option<usize> = None;
+                    for (index, item) in items.iter().enumerate() {
+                        let ipath = format!("{}.requires[{}]", arg_path, index);
+                        match item.as_str() {
+                            Some(right) if CAPABILITY_RIGHTS.contains(&right) => {
+                                if seen.contains(&right) {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir21,
+                                        &ipath,
+                                        format!("duplicate required right {}", right),
+                                    );
+                                } else {
+                                    let rank = CAPABILITY_RIGHTS
+                                        .iter()
+                                        .position(|candidate| *candidate == right)
+                                        .unwrap_or(0);
+                                    if let Some(previous) = last_index {
+                                        if rank < previous {
+                                            issue(
+                                                errors,
+                                                DiagnosticCode::Tir21,
+                                                &ipath,
+                                                "required rights must be in canonical order read, write, call, attenuate",
+                                            );
+                                        }
+                                    }
+                                    last_index = Some(rank);
+                                    seen.push(right);
+                                }
+                            }
+                            _ => issue(
+                                errors,
+                                DiagnosticCode::Tir21,
+                                &ipath,
+                                "value is not in the closed set",
+                            ),
+                        }
+                    }
+                }
+            }
+        }
         arg_types.push(t.clone());
         match value_id {
             Some(id) if is_prefixed_digits(id, b'v') => {
@@ -4450,6 +4535,7 @@ fn validate_function(
     let i64_type = scalar_type("i64");
     let text_type = scalar_type("text");
     let bytes_type = scalar_type("bytes");
+    let bool_type = scalar_type("bool");
     let option_i64_type = option_type(i64_type.clone());
     let option_text_type = option_type(text_type.clone());
     let option_bytes_type = option_type(bytes_type.clone());
@@ -6408,6 +6494,285 @@ fn validate_function(
                             DiagnosticCode::Tir22,
                             &format!("{}.type", instr_path),
                             "int_bitwise yields i64",
+                        );
+                    }
+                }
+            }
+            "bytes_from_text" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "text", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("text"),
+                    &format!("{}.text", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &bytes_type) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "bytes_from_text yields bytes",
+                        );
+                    }
+                }
+            }
+            "text_from_bytes" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "bytes", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("bytes"),
+                    &format!("{}.bytes", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &text_type) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "text_from_bytes yields text",
+                        );
+                    }
+                }
+            }
+            "byte_text" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "n", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("n"),
+                    &format!("{}.n", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &option_text_type) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "byte_text yields option<text>",
+                        );
+                    }
+                }
+            }
+            "bytes_eq" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "op", "operands", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let Some(op) = instruction
+                    .get("op")
+                    .and_then(Value::as_str)
+                    .filter(|op| matches!(*op, "eq" | "ne"))
+                else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.op", instr_path),
+                        "value is not in the closed set",
+                    );
+                    continue;
+                };
+                let _ = op;
+                let Some(operands) = instruction.get("operands").and_then(Value::as_array) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.operands", instr_path),
+                        "expected two bytes values",
+                    );
+                    continue;
+                };
+                if operands.len() != 2 {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.operands", instr_path),
+                        "expected two bytes values",
+                    );
+                    continue;
+                }
+                for (index, operand) in operands.iter().enumerate() {
+                    get_value(
+                        Some(operand),
+                        &format!("{}.operands[{}]", instr_path, index),
+                        Some(&bytes_type),
+                        &value_types,
+                        errors,
+                    );
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &bool_type) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "bytes_eq yields bool",
+                        );
+                    }
+                }
+            }
+            "fn_ref" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "symbol", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let symbol = instruction.get("symbol").and_then(Value::as_str);
+                let resolved = symbol.and_then(|symbol| context.headers.get(symbol));
+                let Some(resolved) = resolved else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.symbol", instr_path),
+                        format!(
+                            "unresolved function reference {:?}",
+                            instruction.get("symbol").and_then(Value::as_str)
+                        ),
+                    );
+                    continue;
+                };
+                if !resolved.generic_params.is_empty() {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.symbol", instr_path),
+                        "fn_ref cannot reference a generic function",
+                    );
+                    continue;
+                }
+                let expected = match &resolved.signature {
+                    Some((params, result)) => {
+                        let mut map = BTreeMap::new();
+                        map.insert("kind".to_string(), Value::String("fn".to_string()));
+                        map.insert("params".to_string(), Value::Array(params.clone()));
+                        map.insert("result".to_string(), result.clone());
+                        Some(Value::Object(map))
+                    }
+                    None => None,
+                };
+                let Some(expected) = expected else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.symbol", instr_path),
+                        "fn_ref target function has no signature",
+                    );
+                    continue;
+                };
+                if let Some(t) = t {
+                    if !types_equal(t, &expected) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "fn_ref type does not match the referenced function signature",
+                        );
+                    }
+                }
+            }
+            "call_indirect" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "callee", "arguments", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let callee = get_value(
+                    instruction.get("callee"),
+                    &format!("{}.callee", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                let Some(callee) = callee else {
+                    continue;
+                };
+                if callee.get("kind").and_then(Value::as_str) != Some("fn") {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.callee", instr_path),
+                        "callee must have fn type",
+                    );
+                    continue;
+                }
+                let params = callee
+                    .get("params")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let result = callee.get("result").cloned().unwrap_or(Value::Null);
+                let Some(arguments) = instruction.get("arguments").and_then(Value::as_array) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.arguments", instr_path),
+                        "expected array",
+                    );
+                    continue;
+                };
+                if arguments.len() != params.len() {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.arguments", instr_path),
+                        "argument count does not match callee fn type params",
+                    );
+                } else {
+                    for (index, argument) in arguments.iter().enumerate() {
+                        get_value(
+                            Some(argument),
+                            &format!("{}.arguments[{}]", instr_path, index),
+                            Some(&params[index]),
+                            &value_types,
+                            errors,
+                        );
+                    }
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &result) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            "call_indirect type does not match callee fn type result",
                         );
                     }
                 }

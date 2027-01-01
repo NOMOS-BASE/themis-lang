@@ -161,6 +161,13 @@ pub fn link_launcher(
         .arg(c_path)
         .arg(object_path)
         .arg(archive_path)
+        // The host-runtime TLS provider (ABI 0.5.0) links Security.framework
+        // SecureTransport and CoreFoundation; a static archive does not
+        // propagate its link directive to clang.
+        .arg("-framework")
+        .arg("Security")
+        .arg("-framework")
+        .arg("CoreFoundation")
         .arg("-o")
         .arg(out_bin)
         .output()

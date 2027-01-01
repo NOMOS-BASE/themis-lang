@@ -1,9 +1,39 @@
-export version 1 fn fixture_check () -> Int effects random, memory_mutate do
+fn fx_any_nonzero (b: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then false else match text_byte_at(b, i) { some(v) -> if v ne 0 then true else fx_any_nonzero(b, i add 1, n), none -> false }
+end
+
+fn fx_diff (a: Text, b: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then false else match text_byte_at(a, i) { some(x) -> match text_byte_at(b, i) { some(y) -> if x ne y then true else fx_diff(a, b, i add 1, n), none -> false }, none -> false }
+end
+
+fn fx_b_any_nonzero (b: Bytes, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then false else match bytes_get(b, i) { some(v) -> if v ne 0 then true else fx_b_any_nonzero(b, i add 1, n), none -> false }
+end
+
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects random, memory_mutate do
   let r1: Result <Int, Text> = rand_bytes(0, 0, 16)
   let ok1: Bool = match r1 { ok(n) -> n eq 16, err(_) -> false }
   let r2: Result <Int, Text> = rand_bytes(0, 0, 32)
   let ok2: Bool = match r2 { ok(n) -> n eq 32, err(_) -> false }
   let r3: Result <Int, Text> = rand_bytes(0, 0, 16)
   let ok3: Bool = match r3 { ok(n) -> n eq 16, err(_) -> false }
-  ret if ok1 and ok2 and ok3 then 0 else 1
+  region rb alloc heap do
+    let buf_a: Text = match text_slice("................", 0, 16, heap) { some(s) -> s, none -> "" }
+    let buf_b: Text = match text_slice("................", 0, 16, heap) { some(s) -> s, none -> "" }
+    let fa: Result <Int, Text> = rand_into(0, buf_a)
+    let na: Int = match fa { ok(n) -> n, err(_) -> 0 sub 1 }
+    let fb: Result <Int, Text> = rand_into(0, buf_b)
+    let nb: Int = match fb { ok(n) -> n, err(_) -> 0 sub 1 }
+    let nonzero_ok: Bool = fx_any_nonzero(buf_a, 0, 16) and fx_any_nonzero(buf_b, 0, 16)
+    let diff_ok: Bool = fx_diff(buf_a, buf_b, 0, 16)
+    let rv1: Result <Bytes, Text> = rand_bytes_value(0, heap, 16)
+    let rv2: Result <Bytes, Text> = rand_bytes_value(0, heap, 16)
+    let bv_len_ok: Bool = match rv1 { ok(b) -> bytes_len(b) eq 16, err(_) -> false }
+    let bv_len2_ok: Bool = match rv2 { ok(b) -> bytes_len(b) eq 16, err(_) -> false }
+    let bv_nonzero: Bool = match rv1 { ok(b) -> fx_b_any_nonzero(b, 0, bytes_len(b)), err(_) -> false }
+    let bv_diff: Bool = match rv1 { ok(b1) -> match rv2 { ok(b2) -> b1 ne b2, err(_) -> false }, err(_) -> false }
+    let bv_zero: Bool = match rand_bytes_value(0, heap, 0) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+    let bv_big: Bool = match rand_bytes_value(0, heap, 1025) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+    ret if ok1 and ok2 and ok3 and (na eq 16) and (nb eq 16) and nonzero_ok and diff_ok and bv_len_ok and bv_len2_ok and bv_nonzero and bv_diff and bv_zero and bv_big then 0 else 1
+  end
 end

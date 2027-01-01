@@ -63,6 +63,7 @@ pub(crate) const C_MONO_CYCLE: &str = "MONO-CYCLE";
 
 pub(crate) const C_EFX_OUTSIDE_SET: &str = "EFX-OUTSIDE-SET";
 pub(crate) const C_CAP_ABSENT: &str = "CAP-ABSENT";
+pub(crate) const C_CAP_RIGHT_ABSENT: &str = "CAP-RIGHT-ABSENT";
 pub(crate) const C_CAP_RIGHTS_WIDEN: &str = "CAP-RIGHTS-WIDEN";
 pub(crate) const C_CAP_UNTRACEABLE_PARENT: &str = "CAP-UNTRACEABLE-PARENT";
 pub(crate) const C_CAP_DERIVED_NON_ATTENUABLE: &str = "CAP-DERIVED-NON-ATTENUABLE";

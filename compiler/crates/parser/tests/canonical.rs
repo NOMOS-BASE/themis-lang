@@ -456,3 +456,37 @@ fn canonical_empty_record_and_block_shapes() {
     assert_roundtrip(&module, expected);
     println!("canonical empty shapes: record {{ }}, record type, empty block all exact");
 }
+
+#[test]
+fn canonical_grant_requires_annotation() {
+    // Grammar v1.2 (WP-27): the requires annotation prints after the parameter
+    // type in the fixed canonical right order read, write, call, attenuate.
+    let source = "module m id \"themis.grammar.requires\" generation 1 aliasing tree_borrows do\n  capability net_cap network\n  grant net_cap at boundary main\n  export version 1 fn send (grant c: capability net_cap requires read, write, call) -> Int effects network do\n    ret 0\n  end\n  fn receive (grant c: capability net_cap requires read) -> Int effects network do\n    ret 1\n  end\nend\n";
+    let module = ModuleSource {
+        task: "<requires-annotation>".to_string(),
+        name: "main".to_string(),
+        source: source.to_string(),
+    };
+    assert_roundtrip(&module, source);
+    // Out-of-order rights are canonicalized to the fixed right order.
+    let unsorted = source.replace("requires read, write, call", "requires call, write, read");
+    let parsed = parse_module(unsorted.as_bytes(), "main");
+    assert!(parsed.ok && parsed.diagnostics.is_empty());
+    assert_eq!(
+        canonical_text(parsed.module.as_ref().expect("module")),
+        source
+    );
+}
+
+#[test]
+fn canonical_grant_requires_followed_by_more_parameters() {
+    // Grammar v1.2: the requires list ends at the comma that separates the
+    // next parameter; the grant parameter may be followed by more parameters.
+    let source = "module m id \"themis.grammar.requires.more\" generation 1 aliasing tree_borrows do\n  capability net_cap network\n  grant net_cap at boundary main\n  export version 1 fn send (grant c: capability net_cap requires read, write, host: Text, port: Int) -> Int effects network do\n    ret port\n  end\nend\n";
+    let module = ModuleSource {
+        task: "<requires-more-params>".to_string(),
+        name: "main".to_string(),
+        source: source.to_string(),
+    };
+    assert_roundtrip(&module, source);
+}

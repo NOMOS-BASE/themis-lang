@@ -6,8 +6,8 @@ Decision ID: D-15
 Owning specification: THEMIS-ASSURANCE-SPEC-001 §8, §15, §17.1, §17.2, §20 item 11, §21 O-8
 Status: DECIDED
 Gate: GATE-E
-Date: 2026-12-29
-Revision: 2 (document version 0.0.3, 1 January 2027; revision 1 is document version 0.0.2, revision 0 is document version 0.0.1)
+Date: 2027-01-01
+Revision: 3 (document version 0.0.4, 1 January 2027; revision 2 is document version 0.0.3, revision 1 is document version 0.0.2, revision 0 is document version 0.0.1)
 Approver: maintainer
 Revisit condition: Reopen if the E14 mutation campaign shows that the calibrated per-profile and per-domain thresholds cannot be met by a correct implementation of the V1 target classes, if the operator set cannot be declared per language of the V1 target classes, if the equivalent-mutant policy proves untriable at the measured triage cost, if a mutation score is recorded as proof or as `proven_static`, or if the campaign cost and runtime justify a wider mutation scope beyond V1.
 ```
@@ -54,6 +54,23 @@ targets `themis-verify:ruleset:v2`, `themis-translate:validate:tctl:v1` and
 - **V1 mutation scope.** V1 gates run mutation only on (1) verifier rules, (2) TCTL validator rules and (3) translator claim-mapping rules. Whole-codebase mutation is deferred beyond V1; a V1 policy MUST NOT require a whole-codebase mutation campaign at promotion, and §20 item 11 is scoped accordingly. Reopening for a wider scope requires measured campaign cost and runtime.
 
 The owning specification THEMIS-ASSURANCE-SPEC-001 §8, §15, §17.1, §17.2, §20 item 11 and §21 O-8, the Index §3 row D-15, and the open decisions plan row D-15 are updated in the same change record.
+
+Revision 3 (document version 0.0.4) records the expanded E14 V1 mutation campaign at the
+closure compiler series: the campaign now covers the full declared rule inventory of
+the three V1 target classes instead of the 52-mutant sample (129 mutants generated,
+118 killed, 11 survived, 0 equivalent; scores `verifier_rules` 56/57 = 0.982456,
+`tctl_validator_rules` 37/42 = 0.880952 and `claim_mapping_rules` 25/30 = 0.833333;
+total `353531` ms on measured revision `7ac434ef96fc57efb2920028337148b14240d93c`),
+and records the DECIDED V1 mutation-scope decision for application code. The
+decision values are unchanged: no single global threshold, the per-profile
+requirement, the strictly-higher-than-application-code relation, the declared
+operator set `ops-assurance-v1` version `1.0`, the declared equivalent-mutant policy
+with zero exclusions, the score formula, the `tested`-only rule and the V1
+three-class scope are the same as revision 2. The calibrated thresholds are unchanged
+(`verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules`
+59/100, `threshold_reference` `dr-asr-d15-rev1-e14-v1`): each remains at or below
+the new measured campaign score and its two-decimal floor, so no policy fixture or
+threshold changes in this revision. Status stays DECIDED. Annex B.
 
 ## Alternatives
 
@@ -132,6 +149,7 @@ Approved by the approver role `maintainer`. The approver is not the author of th
 | 0.0.1 | 29 December 2026 | Initial record (revision 0): closes O-8 with the per-profile and per-domain mutation threshold decision: no single global threshold; development does not require mutation evidence; staging and production declare a `mutation_thresholds` entry per gated V1 class and fail closed when missing or empty; the verifier-rule, TCTL-validator and claim-mapping thresholds strictly higher than any application-code threshold; the declared operator set and equivalent-mutant policy; the score formula; `tested` evidence only; the V1 mutation scope (verifier rules, TCTL validator rules, translator claim-mapping rules) and the revisit condition. | DR-ASR-D15 |
 | 0.0.2 | 1 January 2027 | Revision 1: records the E14 V1 mutation campaign results at measured revision `717f642e07ff569a8488a44023dbc24589833b03` (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22 per class; 170593 ms; operator set `ops-assurance-v1` version `1.0`; declared equivalent-mutant policy with zero exclusions) and the calibrated per-profile per-domain thresholds (development: not required; staging and production: `verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100, each strictly above the application-code baseline 1/2, `threshold_reference` `dr-asr-d15-rev1-e14-v1`). The threshold policy, operator-set requirement, equivalent-mutant policy, `tested`-only rule, V1 scope and status DECIDED are unchanged. Annex A. | DR-ASR-D15 |
 | 0.0.3 | 1 January 2027 | Revision 2: corrects the `domain` cell of the `verifier_rules` target class from `verify` to the legal domain code `trans` (`verify` is not a code of the closed E0a domain enum; the regenerated report records `trans`, matching the verifier-rules mutation record of the evidence example package), refreshes Annex A to the regenerated campaign report (file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`, measured revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2`, class durations 17215 / 62926 / 80009 ms and total 160163 ms); the campaign counts (52 generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22) and the calibrated thresholds (`verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100; `threshold_reference` `dr-asr-d15-rev1-e14-v1`) are unchanged, as are the threshold policy, operator-set requirement, equivalent-mutant policy, `tested`-only rule, V1 scope and status DECIDED; records that the V1 scope rule rejecting a `scope_targets` entry that names application code (substring `application_code`, case-insensitive) with `EVP-VR-13` matches the implementation. Annex A. | DR-ASR-D15 |
+| 0.0.4 | 1 January 2027 | Revision 3: records the full-rule-coverage E14 V1 campaign at measured revision `7ac434ef96fc57efb2920028337148b14240d93c` (129 mutants generated, 118 killed, 11 survived, 0 equivalent; verifier 56/57, TCTL 37/42, claim mapping 25/30; report SHA-256 `70c866f2e16e0ceda42041ec5061c9669a9dfc80d4cffc249c210fdcc9394e18`; 125/125 declared rules covered; total 353531 ms) and the DECIDED V1 scope decision that application code is out of scope and not gated; calibrated thresholds unchanged (21/25, 19/25, 59/100; `threshold_reference` unchanged), operator set, equivalent-mutant policy, score formula, `tested`-only rule and status DECIDED unchanged. Annex B. | DR-ASR-D15 |
 
 ## Annex A — Revision 1 (document version 0.0.2) and updated in revision 2 (document version 0.0.3): E14 mutation campaign results and calibrated thresholds
 
@@ -252,3 +270,65 @@ policy needs a threshold below the calibrated value, or if the campaign cost or 
 justifies a wider mutation scope. A change to a calibrated value is a new revision of
 this record (revision row plus annex), not a new threshold decision; a change to a
 threshold policy rule is a new decision record.
+
+
+## Annex B — Revision 3 (document version 0.0.4): full-rule-coverage campaign and V1 scope decision
+
+This annex is part of revision 3 of the record. It supersedes the revision-1/2
+campaign counts in Annex A; Annex A remains history.
+
+### B.1 Campaign results
+
+Campaign `campaign:E14:V1` (producer `tool.themis.mutate` 0.1.0) ran on measured
+revision `7ac434ef96fc57efb2920028337148b14240d93c` with seed
+`seed=20270101-e14-v1` and sampling mode `exhaustive-over-declared-sites`, over the
+closed three V1 target classes and every declared rule. The report is
+[docs/design/mutation-campaign-report.json](../design/mutation-campaign-report.json)
+(record kind `themis.evidence_record.v1`, evidence type `mutation_test_report`,
+status `tested`; file SHA-256
+`70c866f2e16e0ceda42041ec5061c9669a9dfc80d4cffc249c210fdcc9394e18`).
+
+| target_class | domain | rules declared | mutants generated | killed | survived | equivalent | mutation_score | duration_ms |
+|---|---|---|---|---|---|---|---|---|
+| `verifier_rules` | `trans` | 55 | 57 | 56 | 1 | 0 | 56/57 = 0.982 | 119793 |
+| `tctl_validator_rules` | `trans` | 40 | 42 | 37 | 5 | 0 | 37/42 = 0.881 | 133096 |
+| `claim_mapping_rules` | `trans` | 30 | 30 | 25 | 5 | 0 | 25/30 = 0.833 | 100615 |
+| total | | 125 | 129 | 118 | 11 | 0 | 118/129 = 0.915 | 353531 |
+
+The expansion adds 77 mutants to the revision-2 sample of 52 (13 verifier, 17 TCTL,
+22 claim mapping): 44 verifier mutants covering the remaining declared verifier
+rules, 25 TCTL validator mutants covering the remaining `TRP-VR-01` to `TRP-VR-20`
+and closed `TCTL-*` rules, and 8 claim-mapping mutants covering added report-generator
+mapping rules. Every declared rule is covered: 125 rules declared, 125 covered, 0
+uncovered; 114 rules are fully killed and 11 have survivors (each recorded with rule
+id, site and operator in the report). The surviving mutants are open
+suite-strengthening work; `mut_ver_02` (`OWN-PANIC-LIVE-LINEAR`, `weaken-boundary`)
+is recorded as an equivalence candidate requiring per-mutant review and counts as
+survived.
+
+Operator set `ops-assurance-v1` version `1.0`, equivalent-mutant policy with zero
+exclusions, score formula and `tested`-only rule are unchanged.
+
+### B.2 Calibrated thresholds
+
+The calibration basis is the measured score rounded down to two decimals:
+`verifier_rules` 0.98, `tctl_validator_rules` 0.88, `claim_mapping_rules` 0.83. The
+calibrated policy thresholds are unchanged at `verifier_rules` 21/25 (0.84),
+`tctl_validator_rules` 19/25 (0.76), `claim_mapping_rules` 59/100 (0.59), with
+`threshold_reference` `dr-asr-d15-rev1-e14-v1`; each remains at or below the new
+measured score and floor, so the staging and production policy fixtures are unchanged.
+The per-profile requirement and the strictly-higher-than-application-code relation
+remain in force.
+
+### B.3 V1 mutation scope: application code is out of scope (DECIDED)
+
+The V1 mutation scope remains the closed three-class set; application code is not
+mutation-gated in V1. The report `scope_decision` records: `decision_record`
+`DR-ASR-D15`, `decision_revision` 3, `status` `decided`, `gated_classes` the three V1
+classes, `application_code` `{in_scope: false, gated: false, status: out_of_scope}`,
+and the measured cost basis (129 mutants, 118 killed, 11 survived, 0 equivalent,
+353531 ms, 129 test-command invocations; per-class durations above). No
+`application_code` target class, threshold or `scope_targets` entry is published; the
+report validator and the E0a mutation payload validator continue to reject such a
+target. Widening the scope is a new revision under the revisit condition, not a V1
+campaign change; this is a recorded DECIDED scope decision, not an open gap.

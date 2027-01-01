@@ -8,18 +8,32 @@ module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows d
   // 0 to 64 bytes and the authentication tag length is exactly 32 bytes (64 hex
   // characters). The primitive selectors are closed to "sha256" and "hmac-sha256".
   //
-  // Representation design choice (source grammar v1 has no Bytes constructor or
-  // Bytes literal, so a Bytes value can only arrive as a parameter or a TIR const):
-  // - The message, the HMAC key and the authentication tag are Text values read
-  //   through the byte-oriented text primitives text_len / text_byte_at of
-  //   THEMIS-LANG-LDS-001 section 4.5. Non-ASCII bytes are passed as their UTF-8
-  //   bytes; every fixture vector is ASCII.
+  // Representation design choice (WP-29 closure of the recorded Bytes gap):
+  // - The Text entry points (sha256_digest, hmac_sha256_digest, verify_tag,
+  //   sha256_hex, hmac_sha256_hex) take Text values read through the
+  //   byte-oriented text primitives text_len / text_byte_at of
+  //   THEMIS-LANG-LDS-001 section 4.5 (non-ASCII bytes are passed as their UTF-8
+  //   bytes). They stay as the hex-oriented wrappers.
+  // - The Bytes entry points (sha256_bytes_digest, hmac_sha256_bytes_digest,
+  //   verify_tag_bytes) take Bytes values, built by the caller with
+  //   bytes_from_text over its own explicit allocator, and read them with
+  //   bytes_len / bytes_get. Inside each entry point the Bytes value is
+  //   converted to a Text with text_from_bytes (total, byte-oriented, no UTF-8
+  //   validation) inside a lexical region over the entry point's explicit
+  //   `allocator heap: Allocator` parameter; the converted Text never escapes
+  //   the call, only the scalar digest32 / Unit result is returned, so no
+  //   allocated value outlives its region. verify_tag_bytes takes the tag as a
+  //   64-byte ASCII lowercase hex Bytes value (the same textual representation
+  //   as verify_tag's Text argument); a tag whose byte length is not 64 is
+  //   STD-E-CRY-03. Reason: grammar v1.2 cannot build a raw non-ASCII Bytes
+  //   value from source (u{HEX} escapes encode Unicode scalars, not raw bytes),
+  //   so the raw 32-byte-tag entry point is deferred to the reopening below.
   // - The digest and the HMAC tag are exposed as the record digest32 (eight 32-bit
   //   words h0..h7, each held in an Int in 0..4294967295) and, on the allocating
-  //   operations, as a lowercase 64-character hex Text. The hex Text form is the
-  //   textual representation of the same 32 bytes. Reopening: when a Bytes literal
-  //   or Bytes constructor exists in source, add Bytes-returning operations and
-  //   keep the hex Text wrappers.
+  //   hex operations, as a lowercase 64-character hex Text. The hex Text form is
+  //   the textual representation of the same 32 bytes. Raw-Bytes-returning
+  //   operations are deferred until allocator-parameter allocations are
+  //   guaranteed to outlive the call (recorded rerun condition).
   // - SHA-256 over the 64-byte block, HMAC-SHA-256 with ipad/opad, the hex form and
   //   tag verification are implemented with the Int bitwise primitives int_and,
   //   int_xor, int_or, int_not, int_shl and int_shr (THEMIS-LANG-LDS-001 section
@@ -246,7 +260,7 @@ module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows d
 
   // Text literal of one lowercase hex character (ASCII byte 48..57, 97..102).
   fn hex_digit_text (b: Int) -> Text effects none do
-    ret if b eq (48) then "0" else if b eq (49) then "1" else if b eq (50) then "2" else if b eq (51) then "3" else if b eq (52) then "4" else if b eq (53) then "5" else if b eq (54) then "6" else if b eq (55) then "7" else if b eq (56) then "8" else if b eq (57) then "9" else if b eq (58) then "a" else if b eq (59) then "b" else if b eq (60) then "c" else if b eq (61) then "d" else if b eq (62) then "e" else if b eq (63) then "f" else "0"
+    ret if b eq (48) then "0" else if b eq (49) then "1" else if b eq (50) then "2" else if b eq (51) then "3" else if b eq (52) then "4" else if b eq (53) then "5" else if b eq (54) then "6" else if b eq (55) then "7" else if b eq (56) then "8" else if b eq (57) then "9" else if b eq (97) then "a" else if b eq (98) then "b" else if b eq (99) then "c" else if b eq (100) then "d" else if b eq (101) then "e" else if b eq (102) then "f" else "0"
   end
 
   // Recursively builds the 64-character lowercase hex Text of a digest32, one
@@ -316,5 +330,81 @@ module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows d
     let el: Int = text_len(expected_hex)
     let d: digest32 = if (kl gt 64) or (el ne 64) then zero_digest() else hmac_digest_raw(key, kl, data, text_len(data))
     ret if kl gt 64 then err("STD-E-CRY-02") else if el ne 64 then err("STD-E-CRY-03") else if tag_diff(d, expected_hex, 0, 0) eq 0 then ok(unit) else err("STD-E-CRY-05")
+  end
+
+  // Raw-byte accessor over a Bytes value, or 0 outside 0..n.
+  fn bytes_byte_or0 (b: Bytes, i: Int, n: Int) -> Int effects none do
+    ret if (i lt 0) or (i ge n) then 0 else match bytes_get(b, i) { some(v) -> v, none -> 0 }
+  end
+
+  // SHA-256 digest of a Bytes message as eight 32-bit words. The Bytes value is
+  // converted to a Text inside a lexical region over the explicit allocator
+  // parameter; only the scalar digest32 is returned.
+  export version 1 fn sha256_bytes_digest (data: Bytes, allocator heap: Allocator) -> Result <digest32, Text> effects memory_mutate do
+    region rb alloc heap do
+      let t: Text = text_from_bytes(data, heap)
+      ret ok(sha_virtual(0, "", 0, 0, t, bytes_len(data), zero_digest()))
+    end
+  end
+
+  // HMAC-SHA-256 tag of a Bytes message under a Bytes key as eight 32-bit
+  // words. A key longer than 64 bytes returns STD-E-CRY-02; the accepted key
+  // length is 0 to 64 bytes (DR-LDS-D31).
+  export version 1 fn hmac_sha256_bytes_digest (key: Bytes, data: Bytes, allocator heap: Allocator) -> Result <digest32, Text> effects memory_mutate do
+    let kl: Int = bytes_len(key)
+    region rb alloc heap do
+      let kt: Text = text_from_bytes(key, heap)
+      let dt: Text = text_from_bytes(data, heap)
+      let d: digest32 = if kl gt 64 then zero_digest() else hmac_digest_raw(kt, kl, dt, bytes_len(data))
+      ret if kl gt 64 then err("STD-E-CRY-02") else ok(d)
+    end
+  end
+
+  // Constant-time tag comparison over a 64-byte ASCII hex Bytes tag: walks all
+  // 64 tag bytes and accumulates the OR of the bytewise XOR difference, with no
+  // early return.
+  fn tag_diff_bytes (d: digest32, expected: Bytes, i: Int, acc: Int) -> Int effects none do
+    ret if i ge 64 then acc else match bytes_get(expected, i) { some(b) -> tag_diff_bytes(d, expected, i add 1, int_or(acc, int_xor(b, hex_ascii_txt(d, i)))), none -> tag_diff_bytes(d, expected, i add 1, int_or(acc, 1)) }
+  end
+
+  // Verifies a 64-byte lowercase hex authentication tag given as Bytes against
+  // the HMAC-SHA-256 tag of a Bytes message under a Bytes key. A key longer
+  // than 64 bytes returns STD-E-CRY-02; a tag whose byte length is not 64
+  // returns STD-E-CRY-03; a mismatch returns STD-E-CRY-05; a match returns
+  // ok(unit).
+  export version 1 fn verify_tag_bytes (expected: Bytes, data: Bytes, key: Bytes, allocator heap: Allocator) -> Result <Unit, Text> effects memory_mutate do
+    let kl: Int = bytes_len(key)
+    let el: Int = bytes_len(expected)
+    region rb alloc heap do
+      let kt: Text = text_from_bytes(key, heap)
+      let dt: Text = text_from_bytes(data, heap)
+      let d: digest32 = if (kl gt 64) or (el ne 64) then zero_digest() else hmac_digest_raw(kt, kl, dt, bytes_len(data))
+      ret if kl gt 64 then err("STD-E-CRY-02") else if el ne 64 then err("STD-E-CRY-03") else if tag_diff_bytes(d, expected, 0, 0) eq 0 then ok(unit) else err("STD-E-CRY-05")
+    end
+  end
+
+  // SHA-256 digest of a Bytes message as a 64-byte lowercase hex Bytes value
+  // (allocated through the explicit allocator parameter; the allocation uses the
+  // allocator value and outlives the call, WP-29 Option A).
+  export version 1 fn sha256_hex_bytes (data: Bytes, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    region rb alloc heap do
+      let t: Text = text_from_bytes(data, heap)
+      let d: digest32 = sha_virtual(0, "", 0, 0, t, bytes_len(data), zero_digest())
+      let hx: Text = hex_build(d, 0, heap)
+      ret ok(bytes_from_text(hx, heap))
+    end
+  end
+
+  // HMAC-SHA-256 tag of a Bytes message under a Bytes key as a 64-byte
+  // lowercase hex Bytes value; a key longer than 64 bytes returns STD-E-CRY-02.
+  export version 1 fn hmac_sha256_hex_bytes (key: Bytes, data: Bytes, allocator heap: Allocator) -> Result <Bytes, Text> effects memory_mutate do
+    let kl: Int = bytes_len(key)
+    region rb alloc heap do
+      let kt: Text = text_from_bytes(key, heap)
+      let dt: Text = text_from_bytes(data, heap)
+      let d: digest32 = if kl gt 64 then zero_digest() else hmac_digest_raw(kt, kl, dt, bytes_len(data))
+      let hx: Text = hex_build(d, 0, heap)
+      ret if kl gt 64 then err("STD-E-CRY-02") else ok(bytes_from_text(hx, heap))
+    end
   end
 end

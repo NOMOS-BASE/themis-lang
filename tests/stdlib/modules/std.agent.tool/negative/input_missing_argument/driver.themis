@@ -14,7 +14,7 @@ fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval
   ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
 end
 
-export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
   let t0: tool_table = tool_new()
   let t1: tool_table = fx_add(t0, fx_decl("int_tool"))
   let in_missing: tool_input = { kind: 1, present: 0, ival: 5, tval: "", encoded_size: 1 }

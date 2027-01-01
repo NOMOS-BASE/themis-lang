@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> capability filesystem_cap effects filesystem do
+  let d: capability filesystem_cap = attenuate c { read }
+  let r: Result <Int, Text> = file_write(1, "x")
+  ret d
+end

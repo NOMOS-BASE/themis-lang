@@ -1,7 +1,7 @@
 {
   "schema": "themis.host_bindings",
   "schema_version": "0.0.2",
-  "abi_artifact_version": "0.3.0",
+  "abi_artifact_version": "0.5.0",
   "bindings": [
     {
       "module_id": "std.mem.allocator",
@@ -119,8 +119,7 @@
         "params": [
           "i64",
           "i64",
-          "i64",
-          "i64"
+          "text"
         ],
         "result": "i32"
       }
@@ -181,15 +180,25 @@
       }
     },
     {
+      "module_id": "std.sync.task",
+      "function": "rt_task_deadline_raw",
+      "host_symbol": "themis_rt_task_set_deadline",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
       "module_id": "std.test.introspect",
       "function": "rt_module_meta_raw",
       "host_symbol": "themis_rt_module_meta",
       "signature": {
         "params": [
-          "i64",
-          "i64",
-          "i64",
-          "i64"
+          "text",
+          "text"
         ],
         "result": "i64"
       }
@@ -200,8 +209,7 @@
       "host_symbol": "themis_rt_module_meta_self",
       "signature": {
         "params": [
-          "i64",
-          "i64"
+          "text"
         ],
         "result": "i64"
       }
@@ -215,33 +223,6 @@
           "i64"
         ],
         "result": "i64"
-      }
-    },
-    {
-      "module_id": "std.test.introspect",
-      "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
-      "signature": {
-        "params": [
-          "i64",
-          "i64",
-          "i64"
-        ],
-        "result": "i64"
-      }
-    },
-    {
-      "module_id": "std.test.introspect",
-      "function": "rt_free_raw",
-      "host_symbol": "themis_rt_free",
-      "signature": {
-        "params": [
-          "i64",
-          "i64",
-          "i64",
-          "i64"
-        ],
-        "result": "void"
       }
     },
     {
@@ -266,6 +247,54 @@
           "i64",
           "i64",
           "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_read_bytes_raw",
+      "host_symbol": "themis_rt_fs_read_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
           "i64"
         ],
         "result": "i64"
@@ -376,6 +405,53 @@
     },
     {
       "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_name_bytes_raw",
+      "host_symbol": "themis_rt_fs_dir_name_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
       "function": "rt_fs_dir_create_raw",
       "host_symbol": "themis_rt_fs_dir_create",
       "signature": {
@@ -451,6 +527,19 @@
     },
     {
       "module_id": "std.os.process",
+      "function": "rt_process_arg_into_raw",
+      "host_symbol": "themis_rt_process_args",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
       "function": "rt_process_env_raw",
       "host_symbol": "themis_rt_process_env",
       "signature": {
@@ -459,6 +548,19 @@
           "text",
           "i64",
           "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_env_into_raw",
+      "host_symbol": "themis_rt_process_env",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "text"
         ],
         "result": "i64"
       }
@@ -497,6 +599,18 @@
           "i64",
           "i64",
           "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.crypto.random",
+      "function": "rt_random_into_raw",
+      "host_symbol": "themis_rt_random",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
         ],
         "result": "i64"
       }
@@ -619,6 +733,22 @@
     },
     {
       "module_id": "std.net.socket",
+      "function": "rt_net_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
       "function": "rt_net_close_raw",
       "host_symbol": "themis_rt_net_close",
       "signature": {
@@ -664,6 +794,56 @@
     },
     {
       "module_id": "std.net.socket",
+      "function": "rt_net_udp_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_udp_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
       "function": "rt_task_cancel_raw",
       "host_symbol": "themis_rt_task_cancel",
       "signature": {
@@ -694,6 +874,20 @@
       "signature": {
         "params": [
           "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_net_accept_raw",
+      "host_symbol": "themis_rt_net_accept",
+      "signature": {
+        "params": [
           "i64",
           "i64",
           "i64",
@@ -750,6 +944,123 @@
     },
     {
       "module_id": "std.net.tls",
+      "function": "rt_tls_accept_raw",
+      "host_symbol": "themis_rt_tls_accept",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_tls_loopback_raw",
+      "host_symbol": "themis_rt_tls_loopback",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "text",
+          "text",
+          "text",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_net_send_raw",
+      "host_symbol": "themis_rt_net_send",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_net_recv_raw",
+      "host_symbol": "themis_rt_net_recv",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_net_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
       "function": "rt_task_cancel_raw",
       "host_symbol": "themis_rt_task_cancel",
       "signature": {
@@ -776,6 +1087,56 @@
     },
     {
       "module_id": "std.net.dns",
+      "function": "rt_net_resolve_addr_raw",
+      "host_symbol": "themis_rt_net_resolve_addr",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
       "function": "rt_task_cancel_raw",
       "host_symbol": "themis_rt_task_cancel",
       "signature": {
@@ -793,6 +1154,49 @@
         "params": [
           "i64",
           "text",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_net_bind_raw",
+      "host_symbol": "themis_rt_net_bind",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_net_listen_raw",
+      "host_symbol": "themis_rt_net_listen",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_net_accept_raw",
+      "host_symbol": "themis_rt_net_accept",
+      "signature": {
+        "params": [
+          "i64",
           "i64",
           "i64",
           "i64"
@@ -833,6 +1237,56 @@
     },
     {
       "module_id": "std.proto.http",
+      "function": "rt_net_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
       "function": "rt_net_close_raw",
       "host_symbol": "themis_rt_net_close",
       "signature": {
@@ -864,6 +1318,115 @@
           "text",
           "i64",
           "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_bind_raw",
+      "host_symbol": "themis_rt_net_bind",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_listen_raw",
+      "host_symbol": "themis_rt_net_listen",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_accept_raw",
+      "host_symbol": "themis_rt_net_accept",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_recv_raw",
+      "host_symbol": "themis_rt_net_recv",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
           "i64"
         ],
         "result": "i64"
@@ -998,6 +1561,56 @@
     },
     {
       "module_id": "std.http.server",
+      "function": "rt_net_recv_bytes_raw",
+      "host_symbol": "themis_rt_net_recv_bytes",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_buf_len_raw",
+      "host_symbol": "themis_rt_buf_len",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_buf_copy_raw",
+      "host_symbol": "themis_rt_buf_copy",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_buf_release_raw",
+      "host_symbol": "themis_rt_buf_release",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
       "function": "rt_net_close_raw",
       "host_symbol": "themis_rt_net_close",
       "signature": {
@@ -1014,6 +1627,42 @@
       "host_symbol": "themis_rt_task_cancel",
       "signature": {
         "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_task_spawn_raw",
+      "host_symbol": "themis_rt_task_spawn",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_task_join_raw",
+      "host_symbol": "themis_rt_task_join",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_task_deadline_raw",
+      "host_symbol": "themis_rt_task_set_deadline",
+      "signature": {
+        "params": [
+          "i64",
           "i64"
         ],
         "result": "i32"
@@ -1068,6 +1717,27 @@
       "host_symbol": "themis_rt_task_cancel",
       "signature": {
         "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.agent.tool",
+      "function": "rt_clock_monotonic_raw",
+      "host_symbol": "themis_rt_clock_monotonic",
+      "signature": {
+        "params": [],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.agent.tool",
+      "function": "rt_task_deadline_raw",
+      "host_symbol": "themis_rt_task_set_deadline",
+      "signature": {
+        "params": [
+          "i64",
           "i64"
         ],
         "result": "i32"

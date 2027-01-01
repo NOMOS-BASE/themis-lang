@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-HTT-04",
   "phase": "build",
-  "description": "STD-HTT-04 rows for the pure router fail closed at the declared bounds without panicking (design 7.2 note): a 257-byte path and a 257-byte 129-segment path return STD-E-HTT-01 (1201); the same parameterized route at exactly the 256-byte path bound matches (/long/{id} over a 250-byte parameter -> 5); an empty parameter segment /long/ returns STD-E-HTT-01; a 256-byte 128-segment path with no matching route returns STD-E-HTT-01; repeated dispatch of the rejected path returns the same code (deterministic, explicit Result).",
+  "description": "STD-HTT-02 bounds rows for the router with handler function values: a 257-byte path and a 257-byte deeply segmented path match nothing (STD-E-HTT-01, no handler called); a 256-byte path and the declared pattern/path segment form still reach handler h5 with the path echoed; repeated dispatch is deterministic; result 1201.",
   "source": {
     "module_source": "std/http/router.themis",
     "driver": "tests/stdlib/modules/std.http.router/negative/must_disposal/driver.themis"

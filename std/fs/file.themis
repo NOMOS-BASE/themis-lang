@@ -43,10 +43,18 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   //   bound themis_rt_alloc/themis_rt_free symbols and releases it before
   //   returning; it acquires no ambient heap (section 8.2 MUST). A length below
   //   1 or an allocation failure returns STD-E-FS-04 (closest listed code).
-  //   Gap recorded: the language cannot observe the bytes read back into module
-  //   code (no Bytes/Text construction from a host buffer), so file_read reports
-  //   the byte count only (Q7 ruling). Reopening: language Bytes/Text
-  //   construction.
+  // - Read byte observability (WP-29 closure of the Q7 gap): `file_read_into`
+  //   reads through the ABI 0.5.0 host-buffer API `_themis_rt_fs_read_bytes`
+  //   (with the explicit allocator handle `heap` for the host buffer), observes
+  //   the host-buffer length with `_themis_rt_buf_len`, copies the whole
+  //   host buffer into a caller-supplied Text buffer with `_themis_rt_buf_copy`
+  //   and releases the host buffer with `_themis_rt_buf_release`. The caller
+  //   allocates the Text buffer from its own explicit allocator inside its own
+  //   region and reads the bytes with text_len / text_byte_at / text_slice; no
+  //   bytes are allocated or returned by this module. A read of 0 bytes is the
+  //   orderly end of file and returns ok(0). An empty destination buffer is
+  //   STD-E-FS-04 without calling the host; a buffer smaller than the value
+  //   read cannot occur because the host reads at most text_len(buf) bytes.
   // - file_stat is a scalar accessor API (selectors closed 1 kind, 2 size in
   //   bytes, 3 mtime nanoseconds since the Unix epoch, 4 mode bits; selector 5
   //   name length belongs to directory-entry tokens owned by std.fs.dir). The
@@ -61,14 +69,16 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   //   (exported fn or main); their source bodies are never executed, the
   //   binder rewrites every intra-module call site to the host call. The
   //   rt_alloc_raw/rt_free_raw intrinsics are private (no capability).
-  // - Known gap (STD-FS-03 read-rights clause, Q6 ruling): the host enforces
-  //   the `write` right on themis_rt_fs_write (capability_check mask 2) and the
-  //   module maps the refused status to STD-E-FS-03, but the compiler has no
-  //   static operation-rights rule and no LLVM lowering for capability_derive,
-  //   so the "attenuated read-only capability rejects a write operation"
-  //   clause cannot be executed from a fixture today; it is recorded as a
-  //   known gap in FEATURE-MAP.md (reopening: capability_derive lowering and
-  //   an operation-rights annotation on signatures).
+  // - Static capability rights (WP-29 closure of the STD-FS-03 read-only
+  //   clause): the read operations declare a grant parameter `requires read`,
+  //   write operations declare `requires write` and metadata queries declare
+  //   `requires read`; a read-only attenuated binding that reaches file_write
+  //   is statically rejected with CAP-RIGHT-ABSENT (capability fixture
+  //   attenuated_read_only_write). The host still enforces the `write` right on
+  //   themis_rt_fs_write (a refused capability maps to STD-E-FS-03). Runtime
+  //   attenuation (capability_derive) still has no LLVM lowering, so the
+  //   runtime attenuated-right refusal path is not executed by a build-mode
+  //   fixture; the static rule covers the attenuated-rights clause.
   // - Deferred to std.fs.dir (section 8.1): directory listing, create and
   //   remove; directory-entry selector 5 (name length) is not exposed here.
 
@@ -81,19 +91,39 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   export version 1 fn rt_fs_open_raw (grant cap: capability filesystem_cap, path: Text, flags: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_read_raw (grant cap: capability filesystem_cap, handle: Int, buf_ptr: Int, buf_len: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_read_raw (grant cap: capability filesystem_cap requires read, handle: Int, buf_ptr: Int, buf_len: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_write_raw (grant cap: capability filesystem_cap, handle: Int, data: Text) -> Int effects filesystem do
+  export version 1 fn rt_fs_write_raw (grant cap: capability filesystem_cap requires write, handle: Int, data: Text) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_seek_raw (grant cap: capability filesystem_cap, handle: Int, offset: Int, whence: Int) -> Int effects filesystem do
     ret 0
   end
-  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do
+  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap requires read, handle: Int, selector: Int) -> Int effects filesystem do
     ret 0
   end
   export version 1 fn rt_fs_close_raw (grant cap: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+    ret 0
+  end
+
+  // Bound intrinsic: host symbol themis_rt_fs_read_bytes (ABI 0.5.0) returning a
+  // host-buffer handle whose length is the bytes read (0 at EOF).
+  export version 1 fn rt_fs_read_bytes_raw (grant cap: capability filesystem_cap requires read, handle: Int, heap: Int, max_len: Int) -> Int effects filesystem do
+    ret 0
+  end
+
+  // Bound host-buffer accessors: themis_rt_buf_len / themis_rt_buf_copy /
+  // themis_rt_buf_release (ABI 0.5.0, portable). The copy writes into the
+  // caller-supplied Text buffer, hence memory_mutate; the length query and the
+  // release do not mutate module memory.
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects none do
     ret 0
   end
 
@@ -121,7 +151,7 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   // Write `data` to the file handle. Returns the number of bytes written or a
   // section 8.3 error code (STD-E-FS-03 when the write right is absent or the
   // host refuses the path, STD-E-FS-05 for a closed handle).
-  export version 1 fn file_write (grant c: capability filesystem_cap, handle: Int, data: Text) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_write (grant c: capability filesystem_cap requires write, handle: Int, data: Text) -> Result <Int, Text> effects filesystem do
     let status: Int = rt_fs_write_raw(handle, data)
     ret if status lt 0 then err(fs_error_code(status)) else ok(status)
   end
@@ -130,13 +160,32 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   // the explicit allocator handle `heap` and released before return. Returns
   // the number of bytes read or a section 8.3 error code. The bytes themselves
   // are not observable in module code (Q7 gap); only the count is returned.
-  export version 1 fn file_read (grant c: capability filesystem_cap, handle: Int, heap: Int, length: Int) -> Result <Int, Text> effects filesystem, memory_mutate do
+  export version 1 fn file_read (grant c: capability filesystem_cap requires read, handle: Int, heap: Int, length: Int) -> Result <Int, Text> effects filesystem, memory_mutate do
     let length_ok: Bool = length gt 0
     let buf: Int = if length_ok then rt_alloc_raw(heap, length, 1) else 0
     let buf_ok: Bool = buf ne 0
     let status: Int = if buf_ok then rt_fs_read_raw(handle, buf, length) else 0 sub 4
     let released: Unit = if buf_ok then rt_free_raw(heap, buf, length, 1) else unit
     ret if length_ok and buf_ok then (if status lt 0 then err(fs_error_code(status)) else ok(status)) else err("STD-E-FS-04")
+  end
+
+  // Read up to text_len(buf) bytes into the caller-supplied Text buffer `buf`
+  // through the host-buffer API (ABI 0.5.0) and return the number of bytes read
+  // (0 is the orderly end of file). The host reads into a bounded host buffer
+  // allocated from the explicit allocator handle `heap`; the module copies the
+  // whole host buffer into `buf` and releases it before returning. An empty
+  // buffer returns STD-E-FS-04 without calling the host; an unknown or closed
+  // handle returns STD-E-FS-05; a refused capability returns STD-E-FS-03. The
+  // caller reads the copied bytes with text_len / text_byte_at / text_slice.
+  export version 1 fn file_read_into (grant c: capability filesystem_cap requires read, handle: Int, heap: Int, buf: Text) -> Result <Int, Text> effects filesystem, memory_mutate do
+    let cap: Int = text_len(buf)
+    let buf_ok: Bool = cap gt 0
+    let h: Int = if buf_ok then rt_fs_read_bytes_raw(handle, heap, cap) else 0 sub 4
+    let ok_h: Bool = h gt 0
+    let len: Int = if ok_h then rt_buf_len_raw(h) else 0 sub 1
+    let copied: Int = if ok_h and (len ge 0) then rt_buf_copy_raw(h, buf) else 0 sub 1
+    let released: Int = if ok_h then rt_buf_release_raw(h) else 0
+    ret if not buf_ok then err("STD-E-FS-04") else if h lt 0 then err(fs_error_code(h)) else if len lt 0 then err("STD-E-FS-04") else if copied ne len then err("STD-E-FS-04") else ok(len)
   end
 
   // Reposition the file handle; whence closed: 0 start, 1 current, 2 end.
@@ -150,26 +199,26 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   // Metadata query by scalar selector: 1 kind (1 file, 2 directory, 0 other),
   // 2 size in bytes, 3 mtime in nanoseconds since the Unix epoch, 4 mode bits.
   // A selector outside the closed file selectors returns STD-E-FS-04.
-  export version 1 fn file_stat (grant c: capability filesystem_cap, handle: Int, selector: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_stat (grant c: capability filesystem_cap requires read, handle: Int, selector: Int) -> Result <Int, Text> effects filesystem do
     let selector_ok: Bool = (selector eq 1) or (selector eq 2) or (selector eq 3) or (selector eq 4)
     let status: Int = if selector_ok then rt_fs_stat_raw(handle, selector) else 0 sub 4
     ret if selector_ok then (if status lt 0 then err(fs_error_code(status)) else ok(status)) else err("STD-E-FS-04")
   end
 
   // Named scalar metadata accessors (selector 1 kind).
-  export version 1 fn file_stat_kind (grant c: capability filesystem_cap, handle: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_stat_kind (grant c: capability filesystem_cap requires read, handle: Int) -> Result <Int, Text> effects filesystem do
     ret file_stat(handle, 1)
   end
   // Named scalar metadata accessor (selector 2 size in bytes).
-  export version 1 fn file_stat_size (grant c: capability filesystem_cap, handle: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_stat_size (grant c: capability filesystem_cap requires read, handle: Int) -> Result <Int, Text> effects filesystem do
     ret file_stat(handle, 2)
   end
   // Named scalar metadata accessor (selector 3 mtime in nanoseconds).
-  export version 1 fn file_stat_mtime_ns (grant c: capability filesystem_cap, handle: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_stat_mtime_ns (grant c: capability filesystem_cap requires read, handle: Int) -> Result <Int, Text> effects filesystem do
     ret file_stat(handle, 3)
   end
   // Named scalar metadata accessor (selector 4 mode bits).
-  export version 1 fn file_stat_mode (grant c: capability filesystem_cap, handle: Int) -> Result <Int, Text> effects filesystem do
+  export version 1 fn file_stat_mode (grant c: capability filesystem_cap requires read, handle: Int) -> Result <Int, Text> effects filesystem do
     ret file_stat(handle, 4)
   end
 

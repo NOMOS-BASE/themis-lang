@@ -1,0 +1,52 @@
+fn fx_decl (name: Text, pk: Int, minv: Int, maxv: Int, maxlen: Int, rk: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: pk, min_value: minv, max_value: maxv, max_text_len: maxlen, result_kind: rk, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+fn fx_args (kind: Int, present: Int, ival: Int, tval: Text, list_len: Int, l0: Int, l1: Int, l2: Int, l3: Int, size: Int) -> tool_args effects none do
+  ret { kind: kind, present: present, ival: ival, tval: tval, list_len: list_len, l0: l0, l1: l1, l2: l2, l3: l3, encoded_size: size }
+end
+fn fx_echo_int (decl: tool_decl, args: tool_args) -> Result <tool_result, Text> effects none do
+  ret ok({ handler_tag: 4, result_kind: decl.result_kind, ival: args.ival, tval: "" })
+end
+fn fx_pair (decl: tool_decl, args: tool_args) -> Result <tool_result, Text> effects none do
+  ret ok({ handler_tag: 4, result_kind: decl.result_kind, ival: args.ival, tval: args.tval })
+end
+fn fx_list_sum (decl: tool_decl, args: tool_args) -> Result <tool_result, Text> effects none do
+  let a1: Int = if args.list_len gt 1 then args.l1 else 0
+  let a2: Int = if args.list_len gt 2 then args.l2 else 0
+  let a3: Int = if args.list_len gt 3 then args.l3 else 0
+  let total: Int = args.l0 add a1 add a2 add a3
+  ret ok({ handler_tag: 4, result_kind: decl.result_kind, ival: total, tval: "" })
+end
+fn fx_fail (decl: tool_decl, args: tool_args) -> Result <tool_result, Text> effects none do
+  ret err("handler-failure")
+end
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel, clock do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("echo_int", 1, 0, 100, 0, 1))
+  let t2: tool_table = fx_add(t1, fx_decl("pair_rec", 4, 0, 100, 8, 3))
+  let t3: tool_table = fx_add(t2, fx_decl("list_tool", 5, 0, 10, 0, 1))
+  let t4: tool_table = fx_add(t3, fx_decl("fail_tool", 1, 0, 10, 0, 1))
+  let count_ok: Bool = tool_count(t4) eq 4
+  let a_echo: tool_args = fx_args(1, 1, 42, "", 0, 0, 0, 0, 0, 8)
+  let a_pair: tool_args = fx_args(4, 1, 7, "ok", 0, 0, 0, 0, 0, 10)
+  let a_list: tool_args = fx_args(5, 1, 0, "", 3, 1, 2, 3, 0, 12)
+  let a_empty: tool_args = fx_args(5, 1, 0, "", 0, 0, 0, 0, 0, 2)
+  let a_fail: tool_args = fx_args(1, 1, 1, "", 0, 0, 0, 0, 0, 2)
+  let r_echo: Result <tool_result, Text> = tool_invoke_handler(t4, "echo_int", a_echo, 64, 1000, 0, fx_echo_int)
+  let d_echo: Bool = fx_res_ok(r_echo, 4, 1, 42, "")
+  let d_echo2: Bool = fx_res_ok(tool_invoke_handler(t4, "echo_int", a_echo, 64, 1000, 0, fx_echo_int), 4, 1, 42, "")
+  let d_pair: Bool = fx_res_ok(tool_invoke_handler(t4, "pair_rec", a_pair, 64, 1000, 0, fx_pair), 4, 3, 7, "ok")
+  let d_list: Bool = fx_res_ok(tool_invoke_handler(t4, "list_tool", a_list, 64, 1000, 0, fx_list_sum), 4, 1, 6, "")
+  let d_empty: Bool = fx_res_ok(tool_invoke_handler(t4, "list_tool", a_empty, 64, 1000, 0, fx_list_sum), 4, 1, 0, "")
+  let d_fail: Bool = fx_res_err(tool_invoke_handler(t4, "fail_tool", a_fail, 64, 1000, 0, fx_fail), "handler-failure")
+  ret if count_ok and d_echo and d_echo2 and d_pair and d_list and d_empty and d_fail then 0 else 1
+end

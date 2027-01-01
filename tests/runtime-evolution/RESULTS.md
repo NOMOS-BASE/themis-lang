@@ -2,26 +2,26 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 54
-- Passed: 54
+- Total: 58
+- Passed: 58
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
 |---|---|---|---|---|
 | C01 | LOAD-01 module load, generation identity, export table and evidence | PASS | 12 | THEMIS-REVEVO-001 6.2 LOAD-01; D-13 |
-| C02 | LOAD-02 replace while stack frame active; live frame completes on old | PASS | 14 | THEMIS-REVEVO-001 6.2 LOAD-02; 6.3 |
-| C03 | LOAD-03 third load while old reachable fails closed, no purge-kill | PASS | 9 | THEMIS-REVEVO-001 6.2 LOAD-03; D-13 |
-| C04 | LOAD-04 unload gate over six handle categories in order | PASS | 26 | THEMIS-REVEVO-001 6.2 LOAD-04; 2.3 |
-| C05 | LOAD-05 body-only accepted; export and signature change TIR-CHANGE-CLASS-01 | PASS | 9 | THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 5 |
+| C02 | LOAD-02 replace while stack frame active; live frame completes on old | PASS | 29 | THEMIS-REVEVO-001 6.2 LOAD-02; 6.3 |
+| C03 | LOAD-03 third load while old reachable fails closed, no purge-kill | PASS | 23 | THEMIS-REVEVO-001 6.2 LOAD-03; D-13 |
+| C04 | LOAD-04 unload gate over six handle categories in order | PASS | 57 | THEMIS-REVEVO-001 6.2 LOAD-04; 2.3 |
+| C05 | LOAD-05 body-only accepted; export/signature TIR-CHANGE-CLASS-01; field-layout REVO-ERR-ABI | PASS | 15 | THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 5; 1.4 step 6 |
 | C06 | MIG-01 forward contract validates then commits and transforms state | PASS | 6 | THEMIS-REVEVO-001 6.2 MIG-01; 3.2 |
 | C07 | MIG-01 invalid contract aborts, keeps old generation, traffic continues | PASS | 5 | THEMIS-REVEVO-001 6.2 MIG-01; 3.2 |
 | C08 | MIG-01 state incompatibility reject_switch_rollback keeps old generation | PASS | 5 | THEMIS-REVEVO-001 6.2 MIG-01; 3.2 |
 | C09 | MIG-01 irreversible rollback fail closed; reverse transform restores state | PASS | 6 | THEMIS-REVEVO-001 6.2 MIG-01; 3.2 |
-| C10 | Quiesce D-29 tier L0 maps to process; L0 native outside F1 loader | PASS | 3 | THEMIS-REVEVO-001 2.4; D-29 |
-| C11 | Quiesce D-29 tier L1 maps to process; L1 native outside F1 loader | PASS | 3 | THEMIS-REVEVO-001 2.4; D-29 |
-| C12 | Quiesce D-29 tier L2 maps to version; L2 native outside F1 loader | PASS | 3 | THEMIS-REVEVO-001 2.4; D-29 |
-| C13 | Quiesce D-29 tier L3 maps to version; L3 native outside F1 loader | PASS | 3 | THEMIS-REVEVO-001 2.4; D-29 |
-| C14 | Quiesce D-29 tier L4 maps to generation; accepted record | PASS | 6 | THEMIS-REVEVO-001 2.4; 1.5 |
+| C10 | Quiesce D-29 tier L0 maps to process; L0 aot_native loads and executes | PASS | 6 | THEMIS-REVEVO-001 2.4; 1.1; D-29 |
+| C11 | Quiesce D-29 tier L1 maps to process; L1 aot_native loads and executes | PASS | 6 | THEMIS-REVEVO-001 2.4; 1.1; D-29 |
+| C12 | Quiesce D-29 tier L2 maps to version; L2 aot_native loads and executes | PASS | 6 | THEMIS-REVEVO-001 2.4; 1.1; D-29 |
+| C13 | Quiesce D-29 tier L3 maps to version; L3 aot_native loads and executes | PASS | 6 | THEMIS-REVEVO-001 2.4; 1.1; D-29 |
+| C14 | Quiesce D-29 tier L4 maps to generation; accepted record | PASS | 7 | THEMIS-REVEVO-001 2.4; 1.5 |
 | C15 | Reachability stack_frame blocks unload with REV-E-REACHABLE, reclaim after release | PASS | 7 | THEMIS-REVEVO-001 2.1; 2.3 |
 | C16 | Reachability callback outstanding blocks unload, reclaim after release | PASS | 7 | THEMIS-REVEVO-001 2.1; 2.3; 6.3 |
 | C17 | Reachability thread blocks unload across threads, reclaim after release | PASS | 7 | THEMIS-REVEVO-001 2.1; 2.3; 6.3 |
@@ -60,8 +60,12 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | C50 | Crash window: state pending flag without pending.json aborts on recovery with evidence | PASS | 11 | THEMIS-REVEVO-001 4.5; 4.6; 7 |
 | C51 | Crash window: pending.json without state flag aborts on recovery with evidence | PASS | 10 | THEMIS-REVEVO-001 4.5; 4.6; 7 |
 | C52 | Supervisor slow-start readiness within worker_start_timeout_ms avoids restart loop | PASS | 10 | THEMIS-REVEVO-001 4.2; 4.3; 4.6 |
-| C53 | LOAD-05 layout scope: abi_profile.structures change REVO-ERR-ABI; field layout limitation | PASS | 10 | THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7 |
+| C53 | LOAD-05 layout scope: field_layout schema member, spec and README updated | PASS | 13 | THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7 |
 | C54 | Section 8 stable error code table closed over suite codes; REV-E-MIGRATION prefix only | PASS | 7 | THEMIS-REVEVO-001 8 |
+| C55 | L0-L3 native lifecycle: load, dispatch, third load, reclaim, reload and rollback | PASS | 14 | THEMIS-REVEVO-001 1.1; 1.2; 1.5; 2.3; D-29 |
+| C56 | LOAD-05 field-level layout: same-size swap, type/name change and omission rejected REVO-ERR-ABI | PASS | 10 | THEMIS-REVEVO-001 6.2 LOAD-05; 1.4 step 6 |
+| C57 | Supervisor L2 aot_native generation archive retained, verified and rolled back | PASS | 15 | THEMIS-REVEVO-001 4.4; 3.3; 1.1 |
+| C58 | Native machine-code bridge: LLVM-generated executables load, dispatch, replace, roll back and reclaim | PASS | 17 | THEMIS-REVEVO-001 1.1; 9.3 item 8; D-29 |
 
 ## Checks per case
 
@@ -82,63 +86,123 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 
 ### C02 - LOAD-02 replace while stack frame active; live frame completes on old
 
-- ok: LOAD-02 emits 3 schema-valid JSON record(s)
-- ok: hot-reload makes @g2 current while frame live
-- ok: new call enters @g2
-- ok: live frame completes on @g1
-- ok: registry report lists live stack_frame handle
-- ok: old generation not reclaimable while frame live
-- ok: unload rejected with REV-E-REACHABLE
-- ok: old generation retained after rejected unload
-- ok: empty report after frame release
-- ok: quiescence accepted after drain
-- ok: old generation reclaimed only after release and quiesce
-- ok: reachability report record carries the stack_frame hold
-- ok: quiescence record accepted at generation level
-- ok: evidence records committed replacement to @g2
+- ok: LOAD-02 emits 6 schema-valid JSON record(s)
+- ok: LOAD-02 vm path: hot-reload makes @g2 current while frame live
+- ok: LOAD-02 vm path: new call enters @g2
+- ok: LOAD-02 vm path: live frame completes on @g1
+- ok: LOAD-02 vm path: registry report lists live stack_frame handle
+- ok: LOAD-02 vm path: old generation not reclaimable while frame live
+- ok: LOAD-02 vm path: unload rejected with REV-E-REACHABLE
+- ok: LOAD-02 vm path: old generation retained after rejected unload
+- ok: LOAD-02 vm path: empty report after frame release
+- ok: LOAD-02 vm path: quiescence accepted after drain
+- ok: LOAD-02 vm path: old generation reclaimed only after release and quiesce
+- ok: LOAD-02 vm path: evidence records the expected carrier and tier
+- ok: LOAD-02 native path: hot-reload makes @g2 current while frame live
+- ok: LOAD-02 native path: new call enters @g2
+- ok: LOAD-02 native path: live frame completes on @g1
+- ok: LOAD-02 native path: registry report lists live stack_frame handle
+- ok: LOAD-02 native path: old generation not reclaimable while frame live
+- ok: LOAD-02 native path: unload rejected with REV-E-REACHABLE
+- ok: LOAD-02 native path: old generation retained after rejected unload
+- ok: LOAD-02 native path: empty report after frame release
+- ok: LOAD-02 native path: quiescence accepted after drain
+- ok: LOAD-02 native path: old generation reclaimed only after release and quiesce
+- ok: LOAD-02 native path: evidence records the expected carrier and tier
+- ok: reachability report record carries the stack_frame hold on both paths
+- ok: VM path quiescence record accepted at generation level
+- ok: native path quiescence record accepted at version level
+- ok: LOAD-02 emits one runtime evidence record per execution path
+- ok: evidence records committed replacement to @g2 on both paths
+- ok: LOAD-02 executes on both the VM bytecode and native carriers
 
 ### C03 - LOAD-03 third load while old reachable fails closed, no purge-kill
 
-- ok: LOAD-03 emits 1 schema-valid JSON record(s)
-- ok: third load fails closed with BC-GEN-THIRD-LOAD
-- ok: evidence records rejected_third_generation event
-- ok: rejected event carries BC-GEN-THIRD-LOAD
-- ok: no purge-and-kill: g1 not reclaimed
-- ok: live frame continues to completion on g1
-- ok: third generation not installed
+- ok: LOAD-03 emits 2 schema-valid JSON record(s)
+- ok: LOAD-03 vm path: third load fails closed with BC-GEN-THIRD-LOAD
+- ok: LOAD-03 vm path: evidence records rejected_third_generation event
+- ok: LOAD-03 vm path: rejected event carries BC-GEN-THIRD-LOAD
+- ok: LOAD-03 vm path: no purge-and-kill, g1 not reclaimed
+- ok: LOAD-03 vm path: live frame continues to completion on g1
+- ok: LOAD-03 vm path: third generation not installed
+- ok: LOAD-03 vm path: g1 reclaims after release and quiesce
+- ok: LOAD-03 vm path: evidence records the expected carrier and tier
+- ok: LOAD-03 native path: third load fails closed with BC-GEN-THIRD-LOAD
+- ok: LOAD-03 native path: evidence records rejected_third_generation event
+- ok: LOAD-03 native path: rejected event carries BC-GEN-THIRD-LOAD
+- ok: LOAD-03 native path: no purge-and-kill, g1 not reclaimed
+- ok: LOAD-03 native path: live frame continues to completion on g1
+- ok: LOAD-03 native path: third generation not installed
+- ok: LOAD-03 native path: g1 reclaims after release and quiesce
+- ok: LOAD-03 native path: evidence records the expected carrier and tier
+- ok: LOAD-03 emits one runtime evidence record per execution path
 - ok: evidence event matches rejection
 - ok: rejected event names @g3 as target
+- ok: evidence event matches rejection
+- ok: rejected event names @g3 as target
+- ok: LOAD-03 executes on both the VM bytecode and native carriers
 
 ### C04 - LOAD-04 unload gate over six handle categories in order
 
-- ok: LOAD-04 emits 3 schema-valid JSON record(s)
-- ok: report lists all six handle categories
-- ok: reachable resources in registration order
-- ok: unload rejected while six categories held
-- ok: removal step 1 observed
-- ok: unload rejected at removal step 1
-- ok: no reclamation at removal step 1
-- ok: removal step 2 observed
-- ok: unload rejected at removal step 2
-- ok: no reclamation at removal step 2
-- ok: removal step 3 observed
-- ok: unload rejected at removal step 3
-- ok: no reclamation at removal step 3
-- ok: removal step 4 observed
-- ok: unload rejected at removal step 4
-- ok: no reclamation at removal step 4
-- ok: removal step 5 observed
-- ok: unload rejected at removal step 5
-- ok: no reclamation at removal step 5
-- ok: report empty after last release
-- ok: quiescence accepted with accepted_after_seq
-- ok: reclaim occurs only after registry empty and quiesce accepted
-- ok: one REV-E-REACHABLE unload error emitted with six resources
+- ok: LOAD-04 emits 6 schema-valid JSON record(s)
+- ok: LOAD-04 vm path: report lists all six handle categories
+- ok: LOAD-04 vm path: reachable resources in registration order
+- ok: LOAD-04 vm path: unload rejected while six categories held
+- ok: LOAD-04 vm path: removal step 1 observed
+- ok: LOAD-04 vm path: unload rejected at removal step 1
+- ok: LOAD-04 vm path: no reclamation at removal step 1
+- ok: LOAD-04 vm path: removal step 2 observed
+- ok: LOAD-04 vm path: unload rejected at removal step 2
+- ok: LOAD-04 vm path: no reclamation at removal step 2
+- ok: LOAD-04 vm path: removal step 3 observed
+- ok: LOAD-04 vm path: unload rejected at removal step 3
+- ok: LOAD-04 vm path: no reclamation at removal step 3
+- ok: LOAD-04 vm path: removal step 4 observed
+- ok: LOAD-04 vm path: unload rejected at removal step 4
+- ok: LOAD-04 vm path: no reclamation at removal step 4
+- ok: LOAD-04 vm path: removal step 5 observed
+- ok: LOAD-04 vm path: unload rejected at removal step 5
+- ok: LOAD-04 vm path: no reclamation at removal step 5
+- ok: LOAD-04 vm path: report empty after last release
+- ok: LOAD-04 vm path: quiescence accepted with accepted_after_seq
+- ok: LOAD-04 vm path: quiescence record carries the tier-mapped level
+- ok: LOAD-04 vm path: reclaim occurs only after registry empty and quiesce accepted
+- ok: LOAD-04 vm path: evidence records the expected carrier
+- ok: LOAD-04 native path: report lists all six handle categories
+- ok: LOAD-04 native path: reachable resources in registration order
+- ok: LOAD-04 native path: unload rejected while six categories held
+- ok: LOAD-04 native path: removal step 1 observed
+- ok: LOAD-04 native path: unload rejected at removal step 1
+- ok: LOAD-04 native path: no reclamation at removal step 1
+- ok: LOAD-04 native path: removal step 2 observed
+- ok: LOAD-04 native path: unload rejected at removal step 2
+- ok: LOAD-04 native path: no reclamation at removal step 2
+- ok: LOAD-04 native path: removal step 3 observed
+- ok: LOAD-04 native path: unload rejected at removal step 3
+- ok: LOAD-04 native path: no reclamation at removal step 3
+- ok: LOAD-04 native path: removal step 4 observed
+- ok: LOAD-04 native path: unload rejected at removal step 4
+- ok: LOAD-04 native path: no reclamation at removal step 4
+- ok: LOAD-04 native path: removal step 5 observed
+- ok: LOAD-04 native path: unload rejected at removal step 5
+- ok: LOAD-04 native path: no reclamation at removal step 5
+- ok: LOAD-04 native path: report empty after last release
+- ok: LOAD-04 native path: quiescence accepted with accepted_after_seq
+- ok: LOAD-04 native path: quiescence record carries the tier-mapped level
+- ok: LOAD-04 native path: reclaim occurs only after registry empty and quiesce accepted
+- ok: LOAD-04 native path: evidence records the expected carrier
+- ok: one REV-E-REACHABLE unload error emitted per execution path
 - ok: unload error lists six categories in registration order
+- ok: unload error lists six categories in registration order
+- ok: LOAD-04 emits a final reachability report per execution path
 - ok: final reachability report is query 7
 - ok: final report reclaimable with empty resources
+- ok: final reachability report is query 7
+- ok: final report reclaimable with empty resources
+- ok: LOAD-04 accepted quiescence records carry generation (VM) and version (native) levels
+- ok: LOAD-04 executes on both the VM bytecode and native carriers
 
-### C05 - LOAD-05 body-only accepted; export and signature change TIR-CHANGE-CLASS-01
+### C05 - LOAD-05 body-only accepted; export/signature TIR-CHANGE-CLASS-01; field-layout REVO-ERR-ABI
 
 - ok: LOAD-05 emits 1 schema-valid JSON record(s)
 - ok: body-only pair A accepted and committed
@@ -146,9 +210,15 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - ok: export change leaves current generation unchanged
 - ok: signature change rejected with TIR-CHANGE-CLASS-01
 - ok: signature rejection keeps old generation serving
+- ok: same-size field-layout change rejected with REVO-ERR-ABI
+- ok: field-layout rejection leaves current generation unchanged
+- ok: field-layout rejection keeps old generation serving
+- ok: LOAD-05 emits one runtime evidence record
 - ok: only the body-only reload committed a replacement to @g2
 - ok: no rejected replacement event emitted
+- ok: evidence records the field-layout rejection with REVO-ERR-ABI
 - ok: both rejected changes carry TIR-CHANGE-CLASS-01
+- ok: the field-layout rejection carries REVO-ERR-ABI
 
 ### C06 - MIG-01 forward contract validates then commits and transforms state
 
@@ -184,34 +254,47 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - ok: declared reverse transform rolls state back
 - ok: reverse transform restores before-state
 
-### C10 - Quiesce D-29 tier L0 maps to process; L0 native outside F1 loader
+### C10 - Quiesce D-29 tier L0 maps to process; L0 aot_native loads and executes
 
 - ok: L0 native manifest validates
 - ok: L0 maps to process quiescence level
-- ok: F1 bytecode loader rejects L0 aot_native with REVO-ERR-TIER
+- ok: L0 aot_native unit loads as @g1
+- ok: L0 native dispatch returns the generation result
+- ok: L0 quiescence record accepted at process level
+- ok: accepted_after_seq is set
 
-### C11 - Quiesce D-29 tier L1 maps to process; L1 native outside F1 loader
+### C11 - Quiesce D-29 tier L1 maps to process; L1 aot_native loads and executes
 
 - ok: L1 native manifest validates
 - ok: L1 maps to process quiescence level
-- ok: F1 bytecode loader rejects L1 aot_native with REVO-ERR-TIER
+- ok: L1 aot_native unit loads as @g1
+- ok: L1 native dispatch returns the generation result
+- ok: L1 quiescence record accepted at process level
+- ok: accepted_after_seq is set
 
-### C12 - Quiesce D-29 tier L2 maps to version; L2 native outside F1 loader
+### C12 - Quiesce D-29 tier L2 maps to version; L2 aot_native loads and executes
 
 - ok: L2 native manifest validates
 - ok: L2 maps to version quiescence level
-- ok: F1 bytecode loader rejects L2 aot_native with REVO-ERR-TIER
+- ok: L2 aot_native unit loads as @g1
+- ok: L2 native dispatch returns the generation result
+- ok: L2 quiescence record accepted at version level
+- ok: accepted_after_seq is set
 
-### C13 - Quiesce D-29 tier L3 maps to version; L3 native outside F1 loader
+### C13 - Quiesce D-29 tier L3 maps to version; L3 aot_native loads and executes
 
 - ok: L3 native manifest validates
 - ok: L3 maps to version quiescence level
-- ok: F1 bytecode loader rejects L3 aot_native with REVO-ERR-TIER
+- ok: L3 aot_native unit loads as @g1
+- ok: L3 native dispatch returns the generation result
+- ok: L3 quiescence record accepted at version level
+- ok: accepted_after_seq is set
 
 ### C14 - Quiesce D-29 tier L4 maps to generation; accepted record
 
 - ok: L4 bytecode manifest validates
 - ok: L4 bytecode unit loads as @g1
+- ok: L4 VM dispatch returns the generation result
 - ok: L4 maps to generation quiescence level
 - ok: quiescence accepted with empty registry
 - ok: quiescence record carries level generation
@@ -603,25 +686,96 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - ok: recovery event recorded after slow-start restart
 - ok: no rollback event on slow-start recovery
 
-### C53 - LOAD-05 layout scope: abi_profile.structures change REVO-ERR-ABI; field layout limitation
+### C53 - LOAD-05 layout scope: field_layout schema member, spec and README updated
 
 - ok: default manifest abi_profile.structures observed
 - ok: abi_profile.structures change rejected with REVO-ERR-ABI
 - ok: structure-class change leaves @g1 current
 - ok: aborted replacement event carries REVO-ERR-ABI
 - ok: body-only candidate with unchanged manifest members commits under LOAD-02
-- ok: spec LOAD-05 states the field-level layout limitation
-- ok: spec records the limitation outcome for field-level layout change
-- ok: runtime crate README documents the LOAD-05 field-level layout limitation
-- ok: manifest schema carries no per-record field layout member
-- ok: abi_profile schema layout-bearing member is structures only
+- ok: spec LOAD-05 defines the field-level layout entries (record, field, offset, size, type)
+- ok: spec LOAD-05 states that a same total size field-layout change is rejected
+- ok: spec no longer records the field-level layout limitation
+- ok: runtime crate README documents the LOAD-05 field_layout detection
+- ok: manifest schema carries the optional field_layout member
+- ok: abi_profile schema layout-bearing members are the structure classes
+- ok: record schema_version is 1.1
+- ok: schema defines the field_layout_entry record
 
 ### C54 - Section 8 stable error code table closed over suite codes; REV-E-MIGRATION prefix only
 
 - ok: section 8 table has 26 code rows
-- ok: section 8 code rows match the closed table of THEMIS-REVEVO-001 0.0.2
+- ok: section 8 code rows match the closed table of THEMIS-REVEVO-001 0.1.0
 - ok: REV-E-MIGRATION is not a table code row
 - ok: section 8 records REV-E-MIGRATION as a message prefix
 - ok: section 8 names the reused codes owned by other artifacts
 - ok: every code asserted by this suite is owned by section 8 or a reused artifact: none
 - ok: README no longer claims expected codes are outside the artifact table
+
+### C55 - L0-L3 native lifecycle: load, dispatch, third load, reclaim, reload and rollback
+
+- ok: L2 aot_native generation @g1 loads and executes
+- ok: live native frame completes on @g1 after replacement
+- ok: native replacement makes @g2 current and a new call enters @g2
+- ok: native registry report lists the live stack_frame and is not reclaimable
+- ok: native unload blocked by the reachability registry
+- ok: third native load fails closed with BC-GEN-THIRD-LOAD and records the rejection
+- ok: no native generation reclaimed while the frame is held
+- ok: native quiescence accepted at version level
+- ok: native old generation reclaimed after release and accepted quiescence
+- ok: rollback with no retained old generation rejected REVO-ERR-ROLLBACK-UNAVAILABLE
+- ok: native third generation loads after reclaim and executes
+- ok: native rollback switches dispatch back to @g2
+- ok: native rollback dispatch slot and call observe @g2
+- ok: native lifecycle evidence records the aot_native carrier for every generation
+
+### C56 - LOAD-05 field-level layout: same-size swap, type/name change and omission rejected REVO-ERR-ABI
+
+- ok: same-size field-layout swap rejected with REVO-ERR-ABI
+- ok: field-layout change leaves @g1 current
+- ok: aborted replacement event carries REVO-ERR-ABI for the layout change
+- ok: REVO-ERR-ABI message names the changed field offset, size or type
+- ok: incoming generation omitting field_layout while current carries one rejected with REVO-ERR-ABI
+- ok: omitted-layout rejection leaves @g1 current
+- ok: unchanged field_layout body-only candidate commits
+- ok: crate test covers the same-size field-layout change
+- ok: crate test covers REVO-ERR-TIER for genuinely unsupported assets
+- ok: crate test covers tier/carrier stability across a reload
+
+### C57 - Supervisor L2 aot_native generation archive retained, verified and rolled back
+
+- ok: native replace and rollback script exits 0
+- ok: native replacement commits
+- ok: native rollback via retained native archive succeeds
+- ok: native rollback switches current to @g1 with @g2 rollback target
+- ok: durable state record is schema-valid
+- ok: durable state records the native generations
+- ok: retained native generation archive record is schema-valid
+- ok: native archive records tier L2, carrier aot_native and null bytecode_version
+- ok: native archive carries one native_object artifact
+- ok: native archive digest binds the deployed native payload bytes
+- ok: rollback target archive_digest matches sha-256 of archive.json
+- ok: retained native payload is restorable
+- ok: c57 evidence validates against schema
+- ok: native evidence records one committed replacement to @g2
+- ok: native evidence records succeeded rollback from @g2 to @g1
+
+### C58 - Native machine-code bridge: LLVM-generated executables load, dispatch, replace, roll back and reclaim
+
+- ok: LLVM-generated Mach-O executable for qa.native.exec@g1 exits with 1
+- ok: LLVM-generated Mach-O executable for qa.native.exec@g2 exits with 2
+- ok: LLVM-generated Mach-O executable for qa.native.exec@g3 exits with 3
+- ok: real LLVM-built native generation @g1 loads and executes through the executable bridge
+- ok: live frame completes on the @g1 native executable after replacement
+- ok: replacement makes the @g2 native executable current and a new call enters it
+- ok: registry report lists the live frame and is not reclaimable
+- ok: unload of the executed @g1 native generation blocked by the registry
+- ok: third native executable load fails closed with BC-GEN-THIRD-LOAD
+- ok: quiescence accepted at version level after release
+- ok: executed @g1 native generation reclaimed after release and accepted quiescence
+- ok: third native executable loads after reclaim and executes
+- ok: rollback switches dispatch to the @g2 native executable and executes it
+- ok: evidence records the aot_native carrier for every executed generation
+- ok: spec records the DECIDED in-process boundary and the native executable bridge
+- ok: crate integration test covers LLVM-generated native execution
+- ok: crate integration test decodes a real native library object's module_meta and export symbol

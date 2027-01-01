@@ -1,32 +1,32 @@
 {
-  "schema_version": "1.0",
   "canonicalization_version": "jcs-rfc8785-1",
-  "record_kind": "preservation_contract",
-  "contract_id": "PRES-CONTRACT-TIR-OPT-01",
-  "pass_id": "tir-opt",
-  "pass_version": "0.1.0",
   "contract": "preserves observable behaviour on the defined-behaviour TIR subset of section 5, for every input in that subset",
-  "defined_behaviour_subset": "DB-0.1",
-  "mechanisms": [
-    "differential-execution"
-  ],
-  "tir_schema_version": "0.0.8",
+  "contract_id": "PRES-CONTRACT-TIR-OPT-01",
+  "defined_behaviour_subset": "DB-1.0",
   "evidence": {
+    "corpus_id": "frozen-corpus-tir-fixtures-0.0.9-db10",
+    "defect_count": 0,
+    "duration_ms": 14,
+    "result": "no_disagreement",
     "run_id": "PRES-RUN-TIR-OPT-FROZEN-001",
     "run_record_hash": {
       "canonicalization_version": "jcs-rfc8785-1",
-      "hash_algorithm": "sha-256",
-      "digest": "5ebc0c2778ae4d44a66dfadf95801c759076a639c3ecc2d2e518c45d62f50fb0"
+      "digest": "a9e0c74366c9199a5e9138bc0f98e499a1b4086f465864f7582aa1a983a55424",
+      "hash_algorithm": "sha-256"
     },
-    "corpus_id": "frozen-corpus-tir-fixtures-0.0.8-db01",
     "seeds": [
       1
-    ],
-    "duration_ms": 20,
-    "defect_count": 0,
-    "result": "no_disagreement"
+    ]
   },
-  "validator": null,
-  "limits": "Differential execution is an empirical oracle over the exercised frozen corpus (49 positive TIR fixtures, 5 executable in DB-0.1, 44 unsupported, defect_count 0) and the 2000-case deterministic fuzz run PRES-RUN-TIR-OPT-FUZZ-2000-S1 (report docs/design/preservation-report-tir-opt-fuzz-2000-s1.json, digest 0eb2cb9739bbad0e9b163b716e43dcdd1fffac0b4b3354acd15c6ac0d4b65e33). Oracle paths exercised at this revision: the reference TIR evaluator path only (themis-tir-opt.eval projects both the original and the tir-opt optimized document onto the themis-vm interpreter and compares the outcomes); the bytecode-compiler path and the native path are not exercised by this differential run, and bounded translation validation is not implemented. Empirical agreement is never a proof.",
-  "promotion_eligible": true
+  "limits": "Differential execution is an empirical oracle over the exercised frozen corpus (49 positive TIR fixtures, 6 executable in DB-1.0, 43 unsupported, defect_count 0) and the 2000-case deterministic fuzz run PRES-RUN-TIR-OPT-FUZZ-2000-S1 (report docs/design/preservation-report-tir-opt-fuzz-2000-s1.json, digest df9480e3efffa3ea5e52d9218189df0e523e9388656872db8b7cb3bd0e79dd5f). Oracle paths exercised at this revision: the reference TIR evaluator path only (themis-tir-opt.eval projects both the original and the tir-opt optimized document onto the themis-vm interpreter and compares the outcomes); the bytecode-compiler path and the native path are not exercised by this differential run, and bounded translation validation is not implemented. The DB-1.0 wp27 three-path differential of tests/native (bytes_conversion, call_indirect) exercises the native, reference and bytecode VM paths on the promoted WP-27 constructs. Empirical agreement is never a proof.",
+  "mechanisms": [
+    "differential-execution"
+  ],
+  "pass_id": "tir-opt",
+  "pass_version": "0.1.0",
+  "promotion_eligible": true,
+  "record_kind": "preservation_contract",
+  "schema_version": "1.0",
+  "tir_schema_version": "0.0.9",
+  "validator": null
 }

@@ -457,7 +457,7 @@ impl DocBuilder {
             (
                 "export_table",
                 obj(vec![
-                    ("schema_version", s("0.0.8")),
+                    ("schema_version", s("0.0.9")),
                     ("exports", arr(self.exports)),
                 ]),
             ),
@@ -472,8 +472,8 @@ impl DocBuilder {
             module_entries.push(("runtime_checks", arr(self.runtime_checks)));
         }
         let document = obj(vec![
-            ("tir_schema_version", s("0.0.8")),
-            ("canonical_form_version", s("0.0.8")),
+            ("tir_schema_version", s("0.0.9")),
+            ("canonical_form_version", s("0.0.9")),
             ("source_revision", s("sha256:test-revision")),
             ("module", obj(module_entries)),
         ]);
@@ -605,7 +605,7 @@ fn test_return_i64_golden() {
     let doc = simple_i64_doc();
     let lowered = lower_document(&doc).expect("lower");
     let header = format!(
-        "; Themis LLVM IR emitted by themis-llvm 0.0.1\n; ABI profile 0.0.1; TIR schema 0.0.8\ntarget datalayout = \"{}\"\ntarget triple = \"arm64-apple-macosx14.0.0\"\n",
+        "; Themis LLVM IR emitted by themis-llvm 0.0.1\n; ABI profile 0.0.1; TIR schema 0.0.9\ntarget datalayout = \"{}\"\ntarget triple = \"arm64-apple-macosx14.0.0\"\n",
         crate::DATA_LAYOUT
     );
     assert!(lowered.ir.starts_with(&header));
@@ -2168,7 +2168,7 @@ fn test_span_table_default_rows_and_hash() {
     );
     assert_eq!(
         table.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     assert_eq!(table.get("module_id").and_then(Value::as_str), Some("m"));
     let rows = table.get("rows").and_then(Value::as_array).unwrap();
@@ -2374,7 +2374,7 @@ fn test_module_meta_shape_and_hash() {
     assert_eq!(meta.get("module_id").and_then(Value::as_str), Some("m"));
     assert_eq!(
         meta.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     assert_eq!(
         meta.get("span_table_sha256").and_then(Value::as_str),

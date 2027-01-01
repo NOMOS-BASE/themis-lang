@@ -1,9 +1,17 @@
-export version 1 fn fixture_check () -> Int effects random, memory_mutate do
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects random, memory_mutate do
   let r1: Result <Int, Text> = rand_bytes(0, 0, 0)
   let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
   let r2: Result <Int, Text> = rand_bytes(0, 0, 0 sub 1)
   let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
   let r3: Result <Int, Text> = rand_bytes(0, 0, 0 sub 16)
   let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
-  ret if e1 and e2 and e3 then 903 else 1
+  let r4: Result <Int, Text> = rand_into(0, "")
+  let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let r5: Result <Bytes, Text> = rand_bytes_value(0, heap, 0)
+  let e5: Bool = match r5 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let r6: Result <Bytes, Text> = rand_bytes_value(0, heap, 0 sub 5)
+  let e6: Bool = match r6 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let r7: Result <Bytes, Text> = rand_bytes_value(0, heap, 1025)
+  let e7: Bool = match r7 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  ret if e1 and e2 and e3 and e4 and e5 and e6 and e7 then 903 else 1
 end

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/positive/handler_fn_values",
+  "module_id": "std.agent.tool",
+  "conformance_id": "STD-AGT-01",
+  "kind": "positive",
+  "phase": "build",
+  "description": "Function-value handler dispatch (WP-29 closure of Q4) and typed multi-field/list inputs (Q5): tool_invoke_handler invokes application handler function values through indirect calls. A scalar Int tool (kind 1) invokes fx_echo_int and returns handler_tag 4 (a custom handler, not the built-in tag 1); a two-field record tool (kind 4: Int + Text) invokes fx_pair and returns both fields; a bounded list tool (kind 5, 3 and 0 Int elements) invokes fx_list_sum and returns the element sum 6 and 0; a failing handler returns err(\"handler-failure\") unchanged; the table holds 4 tools.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/positive/handler_fn_values/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_count",
+          "tool_register",
+          "tool_invoke_handler"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

@@ -65,26 +65,30 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   //   the declared body length). `server_response_len` exposes the response
   //   byte count; `server_dispatch_head` parses a head Text, routes it and
   //   selects the response.
-  // - RECORDED GAP (not faked; design 5.7 and 5.9): genuine concurrent
-  //   in-flight drain is impossible on V1 because the host task runtime
-  //   creates no thread and executes no child body, and `task_checkpoint`
-  //   never returns 2 (no deadline setter, host-runtime src/lib.rs:687-696).
-  //   The graceful-shutdown clauses are therefore asserted structurally:
-  //   state transitions, zero-drain timeout (STD-E-HTT-08), request after
-  //   shutdown (STD-E-HTT-09), handler timeout (STD-E-HTT-10) and cancelled
-  //   scope at a checkpoint (STD-E-NET-04). Reopening: host task runtime
-  //   with thread execution and a deadline setter, then a concurrent
-  //   in-flight drain fixture.
-  // - SECOND RECORDED GAP (Q7 precedent, not faked): received bytes are not
-  //   observable in module code through `net_recv` (it returns the byte count
-  //   only; no Bytes/Text constructor from a host buffer). `server_serve_one`
-  //   therefore validates the observable receive count (1..1284, zero or
-  //   beyond the head bound -> STD-E-PRO-01) and cannot parse the wire head
-  //   end-to-end; the duplicated parser and the inline route table are
-  //   exercised over a caller-supplied head Text through `server_parse_head`,
-  //   `server_route_request` and `server_dispatch_head`. Reopening: a
-  //   host-buffer-to-Text constructor (design 5.8 item 2), then serve_one
-  //   parses the received head directly.
+  // - Closure (ABI 0.5.0, WP-27 task runtime + WP-28): genuine concurrent
+  //   in-flight drain is implemented by `server_serve_drain`: it sets the
+  //   structured-scope deadline to the earlier of the handler timeout and the
+  //   drain budget (`themis_rt_task_set_deadline`), spawns the handler body as
+  //   a real child task on a host thread (`themis_rt_task_spawn` with a
+  //   `fn (Int) -> Int` body), requests shutdown while the child is in flight
+  //   and joins it (`themis_rt_task_join`): completion within the budget
+  //   finishes the drain, handler-timeout expiry returns STD-E-HTT-10,
+  //   drain-budget expiry returns STD-E-HTT-08 and a cancelled scope returns
+  //   STD-E-NET-04. The structural lifecycle transitions (zero drain ->
+  //   STD-E-HTT-08, request during/after shutdown -> STD-E-HTT-09, cancelled
+  //   scope -> STD-E-NET-04) remain asserted as before, and `server_serve_one`
+  //   is kept for compatibility.
+  // - Wire head and dynamic responses (ABI 0.5.0): `server_serve_drain`
+  //   receives up to 1284 head bytes through themis_rt_net_recv_bytes into a
+  //   heap head buffer (host-buffer len/copy/release), parses the received
+  //   wire head with the in-file parser and routes it with the inline route
+  //   table; the matched handler tag selects a dynamic response body built
+  //   through the explicit allocator (`server_body_for`) and serialized by
+  //   `server_serialize_response` (HTTP/1.1 200 OK, Content-Length, body).
+  //   `server_serve_one` still validates only the count-only receive path.
+  // - Grant parameters carry `requires` rights: `read, write, call` on the
+  //   serve grant parameters (accept is `call`, receive is `read`, send is
+  //   `write`).
 
   // Exported capability: the host provisions the root network grant from the
   // metadata entry_grants record (ABI 0.3.5 grant model).
@@ -94,31 +98,61 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
   // Exported so a fixture driver in this module can set up the loopback
   // listener and drive the client side (design 6.9).
-  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap, host: Text, port: Int, transport: Int) -> Int effects network do
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap requires call, host: Text, port: Int, transport: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap requires call, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap requires call, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap requires call, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap requires write, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
-  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
   export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
     ret 0
   end
 
+  // Bound ABI 0.5.0 host-buffer receive symbol: themis_rt_net_recv_bytes and
+  // the host-buffer accessors. The transient host read buffer uses the host
+  // default heap (0); the module-side head buffer and response body are
+  // allocated from the serve function's explicit allocator parameter.
+  export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  fn rt_buf_len_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_buf_copy_raw (handle: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_buf_release_raw (handle: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+
   // Private intrinsic bound to themis_rt_task_cancel (ABI 0.3.0 task runtime)
   // for the cancelled_scope fixture recipe; no capability, effect task_control.
   fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Bound task runtime symbols (ABI 0.5.0 / WP-27): structured task spawn of a
+  // real child body (fn_ptr: fn (Int) -> Int), join, and the absolute
+  // monotonic scope deadline that makes task_checkpoint return 2 at expiry.
+  fn rt_task_spawn_raw (scope_id: Int, fn_ptr: fn (Int) -> Int, env_ptr: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_task_join_raw (handle: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_task_deadline_raw (scope_id: Int, deadline_ns: Int) -> Int effects task_control do
     ret 0
   end
 
@@ -395,7 +429,7 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   //   6. pre-send checkpoint and clock; net_send of the static response;
   //   7. close the accepted connection (any failure path after accept closes
   //      it too); returns ok(bytes sent).
-  export version 1 fn server_serve_one (grant c: capability net_cap, s: server_state, listener: Int, handler_timeout_ms: Int, cancel_scope: Int, response_body_len: Int) -> Result <Int, Text> effects network, task_control, cancel, clock do
+  export version 1 fn server_serve_one (grant c: capability net_cap requires read, write, call, s: server_state, listener: Int, handler_timeout_ms: Int, cancel_scope: Int, response_body_len: Int) -> Result <Int, Text> effects network, task_control, cancel, clock do
     let live: Bool = s.started and (s.phase eq 1)
     let shutdown: Bool = (s.phase eq 2) or (s.phase eq 3)
     let resp_ok: Bool = closed_response_ok(response_body_len)
@@ -420,5 +454,156 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
     let code4: Text = if code3 ne "" then code3 else if snd lt 0 then net_error_code(snd) else ""
     let cl: Int = if accepted then rt_net_close_raw(acc) else 0
     ret if code4 ne "" then err(code4) else if cl lt 0 then err(net_error_code(cl)) else ok(snd)
+  end
+
+  // -----------------------------------------------------------------
+  // Concurrent in-flight drain and dynamic response bodies (ABI 0.5.0,
+  // WP-27 task runtime + WP-28 closure).
+  // -----------------------------------------------------------------
+
+  // One lowercase decimal digit character.
+  fn sv_digit_text (d: Int) -> Text effects none do
+    ret if d eq 0 then "0" else if d eq 1 then "1" else if d eq 2 then "2" else if d eq 3 then "3" else if d eq 4 then "4" else if d eq 5 then "5" else if d eq 6 then "6" else if d eq 7 then "7" else if d eq 8 then "8" else "9"
+  end
+
+  // Decimal Text of a non-negative Int on the explicit allocator inside a
+  // lexical region.
+  fn sv_digits_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rd alloc heap do
+      ret if n lt 10 then sv_digit_text(n) else text_concat(sv_digits_text(n div 10, heap), sv_digit_text(n rem 10), heap)
+    end
+  end
+
+  // Byte-exact equality of text prefixes a[0..n) and b[0..n) (byte by byte).
+  fn sv_bytes_eq (a: Text, b: Text, i: Int, n: Int) -> Bool effects none do
+    ret if i ge n then true else if sv_byte_or(a, i, 0) eq sv_byte_or(b, i, 0) then sv_bytes_eq(a, b, i add 1, n) else false
+  end
+
+  // Serializes a dynamic HTTP response: `HTTP/1.1 200 OK CRLF Content-Length: N
+  // CRLF CRLF body` through the explicit allocator in a lexical region. The
+  // declared handler status is closed to 200 (any other status ->
+  // STD-E-HTT-06, no closed response); a negative body length cannot occur (a
+  // Text length is >= 0).
+  export version 1 fn server_serialize_response (status: Int, body: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let blen: Int = text_len(body)
+    region rs alloc heap do
+      let core: Text = if status eq 200 then text_concat("HTTP/1.1 200 OKu{D}u{A}Content-Length: ", text_concat(sv_digits_text(blen, heap), text_concat("u{D}u{A}u{D}u{A}", body, heap), heap), heap) else ""
+      ret if status eq 200 then ok(core) else err("STD-E-HTT-06")
+    end
+  end
+
+  // Dynamic response body for a matched inline handler tag: tag 1 (GET "/")
+  // answers "welcome"; tag 2 (POST "/echo") answers "echo:" followed by the
+  // request target bytes; any other tag answers "unknown". Allocated through
+  // the explicit allocator in a lexical region.
+  fn server_body_for (tag: Int, head: Text, req: server_request, heap: Allocator) -> Text effects memory_mutate do
+    region rbd alloc heap do
+      let target: Text = match text_slice(head, req.target_start, req.target_finish, heap) { some(t) -> t, none -> "" }
+      ret if tag eq 1 then "welcome" else if tag eq 2 then text_concat("echo:", target, heap) else "unknown"
+    end
+  end
+
+  // Child handler body run on a real host thread by the structured task scope:
+  // polls the cancel/deadline checkpoint of `scope` (the env value) until it
+  // returns non-zero (1 cancelled, 2 deadline expired) or the bounded work
+  // budget (980 frames) completes; returns 0 on completion, 1 cancelled, 2
+  // deadline expired. The bounded per-frame host work keeps the handler in
+  // flight across the shutdown transition while staying inside the 1024-frame
+  // recursion budget.
+  fn server_handler_spin (scope_id: Int, i: Int) -> Int effects task_control, clock do
+    let c1: Int = rt_task_checkpoint_raw(scope_id)
+    let c2: Int = rt_task_checkpoint_raw(scope_id)
+    let c3: Int = rt_task_checkpoint_raw(scope_id)
+    let c4: Int = rt_task_checkpoint_raw(scope_id)
+    let c5: Int = rt_task_checkpoint_raw(scope_id)
+    let c6: Int = rt_task_checkpoint_raw(scope_id)
+    let c7: Int = rt_task_checkpoint_raw(scope_id)
+    let c8: Int = rt_task_checkpoint_raw(scope_id)
+    let t1: Int = rt_clock_monotonic_raw()
+    let t2: Int = rt_clock_monotonic_raw()
+    let t3: Int = rt_clock_monotonic_raw()
+    let t4: Int = rt_clock_monotonic_raw()
+    let t5: Int = rt_clock_monotonic_raw()
+    let t6: Int = rt_clock_monotonic_raw()
+    let t7: Int = rt_clock_monotonic_raw()
+    let t8: Int = rt_clock_monotonic_raw()
+    let cp: Int = if c1 ne 0 then c1 else if c2 ne 0 then c2 else if c3 ne 0 then c3 else if c4 ne 0 then c4 else if c5 ne 0 then c5 else if c6 ne 0 then c6 else if c7 ne 0 then c7 else if c8 ne 0 then c8 else 0
+    ret if cp ne 0 then cp else if i ge 980 then 0 else server_handler_spin(scope_id, i add 1)
+  end
+
+  fn server_handler_body (env: Int) -> Int effects task_control, clock do
+    ret server_handler_spin(env, 0)
+  end
+
+  // Serve one loopback request with a genuine concurrent in-flight handler and
+  // a graceful drain (ABI 0.5.0 closure of the WP-24 concurrent-drain gap):
+  //   1. lifecycle: never-started -> STD-E-HTT-07; phase 2/3 -> STD-E-HTT-09;
+  //   2. handler_timeout_ms <= 0 -> STD-E-HTT-10 and drain_ms <= 0 ->
+  //      STD-E-HTT-08 deterministically before any host call;
+  //   3. pre-accept checkpoint: cancelled -> STD-E-NET-04, deadline -> STD-E-HTT-10;
+  //   4. net_accept; receive up to 1296 bytes through the ABI 0.5.0 host-buffer
+  //      API into a 1296-byte heap Text head buffer (the received head is
+  //      parsed from the wire bytes with server_parse_head / server_route_request);
+  //   5. compute the handler body for the matched route with the explicit
+  //      allocator (server_body_for) and the response head with
+  //      server_serialize_response;
+  //   6. set the scope deadline (min of the handler timeout and the drain
+  //      budget) and spawn the handler body as a real child task on a host
+  //      thread; the shutdown is then requested (phase 2) while the child is in
+  //      flight and the drain joins it within the declared drain budget;
+  //      child status 0 completes within the budget (phase 3), 1 maps to
+  //      STD-E-NET-04, 2 maps to STD-E-HTT-10 when the handler timeout expired
+  //      first and STD-E-HTT-08 when the drain budget expired first, any other
+  //      failure to STD-E-HTT-06;
+  //   7. on drain completion send the dynamic response, close the accepted
+  //      connection and return ok(bytes sent). Any failure path after accept
+  //      closes the connection too.
+  export version 1 fn server_serve_drain (grant c: capability net_cap requires read, write, call, s: server_state, listener: Int, handler_timeout_ms: Int, cancel_scope: Int, drain_ms: Int, allocator heap: Allocator) -> Result <Int, Text> effects network, task_control, cancel, clock, memory_mutate do
+    let live: Bool = s.started and (s.phase eq 1)
+    let shutdown: Bool = (s.phase eq 2) or (s.phase eq 3)
+    let timed: Bool = live and (handler_timeout_ms gt 0) and (drain_ms gt 0)
+    let now0: Int = if timed then rt_clock_monotonic_raw() else 0
+    let handler_deadline: Int = if timed then sat_add(now0, timeout_ns(handler_timeout_ms)) else now0
+    let drain_deadline: Int = if timed then sat_add(now0, timeout_ns(drain_ms)) else now0
+    let cp0: Int = if timed then rt_task_checkpoint_raw(cancel_scope) else 0
+    let pre_code: Text = if not live then if shutdown then "STD-E-HTT-09" else "STD-E-HTT-07" else if handler_timeout_ms le 0 then "STD-E-HTT-10" else if drain_ms le 0 then "STD-E-HTT-08" else if cp0 eq 1 then "STD-E-NET-04" else if cp0 eq 2 then "STD-E-HTT-10" else if now0 ge handler_deadline then "STD-E-HTT-10" else ""
+    let acc: Int = if pre_code eq "" then rt_net_accept_raw(listener, handler_timeout_ms, cancel_scope) else 0 sub 99
+    let after_acc: Text = if pre_code ne "" then pre_code else if acc lt 0 then net_error_code(acc) else ""
+    region rs alloc heap do
+      // 1296-byte writable heap head buffer (head bound 1284 + slack).
+      let z16: Text = "AAAAAAAAAAAAAAAA"
+      let z32: Text = text_concat(z16, z16, heap)
+      let z64: Text = text_concat(z32, z32, heap)
+      let z128: Text = text_concat(z64, z64, heap)
+      let z256: Text = text_concat(z128, z128, heap)
+      let z512: Text = text_concat(z256, z256, heap)
+      let z1024: Text = text_concat(z512, z512, heap)
+      let z1280: Text = text_concat(z1024, z256, heap)
+      let z1296: Text = text_concat(z1280, z16, heap)
+      let hb: Int = if after_acc eq "" then rt_net_recv_bytes_raw(acc, 0, 1296, handler_timeout_ms, cancel_scope) else 0 sub 99
+      let rcv: Int = if after_acc ne "" then 0 sub 99 else if hb gt 0 then rt_buf_len_raw(hb) else hb
+      let copied: Int = if (after_acc eq "") and (hb gt 0) then rt_buf_copy_raw(hb, z1296) else 0 sub 1
+      let released: Int = if hb gt 0 then rt_buf_release_raw(hb) else 0
+      let code1: Text = if after_acc ne "" then after_acc else if hb lt 0 then net_error_code(hb) else if (rcv le 0) or (rcv gt 1284) then "STD-E-PRO-01" else if (copied ne rcv) or (released ne 0) then "STD-E-PRO-01" else ""
+      let head: Text = match text_slice(z1296, 0, rcv, heap) { some(x) -> x, none -> "" }
+      let pres: Result <server_request, Text> = if code1 eq "" then server_parse_head(head) else err("")
+      let rres: Result <Int, Text> = match pres { ok(req) -> server_route_request(req), err(_) -> err("") }
+      let code2: Text = if code1 ne "" then code1 else match rres { ok(_) -> "", err(m) -> if m eq "" then "STD-E-PRO-01" else m }
+      let tag: Int = match rres { ok(t) -> t, err(_) -> 0 }
+      let body: Text = match pres { ok(req) -> if code2 eq "" then server_body_for(tag, head, req, heap) else "", err(_) -> "" }
+      let resp: Text = match server_serialize_response(200, body, heap) { ok(r) -> r, err(_) -> "" }
+      // Close to the structured task scope: set the earlier of the handler and
+      // drain deadlines, spawn the handler body on a host thread, request
+      // shutdown (phase 2 while the handler is in flight) and join (drain).
+      let deadline: Int = if handler_deadline le drain_deadline then handler_deadline else drain_deadline
+      let dset: Int = if (code2 eq "") and (cancel_scope gt 0) then rt_task_deadline_raw(cancel_scope, deadline) else 0
+      let task: Int = if (code2 eq "") and (cancel_scope gt 0) then rt_task_spawn_raw(cancel_scope, server_handler_body, cancel_scope) else 0
+      let joined: Int = if (code2 eq "") and (task gt 0) then rt_task_join_raw(task) else 0 sub 99
+      let code3: Text = if code2 ne "" then code2 else if dset ne 0 then "STD-E-HTT-06" else if task le 0 then "STD-E-HTT-06" else if joined eq 1 then "STD-E-NET-04" else if joined eq 2 then if handler_deadline le drain_deadline then "STD-E-HTT-10" else "STD-E-HTT-08" else if joined ne 0 then "STD-E-HTT-06" else ""
+      let snd: Int = if code3 eq "" then rt_net_send_raw(acc, resp, handler_timeout_ms, cancel_scope) else 0 sub 99
+      let code4: Text = if code3 ne "" then code3 else if snd lt 0 then net_error_code(snd) else ""
+      let cl: Int = if acc gt 0 then rt_net_close_raw(acc) else 0
+      ret if code4 ne "" then err(code4) else if cl lt 0 then err(net_error_code(cl)) else ok(snd)
+    end
   end
 end

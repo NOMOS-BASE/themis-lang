@@ -1,0 +1,9 @@
+// A read-only attenuated network capability is rejected statically when it
+// reaches http_client_send, whose grant parameter requires the call and write
+// rights.
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let d: capability net_cap = attenuate c { read }
+  let pool: http_pool = { max_conns: 1, idle_timeout_ms: 1000 }
+  let r: Result <Int, Text> = http_client_send(0, pool, 0, "127.0.0.1", 80, "GET / HTTP/1.1u{D}u{A}u{D}u{A}", 64, 1000, 0)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

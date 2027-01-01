@@ -1,0 +1,8 @@
+// A read-only attenuated network capability is rejected statically when it
+// reaches ws_client_upgrade, whose grant parameter requires the call and write
+// rights.
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let d: capability net_cap = attenuate c { read }
+  let r: Result <Int, Text> = ws_client_upgrade(0, "127.0.0.1", 80, "GET /chat HTTP/1.1u{D}u{A}Host: localhostu{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}", 64, 1000, 0)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

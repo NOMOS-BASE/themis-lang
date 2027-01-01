@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-AGT-02",
   "phase": "build",
-  "description": "Invocation timeout -> STD-E-AGT-10 (1310): a valid registered tool dispatched with timeout_ms 0 and with timeout_ms -1 returns STD-E-AGT-10 deterministically before the handler (recorded gap: no clock effect, elapsed wall-clock expiry not measurable); contrast timeout_ms 1000 returns ok with the echoed value 5.",
+  "description": "Invocation timeout -> STD-E-AGT-10 (1310): a valid registered tool dispatched with timeout_ms 0 and with timeout_ms -1 returns STD-E-AGT-10 deterministically before the handler; contrast timeout_ms 1000 returns ok with the echoed value 5. Elapsed-time expiry for a slow handler is covered by negative/handler_elapsed_timeout with the clock effect and the scope deadline setter.",
   "source": {
     "module_source": "std/agent/tool.themis",
     "driver": "tests/stdlib/modules/std.agent.tool/negative/timeout_expired/driver.themis"

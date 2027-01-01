@@ -106,7 +106,7 @@ fn tcb_manifests_shape_and_hash() {
         );
         assert_eq!(
             manifest.get("tir_schema_version").and_then(Value::as_str),
-            Some("0.0.8")
+            Some("0.0.9")
         );
         assert_eq!(
             manifest.get("release_set").and_then(Value::as_str),
@@ -347,11 +347,11 @@ fn preservation_contract_record() {
         contract
             .get("defined_behaviour_subset")
             .and_then(Value::as_str),
-        Some("DB-0.1")
+        Some("DB-1.0")
     );
     assert_eq!(
         contract.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.8")
+        Some("0.0.9")
     );
     let mechanisms = contract
         .get("mechanisms")
@@ -397,7 +397,7 @@ fn preservation_run_reports() {
             "preservation-report-tir-opt-corpus.json",
             "frozen_corpus",
             49,
-            44,
+            43,
             "frozen_corpus",
             "PRES-RUN-TIR-OPT-FROZEN-001",
         ),
@@ -429,7 +429,7 @@ fn preservation_run_reports() {
             report
                 .get("defined_behaviour_subset")
                 .and_then(Value::as_str),
-            Some("DB-0.1")
+            Some("DB-1.0")
         );
         assert_eq!(report.get("defect_count").and_then(Value::as_i64), Some(0));
         assert_eq!(

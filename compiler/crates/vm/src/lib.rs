@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic evaluator for the minimal TIR v0.0.1 execution subset.
+//! Deterministic evaluator for the DB-1.0 execution subset of TIR 0.0.9.
 //!
-//! Supported types are `i64`, `bool` and `unit`; instructions are `const`,
-//! `let`, `binop` (`add`, `sub`, `mul`, `eq`, `lt`) and `call`; terminators are
-//! `return` and `cond_br` (if/else). `br` and `unreachable` are deliberately
-//! omitted from this execution subset.
+//! DB-0.1 (kept as the older subset identifier): types `i64`, `bool` and
+//! `unit`; instructions `const`, `let`, `binop` (`add`, `sub`, `mul`, `eq`,
+//! `lt`) and `call`; terminators `return` and `cond_br` (if/else).
+//! DB-1.0 adds the TIR 0.0.9 WP-27 constructs: `text` and `bytes` constants,
+//! `bytes_from_text`, `text_from_bytes`, `bytes_eq`, first-class function
+//! values (`fn_ref`) and `call_indirect` ([THEMIS-PRES-001 §5]). `br` and
+//! `unreachable` remain omitted from this execution subset.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -21,13 +24,25 @@ pub enum ValueType {
     I64,
     Bool,
     Unit,
+    Text,
+    Bytes,
+    Fn,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     I64(i64),
     Bool(bool),
     Unit,
+    /// A `text` value is a finite byte sequence (THEMIS-LANG-LDS-001 §4.5):
+    /// byte-oriented, no UTF-8 validation. Text constants are the UTF-8 bytes
+    /// of the TIR canonical text literal.
+    Text(Vec<u8>),
+    /// A `bytes` value is a finite byte sequence; the TIR literal is lowercase
+    /// hexadecimal.
+    Bytes(Vec<u8>),
+    /// A first-class function value: the TIR function id `f<n>` it references.
+    Fn(String),
 }
 
 impl Value {
@@ -36,8 +51,17 @@ impl Value {
             Value::I64(_) => ValueType::I64,
             Value::Bool(_) => ValueType::Bool,
             Value::Unit => ValueType::Unit,
+            Value::Text(_) => ValueType::Text,
+            Value::Bytes(_) => ValueType::Bytes,
+            Value::Fn(_) => ValueType::Fn,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BytesEqOp {
+    Eq,
+    Ne,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +89,36 @@ pub enum Instr {
         operands: [String; 2],
     },
     Call {
+        id: String,
+        callee: String,
+        arguments: Vec<String>,
+    },
+    /// `bytes_from_text`: copy the bytes of a `text` value into a fresh `bytes`
+    /// value (byte-for-byte, no encoding validation).
+    BytesFromText {
+        id: String,
+        text: String,
+    },
+    /// `text_from_bytes`: copy the bytes of a `bytes` value into a fresh
+    /// `text` value (total, byte-oriented, no UTF-8 validation).
+    TextFromBytes {
+        id: String,
+        bytes: String,
+    },
+    /// `bytes_eq`: byte-wise equality (`eq`) or inequality (`ne`) of two
+    /// `bytes` values, yielding `bool`.
+    BytesEq {
+        id: String,
+        op: BytesEqOp,
+        operands: [String; 2],
+    },
+    /// `fn_ref`: the first-class function value of the TIR function `symbol`.
+    FnRef {
+        id: String,
+        symbol: String,
+    },
+    /// `call_indirect`: call through a value of `Fn` type.
+    CallIndirect {
         id: String,
         callee: String,
         arguments: Vec<String>,
@@ -270,7 +324,12 @@ fn validate_function(function: &Function) -> Result<(), VmError> {
                 Instr::Const { id, .. }
                 | Instr::Let { id, .. }
                 | Instr::BinOp { id, .. }
-                | Instr::Call { id, .. } => id,
+                | Instr::Call { id, .. }
+                | Instr::BytesFromText { id, .. }
+                | Instr::TextFromBytes { id, .. }
+                | Instr::BytesEq { id, .. }
+                | Instr::FnRef { id, .. }
+                | Instr::CallIndirect { id, .. } => id,
             };
             if id.is_empty() {
                 return Err(VmError::new(
@@ -287,6 +346,166 @@ fn validate_function(function: &Function) -> Result<(), VmError> {
         }
     }
     Ok(())
+}
+
+/// One evaluated instruction that does not recurse into a call. A call
+/// (`call` or `call_indirect`) is returned to `eval_function`, which performs
+/// the recursive call after this frame has returned: only the small
+/// `eval_function` frame accumulates per call-depth level.
+enum Step {
+    Continue,
+    Call {
+        id: String,
+        callee: String,
+        values: Vec<Value>,
+    },
+}
+
+fn step_instruction(
+    module: &Module,
+    env: &mut BTreeMap<String, Value>,
+    instr: &Instr,
+) -> Result<Step, VmError> {
+    match instr {
+        Instr::Const { id, value } => {
+            env.insert(id.clone(), value.clone());
+        }
+        Instr::Let { id, value } => {
+            let bound = lookup(env, value)?;
+            env.insert(id.clone(), bound);
+        }
+        Instr::BinOp { id, op, operands } => {
+            let [lhs_id, rhs_id] = operands;
+            let lhs = lookup(env, lhs_id)?;
+            let rhs = lookup(env, rhs_id)?;
+            let (lhs, rhs) = match (lhs, rhs) {
+                (Value::I64(l), Value::I64(r)) => (l, r),
+                _ => {
+                    return Err(VmError::new(
+                        VmErrorCode::TypeMismatch,
+                        format!("binop operands `{}` and `{}` must be i64", lhs_id, rhs_id),
+                    ))
+                }
+            };
+            let result = match op {
+                BinOp::Add => Value::I64(
+                    lhs.checked_add(rhs)
+                        .ok_or_else(|| overflow_error("add", lhs, rhs))?,
+                ),
+                BinOp::Sub => Value::I64(
+                    lhs.checked_sub(rhs)
+                        .ok_or_else(|| overflow_error("sub", lhs, rhs))?,
+                ),
+                BinOp::Mul => Value::I64(
+                    lhs.checked_mul(rhs)
+                        .ok_or_else(|| overflow_error("mul", lhs, rhs))?,
+                ),
+                BinOp::Eq => Value::Bool(lhs == rhs),
+                BinOp::Lt => Value::Bool(lhs < rhs),
+            };
+            env.insert(id.clone(), result);
+        }
+        Instr::Call {
+            id,
+            callee,
+            arguments,
+        } => {
+            if callee.is_empty() {
+                return Err(VmError::new(
+                    VmErrorCode::InvalidModule,
+                    "callee function id must not be empty",
+                ));
+            }
+            let mut values = Vec::with_capacity(arguments.len());
+            for argument in arguments {
+                values.push(lookup(env, argument)?);
+            }
+            return Ok(Step::Call {
+                id: id.clone(),
+                callee: callee.clone(),
+                values,
+            });
+        }
+        Instr::BytesFromText { id, text } => {
+            let value = match lookup(env, text)? {
+                Value::Text(bytes) => Value::Bytes(bytes),
+                _ => {
+                    return Err(VmError::new(
+                        VmErrorCode::TypeMismatch,
+                        format!("bytes_from_text operand `{}` must be text", text),
+                    ))
+                }
+            };
+            env.insert(id.clone(), value);
+        }
+        Instr::TextFromBytes { id, bytes } => {
+            let value = match lookup(env, bytes)? {
+                Value::Bytes(bytes) => Value::Text(bytes),
+                _ => {
+                    return Err(VmError::new(
+                        VmErrorCode::TypeMismatch,
+                        format!("text_from_bytes operand `{}` must be bytes", bytes),
+                    ))
+                }
+            };
+            env.insert(id.clone(), value);
+        }
+        Instr::BytesEq { id, op, operands } => {
+            let [left_id, right_id] = operands;
+            let (left, right) = match (lookup(env, left_id)?, lookup(env, right_id)?) {
+                (Value::Bytes(left), Value::Bytes(right)) => (left, right),
+                _ => {
+                    return Err(VmError::new(
+                        VmErrorCode::TypeMismatch,
+                        format!(
+                            "bytes_eq operands `{}` and `{}` must be bytes",
+                            left_id, right_id
+                        ),
+                    ))
+                }
+            };
+            let equal = left == right;
+            let result = match op {
+                BytesEqOp::Eq => equal,
+                BytesEqOp::Ne => !equal,
+            };
+            env.insert(id.clone(), Value::Bool(result));
+        }
+        Instr::FnRef { id, symbol } => {
+            if symbol.is_empty() || module.function(symbol).is_none() {
+                return Err(VmError::new(
+                    VmErrorCode::UnknownFunction,
+                    format!("fn_ref target `{}` is not a module function", symbol),
+                ));
+            }
+            env.insert(id.clone(), Value::Fn(symbol.clone()));
+        }
+        Instr::CallIndirect {
+            id,
+            callee,
+            arguments,
+        } => {
+            let target = match lookup(env, callee)? {
+                Value::Fn(target) => target,
+                _ => {
+                    return Err(VmError::new(
+                        VmErrorCode::TypeMismatch,
+                        format!("call_indirect callee `{}` must be a function value", callee),
+                    ))
+                }
+            };
+            let mut values = Vec::with_capacity(arguments.len());
+            for argument in arguments {
+                values.push(lookup(env, argument)?);
+            }
+            return Ok(Step::Call {
+                id: id.clone(),
+                callee: target,
+                values,
+            });
+        }
+    }
+    Ok(Step::Continue)
 }
 
 fn eval_function(
@@ -330,7 +549,7 @@ fn eval_function(
                 ),
             ));
         }
-        env.insert(param.id.clone(), *arg);
+        env.insert(param.id.clone(), arg.clone());
     }
 
     let mut block_id: &str = function.entry_block.as_str();
@@ -347,63 +566,9 @@ fn eval_function(
             })?;
 
         for instr in &block.instructions {
-            match instr {
-                Instr::Const { id, value } => {
-                    env.insert(id.clone(), *value);
-                }
-                Instr::Let { id, value } => {
-                    let bound = lookup(&env, value)?;
-                    env.insert(id.clone(), bound);
-                }
-                Instr::BinOp { id, op, operands } => {
-                    let [lhs_id, rhs_id] = operands;
-                    let lhs = lookup(&env, lhs_id)?;
-                    let rhs = lookup(&env, rhs_id)?;
-                    let (lhs, rhs) = match (lhs, rhs) {
-                        (Value::I64(l), Value::I64(r)) => (l, r),
-                        _ => {
-                            return Err(VmError::new(
-                                VmErrorCode::TypeMismatch,
-                                format!("binop operands `{}` and `{}` must be i64", lhs_id, rhs_id),
-                            ))
-                        }
-                    };
-                    let result = match op {
-                        BinOp::Add => Value::I64(
-                            lhs.checked_add(rhs)
-                                .ok_or_else(|| overflow_error("add", lhs, rhs))?,
-                        ),
-                        BinOp::Sub => Value::I64(
-                            lhs.checked_sub(rhs)
-                                .ok_or_else(|| overflow_error("sub", lhs, rhs))?,
-                        ),
-                        BinOp::Mul => Value::I64(
-                            lhs.checked_mul(rhs)
-                                .ok_or_else(|| overflow_error("mul", lhs, rhs))?,
-                        ),
-                        BinOp::Eq => Value::Bool(lhs == rhs),
-                        BinOp::Lt => Value::Bool(lhs < rhs),
-                    };
-                    env.insert(id.clone(), result);
-                }
-                Instr::Call {
-                    id,
-                    callee,
-                    arguments,
-                } => {
-                    if callee.is_empty() {
-                        return Err(VmError::new(
-                            VmErrorCode::InvalidModule,
-                            "callee function id must not be empty",
-                        ));
-                    }
-                    let mut values = Vec::with_capacity(arguments.len());
-                    for argument in arguments {
-                        values.push(lookup(&env, argument)?);
-                    }
-                    let result = eval_function(module, callee, &values, depth + 1)?;
-                    env.insert(id.clone(), result);
-                }
+            if let Step::Call { id, callee, values } = step_instruction(module, &mut env, instr)? {
+                let result = eval_function(module, &callee, &values, depth + 1)?;
+                env.insert(id, result);
             }
         }
 
@@ -472,7 +637,7 @@ fn lookup(env: &BTreeMap<String, Value>, id: &str) -> Result<Value, VmError> {
             "value id must not be empty",
         ));
     }
-    env.get(id).copied().ok_or_else(|| {
+    env.get(id).cloned().ok_or_else(|| {
         VmError::new(
             VmErrorCode::UndefinedValue,
             format!("value `{}` is not defined", id),

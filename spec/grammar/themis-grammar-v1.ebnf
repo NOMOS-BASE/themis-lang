@@ -31,6 +31,11 @@
 // boundary termination clause (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09). No
 // punctuation token is added; the allowlist stays at 13 and the 18 reserved
 // excluded words are unchanged.
+// Grammar v1.2 (artifact version 0.0.39, WP-27 static capability rights):
+// adds the keyword requires and the optional grant_requires annotation on a
+// grant capability parameter (grant c: capability CAP requires RIGHT, ...);
+// one keyword added (112 total), no punctuation token added and the 18
+// reserved excluded words are unchanged.
 
 start: module_decl
 
@@ -98,7 +103,12 @@ lifetime_params: "[" lifetime_param ("," lifetime_param)* "]"
 lifetime_param: "region" IDENT
 generic_args: "<" type ("," type)* ">"
 params: param ("," param)*
-param: param_mod? IDENT ":" type
+param: param_mod? IDENT ":" type grant_requires?
+// Grant capability parameter requirement annotation (grammar v1.2, WP-27):
+// the requires list is allowed only on a grant capability parameter; rights
+// are unique members of the closed set read, write, call, attenuate and are
+// canonicalized to that fixed order by the printer.
+grant_requires: "requires" right ("," right)*
 param_mod: "move"
          | "allocator"
          | "grant"
@@ -300,7 +310,7 @@ atomic_cas_expr: "atomic" tier "cas" place atom atom
 dispatch_expr: "dispatch" IDENT "(" args? ")"
 
 // --- lexer terminals ---
-IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|attenuate|audit|read|write|call|ffi|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|propagate|convert_to|panic|invariant_violation|resource_exhaustion|explicit_abort|termination|abort|unwind|effects|none|memory_mutate|filesystem|network|process_control|clock|random|logging|device|environment|task_control|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|Result|Option|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
+IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|requires|attenuate|audit|read|write|call|ffi|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|propagate|convert_to|panic|invariant_violation|resource_exhaustion|explicit_abort|termination|abort|unwind|effects|none|memory_mutate|filesystem|network|process_control|clock|random|logging|device|environment|task_control|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|Result|Option|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
 WILDCARD: "_"
 INT: /[0-9][0-9_]*/
 FLOAT: /[0-9][0-9_]*\.[0-9][0-9_]*/

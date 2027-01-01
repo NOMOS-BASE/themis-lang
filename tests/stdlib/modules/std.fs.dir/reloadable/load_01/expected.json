@@ -52,6 +52,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_fs_dir_name_bytes_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fdir_x5fname_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "dir_open",
           "native_symbol": "themis_std_x2efs_x2edir__dir_x5fopen",
           "visibility": "global"
@@ -99,6 +104,11 @@
         {
           "export_name": "dir_entry_name_length",
           "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fname_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_name_into",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fname_x5finto",
           "visibility": "global"
         },
         {

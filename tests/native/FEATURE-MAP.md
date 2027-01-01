@@ -14,7 +14,19 @@ to the tests in this directory.
 | ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) plus the `themis.abi_suite.v1` record check | pass (25/25; ABI-18 full escaped symbol names, ABI fixtures match frame-record codegen) |
 | Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | pass (10/10) |
 | Every artifact records the pinned toolchain version | `provenance` group: closed `themis.build_provenance.v1` record, pin values and negative pin cases | pass |
-| Two builds from identical inputs produce equal content hashes | `e2e` and `provenance` groups: IR, span table, source map, provenance and object are byte-identical across two builds; linked executable hash differs (Mach-O UUID), matching upstream `reproducible_binary=false` | partial: sidecars and object equal, executable bytes differ |
+| Two builds from identical inputs produce equal content hashes | `e2e`, `opt` and `provenance` groups: IR, span table, source map, provenance, object and the linked executable are byte-identical across two builds under different output names (`app`, `app2`) at `-O0`, `-O1` and `-O2`; `reproducible_binary=true`; two runner invocations write identical `RESULTS.json` | pass: every artifact incl. the linked executable is byte-identical and runs |
+
+## WP-31 exit criteria (native execution closure)
+
+| Exit criterion | Suite evidence | Status |
+|---|---|---|
+| `-O0` (default), `-O1`, `-O2` supported; other levels rejected | `opt` group: 42 case-level `-O1`/`-O2` builds (21 cases x 2 levels), each built twice (84 builds total; `app` and `app2`) + negative `--opt O3` -> `BUILD-E-UNSUPPORTED-OPT`, no artifacts; `build_tests.rs` unit tests | pass |
+| Optimisation level recorded in the build record and bound in provenance | `opt` and `provenance` groups: `build.json.opt_level`, `llvm_pass_flags` (`[]`, `['-O1']`, `['-O2']`), `llvm_passes` (declared pinned clang pipeline), `ir_compile_flags`; `provenance.recipe_version` = `themis.native_build.v1` (`-O0`) / `+O1` / `+O2`; `reproducible=true` | pass |
+| Optimisation passes declared in the TCB | `build.rs` `LLVM_PASSES_O0/O1/O2` (deduplicated `-print-pipeline-passes` names for the pinned clang 21.0.0); `docs/design/tcb-manifest.*.json` `TCB-LLVM-PASSES` justification; `spec/preservation/themis-preservation-and-tcb.md` section 3.8 | pass |
+| Differential results still agree at `-O1`/`-O2` | `opt` group: native exit/trap equals reference and VM outcome on the same TIR for all 21 cases at each level; the pinned clang optimisation pipeline changes the executable for 21/21 cases per level | pass |
+| TIR fixtures accepted by the independent verifier (TIR-18 canonical bytes) | `e2e` row: 12 `tir.json` fixtures are byte-equal to their canonical JCS projection (compact, sorted keys, no trailing newline); the two `wp27` fixtures pass `tir-verify --json` with verdict `pass` (ruleset `themis-verify.obligations.v3` 0.2.0) | pass |
+| Linked executable byte-reproducible and executable | `e2e`/`opt`/`provenance` groups: two builds byte-compare equal and both run; `LC_UUID` present (content-derived), ad-hoc `LC_CODE_SIGNATURE` present, `Identifier=themis_out`, no `N_OSO` debug-map entries, no temp build path in the image; `link_flags` records `-Wl,-S`, `-Wl,-reproducible`, `-framework Security`, `-framework CoreFoundation` | pass |
+| DB-1.0: reference, VM and native agree on the expanded TIR 0.0.9 subset | `wp27` group: `bytes_from_text`/`text_from_bytes`/`bytes_eq` (exit 16) and `fn_ref`/`call_indirect` (exit 42) agree on three paths — native at `-O0` (two builds byte-identical)/`-O1`/`-O2`, the reference evaluator (`value:i64:16`/`value:i64:42`) and the validated bytecode 0.0.2 VM (`value:i64:16`/`value:i64:42`); the `wp27` TIR documents are canonical JCS bytes and pass `tir-verify`. TIR 0.0.9 `requires` argument metadata is accepted by the validator/lowerer (no runtime value). | **pass**: DB-1.0 reached; `byte_text` and the other 0.0.8 text/bytes primitives stay outside DB-1.0 (declared boundary) |
 
 ## WP-12 exit criteria
 
@@ -42,7 +54,7 @@ to the tests in this directory.
 | ABI-11 | composite results x0/x1 and d0/d1 | `abi/abi11_composite_results` | pass |
 | ABI-12 | large composite result through x8 sret | `abi/abi12_sret` (caller `add x8, sp, #N` + `bl`; callee `mov xN, x8` + store through `xN`; IR `ptr sret({ i64, i64, i64 })`) | pass |
 | ABI-13 | callee-saved x19..x28 preservation | aggregate across 23 probe listings (0 writes, vacuous) | pass (vacuous) |
-| ABI-14 | 16-byte stack alignment | `abi/abi14_stack_alignment` plus aggregate sp adjustment scan (59 adjustments) | pass |
+| ABI-14 | 16-byte stack alignment | `abi/abi14_stack_alignment` plus aggregate sp adjustment scan (80 adjustments) | pass |
 | ABI-15 | frame record and incoming stack argument address | `abi/abi15_frame_record` | pass |
 | ABI-16 | x18 reserved | aggregate across 23 probe listings | pass |
 | ABI-17 | no red zone | aggregate across 23 probe listings | pass |
@@ -65,6 +77,9 @@ to the tests in this directory.
 | CMP-MAP-01 | Negative: mutated span row or dropped hash binding detected | `debug` three negative cases | pass |
 | CMP-PROV-01 | Provenance record shape, exact toolchain pin, seed, inputs, digests | `provenance` record check | pass |
 | CMP-PROV-01 | Negative: floating, minor-only or missing toolchain pin rejected | `provenance` negative pin check | pass |
+| CMP-PROV-01 | Two builds under different output names are byte-identical incl. the linked executable | `e2e`/`opt`/`provenance` two-build checks | pass |
+| CMP-PROV-01 | Linked image runs with `LC_UUID` + ad-hoc signature, no debug map / temp path | `provenance` linked-exe check | pass |
+| WP-31 opt levels | `-O1`/`-O2` build record, provenance recipe binding, pass declaration, three-path agreement | `opt` group (45 cases) | pass |
 
 ## Negative cases
 
@@ -97,3 +112,8 @@ to the tests in this directory.
   listing assertions plus runtime exit values instead).
 - DWARF record-type, variant-part and local-location DIEs (upstream records
   these as ABI section 9.3 limitation 4).
+- DB-1.0 beyond the WP-27 constructs: `byte_text` and the other 0.0.8
+  text/bytes primitives, `option`/`result` aggregates and region/allocator
+  runtime semantics remain outside DB-1.0 (`UnsupportedProjection` /
+  `unsupported`, never approximated); the `wp27` group records the promoted
+  five constructs and `const` text/bytes.

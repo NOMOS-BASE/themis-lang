@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/negative/byte_buffer_too_small",
+  "module_id": "std.os.process",
+  "kind": "negative",
+  "conformance_id": "STD-OS-02",
+  "phase": "build",
+  "description": "Byte-copy queries with an empty or too-small caller Text buffer return STD-E-OS-04 (1304) without a partial copy: process_arg_into with a 2-byte buffer or an empty buffer for an 18-byte argument and process_env_into with a 2-byte buffer or an empty buffer for a 13-byte environment value.",
+  "source": {
+    "module_source": "std/os/process.themis",
+    "driver": "tests/stdlib/modules/std.os.process/negative/byte_buffer_too_small/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2eprocess__fixture_x5fcheck",
+        "exercises": [
+          "process_arg_into",
+          "process_env_into"
+        ],
+        "arguments": [],
+        "expected_result": 804,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-OS-04",
+    "entry_allocator": true
+  }
+}

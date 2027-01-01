@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/positive/self_signal_delivery",
+  "module_id": "std.os.process",
+  "kind": "positive",
+  "conformance_id": "STD-OS-01",
+  "phase": "build",
+  "description": "Real V1 self-signal delivery: process_terminate with target 0 and signal 15 (SIGTERM) under the audited process_control boundary grant records the request and the host delivers SIGTERM to the calling process. Under the default disposition the fixture process terminates by SIGTERM (signal 15, shell status 143) before the launcher prints a result, which proves delivery without a runtime-check record (expected_signal SIGTERM).",
+  "source": {
+    "module_source": "std/os/process.themis",
+    "driver": "tests/stdlib/modules/std.os.process/positive/self_signal_delivery/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2eprocess__fixture_x5fcheck",
+        "exercises": [
+          "process_terminate"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 143
+      }
+    ],
+    "error_code": null,
+    "expected_signal": "SIGTERM"
+  }
+}

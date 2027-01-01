@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-HTT-02",
   "phase": "build",
-  "description": "A route matches the path and no registered route admits the request method -> STD-E-HTT-02 (1202): DELETE /users/42 (path matches GET /users/{id}), GET /users (path matches POST /users), POST /users/42, and a method outside the closed tag set 1..9 (0 and 10) on a matching path. Control: DELETE /missing matches no path -> STD-E-HTT-01; GET /users/42 -> 7 and POST /users -> 8 still match.",
+  "description": "STD-HTT-02 method_not_allowed with handler function values: a path matched by a registered route but with an unadmitted method (including method 0 and 10) returns STD-E-HTT-02 and no handler is called; an unmatched path with an unadmitted method returns STD-E-HTT-01; the admitted method calls the matched handler (GET /users/{id} -> h7, POST /users -> h8); result 1202.",
   "source": {
     "module_source": "std/http/router.themis",
     "driver": "tests/stdlib/modules/std.http.router/negative/method_not_allowed/driver.themis"

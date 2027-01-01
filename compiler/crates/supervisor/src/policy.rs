@@ -131,7 +131,7 @@ impl RestartPolicy {
     pub fn to_json(&self) -> Json {
         Json::obj(vec![
             ("record_kind", Json::str(RECORD_KIND_RESTART_POLICY)),
-            ("schema_version", Json::str("1.0")),
+            ("schema_version", Json::str("1.1")),
             ("policy_id", Json::str(self.policy_id.clone())),
             ("policy_source", Json::str(self.policy_source.clone())),
             ("max_restarts", Json::Int(self.max_restarts)),
@@ -273,7 +273,7 @@ mod tests {
     fn rejects_missing_policy_fields_and_bad_values() {
         let base = fixture("supervisor-restart-policy.json");
         let missing = Json::parse(
-            "{\"record_kind\":\"themis.supervisor_restart_policy.v1\",\"schema_version\":\"1.0\"}",
+            "{\"record_kind\":\"themis.supervisor_restart_policy.v1\",\"schema_version\":\"1.1\"}",
         )
         .unwrap();
         assert_eq!(
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_restart_conditions() {
-        let text = r#"{"record_kind":"themis.supervisor_restart_policy.v1","schema_version":"1.0","policy_id":"p","policy_source":"s","max_restarts":1,"period_seconds":10,"restart_on":["unhealthy","unhealthy"],"escalation":"fail_closed_stop"}"#;
+        let text = r#"{"record_kind":"themis.supervisor_restart_policy.v1","schema_version":"1.1","policy_id":"p","policy_source":"s","max_restarts":1,"period_seconds":10,"restart_on":["unhealthy","unhealthy"],"escalation":"fail_closed_stop"}"#;
         let v = parse_json_text(text).unwrap();
         let err = RestartPolicy::from_json(&v).unwrap_err();
         assert_eq!(err.code, codes::REVO_ERR_RESTART_POLICY);

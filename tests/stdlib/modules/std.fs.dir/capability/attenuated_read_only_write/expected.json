@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/capability/attenuated_read_only_write",
+  "module_id": "std.fs.dir",
+  "kind": "capability",
+  "conformance_id": "STD-FS-03",
+  "phase": "check",
+  "description": "An attenuated filesystem capability holding only the read right (attenuate c { read }) is statically rejected by themis-check with CAP-RIGHT-ABSENT when it reaches dir_create, whose grant parameter requires write.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/capability/attenuated_read_only_write/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-RIGHT-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

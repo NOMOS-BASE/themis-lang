@@ -1,0 +1,15 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap, allocator heap: Allocator) -> Int effects process_control, environment, memory_mutate do
+  region rb alloc heap do
+    let b0: Text = " "
+    let b1: Text = text_concat(b0, b0, heap)
+    let r1: Result <Int, Text> = process_arg_into(1, b1)
+    let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+    let r2: Result <Int, Text> = process_arg_into(1, "")
+    let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+    let r3: Result <Int, Text> = process_env_into("THEMIS_STDLIB_FIXTURE", b1)
+    let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+    let r4: Result <Int, Text> = process_env_into("THEMIS_STDLIB_FIXTURE", "")
+    let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+    ret if e1 and e2 and e3 and e4 then 804 else 1
+  end
+end

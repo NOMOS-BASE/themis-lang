@@ -232,6 +232,6 @@ mod tests {
             }
         }
         assert!(HealthResponse::from_json(&v2).is_err());
-        assert_eq!(SCHEMA_VERSION, "1.0");
+        assert_eq!(SCHEMA_VERSION, "1.1");
     }
 }

@@ -1,17 +1,75 @@
-fn fx_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
-  ret match r { ok(v) -> v eq want, err(_) -> false }
+fn h1 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 1, body: r.path })
+end
+fn h2 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 2, body: r.path })
+end
+fn h3 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 3, body: r.path })
+end
+fn h4 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 4, body: r.path })
+end
+fn h5 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 5, body: r.path })
+end
+fn h6 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 6, body: r.path })
+end
+fn h7 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 7, body: r.path })
+end
+fn h8 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 8, body: r.path })
+end
+fn h9 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 9, body: r.path })
+end
+fn h10 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 10, body: r.path })
+end
+fn h11 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 11, body: r.path })
+end
+fn h12 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 12, body: r.path })
+end
+fn h13 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 13, body: r.path })
+end
+fn h14 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 14, body: r.path })
+end
+fn h15 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 15, body: r.path })
+end
+fn h16 (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 16, body: r.path })
+end
+fn h_teapot (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: 418, body: r.path })
+end
+fn h_boom (r: route_request) -> Result <route_response, Text> effects none do
+  ret err("handler-boom")
+end
+fn h_method (r: route_request) -> Result <route_response, Text> effects none do
+  ret ok({ status: r.method, body: r.path })
 end
 
-fn fx_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+fn fx_ok (r: Result <route_response, Text>, want: Int, path: Text) -> Bool effects none do
+  ret match r { ok(resp) -> (resp.status eq want) and (resp.body eq path), err(_) -> false }
+end
+
+fn fx_err (r: Result <route_response, Text>, code: Text) -> Bool effects none do
   ret match r { ok(_) -> false, err(m) -> m eq code }
 end
 
-fn fx_add (t: router, method: Int, pattern: Text, tag: Int) -> router effects none do
-  ret match route_register(t, method, pattern, tag) { ok(v) -> v, err(_) -> t }
+fn fx_add (t: router, method: Int, pattern: Text, h: fn (route_request) -> Result <route_response, Text>) -> router effects none do
+  ret match route_register(t, method, pattern, h) { ok(v) -> v, err(_) -> t }
 end
 
-fn fx_add_err (t: router, method: Int, pattern: Text, tag: Int, code: Text) -> Bool effects none do
-  ret match route_register(t, method, pattern, tag) { ok(_) -> false, err(m) -> m eq code }
+fn fx_add_err (t: router, method: Int, pattern: Text, h: fn (route_request) -> Result <route_response, Text>, code: Text) -> Bool effects none do
+  ret match route_register(t, method, pattern, h) { ok(_) -> false, err(m) -> m eq code }
 end
 
 fn fx_pat_err (pattern: Text, code: Text) -> Bool effects none do
@@ -32,23 +90,23 @@ end
 
 export version 1 fn fixture_check () -> Int effects none do
   let t0: router = router_new()
-  let t1: router = fx_add(t0, 1, "/users/{id}", 7)
-  let t2: router = fx_add(t1, 2, "/users", 8)
-  let d_get_param: Bool = fx_ok(route_dispatch(t2, 1, "/users/42"), 7)
-  let d_post_exact: Bool = fx_ok(route_dispatch(t2, 2, "/users"), 8)
-  let t3: router = fx_add(t2, 1, "/a/{id}/b", 12)
-  let d_mid_param: Bool = fx_ok(route_dispatch(t3, 1, "/a/xyz/b"), 12)
+  let t1: router = fx_add(t0, 1, "/users/{id}", h7)
+  let t2: router = fx_add(t1, 2, "/users", h8)
+  let d_get_param: Bool = fx_ok(route_dispatch(t2, 1, "/users/42"), 7, "/users/42")
+  let d_post_exact: Bool = fx_ok(route_dispatch(t2, 2, "/users"), 8, "/users")
+  let t3: router = fx_add(t2, 1, "/a/{id}/b", h12)
+  let d_mid_param: Bool = fx_ok(route_dispatch(t3, 1, "/a/xyz/b"), 12, "/a/xyz/b")
   let d_mid_short: Bool = fx_err(route_dispatch(t3, 1, "/a/xyz"), "STD-E-HTT-01")
-  let t4: router = fx_add(t3, 2, "/users/{id}", 10)
-  let t5: router = fx_add(t4, 2, "/users/42", 11)
-  let d_exact_wins: Bool = fx_ok(route_dispatch(t5, 2, "/users/42"), 11)
-  let d_param_fallback: Bool = fx_ok(route_dispatch(t5, 2, "/users/43"), 10)
-  let d_get_kept: Bool = fx_ok(route_dispatch(t5, 1, "/users/42"), 7)
-  let t6: router = fx_add(t5, 1, "/x/{a}", 13)
-  let t7: router = fx_add(t6, 1, "/x/{b}", 14)
-  let d_first_param: Bool = fx_ok(route_dispatch(t7, 1, "/x/hello"), 13)
-  let t8: router = fx_add(t7, 1, "/", 3)
-  let d_root: Bool = fx_ok(route_dispatch(t8, 1, "/"), 3)
+  let t4: router = fx_add(t3, 2, "/users/{id}", h10)
+  let t5: router = fx_add(t4, 2, "/users/42", h11)
+  let d_exact_wins: Bool = fx_ok(route_dispatch(t5, 2, "/users/42"), 11, "/users/42")
+  let d_param_fallback: Bool = fx_ok(route_dispatch(t5, 2, "/users/43"), 10, "/users/43")
+  let d_get_kept: Bool = fx_ok(route_dispatch(t5, 1, "/users/42"), 7, "/users/42")
+  let t6: router = fx_add(t5, 1, "/x/{a}", h13)
+  let t7: router = fx_add(t6, 1, "/x/{b}", h14)
+  let d_first_param: Bool = fx_ok(route_dispatch(t7, 1, "/x/hello"), 13, "/x/hello")
+  let t8: router = fx_add(t7, 1, "/", h3)
+  let d_root: Bool = fx_ok(route_dispatch(t8, 1, "/"), 3, "/")
   let c0: Bool = route_count(t0) eq 0
   let c8: Bool = route_count(t8) eq 8
   let pv_param: Bool = fx_pv(t2, 0, 2, "/users/{id}", 7, 11, 1)
@@ -56,5 +114,12 @@ export version 1 fn fixture_check () -> Int effects none do
   let pv_mid: Bool = fx_pv(t8, 2, 2, "/a/{id}/b", 3, 7, 1)
   let pv_root: Bool = fx_pv(t8, 7, 1, "/", 0, 0, 0 sub 1)
   let pv_missing: Bool = fx_pv_err(t8, 8, "STD-E-HTT-01")
-  ret if d_get_param and d_post_exact and d_mid_param and d_mid_short and d_exact_wins and d_param_fallback and d_get_kept and d_first_param and d_root and c0 and c8 and pv_param and pv_exact and pv_mid and pv_root and pv_missing then 0 else 1
+  // The matched handler function value is called directly with the request
+  // value: it receives the request method and path, may return any response
+  // status/body, and its own error value is propagated by route_dispatch.
+  let tb: router = fx_add(fx_add(fx_add(router_new(), 1, "/boom", h_boom), 9, "/teapot", h_teapot), 5, "/m", h_method)
+  let d_boom: Bool = fx_err(route_dispatch(tb, 1, "/boom"), "handler-boom")
+  let d_teapot: Bool = fx_ok(route_dispatch(tb, 9, "/teapot"), 418, "/teapot")
+  let d_method_in: Bool = fx_ok(route_dispatch(tb, 5, "/m"), 5, "/m")
+  ret if d_get_param and d_post_exact and d_mid_param and d_mid_short and d_exact_wins and d_param_fallback and d_get_kept and d_first_param and d_root and c0 and c8 and pv_param and pv_exact and pv_mid and pv_root and pv_missing and d_boom and d_teapot and d_method_in then 0 else 1
 end

@@ -1,7 +1,7 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.11  
-**Version:** 0.0.11  
+**Status:** Draft — 0.0.12  
+**Version:** 0.0.12  
 **Date:** 1 January 2027  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
@@ -129,6 +129,7 @@ Mapping from the §21 proposal names to the tracked layout of record:
 | `tests/effects/` | `tests/effects/` |
 | `tests/concurrency/` | `tests/ownership/concurrency/` |
 | `tests/assurance/` | `tests/preservation/` |
+| `tests/verify/` | `tests/verify/` (independent TIR verifier conformance suite, WP-32) |
 | `examples/` | `examples/` (four small source programs for the native path, with the [getting started guide](getting-started.md)) |
 | `tools/agent-api/`, `tools/translator/`, `tests/translation/`, `tests/agent-benchmarks/` | no tracked path in this revision; the §21 names stay reserved and are not layout paths of record |
 
@@ -179,6 +180,7 @@ tests/native/
 tests/preservation/
 tests/packages/
 tests/stdlib/
+tests/verify/
 tests/lsp/
 examples/
 policy/
@@ -236,6 +238,7 @@ The table records the purpose, the state and the owner of each path. `Status` is
 | `tools/translator/` | Read-only translators | planned | THEMIS-TRANSLATION-SPEC-001 §2; §4 |
 | `tools/diagnostics/` | Diagnostic tooling and the diagnostic code registry | planned | THEMIS-ARCH-LANG-001 §23.1 OD-11; decision D-12 |
 | `tests/` | Grammar, semantic, ownership, effects, concurrency, assurance, translation and agent-benchmark test suites | planned | THEMIS-LANG-LDS-001 §20; THEMIS-ASSURANCE-SPEC-001 §15; THEMIS-ARCH-LANG-001 §5.6 |
+| `tests/verify/` | Independent TIR verifier conformance suite (`tir-verify` ruleset `themis-verify.obligations.v3`): tracked canonical TIR fixtures, runner, deterministic RESULTS, feature map | exists | THEMIS-ASSURANCE-SPEC-001 §15; WP-32 |
 | `examples/` | Illustrative and conformance examples | planned | THEMIS-LANG-LDS-001 §17 |
 
 ## 3. Naming conventions
@@ -419,3 +422,4 @@ Push to `main`:
 | 0.0.9 | 30 December 2026 | Replace the OPEN wording for the companion artifacts in §4 with the decision records and publication status (TIR schema published under `spec/tir/`, D-10; manifest and lock record, D-09; promotion policy and decision record, D-08; TCB and assumption records, D-06; claim and evidence schemas, D-19; diagnostic schema and code registry published under `spec/diagnostics/`, D-12); record `docs-check` as a required status check on `main` (§8, REPO-Q-04); align the specification set version reference to 0.0.36. No decision changed. |
 | 0.0.10 | 31 December 2026 | Reconcile the layout with the tracked tree: new §1.1 records the tracked layout of record (`compiler/crates/<crate>` cargo workspace, `std/`, `tests/<suite>` conformance suites, `spec/` companion artifact directories) and the mapping from the [THEMIS-LANG-LDS-001 §21] proposal names, and carries the path list read by the `repository-layout` rule of `scripts/check-docs.py`; §1 states that §1.1 governs where a §21 proposal name and a tracked path differ; §8 states the twelve rules of the checker, including `repository-layout`. No normative specification changed. |
 | 0.0.11 | 1 January 2027 | Align the specification set version reference in §0 to 0.1.0 (the 0.1.0 V1 release-set milestone; the reference was stale at 0.0.36). No normative specification changed. |
+| 0.0.12 | 1 January 2027 | Add the `tests/verify/` independent TIR verifier conformance suite (WP-32) to the §1.1 mapping and to the §2 path inventory. It enters the §1.1 tracked layout path list when the suite is committed. No normative specification changed. |

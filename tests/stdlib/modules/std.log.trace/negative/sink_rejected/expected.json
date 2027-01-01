@@ -23,6 +23,7 @@
         "expected_exit_status": 0
       }
     ],
-    "error_code": "STD-E-LOG-01"
+    "error_code": "STD-E-LOG-01",
+    "entry_allocator": true
   }
 }

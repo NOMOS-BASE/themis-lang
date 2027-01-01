@@ -1,0 +1,9 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_count": 1
+  },
+  "note": "Gap witness e09 resolved by TIR 0.0.9: a call through a function value lowers to fn_ref/call_indirect and the effects-none caller keeps its effect set."
+}

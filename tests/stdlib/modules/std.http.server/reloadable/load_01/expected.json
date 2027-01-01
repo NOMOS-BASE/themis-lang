@@ -53,6 +53,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_recv_bytes_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5frecv_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "server_parse_head",
           "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fparse_x5fhead",
           "visibility": "global"
@@ -115,6 +120,16 @@
         {
           "export_name": "server_serve_one",
           "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fserve_x5fone",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_serialize_response",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fserialize_x5fresponse",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_serve_drain",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fserve_x5fdrain",
           "visibility": "global"
         }
       ]

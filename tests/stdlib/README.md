@@ -503,7 +503,9 @@ claimed as covered):
   constructor or `Bytes` literal (item 2) and first-class function values
   with TIR indirect-call lowering (item 3); the router returns a closed
   handler tag and the middleware chain takes a caller-supplied handler
-  `Result` value (Q5 ruling).
+  `Result` value (Q5 ruling). (Both language additions are superseded by the
+  WP-28 closure update below: `byte_text`/`Bytes` and TIR 0.0.9
+  `fn_ref`/`call_indirect` are landed.)
 - (i) Harness allocator provisioning is closed by W4 (ruling Q4): a call-mode
   entry of signature `(allocator)->i64` runs with host heap handle 0
   (`expected.entry_allocator: true`); the remaining blocked items are the
@@ -621,43 +623,14 @@ Recorded gaps carried from WP-22 to WP-25:
   and no buffer is allocated; (j) `STD-E-OS-06` system-error unmappable clause
   and the host `process_terminate` status 4 path are unreachable in the V1
   host runtime.
-- WP-24 (network transport, network protocols, HTTP framework clusters):
-  (a) TLS is policy-only in V1 (Q3): the `STD-NET-01` positive handshake
-  clause, the `STD-NET-02` `STD-E-NET-07` untrusted-chain clause and the
-  `STD-NET-04` certificate-verification-by-default rejection clause are
-  recorded gaps (no TLS provider, no in-process peer, no certificate
-  generator); no fixture fakes a handshake; (b) Q6 `STD-NET-01` DNS elements:
-  name resolution returns a scalar bounded address count (cap 8); address
-  list contents and the section 11.1 address formatting clause are gaps;
-  (c) `STD-PRO-01`/`STD-PRO-04` WebSocket gaps: payload masking and frame
-  encoding, `Sec-WebSocket-Accept` SHA-1/base64 derivation and
-  server-to-client frame byte observability are gaps; upgrade head parsing,
-  frame header parsing, close codes and bounds pass; (d) `STD-PRO-01`/
-  `STD-PRO-04` codec encode gap: the encode side is blocked by the missing
-  byte-to-Text constructor / `Bytes` literal; decode, selector and size
-  surface and bounded varint decode pass; (e) `STD-HTT-01`/`STD-HTT-04` server
-  concurrent in-flight drain: the host task runtime creates no thread, executes
-  no child body and `task_checkpoint` never returns 2 (no deadline setter), so
-  graceful shutdown is asserted structurally (state transitions, drain 0 ->
-  `STD-E-HTT-08`, request during or after shutdown -> `STD-E-HTT-09`, handler
-  timeout -> `STD-E-HTT-10`, cancelled scope at a checkpoint -> `STD-E-NET-04`);
-  (f) received stream bytes are not observable in module code (Q7): the
-  loopback round trip asserts byte counts only; byte-exact echo is
-  host-runtime Rust unit test evidence, not a module-level fixture; (g) Q6
-  `STD-NET-03`/`STD-PRO-03`/`STD-HTT-03` read-only attenuated right refusal:
-  no static per-operation right rule and no `capability_derive` lowering exist,
-  so that clause is a recorded gap; no-capability, scope-escape and
-  rights-widening clauses pass; (h) language additions deferred, not done: a
-  byte-to-Text constructor or `Bytes` literal and first-class function values
-  with TIR indirect-call lowering; the router returns a closed handler tag and
-  the middleware chain takes a caller-supplied handler `Result` value; (i)
-  harness allocator provisioning is closed by W4 (call-mode entry
-  `(allocator)->i64` runs with host heap handle 0); `std.http.server`'s serve
-  export carries no allocator parameter so response bodies are a closed
-  static table (`0`/`2`/`5` bytes; other values `STD-E-HTT-06`); (j)
-  `http_serialize_request` is compiled and type-checked but its LLVM region
-  lowering resolves the `text_concat` allocator to the lexical region arena
-  handle, so the serializer runtime is not exercised by a fixture.
+- WP-24 (network transport, network protocols, HTTP framework clusters): the
+  recorded gaps of this WP-24 QA record are superseded by the WP-28 closure
+  update below (real TLS provider, DNS address formatting, receive bytes,
+  WebSocket accept/frame codec, codec encode, HTTP loopback exchange with
+  streaming bodies, genuine concurrent server drain, static read-only right
+  refusal and `requires` annotations). The only WP-24-era clause that remains
+  open is the direct first-class handler call in `std.http.router` and
+  `std.http.middleware` (see the closure update).
 - WP-25 (agent SDK cluster): (a) capability value carrier (design note Q2):
   both modules declare `export version 1 capability policy_cap filesystem`
   with `grant policy_cap at boundary main` (metadata `entry_grants` record
@@ -694,6 +667,102 @@ Recorded gaps carried from WP-22 to WP-25:
   produce `CAP-ABSENT` for these modules; (i) the duplicated "## Module map"
   block in `FEATURE-MAP.md` is updated identically in both copies and not
   deduplicated in WP-25 cards (recorded for a later docs card).
+
+## WP-28 network closure update (V1.1, task-2)
+
+WP-28 closed the recorded network gaps of the WP-24 QA record. The artifacts
+that carry the closure are THEMIS-ABI-001 0.5.0 (host-buffer convention, ten
+new symbols, real TLS provider contract, `_themis_rt_process_terminate` real
+self-signal delivery), `std/host-bindings.json` (ABI artifact version 0.5.0;
+135 bindings), `compiler/crates/host-runtime` (host-buffer handle table,
+socket/UDP receive bytes, file read bytes, directory-entry name bytes, DNS
+address formatting, macOS Security.framework SecureTransport/SecTrust TLS 1.2
+provider with local CA-signed EC P-256 test certificates under
+`compiler/crates/host-runtime/tests/certs/`, real `task_set_deadline`, real
+self-`SIGTERM`), `std/net/*`, `std/proto/*` and `std/http/*`.
+
+Closed clauses and their fixtures:
+
+- Real TLS handshake: `STD-NET-01` positive handshake with certificate
+  verification by default against the supplied CA trust anchor
+  (`std.net.tls/positive/verify_by_default_handshake`), the explicit opt-in
+  disable pair (`std.net.tls/positive/opt_in_disable`), untrusted chain
+  `STD-E-NET-07` and server-name mismatch `STD-E-NET-07`
+  (`std.net.tls/negative/{untrusted_chain,hostname_mismatch}`), handshake
+  failure against a non-TLS peer `STD-E-NET-08`
+  (`std.net.tls/negative/handshake_failed`), malformed anchors
+  `STD-E-NET-09` (`std.net.tls/negative/anchors_missing`). The single-threaded
+  fixtures use the documented local loopback TLS peer
+  `_themis_rt_tls_loopback` (ABI 0.5.0): it runs a real client handshake
+  against a real server handshake over a fresh loopback TCP pair and never
+  fabricates a handshake; `_themis_rt_tls_accept` is the blocking
+  listener-based server peer. TLS connection handles work with
+  `tls_send`/`tls_recv`/`tls_recv_bytes`/`tls_close` as well as the raw
+  `net_send`/`net_recv`/`net_recv_bytes`/`net_close` symbols.
+- Receive bytes observable (`Q7`): ABI 0.5.0 host-buffer convention (handle +
+  `buf_len`/`buf_copy`/`buf_release`) and `net_recv_bytes` /
+  `net_udp_recv_bytes` / `tls_recv_bytes` / `http_stream_write` /
+  `rt_net_recv_bytes`. Fixtures:
+  `std.net.socket/positive/recv_bytes_loopback`,
+  `std.net.tls/positive/verify_by_default_handshake`,
+  `std.proto.http/positive/loopback_exchange`,
+  `std.proto.websocket/positive/upgrade_frame_loopback`,
+  `std.http.server/positive/drain_dynamic_body`.
+- DNS address list formatting: `dns_resolve_addr` writes the formatted address
+  text of a 0-based element into a caller Text buffer; count API unchanged.
+  Fixture: `std.net.dns/positive/address_formatting`.
+- WebSocket `Sec-WebSocket-Accept` (SHA-1 + base64 in pure source), payload
+  masking and frame encoding, frame decoding and server-to-client byte
+  observability. Fixtures:
+  `std.proto.websocket/positive/accept_and_frame_codec` and
+  `std.proto.websocket/positive/upgrade_frame_loopback`.
+- Codec encode side over the `byte_text`/`bytes_from_text`/`bytes_concat`
+  Bytes primitives with explicit allocator and `out_limit`, and an
+  encode/decode round trip. Fixture:
+  `std.proto.codec/positive/encode_roundtrip`.
+- HTTP loopback client exchange through a bound listener, explicit-allocator
+  serializer, streaming body write/read and observable response bytes.
+  Fixture: `std.proto.http/positive/loopback_exchange`.
+- HTTP server wire head received and parsed through the host-buffer API,
+  dynamic response bodies with the explicit allocator, and a genuine
+  concurrent in-flight handler drained through the structured task scope (real
+  host thread child body + scope deadline setter): drain budget expiry
+  `STD-E-HTT-08`, handler timeout `STD-E-HTT-10`, cancellation
+  `STD-E-NET-04`. Fixture:
+  `std.http.server/positive/drain_dynamic_body`.
+- Static read-only attenuated right refusal (`Q6`): `requires` annotations on
+  the grant parameters of the network operations (`call`, `read`, `write`
+  rights as applicable); fixtures
+  `std.net.{socket,tls}/capability/read_only_right_refusal`,
+  `std.proto.{http,websocket}/capability/read_only_right_refusal`,
+  `std.http.server/capability/read_only_right_refusal` (diagnostic
+  `CAP-RIGHT-ABSENT`).
+- Reloadable `load_01` export expectation lists were regenerated for the
+  modules whose export tables changed (`std.net.{socket,tls,dns}`,
+  `std.proto.{http,websocket,codec}`, `std.http.server`); `load_01..05` pass
+  for all nine network modules.
+
+Router and middleware handler function values (TIR 0.0.9 closure): the
+`STD-HTTP-01` handler-call clause is now closed as well. `std.http.router`
+stores a first-class handler `fn (route_request) -> Result <route_response,
+Text>` in each route slot (`route_register (table, method, pattern, h)`) and
+`route_dispatch` calls the matched handler directly with the request value
+`{ method, path }` through `fn_ref`/`call_indirect`, returning the handler's
+`Result` unchanged; no handler is called on `STD-E-HTT-01`/`STD-E-HTT-02`.
+`std.http.middleware` takes the application handler `fn (mw_request) ->
+Result <mw_response, Text>` in `middleware_run`, calls it directly only after
+every slot passes, returns `ok(response)` unchanged and maps a handler `err`
+to `STD-E-HTT-06`; a short-circuiting slot or malformed chain returns
+`STD-E-HTT-05` without calling the handler. Fixtures updated:
+`std.http.router/{positive/route_match,positive/must_disposal,negative/route_not_found,negative/method_not_allowed,negative/invalid_pattern,negative/duplicate_route,negative/must_disposal}`
+and
+`std.http.middleware/{positive/chain_order,positive/must_disposal,negative/short_circuit,negative/handler_failed,negative/must_disposal}`
+now register and pass real handler functions (handler status identity,
+request path/method echo, custom status/body, handler error propagation and
+"handler not called on rejection" are asserted); the LOAD-05 TIR document
+pairs for both modules were regenerated at TIR 0.0.9 for the new signatures.
+`STD-HTT-01`..`STD-HTT-05` and the router/middleware module rows are
+`implemented`.
 
 ## Files
 

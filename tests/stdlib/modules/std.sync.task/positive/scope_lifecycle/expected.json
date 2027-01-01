@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-SYN-02",
   "phase": "build",
-  "description": "Open a structured scope with fail_fast policy and bounded timeout, spawn a child with an admitted value class, join it with status 0, checkpoint normal, cancel the scope and observe cancellation at the next checkpoint.",
+  "description": "Open a structured scope with fail_fast policy and bounded timeout (deadline registered with the host setter), spawn a child body on a host thread with an admitted value class and env 41, join it and receive the child status 0, checkpoint normal, cancel the scope and observe cancellation at the next checkpoint.",
   "source": {
     "module_source": "std/sync/task.themis",
     "driver": "tests/stdlib/modules/std.sync.task/positive/scope_lifecycle/driver.themis"

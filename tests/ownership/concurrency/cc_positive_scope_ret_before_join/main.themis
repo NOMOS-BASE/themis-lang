@@ -1,5 +1,5 @@
 module m id "themis.own.concurrency.cc_positive_scope_ret_before_join" generation 1 aliasing tree_borrows do
-  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel, task_control do
     scope s fail_fast timeout 10 milliseconds cancel tok do
       task t1 do
         ret unit

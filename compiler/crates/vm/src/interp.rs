@@ -13,7 +13,7 @@ use themis_bytecode::{
     validate, Container, DecodeError, ValidationCode, ValidationError, CODE_TAG, REQUIRED_TAG,
 };
 
-use crate::{BinOp, Value, ValueType, VmError, VmErrorCode, MAX_CALL_DEPTH};
+use crate::{BinOp, BytesEqOp, Value, ValueType, VmError, VmErrorCode, MAX_CALL_DEPTH};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecError {
@@ -110,6 +110,29 @@ enum Item {
         callee: String,
         args: Vec<String>,
     },
+    BytesFromText {
+        id: String,
+        text: String,
+    },
+    TextFromBytes {
+        id: String,
+        bytes: String,
+    },
+    BytesEq {
+        id: String,
+        op: BytesEqOp,
+        lhs: String,
+        rhs: String,
+    },
+    FnRef {
+        id: String,
+        symbol: String,
+    },
+    CallIndirect {
+        id: String,
+        callee: String,
+        args: Vec<String>,
+    },
     Block {
         label: String,
         body: Body,
@@ -159,7 +182,7 @@ fn lookup(env: &BTreeMap<String, Value>, id: &str) -> Result<Value, VmError> {
             "value id must not be empty",
         ));
     }
-    env.get(id).copied().ok_or_else(|| {
+    env.get(id).cloned().ok_or_else(|| {
         vm_err(
             VmErrorCode::UndefinedValue,
             format!("value `{}` is not defined", id),
@@ -261,7 +284,7 @@ fn execute_function(
         if arg.value_type() != param.1 {
             return Err(arg_type_error(&param.0, &function.id));
         }
-        env.insert(param.0.clone(), *arg);
+        env.insert(param.0.clone(), arg.clone());
     }
 
     match exec_body(module, function, &function.body, &mut env, depth)? {
@@ -341,7 +364,7 @@ fn exec_body(
     for item in &body.items {
         match item {
             Item::Const { id, value } => {
-                env.insert(id.clone(), *value);
+                env.insert(id.clone(), value.clone());
             }
             Item::Let { id, value } => {
                 let bound = lookup(env, value)?;
@@ -352,6 +375,70 @@ fn exec_body(
             }
             Item::Call { id, callee, args } => {
                 exec_call(module, env, id, callee, args, depth)?;
+            }
+            Item::BytesFromText { id, text } => {
+                let value = match lookup(env, text)? {
+                    Value::Text(bytes) => Value::Bytes(bytes),
+                    _ => {
+                        return Err(vm_err(
+                            VmErrorCode::TypeMismatch,
+                            format!("bytes_from_text operand `{}` must be text", text),
+                        ))
+                    }
+                };
+                env.insert(id.clone(), value);
+            }
+            Item::TextFromBytes { id, bytes } => {
+                let value = match lookup(env, bytes)? {
+                    Value::Bytes(bytes) => Value::Text(bytes),
+                    _ => {
+                        return Err(vm_err(
+                            VmErrorCode::TypeMismatch,
+                            format!("text_from_bytes operand `{}` must be bytes", bytes),
+                        ))
+                    }
+                };
+                env.insert(id.clone(), value);
+            }
+            Item::BytesEq { id, op, lhs, rhs } => {
+                let (left, right) = match (lookup(env, lhs)?, lookup(env, rhs)?) {
+                    (Value::Bytes(left), Value::Bytes(right)) => (left, right),
+                    _ => {
+                        return Err(vm_err(
+                            VmErrorCode::TypeMismatch,
+                            format!("bytes_eq operands `{}` and `{}` must be bytes", lhs, rhs),
+                        ))
+                    }
+                };
+                let equal = left == right;
+                let result = match op {
+                    BytesEqOp::Eq => equal,
+                    BytesEqOp::Ne => !equal,
+                };
+                env.insert(id.clone(), Value::Bool(result));
+            }
+            Item::FnRef { id, symbol } => {
+                if !module.functions.contains_key(symbol) {
+                    return Err(unknown_function_error(symbol));
+                }
+                env.insert(id.clone(), Value::Fn(symbol.clone()));
+            }
+            Item::CallIndirect { id, callee, args } => {
+                let target = match lookup(env, callee)? {
+                    Value::Fn(target) => target,
+                    _ => {
+                        return Err(vm_err(
+                            VmErrorCode::TypeMismatch,
+                            format!("call_indirect callee `{}` must be a function value", callee),
+                        ))
+                    }
+                };
+                let mut values = Vec::with_capacity(args.len());
+                for argument in args {
+                    values.push(lookup(env, argument)?);
+                }
+                let result = execute_function(module, &target, &values, depth + 1)?;
+                env.insert(id.clone(), result);
             }
             Item::Block { label, body } => match exec_body(module, function, body, env, depth)? {
                 Flow::Return(value) => return Ok(Flow::Return(value)),
@@ -500,8 +587,32 @@ fn parse_type(value: &Json) -> Result<ValueType, ()> {
         "i64" => Ok(ValueType::I64),
         "bool" => Ok(ValueType::Bool),
         "unit" => Ok(ValueType::Unit),
+        "text" => Ok(ValueType::Text),
+        "bytes" => Ok(ValueType::Bytes),
+        "fn" => Ok(ValueType::Fn),
         _ => Err(()),
     }
+}
+
+fn parse_hex_bytes(text: &str) -> Result<Vec<u8>, ()> {
+    if text.len() % 2 != 0 {
+        return Err(());
+    }
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(text.len() / 2);
+    let nibble = |byte: u8| -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            _ => None,
+        }
+    };
+    for pair in bytes.chunks(2) {
+        let high = nibble(pair[0]).ok_or(())?;
+        let low = nibble(pair[1]).ok_or(())?;
+        out.push((high << 4) | low);
+    }
+    Ok(out)
 }
 
 fn parse_binop(name: &str) -> Result<BinOp, ()> {
@@ -529,6 +640,15 @@ fn parse_literal(ty: ValueType, value: &Json) -> Result<Value, ()> {
             Json::Str(text) if text == "unit" => Ok(Value::Unit),
             _ => Err(()),
         },
+        ValueType::Text => match value {
+            Json::Str(text) => Ok(Value::Text(text.as_bytes().to_vec())),
+            _ => Err(()),
+        },
+        ValueType::Bytes => match value {
+            Json::Str(text) => Ok(Value::Bytes(parse_hex_bytes(text)?)),
+            _ => Err(()),
+        },
+        ValueType::Fn => Err(()),
     }
 }
 
@@ -572,6 +692,40 @@ fn parse_item(value: &Json) -> Result<Item, ()> {
                 args.push(arg.as_str().ok_or(())?.to_string());
             }
             Ok(Item::Call {
+                id: required_str(map, "id")?,
+                callee: required_str(map, "callee")?,
+                args,
+            })
+        }
+        "bytes_from_text" => Ok(Item::BytesFromText {
+            id: required_str(map, "id")?,
+            text: required_str(map, "text")?,
+        }),
+        "text_from_bytes" => Ok(Item::TextFromBytes {
+            id: required_str(map, "id")?,
+            bytes: required_str(map, "bytes")?,
+        }),
+        "bytes_eq" => Ok(Item::BytesEq {
+            id: required_str(map, "id")?,
+            op: match map.get("cmp").and_then(Json::as_str).ok_or(())? {
+                "eq" => BytesEqOp::Eq,
+                "ne" => BytesEqOp::Ne,
+                _ => return Err(()),
+            },
+            lhs: required_str(map, "lhs")?,
+            rhs: required_str(map, "rhs")?,
+        }),
+        "fn_ref" => Ok(Item::FnRef {
+            id: required_str(map, "id")?,
+            symbol: required_str(map, "symbol")?,
+        }),
+        "call_indirect" => {
+            let args_json = map.get("args").and_then(Json::as_arr).ok_or(())?;
+            let mut args = Vec::with_capacity(args_json.len());
+            for arg in args_json {
+                args.push(arg.as_str().ok_or(())?.to_string());
+            }
+            Ok(Item::CallIndirect {
                 id: required_str(map, "id")?,
                 callee: required_str(map, "callee")?,
                 args,

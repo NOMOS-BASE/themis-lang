@@ -2,18 +2,24 @@
 //!
 //! Usage:
 //!   themis-mutate [--repo <path>] [--out <report path>] [--seed <seed text>]
+//!                 [--class <target_class>]...
+//!
+//! `--class` is a development aid: it restricts the run to the named target
+//! class(es) and does not publish a campaign report (the V1 campaign report
+//! is the full three-class run and is only written after validation).
 
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use themis_mutate::catalog::SEED;
-use themis_mutate::engine::{run_v1_campaign, serialize_report, CampaignReport};
+use themis_mutate::catalog::{v1_classes, v1_operator_set, SEED, TRIAGE_RULE};
+use themis_mutate::engine::{measure_revision, run_classes, serialize_report, CampaignReport};
 
 fn main() -> ExitCode {
     let mut repo = PathBuf::from(".");
     let mut out: Option<PathBuf> = None;
     let mut seed = SEED.to_string();
+    let mut class_filter: Vec<String> = Vec::new();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut index = 0;
     while index < args.len() {
@@ -48,8 +54,18 @@ fn main() -> ExitCode {
                     }
                 }
             }
+            "--class" => {
+                index += 1;
+                match args.get(index) {
+                    Some(name) => class_filter.push(name.clone()),
+                    None => {
+                        eprintln!("--class requires a target class name");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
             "--help" | "-h" => {
-                println!("themis-mutate [--repo <path>] [--out <path>] [--seed <text>]");
+                println!("themis-mutate [--repo <path>] [--out <path>] [--seed <text>] [--class <target_class>]...");
                 return ExitCode::SUCCESS;
             }
             other => {
@@ -66,8 +82,22 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let report = match run_v1_campaign(&repo_root, &seed) {
-        Ok(report) => report,
+    let full_campaign = class_filter.is_empty();
+    let mut classes = v1_classes();
+    if !full_campaign {
+        for name in &class_filter {
+            if !classes.iter().any(|class| &class.target_class == name) {
+                eprintln!("unknown target class: {}", name);
+                return ExitCode::from(2);
+            }
+        }
+        classes.retain(|class| class_filter.contains(&class.target_class));
+    }
+    let report = match run_classes(&repo_root, &classes, &v1_operator_set(), TRIAGE_RULE, &seed) {
+        Ok(mut report) => {
+            report.measured_revision = measure_revision(&repo_root);
+            report
+        }
         Err(error) => {
             eprintln!("campaign failed: {}", error);
             return ExitCode::from(1);
@@ -80,23 +110,36 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let errors = CampaignReport::validate_json_value(&value);
-    if !errors.is_empty() {
-        eprintln!("report validation failed:");
-        for error in errors {
-            eprintln!("  {}", error);
+    if full_campaign {
+        let errors = CampaignReport::validate_json_value(&value);
+        if !errors.is_empty() {
+            eprintln!("report validation failed:");
+            for error in errors {
+                eprintln!("  {}", error);
+            }
+            return ExitCode::from(1);
         }
-        return ExitCode::from(1);
+        let bytes = serialize_report(&value);
+        let out_path =
+            out.unwrap_or_else(|| repo_root.join("docs/design/mutation-campaign-report.json"));
+        if let Err(error) = fs::write(&out_path, &bytes) {
+            eprintln!("cannot write report {}: {}", out_path.display(), error);
+            return ExitCode::from(1);
+        }
+        print_summary(&report);
+        println!("report written to {}", out_path.display());
+    } else {
+        // Development run: restricted classes are not a V1 campaign report.
+        if let Some(out_path) = out {
+            let bytes = serialize_report(&value);
+            if let Err(error) = fs::write(&out_path, &bytes) {
+                eprintln!("cannot write report {}: {}", out_path.display(), error);
+                return ExitCode::from(1);
+            }
+        }
+        print_summary(&report);
+        println!("partial run: not a campaign report; use the full three-class run to publish");
     }
-    let bytes = serialize_report(&value);
-    let out_path =
-        out.unwrap_or_else(|| repo_root.join("docs/design/mutation-campaign-report.json"));
-    if let Err(error) = fs::write(&out_path, &bytes) {
-        eprintln!("cannot write report {}: {}", out_path.display(), error);
-        return ExitCode::from(1);
-    }
-    print_summary(&report);
-    println!("report written to {}", out_path.display());
     ExitCode::SUCCESS
 }
 

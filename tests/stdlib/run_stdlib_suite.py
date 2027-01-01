@@ -65,6 +65,10 @@ PHASES = ("build", "run", "verify", "check")
 HANDLE_KINDS = ("Frame", "Callback", "FunctionRef", "ExternalHandle", "Thread", "Task")
 CHECK_TOOLS = ("themis-check", "tir-verify", "themis-build")
 TRAP_EXIT = {"SIGTRAP": 133, "SIGABRT": 134}
+SIGNAL_EXIT = {"SIGTERM": 143}
+# TIR document versions accepted in the LOAD-05 fixture documents: the TIR
+# 0.0.9 compatibility window of THEMIS-TIR-001 (0.0.7, 0.0.8, 0.0.9).
+TIR_DOCUMENT_VERSIONS = ("0.0.7", "0.0.8", "0.0.9")
 
 BASELINE_COUNTS = {
     "modules": 27,
@@ -99,6 +103,7 @@ RESULT_EXPECTED_ALLOWED = set(RESULT_EXPECTED_REQUIRED) | {
     "allowed_stderr",
     "expected_stderr",
     "entry_allocator",
+    "expected_signal",
 }
 
 CHECK_EXPECTED_REQUIRED = ("tool", "diagnostic_code", "exit_status_nonzero")
@@ -425,7 +430,9 @@ def _source_errors(source) -> list[str]:
     ]
 
 
-def _entry_errors(kind, entry, path, spec, trap_exit, error_code) -> list[str]:
+def _entry_errors(
+    kind, entry, path, spec, trap_exit, error_code, signal_exit=None
+) -> list[str]:
     errors = _object_errors(entry, path, ENTRY_ALLOWED, ENTRY_REQUIRED)
     if not isinstance(entry, dict):
         return errors
@@ -443,7 +450,7 @@ def _entry_errors(kind, entry, path, spec, trap_exit, error_code) -> list[str]:
             _is_nonempty_str(item) for item in exercises
         ):
             errors.append("%s.exercises must be an array of non-empty strings" % path)
-        elif trap_exit is None and not exercises:
+        elif trap_exit is None and signal_exit is None and not exercises:
             errors.append("%s.exercises must be non-empty without trap" % path)
     if "arguments" in entry and entry["arguments"] != []:
         errors.append("%s.arguments must be []" % path)
@@ -473,6 +480,12 @@ def _entry_errors(kind, entry, path, spec, trap_exit, error_code) -> list[str]:
                     "%s.expected_exit_status must be %d for trap signal"
                     % (path, trap_exit)
                 )
+        elif signal_exit is not None:
+            if exit_status != signal_exit:
+                errors.append(
+                    "%s.expected_exit_status must be %d for expected_signal"
+                    % (path, signal_exit)
+                )
         elif exit_status != 0:
             errors.append("%s.expected_exit_status must be 0 without trap" % path)
     return errors
@@ -497,6 +510,15 @@ def _result_expected_errors(kind, expected, phase, spec) -> list[str]:
                 errors.append("expected.trap.signal must be SIGTRAP or SIGABRT")
             if not _is_nonempty_str(trap.get("record")):
                 errors.append("expected.trap.record must be a non-empty string")
+    expected_signal = expected.get("expected_signal")
+    signal_exit = None
+    if expected_signal is not None:
+        if trap is not None:
+            errors.append("expected.trap and expected.expected_signal are mutually exclusive")
+        if expected_signal in SIGNAL_EXIT:
+            signal_exit = SIGNAL_EXIT[expected_signal]
+        else:
+            errors.append("expected.expected_signal must be SIGTERM")
     error_code = expected.get("error_code")
     if kind == "positive":
         if error_code is not None:
@@ -520,6 +542,7 @@ def _result_expected_errors(kind, expected, phase, spec) -> list[str]:
             spec,
             trap_exit,
             error_code,
+            signal_exit,
         )
     if "entry_allocator" in expected and not isinstance(
         expected["entry_allocator"], bool
@@ -887,9 +910,10 @@ def load_05_fixture_errors(case_dir: Path, root: Path) -> list[str]:
             ),
         )
         for field, value in fields:
-            if value != "0.0.8":
+            if value not in TIR_DOCUMENT_VERSIONS:
                 errors.append(
-                    '%s: %s is %r, expected "0.0.8"' % (rel, field, value)
+                    '%s: %s is %r, expected a TIR version in %s'
+                    % (rel, field, value, ", ".join(TIR_DOCUMENT_VERSIONS))
                 )
     return errors
 
@@ -1014,6 +1038,12 @@ def build_harness(root: Path, cargo_override) -> dict:
         return {"status": "build_failed", "cargo": cargo, "exit": None,
                 "detail": "cannot run cargo: %s" % exc}
     detail = (proc.stderr or proc.stdout or "").strip()[-400:]
+    # Tracked results must not carry host absolute paths: cargo's "Compiling
+    # <crate> (<absolute path>)" lines name the repository root, so normalize
+    # it to a relative marker before the detail is recorded in RESULTS.json.
+    repo_root = str(root)
+    if repo_root:
+        detail = detail.replace(repo_root + os.sep, "").replace(repo_root, ".")
     if proc.returncode != 0:
         return {"status": "build_failed", "cargo": cargo,
                 "exit": proc.returncode, "detail": detail}

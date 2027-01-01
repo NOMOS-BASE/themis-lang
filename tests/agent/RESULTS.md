@@ -28,10 +28,10 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | AG18 | semantic_diff wording-only change stays textual and semantically equivalent | PASS | 19 | THEMIS-AGENT-001 8; AG-VR-11 |
 | AG19 | semantic_diff separates semantic and textual sections with closed classes | PASS | 26 | THEMIS-AGENT-001 8; AG-VR-11 |
 | AG20 | semantic_diff detects retype signature and type facts as contract_change | PASS | 13 | THEMIS-AGENT-001 8; AG-VR-11 |
-| AG21 | run_compiler target tir none and tir-opt return digest record and 0.0.8 | PASS | 38 | THEMIS-AGENT-001 5.2; AG-VR-15 |
+| AG21 | run_compiler target tir none and tir-opt return digest record and 0.0.9 | PASS | 38 | THEMIS-AGENT-001 5.2; AG-VR-15 |
 | AG23 | run_compiler type failure returns ok=true success=false with diagnostics | PASS | 35 | THEMIS-AGENT-001 3, 5.2; AG-VR-17 |
 | AG24 | run_compiler bytecode and native-arm64 return AGENT-ERR-UNSUPPORTED | PASS | 34 | THEMIS-AGENT-001 4, 5 |
-| AG25 | run_verifier canonical TIR returns verifier, sorted claims and evidence refs | PASS | 44 | THEMIS-AGENT-001 5, 5.2; AG-VR-17 |
+| AG25 | run_verifier canonical TIR returns verifier, sorted claims and evidence refs | PASS | 50 | THEMIS-AGENT-001 5, 5.2; AG-VR-17 |
 | AG26 | run_verifier rejects non-canonical and invalid canonical TIR | PASS | 47 | THEMIS-AGENT-001 5.2; AG-VR-13 |
 | AG28 | run_tests returns totals and no failures on valid source | PASS | 15 | THEMIS-AGENT-001 5; AG-VR-17 |
 | AG30 | run_tests filter and invalid source failure rows | PASS | 42 | THEMIS-AGENT-001 5; AG-VR-17 |

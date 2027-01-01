@@ -14,13 +14,13 @@ use std::net::{
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::io::AsRawFd;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::{
-    cap_ok, copy_out_bytes, rt_alloc, rt_free, state, task_checkpoint, DirData, EntryData,
-    FileData, HandleEntry, NetData, ProcessSnapshot, CAP_CLASS_FILESYSTEM, CAP_CLASS_NETWORK,
-    CAP_CLASS_PROCESS_CONTROL, RIGHTS_CALL, RIGHTS_READ, RIGHTS_WRITE,
+    cap_ok, copy_out_bytes, insert_host_buf, rt_alloc, rt_free, state, task_checkpoint, DirData,
+    EntryData, FileData, HandleEntry, NetData, ProcessSnapshot, CAP_CLASS_FILESYSTEM,
+    CAP_CLASS_NETWORK, CAP_CLASS_PROCESS_CONTROL, RIGHTS_CALL, RIGHTS_READ, RIGHTS_WRITE,
 };
 
 /// Fixed bounds for the process snapshot and eager directory reads.
@@ -30,9 +30,11 @@ const MAX_DIR_ENTRIES: usize = 65_536;
 
 extern "C" {
     fn getppid() -> i32;
+    fn getpid() -> i32;
     fn getuid() -> u32;
     fn geteuid() -> u32;
     fn listen(fd: i32, backlog: i32) -> i32;
+    fn kill(pid: i32, sig: i32) -> i32;
 }
 
 /// A path is valid when non-empty and free of NUL bytes (byte-opaque UTF-8
@@ -298,6 +300,7 @@ pub fn fs_dir_open(cap: i64, path: &[u8]) -> i64 {
             mtime_ns: scalar_from_metadata(&meta, 3),
             mode: scalar_from_metadata(&meta, 4),
             name_len,
+            name: entry.file_name().as_bytes().to_vec(),
         });
     }
     let handle = rt.alloc_handle();
@@ -529,7 +532,17 @@ pub fn process_terminate(cap: i64, target: i64, signal: i64) -> i32 {
         return 3;
     }
     rt.terminate_requested = true;
-    0
+    drop(rt);
+    // Real self-signal delivery (WP-29 closure): deliver SIGTERM to the
+    // calling process. Under the default disposition the process terminates
+    // with SIGTERM (shell status 143); a caller with a SIGTERM handler
+    // observes the delivery and this call returns 0.
+    // SAFETY: getpid/kill are libSystem calls; signal 15 is SIGTERM.
+    if unsafe { kill(getpid(), 15) } == 0 {
+        0
+    } else {
+        4
+    }
 }
 
 /// `themis_rt_random`: source 0 = platform OS entropy (`/dev/urandom`); any
@@ -686,6 +699,129 @@ fn clone_udp_socket(handle: i64) -> Option<UdpSocket> {
     }
 }
 
+/// A live TCP or TLS connection: raw `TcpStream` or a shared TLS session. The
+/// session `Arc`/`Mutex` lets a blocking TLS call run without holding the
+/// runtime table lock.
+enum Conn {
+    Tcp(TcpStream),
+    Tls(Arc<Mutex<crate::tls::TlsSession>>),
+}
+
+fn clone_conn(handle: i64) -> Option<Conn> {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Net(NetData::TcpStream { stream })) => {
+            stream.try_clone().ok().map(Conn::Tcp)
+        }
+        Some(HandleEntry::Net(NetData::TlsStream { session })) => {
+            Some(Conn::Tls(Arc::clone(session)))
+        }
+        _ => None,
+    }
+}
+
+/// Writes all of `data` to a TCP or TLS connection; returns the byte count
+/// written or a negative NET ordinal (`-1` closed/broken, `-3` timeout, `-4`
+/// cancelled).
+fn conn_write_all(conn: &mut Conn, data: &[u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    match conn {
+        Conn::Tcp(stream) => {
+            if data.is_empty() {
+                return 0;
+            }
+            let deadline = deadline_from(timeout_ms);
+            let mut total = 0usize;
+            loop {
+                if task_checkpoint(cancel_scope) == 1 {
+                    return -4;
+                }
+                let rem = match remaining(deadline) {
+                    Some(rem) => rem,
+                    None => return if total > 0 { total as i64 } else { -3 },
+                };
+                if stream.set_write_timeout(Some(rem)).is_err() {
+                    return if total > 0 { total as i64 } else { -1 };
+                }
+                match stream.write(&data[total..]) {
+                    Ok(0) => return if total > 0 { total as i64 } else { -1 },
+                    Ok(n) => {
+                        total += n;
+                        if total >= data.len() {
+                            return total as i64;
+                        }
+                    }
+                    Err(err) => match err.kind() {
+                        io::ErrorKind::Interrupted => continue,
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
+                            if task_checkpoint(cancel_scope) == 1 {
+                                return -4;
+                            }
+                            if Instant::now() >= deadline {
+                                return if total > 0 { total as i64 } else { -3 };
+                            }
+                        }
+                        io::ErrorKind::BrokenPipe
+                        | io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::NotConnected
+                        | io::ErrorKind::ConnectionAborted => {
+                            return if total > 0 { total as i64 } else { -1 };
+                        }
+                        _ => return -1,
+                    },
+                }
+            }
+        }
+        Conn::Tls(session) => {
+            let mut guard = session.lock().unwrap_or_else(|e| e.into_inner());
+            guard.write_all(data, timeout_ms, cancel_scope)
+        }
+    }
+}
+
+/// Reads up to `buf.len()` bytes from a TCP or TLS connection into `buf`;
+/// returns the byte count (`0` = EOF) or a negative NET ordinal.
+fn conn_read(conn: &mut Conn, buf: &mut [u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    match conn {
+        Conn::Tcp(stream) => {
+            let deadline = deadline_from(timeout_ms);
+            loop {
+                if task_checkpoint(cancel_scope) == 1 {
+                    return -4;
+                }
+                let rem = match remaining(deadline) {
+                    Some(rem) => rem,
+                    None => return -3,
+                };
+                if stream.set_read_timeout(Some(rem)).is_err() {
+                    return -1;
+                }
+                match stream.read(buf) {
+                    Ok(n) => return i64::try_from(n).unwrap_or(-1),
+                    Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                        ) =>
+                    {
+                        if task_checkpoint(cancel_scope) == 1 {
+                            return -4;
+                        }
+                        if Instant::now() >= deadline {
+                            return -3;
+                        }
+                    }
+                    Err(_) => return -1,
+                }
+            }
+        }
+        Conn::Tls(session) => {
+            let mut guard = session.lock().unwrap_or_else(|e| e.into_inner());
+            guard.read(buf, timeout_ms, cancel_scope)
+        }
+    }
+}
+
 fn insert_net(data: NetData) -> i64 {
     let mut rt = state();
     let handle = rt.alloc_handle();
@@ -797,35 +933,48 @@ pub fn net_accept(cap: i64, listener: i64, timeout_ms: i64, cancel_scope: i64) -
         Some(listener) => listener,
         None => return -1,
     };
-    if listener.set_nonblocking(true).is_err() {
-        return -1;
-    }
     let deadline = deadline_from(timeout_ms);
+    match accept_one(&listener, deadline, cancel_scope) {
+        Ok(stream) => insert_net(NetData::TcpStream { stream }),
+        Err(code) => code,
+    }
+}
+
+/// Waits for one incoming connection until `deadline`, observing cancellation
+/// checks. Returns the accepted stream in blocking mode or a NET ordinal.
+fn accept_one(
+    listener: &TcpListener,
+    deadline: Instant,
+    cancel_scope: i64,
+) -> Result<TcpStream, i64> {
+    if listener.set_nonblocking(true).is_err() {
+        return Err(-1);
+    }
     loop {
         match listener.accept() {
             Ok((stream, _)) => {
                 let _ = stream.set_nonblocking(false);
-                return insert_net(NetData::TcpStream { stream });
+                return Ok(stream);
             }
             Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
                 if task_checkpoint(cancel_scope) == 1 {
-                    return -4;
+                    return Err(-4);
                 }
                 let rem = match remaining(deadline) {
                     Some(rem) => rem,
-                    None => return -3,
+                    None => return Err(-3),
                 };
                 std::thread::sleep(rem.min(Duration::from_millis(2)));
             }
             Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                 if task_checkpoint(cancel_scope) == 1 {
-                    return -4;
+                    return Err(-4);
                 }
                 if remaining(deadline).is_none() {
-                    return -3;
+                    return Err(-3);
                 }
             }
-            Err(_) => return -1,
+            Err(_) => return Err(-1),
         }
     }
 }
@@ -874,54 +1023,11 @@ pub fn net_send(cap: i64, handle: i64, data: &[u8], timeout_ms: i64, cancel_scop
     if timeout_ms <= 0 {
         return -3;
     }
-    let mut stream = match clone_tcp_stream(handle) {
-        Some(stream) => stream,
+    let mut conn = match clone_conn(handle) {
+        Some(conn) => conn,
         None => return -1,
     };
-    if data.is_empty() {
-        return 0;
-    }
-    let deadline = deadline_from(timeout_ms);
-    let mut total = 0usize;
-    loop {
-        if task_checkpoint(cancel_scope) == 1 {
-            return -4;
-        }
-        let rem = match remaining(deadline) {
-            Some(rem) => rem,
-            None => return if total > 0 { total as i64 } else { -3 },
-        };
-        if stream.set_write_timeout(Some(rem)).is_err() {
-            return if total > 0 { total as i64 } else { -1 };
-        }
-        match stream.write(&data[total..]) {
-            Ok(0) => return if total > 0 { total as i64 } else { -1 },
-            Ok(n) => {
-                total += n;
-                if total >= data.len() {
-                    return total as i64;
-                }
-            }
-            Err(err) => match err.kind() {
-                io::ErrorKind::Interrupted => continue,
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
-                    if task_checkpoint(cancel_scope) == 1 {
-                        return -4;
-                    }
-                    if Instant::now() >= deadline {
-                        return if total > 0 { total as i64 } else { -3 };
-                    }
-                }
-                io::ErrorKind::BrokenPipe
-                | io::ErrorKind::ConnectionReset
-                | io::ErrorKind::NotConnected
-                | io::ErrorKind::ConnectionAborted => {
-                    return if total > 0 { total as i64 } else { -1 };
-                }
-                _ => return -1,
-            },
-        }
-    }
+    conn_write_all(&mut conn, data, timeout_ms, cancel_scope)
 }
 
 pub fn net_recv(
@@ -944,50 +1050,69 @@ pub fn net_recv(
     if timeout_ms <= 0 {
         return -3;
     }
-    let mut stream = match clone_tcp_stream(handle) {
-        Some(stream) => stream,
+    let mut conn = match clone_conn(handle) {
+        Some(conn) => conn,
         None => return -1,
     };
     let ptr = rt_alloc(heap, max_len, 1);
     if ptr == 0 {
         return -10;
     }
-    let deadline = deadline_from(timeout_ms);
     let len = max_len as usize;
-    let result = loop {
-        if task_checkpoint(cancel_scope) == 1 {
-            break -4;
-        }
-        let rem = match remaining(deadline) {
-            Some(rem) => rem,
-            None => break -3,
-        };
-        if stream.set_read_timeout(Some(rem)).is_err() {
-            break -1;
-        }
-        // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
-        let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
-        match stream.read(slice) {
-            Ok(n) => break i64::try_from(n).unwrap_or(-1),
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-                ) =>
-            {
-                if task_checkpoint(cancel_scope) == 1 {
-                    break -4;
-                }
-                if Instant::now() >= deadline {
-                    break -3;
-                }
-            }
-            Err(_) => break -1,
-        }
-    };
+    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+    let result = conn_read(&mut conn, slice, timeout_ms, cancel_scope);
     rt_free(heap, ptr, max_len, 1);
     result
+}
+
+/// `themis_rt_net_recv_bytes` (ABI 0.5.0): reads up to `max_len` bytes from a
+/// live connection (raw TCP or TLS) into a host buffer allocated from the
+/// explicit allocator handle `heap` and returns the host-buffer handle. Its
+/// length is the byte count read (`0` = orderly EOF).
+pub fn net_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=65536).contains(&max_len) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let mut conn = match clone_conn(handle) {
+        Some(conn) => conn,
+        None => return -1,
+    };
+    let ptr = rt_alloc(heap, max_len, 1);
+    if ptr == 0 {
+        return -10;
+    }
+    let len = max_len as usize;
+    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+    let read = conn_read(&mut conn, slice, timeout_ms, cancel_scope);
+    if read < 0 {
+        rt_free(heap, ptr, max_len, 1);
+        return read;
+    }
+    match insert_host_buf(heap, ptr, read, max_len) {
+        Some(buf_handle) => buf_handle,
+        None => {
+            rt_free(heap, ptr, max_len, 1);
+            -10
+        }
+    }
 }
 
 pub fn net_close(cap: i64, handle: i64) -> i64 {
@@ -1089,23 +1214,31 @@ pub fn net_udp_recv(
     if ptr == 0 {
         return -10;
     }
-    let deadline = deadline_from(timeout_ms);
     let len = max_len as usize;
-    let result = loop {
+    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+    let result = udp_recv_into(&socket, slice, timeout_ms, cancel_scope);
+    rt_free(heap, ptr, max_len, 1);
+    result
+}
+
+/// Reads one datagram into `buf`, honouring the declared timeout/cancel
+/// checkpoints; returns the byte count or a NET ordinal.
+fn udp_recv_into(socket: &UdpSocket, buf: &mut [u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    let deadline = deadline_from(timeout_ms);
+    loop {
         if task_checkpoint(cancel_scope) == 1 {
-            break -4;
+            return -4;
         }
         let rem = match remaining(deadline) {
             Some(rem) => rem,
-            None => break -3,
+            None => return -3,
         };
         if socket.set_read_timeout(Some(rem)).is_err() {
-            break -1;
+            return -1;
         }
-        // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
-        let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
-        match socket.recv_from(slice) {
-            Ok((n, _)) => break i64::try_from(n).unwrap_or(-1),
+        match socket.recv_from(buf) {
+            Ok((n, _)) => return i64::try_from(n).unwrap_or(-1),
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(err)
                 if matches!(
@@ -1114,17 +1247,63 @@ pub fn net_udp_recv(
                 ) =>
             {
                 if task_checkpoint(cancel_scope) == 1 {
-                    break -4;
+                    return -4;
                 }
                 if Instant::now() >= deadline {
-                    break -3;
+                    return -3;
                 }
             }
-            Err(_) => break -1,
+            Err(_) => return -1,
         }
+    }
+}
+
+/// `themis_rt_net_udp_recv_bytes` (ABI 0.5.0): receives one datagram into a
+/// host buffer allocated from the explicit allocator handle `heap` and returns
+/// the host-buffer handle whose length is the datagram byte count.
+pub fn net_udp_recv_bytes(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=65536).contains(&max_len) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let socket = match clone_udp_socket(handle) {
+        Some(socket) => socket,
+        None => return -1,
     };
-    rt_free(heap, ptr, max_len, 1);
-    result
+    let ptr = rt_alloc(heap, max_len, 1);
+    if ptr == 0 {
+        return -10;
+    }
+    let len = max_len as usize;
+    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+    let read = udp_recv_into(&socket, slice, timeout_ms, cancel_scope);
+    if read < 0 {
+        rt_free(heap, ptr, max_len, 1);
+        return read;
+    }
+    match insert_host_buf(heap, ptr, read, max_len) {
+        Some(buf_handle) => buf_handle,
+        None => {
+            rt_free(heap, ptr, max_len, 1);
+            -10
+        }
+    }
 }
 
 pub fn tls_handshake(
@@ -1162,16 +1341,313 @@ pub fn tls_handshake(
     if timeout_ms <= 0 {
         return -3;
     }
-    let rt = state();
-    if !matches!(
-        rt.handles.get(&conn),
-        Some(HandleEntry::Net(NetData::TcpStream { .. }))
+    let stream = match clone_tcp_stream(conn) {
+        Some(stream) => stream,
+        None => return -1,
+    };
+    // Real TLS provider (ABI 0.5.0): SecureTransport handshake with
+    // certificate verification by default against the explicit anchors.
+    let session = match crate::tls::TlsSession::client(
+        stream,
+        server_name,
+        anchors,
+        verify_mode == 1,
+        timeout_ms,
+        cancel_scope,
     ) {
-        return -1;
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match insert_net_bounded(NetData::TlsStream {
+        session: Arc::new(Mutex::new(session)),
+    }) {
+        Some(handle) => handle,
+        None => -10,
     }
-    // V1 policy-only: no TLS provider is linked, so always refuse rather than
-    // fake a completed handshake.
-    -8
+}
+
+/// `themis_rt_tls_accept` (ABI 0.5.0): accepts one raw TCP connection from a
+/// listening handle and completes a server-side TLS handshake with the PEM
+/// certificate chain `cert` and PEM private key `key`. Returns a TLS
+/// connection handle usable by `net_send`/`net_recv`/`net_close`.
+pub fn tls_accept(
+    cap: i64,
+    listener: i64,
+    cert: &[u8],
+    key: &[u8],
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if !valid_anchors(cert)
+        || find_subslice(key, b"PRIVATE KEY-----").is_none()
+        || find_subslice(key, b"-----BEGIN ").is_none()
+    {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let listener = match clone_tcp_listener(listener) {
+        Some(listener) => listener,
+        None => return -1,
+    };
+    let deadline = deadline_from(timeout_ms);
+    let stream = match accept_one(&listener, deadline, cancel_scope) {
+        Ok(stream) => stream,
+        Err(code) => return code,
+    };
+    let remaining_ms = match remaining(deadline) {
+        Some(rem) => (rem.as_millis().max(1)) as i64,
+        None => return -3,
+    };
+    let session =
+        match crate::tls::TlsSession::server(stream, cert, key, remaining_ms, cancel_scope) {
+            Ok(session) => session,
+            Err(code) => return code,
+        };
+    match insert_net_bounded(NetData::TlsStream {
+        session: Arc::new(Mutex::new(session)),
+    }) {
+        Some(handle) => handle,
+        None => -10,
+    }
+}
+
+/// `themis_rt_tls_loopback` (ABI 0.5.0): runs a client handshake against an
+/// in-process server handshake over a fresh loopback TCP pair and returns the
+/// packed `(server_handle << 32) | client_handle` pair of TLS connection
+/// handles, or a negative NET ordinal.
+pub fn tls_loopback(
+    cap: i64,
+    cert: &[u8],
+    key: &[u8],
+    server_name: &[u8],
+    anchors: &[u8],
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if verify_mode != 1 && verify_mode != 2 {
+        return -10;
+    }
+    if verify_mode == 2 && opt_in != 1 {
+        return -10;
+    }
+    if entropy_source != 0 {
+        return -10;
+    }
+    if !valid_server_name(server_name) {
+        return -5;
+    }
+    if verify_mode == 1 && !valid_anchors(anchors) {
+        return -9;
+    }
+    if !valid_anchors(cert)
+        || find_subslice(key, b"PRIVATE KEY-----").is_none()
+        || find_subslice(key, b"-----BEGIN ").is_none()
+    {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let (server_session, client_session) = match crate::tls::loopback_pair(
+        cert,
+        key,
+        server_name,
+        verify_mode == 1,
+        anchors,
+        timeout_ms,
+        cancel_scope,
+    ) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
+    let server_handle = match insert_net_bounded(NetData::TlsStream {
+        session: Arc::new(Mutex::new(server_session)),
+    }) {
+        Some(handle) => handle,
+        None => return -10,
+    };
+    let client_handle = match insert_net_bounded(NetData::TlsStream {
+        session: Arc::new(Mutex::new(client_session)),
+    }) {
+        Some(handle) => handle,
+        None => {
+            let _ = net_close(cap, server_handle);
+            return -10;
+        }
+    };
+    (server_handle << 32) | client_handle
+}
+
+/// `themis_rt_fs_read_bytes` (ABI 0.5.0): reads up to `max_len` (closed
+/// `1..65536`) bytes from a live file handle into a host buffer allocated from
+/// the default heap and returns the host-buffer handle; its length is the byte
+/// count (`0` at EOF).
+pub fn fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
+    if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
+        return -3;
+    }
+    if !(1..=65536).contains(&max_len) {
+        return -4;
+    }
+    if handle <= 0 {
+        return -5;
+    }
+    let mut file = {
+        let rt = state();
+        match rt.handles.get(&handle) {
+            Some(HandleEntry::File(data)) => match data.file.try_clone() {
+                Ok(file) => file,
+                Err(_) => return -5,
+            },
+            Some(_) => return -6,
+            None => return -5,
+        }
+    };
+    let ptr = rt_alloc(heap, max_len, 1);
+    if ptr == 0 {
+        return -4;
+    }
+    let len = max_len as usize;
+    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+    let read = match file.read(slice) {
+        Ok(n) => i64::try_from(n).unwrap_or(-4),
+        Err(err) => {
+            rt_free(heap, ptr, max_len, 1);
+            return map_io(&err);
+        }
+    };
+    match insert_host_buf(heap, ptr, read, max_len) {
+        Some(buf_handle) => buf_handle,
+        None => {
+            rt_free(heap, ptr, max_len, 1);
+            -4
+        }
+    }
+}
+
+/// `themis_rt_fs_dir_name_bytes` (ABI 0.5.0): copies the directory-entry
+/// name bytes of a live token into a host buffer allocated from the explicit
+/// allocator handle `heap` and returns the host-buffer handle.
+pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
+    if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
+        return -3;
+    }
+    if token <= 0 {
+        return -5;
+    }
+    let name = {
+        let rt = state();
+        match rt.handles.get(&token) {
+            Some(HandleEntry::DirEntry(entry)) => entry.name.clone(),
+            Some(_) => return -6,
+            None => return -5,
+        }
+    };
+    let cap_len = name.len().max(1) as i64;
+    let ptr = rt_alloc(heap, cap_len, 1);
+    if ptr == 0 {
+        return -4;
+    }
+    // SAFETY: ptr is a writable allocation of cap_len bytes and
+    // name.len() <= cap_len.
+    unsafe {
+        std::ptr::copy_nonoverlapping(name.as_ptr(), ptr as usize as *mut u8, name.len());
+    }
+    match insert_host_buf(heap, ptr, name.len() as i64, cap_len) {
+        Some(buf_handle) => buf_handle,
+        None => {
+            rt_free(heap, ptr, cap_len, 1);
+            -4
+        }
+    }
+}
+
+/// Resolves `name` under `family` (0 default IPv4+IPv6, 1 IPv4 only, 2 IPv6
+/// only) into a bounded list of at most eight addresses, waiting until
+/// `timeout_ms` and observing the cancel token. Returns the address list or a
+/// NET ordinal.
+fn resolve_addrs(
+    name: &[u8],
+    family: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> Result<Vec<SocketAddr>, i64> {
+    if let Some(ip) = parse_ipv4_literal(name) {
+        return if family == 2 {
+            Err(-6)
+        } else {
+            Ok(vec![SocketAddr::new(IpAddr::V4(ip), 80)])
+        };
+    }
+    if name.contains(&b':') {
+        if let Ok(text) = std::str::from_utf8(name) {
+            if let Ok(ip) = text.parse::<Ipv6Addr>() {
+                return if family == 1 {
+                    Err(-6)
+                } else {
+                    Ok(vec![SocketAddr::new(IpAddr::V6(ip), 80)])
+                };
+            }
+        }
+    }
+    let owned = name.to_vec();
+    let (tx, rx) = mpsc::channel();
+    // The helper thread is detached and cannot be killed; the caller wait is
+    // bounded by the deadline only (design note 7.2).
+    std::thread::spawn(move || {
+        let result = (|| -> Result<Vec<SocketAddr>, ()> {
+            let text = std::str::from_utf8(&owned).map_err(|_| ())?;
+            let addrs = (text, 80u16).to_socket_addrs().map_err(|_| ())?;
+            let mut out: Vec<SocketAddr> = addrs
+                .filter(|addr| match family {
+                    0 => true,
+                    1 => addr.is_ipv4(),
+                    2 => addr.is_ipv6(),
+                    _ => false,
+                })
+                .collect();
+            out.truncate(8);
+            Ok(out)
+        })();
+        let _ = tx.send(result);
+    });
+    let deadline = deadline_from(timeout_ms);
+    loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            return Err(-4);
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => return Err(-3),
+        };
+        let wait = rem.min(Duration::from_millis(10));
+        match rx.recv_timeout(wait) {
+            Ok(Ok(addrs)) => {
+                return if addrs.is_empty() { Err(-6) } else { Ok(addrs) };
+            }
+            Ok(Err(_)) => return Err(-6),
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Err(-6),
+        }
+    }
 }
 
 pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
@@ -1190,51 +1666,63 @@ pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_s
     if timeout_ms <= 0 {
         return -3;
     }
-    if parse_ipv4_literal(name).is_some() {
-        return if family == 2 { -6 } else { 1 };
+    match resolve_addrs(name, family, timeout_ms, cancel_scope) {
+        Ok(addrs) => addrs.len() as i64,
+        Err(code) => code,
     }
-    if name.contains(&b':') {
-        if let Ok(text) = std::str::from_utf8(name) {
-            if text.parse::<Ipv6Addr>().is_ok() {
-                return if family == 1 { -6 } else { 1 };
-            }
-        }
+}
+
+/// `themis_rt_net_resolve_addr` (ABI 0.5.0): resolves `name` under `family`
+/// and returns a host buffer holding the formatted address text of the 0-based
+/// element `index` (IPv4 dotted quad or canonical compressed IPv6). A negative
+/// index is `-5`; an index at or above the resolved count is `-6`.
+pub fn net_resolve_addr(
+    cap: i64,
+    name: &[u8],
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
     }
-    let owned = name.to_vec();
-    let (tx, rx) = mpsc::channel();
-    // The helper thread is detached and cannot be killed; the caller wait is
-    // bounded by the deadline only (design note 7.2).
-    std::thread::spawn(move || {
-        let result = (|| -> Result<i64, ()> {
-            let text = std::str::from_utf8(&owned).map_err(|_| ())?;
-            let addrs = (text, 80u16).to_socket_addrs().map_err(|_| ())?;
-            let count = addrs
-                .filter(|addr| match family {
-                    0 => true,
-                    1 => addr.is_ipv4(),
-                    2 => addr.is_ipv6(),
-                    _ => false,
-                })
-                .count();
-            Ok(i64::try_from(count).unwrap_or(i64::MAX))
-        })();
-        let _ = tx.send(result);
-    });
-    let deadline = deadline_from(timeout_ms);
-    loop {
-        if task_checkpoint(cancel_scope) == 1 {
-            return -4;
-        }
-        let rem = match remaining(deadline) {
-            Some(rem) => rem,
-            None => return -3,
-        };
-        let wait = rem.min(Duration::from_millis(10));
-        match rx.recv_timeout(wait) {
-            Ok(Ok(count)) => return if count == 0 { -6 } else { count.min(8) },
-            Ok(Err(_)) => return -6,
-            Err(mpsc::RecvTimeoutError::Timeout) => continue,
-            Err(mpsc::RecvTimeoutError::Disconnected) => return -6,
+    if !(0..=2).contains(&family) {
+        return -10;
+    }
+    if !valid_resolve_name(name) || index < 0 {
+        return -5;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let addrs = match resolve_addrs(name, family, timeout_ms, cancel_scope) {
+        Ok(addrs) => addrs,
+        Err(code) => return code,
+    };
+    let addr = match addrs.get(index as usize) {
+        Some(addr) => *addr,
+        None => return -6,
+    };
+    let text = addr.ip().to_string();
+    let bytes = text.as_bytes();
+    let cap = bytes.len().max(1) as i64;
+    let ptr = rt_alloc(0, cap, 1);
+    if ptr == 0 {
+        return -10;
+    }
+    // SAFETY: ptr is a writable allocation of cap bytes and bytes.len() <= cap.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr as usize as *mut u8, bytes.len());
+    }
+    match insert_host_buf(0, ptr, bytes.len() as i64, cap) {
+        Some(buf_handle) => buf_handle,
+        None => {
+            rt_free(0, ptr, cap, 1);
+            -10
         }
     }
 }

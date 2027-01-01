@@ -1,0 +1,96 @@
+// Sec-WebSocket-Accept derivation (SHA-1 + base64 in pure source), frame
+// encoding with payload masking and full frame decoding.
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
+end
+
+fn fx_accept_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    let r: Result <Text, Text> = ws_accept_key("dGhlIHNhbXBsZSBub25jZQ==", heap)
+    ret match r { ok(a) -> (text_len(a) eq 28) and fx_bytes_eq(a, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", 0, 28), err(_) -> false }
+  end
+end
+
+fn fx_sha1_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    let r1: Result <Text, Text> = ws_sha1_hex("abc", heap)
+    let a: Bool = match r1 { ok(v) -> fx_bytes_eq(v, "a9993e364706816aba3e25717850c26c9cd0d89d", 0, 40), err(_) -> false }
+    let r2: Result <Text, Text> = ws_sha1_hex("", heap)
+    let b: Bool = match r2 { ok(v) -> fx_bytes_eq(v, "da39a3ee5e6b4b0d3255bfef95601890afd80709", 0, 40), err(_) -> false }
+    let r3: Result <Text, Text> = ws_sha1_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", heap)
+    let c: Bool = match r3 { ok(v) -> fx_bytes_eq(v, "84983e441c3bd26ebaae4aa1f95129e5e54670f1", 0, 40), err(_) -> false }
+    ret a and b and c
+  end
+end
+
+fn fx_masked_frame_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    // "hello" masked with key "key!" -> 03 00 15 4D 04; header 81 85 then key.
+    let r: Result <Text, Text> = ws_frame_encode(1, "hello", "key!", 64, heap)
+    let ok: Bool = match r { ok(f) -> (text_len(f) eq 11) and (fx_byte_eq(f, 0, 129)) and (fx_byte_eq(f, 1, 133)) and (fx_byte_eq(f, 2, 107)) and (fx_byte_eq(f, 3, 101)) and (fx_byte_eq(f, 4, 121)) and (fx_byte_eq(f, 5, 33)) and (fx_byte_eq(f, 6, 3)) and (fx_byte_eq(f, 7, 0)) and (fx_byte_eq(f, 8, 21)) and (fx_byte_eq(f, 9, 77)) and (fx_byte_eq(f, 10, 4)), err(_) -> false }
+    let rd: Result <ws_message, Text> = match r { ok(f) -> ws_read_frame(f, 1, 64, heap), err(_) -> err("x") }
+    ret ok and match rd { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and fx_bytes_eq(m.payload, "hello", 0, 5), err(_) -> false }
+  end
+end
+
+fn fx_server_frame_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    let r: Result <Text, Text> = ws_frame_encode(1, "world", "", 64, heap)
+    let ok: Bool = match r { ok(f) -> (text_len(f) eq 7) and (fx_byte_eq(f, 0, 129)) and (fx_byte_eq(f, 1, 5)) and (fx_byte_eq(f, 2, 119)) and (fx_byte_eq(f, 3, 111)) and (fx_byte_eq(f, 4, 114)) and (fx_byte_eq(f, 5, 108)) and (fx_byte_eq(f, 6, 100)), err(_) -> false }
+    let rd: Result <ws_message, Text> = match r { ok(f) -> ws_read_frame(f, 0, 64, heap), err(_) -> err("x") }
+    ret ok and match rd { ok(m) -> (m.opcode eq 1) and fx_bytes_eq(m.payload, "world", 0, 5), err(_) -> false }
+  end
+end
+
+fn fx_byte_eq (t: Text, i: Int, v: Int) -> Bool effects none do
+  ret match text_byte_at(t, i) { some(b) -> b eq v, none -> false }
+end
+
+fn fx_errors_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    let r1: Result <Text, Text> = ws_accept_key("short-key", heap)
+    let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+    let r2: Result <Text, Text> = ws_frame_encode(3, "x", "", 8, heap)
+    let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+    let r3: Result <Text, Text> = ws_frame_encode(1, "x", "ab", 8, heap)
+    let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+    let r4: Result <Text, Text> = ws_frame_encode(1, "hello", "", 3, heap)
+    let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+    // A masked frame is rejected when an unmasked server frame is expected and
+    // vice versa.
+    let r5: Result <Text, Text> = ws_frame_encode(1, "hello", "key!", 64, heap)
+    let e5: Bool = match r5 { ok(f) -> match ws_read_frame(f, 0, 64, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }, err(_) -> false }
+    let r6: Result <Text, Text> = ws_frame_encode(1, "hello", "", 64, heap)
+    let e6: Bool = match r6 { ok(f) -> match ws_read_frame(f, 1, 64, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }, err(_) -> false }
+    let r7: Result <ws_message, Text> = ws_read_frame("u{81}", 0, 64, heap)
+    let e7: Bool = match r7 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+    ret e1 and e2 and e3 and e4 and e5 and e6 and e7
+  end
+end
+
+fn fx_long_frame_ok (heap: Allocator) -> Bool effects memory_mutate do
+  region rx alloc heap do
+    // 130-byte unmasked binary frame exercises the 16-bit extended length form.
+    let b0: Text = "AAAAAAAAAAAAAAAA"
+    let b1: Text = text_concat(b0, b0, heap)
+    let b2: Text = text_concat(b1, b1, heap)
+    let b3: Text = text_concat(b2, b2, heap)
+    let p: Text = text_concat(b3, "AA", heap)
+    let r: Result <Text, Text> = ws_frame_encode(2, p, "", 200, heap)
+    let hdr_ok: Bool = match r { ok(f) -> (text_len(f) eq 134) and (fx_byte_eq(f, 0, 130)) and (fx_byte_eq(f, 1, 126)) and (fx_byte_eq(f, 2, 0)) and (fx_byte_eq(f, 3, 130)), err(_) -> false }
+    let rd: Result <ws_message, Text> = match r { ok(f) -> ws_read_frame(f, 0, 200, heap), err(_) -> err("x") }
+    ret hdr_ok and match rd { ok(m) -> (m.opcode eq 2) and (text_len(m.payload) eq 130) and (fx_byte_eq(m.payload, 0, 65)) and (fx_byte_eq(m.payload, 129, 65)), err(_) -> false }
+  end
+end
+
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  region rx alloc heap do
+    let ok1: Bool = fx_accept_ok(heap)
+    let ok2: Bool = fx_sha1_ok(heap)
+    let ok3: Bool = fx_masked_frame_ok(heap)
+    let ok4: Bool = fx_server_frame_ok(heap)
+    let ok5: Bool = fx_errors_ok(heap)
+    let ok6: Bool = fx_long_frame_ok(heap)
+    ret if not ok1 then 11 else if not ok2 then 12 else if not ok3 then 13 else if not ok4 then 14 else if not ok5 then 15 else if not ok6 then 16 else 0
+  end
+end

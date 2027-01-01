@@ -28,8 +28,28 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_accept_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "rt_net_connect_raw",
           "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fconnect_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_send_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fsend_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_bytes_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5frecv_x5fbytes_x5fraw",
           "visibility": "global"
         },
         {
@@ -43,6 +63,16 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_tls_accept_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5ftls_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_tls_loopback_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5ftls_x5floopback_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "tls_verify_anchors",
           "native_symbol": "themis_std_x2enet_x2etls__tls_x5fverify_x5fanchors",
           "visibility": "global"
@@ -50,6 +80,46 @@
         {
           "export_name": "tls_handshake",
           "native_symbol": "themis_std_x2enet_x2etls__tls_x5fhandshake",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_accept",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5faccept",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_loopback",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5floopback",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_pair_server",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fpair_x5fserver",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_pair_client",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fpair_x5fclient",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_send",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fsend",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_recv",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5frecv",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_recv_bytes",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5frecv_x5fbytes",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_close",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fclose",
           "visibility": "global"
         }
       ]

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/capability/read_only_right_refusal",
+  "module_id": "std.proto.websocket",
+  "kind": "capability",
+  "conformance_id": "STD-PRO-03",
+  "phase": "check",
+  "description": "A network capability attenuated to { read } reaches ws_client_upgrade, whose grant parameter requires the call and write rights: themis-check rejects the call with CAP-RIGHT-ABSENT (the read-only attenuation refusal clause of STD-PRO-03 for a WebSocket upgrade).",
+  "source": {
+    "module_source": "std/proto/websocket.themis",
+    "driver": "tests/stdlib/modules/std.proto.websocket/capability/read_only_right_refusal/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-RIGHT-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

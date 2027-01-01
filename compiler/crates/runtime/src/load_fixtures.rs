@@ -2,20 +2,22 @@
 //! sections 6.2 and 6.3). No clock, no threads, standard library only.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use themis_bytecode::{
-    Container, Header, Provenance, Section, TirHash, CODE_TAG, FORMAT_VERSION, MAGIC, REQUIRED_BIT,
-    REQUIRED_TAG, SCHEMA_VERSION,
+    Container, Header, Provenance, Section, TirHash, TypeToken, CODE_TAG, FORMAT_VERSION, MAGIC,
+    REQUIRED_BIT, REQUIRED_TAG, SCHEMA_VERSION,
 };
 use themis_vm::Value;
 
 use crate::evolution as evo;
 use crate::evolution::{
     generation_name, json_escape, AbiProfile, Carrier, EvolutionErrorCode, EvolutionRuntime,
-    GenerationState, HandleCategory, MigrationAction, MigrationDirection, MigrationRequest,
+    FieldLayoutEntry, GenerationState, HandleCategory, MigrationAction, MigrationDirection,
+    MigrationRequest, NativeExecutable, NativeFunction, NativeObject, NativeSymbol,
     ReloadableUnitManifest, ReplacementOutcome, RollbackResultKind, RollbackStateMigration,
     ShaRecord, StateMap, StateMigrationContract, StateTransform, Tier, UnitArtifact,
-    ValidationCheck,
+    ValidationCheck, NATIVE_OBJECT_FORMAT_VERSION, RECORD_SCHEMA_VERSION,
 };
 
 pub struct FixtureOutcome {
@@ -162,24 +164,55 @@ pub fn manifest_for(
 ) -> ReloadableUnitManifest {
     ReloadableUnitManifest {
         record_kind: "themis.reloadable_unit_manifest.v1".to_string(),
-        schema_version: "1.0".to_string(),
+        schema_version: RECORD_SCHEMA_VERSION.to_string(),
         module_id: module_id.to_string(),
         generation: generation_name.to_string(),
         tier: Tier::L4,
         carrier: Carrier::Bytecode,
         tir_hash: fixture_digest(digest_seed),
-        bytecode_version: Some("0.0.1".to_string()),
+        bytecode_version: Some(FORMAT_VERSION.to_string()),
         abi_profile: AbiProfile {
             abi_profile_version: "0.0.1".to_string(),
             target_triple: "arm64-apple-macosx14.0.0".to_string(),
             structures: vec![
                 "fat_value".to_string(),
                 "handle".to_string(),
+                "record".to_string(),
                 "scalar".to_string(),
             ],
         },
+        field_layout: Some(fixture_field_layout()),
         dispatch_slots,
     }
+}
+
+/// One entry of the fixture record field layout (LOAD-05).
+pub fn field_entry(
+    record: &str,
+    field: &str,
+    offset: u64,
+    size: u64,
+    field_type: &str,
+) -> FieldLayoutEntry {
+    FieldLayoutEntry {
+        record: record.to_string(),
+        field: field.to_string(),
+        offset,
+        size,
+        field_type: field_type.to_string(),
+    }
+}
+
+/// The deterministic per-record field layout shared by the LOAD fixtures.
+///
+/// Record `Order` holds `id: i64` at offset 0, `amount: i64` at offset 8 and
+/// `note: text` at offset 16; entries are sorted by record then field.
+pub fn fixture_field_layout() -> Vec<FieldLayoutEntry> {
+    vec![
+        field_entry("Order", "amount", 8, 8, "i64"),
+        field_entry("Order", "id", 0, 8, "i64"),
+        field_entry("Order", "note", 16, 16, "text"),
+    ]
 }
 
 pub fn slot(export_name: &str, target_symbol: &str) -> evo::DispatchSlot {
@@ -277,6 +310,128 @@ pub fn unit_with_params(
     (manifest, UnitArtifact::Container(container))
 }
 
+/// Build an L0-L3 `aot_native` reloadable unit.
+///
+/// The manifest is carried as `aot_native` with `bytecode_version` null and
+/// the given tier; the artifact is a decoded native object whose native symbol
+/// table maps the dispatch target to a deterministic constant result. `tier`
+/// must be L0, L1, L2 or L3.
+pub fn native_unit(
+    module_id: &str,
+    n: u64,
+    function_id: &str,
+    export_name: &str,
+    result_value: i64,
+    seed: char,
+    tier: Tier,
+) -> (ReloadableUnitManifest, UnitArtifact) {
+    assert!(
+        matches!(tier, Tier::L0 | Tier::L1 | Tier::L2 | Tier::L3),
+        "native_unit requires an L0-L3 tier"
+    );
+    let generation = generation_name(module_id, n);
+    let mut manifest = manifest_for(
+        module_id,
+        &generation,
+        vec![slot(export_name, function_id)],
+        seed,
+    );
+    manifest.tier = tier;
+    manifest.carrier = Carrier::AotNative;
+    manifest.bytecode_version = None;
+    let object = NativeObject {
+        format_version: NATIVE_OBJECT_FORMAT_VERSION.to_string(),
+        module_id: module_id.to_string(),
+        generation_id: generation,
+        tir_hash: fixture_digest(seed),
+        abi_profile: manifest.abi_profile.clone(),
+        symbols: BTreeMap::from([(
+            function_id.to_string(),
+            NativeSymbol {
+                params: Vec::new(),
+                result: TypeToken::I64,
+                implementation: NativeFunction::Constant(Value::I64(result_value)),
+            },
+        )]),
+    };
+    (manifest, UnitArtifact::Native(object))
+}
+
+/// Build an L0-L3 `aot_native` unit whose dispatch symbol executes a native
+/// executable produced from the unit by the native toolchain.
+///
+/// The executable entry point is the nullary `i64` `themis_main` of
+/// `themis-build` executable mode; the runtime spawns `program` and maps its
+/// exit status to the symbol result. The native object metadata (module id,
+/// generation, `tir_hash`, ABI profile) is supplied by the caller and must
+/// equal the `themis.module_meta.v1` identity embedded in the executable.
+pub fn native_executable_unit(
+    module_id: &str,
+    n: u64,
+    export_name: &str,
+    program: PathBuf,
+    seed: char,
+    tier: Tier,
+) -> (ReloadableUnitManifest, UnitArtifact) {
+    assert!(
+        matches!(tier, Tier::L0 | Tier::L1 | Tier::L2 | Tier::L3),
+        "native_executable_unit requires an L0-L3 tier"
+    );
+    let generation = generation_name(module_id, n);
+    let mut manifest = manifest_for(
+        module_id,
+        &generation,
+        vec![slot(export_name, "themis_main")],
+        seed,
+    );
+    manifest.tier = tier;
+    manifest.carrier = Carrier::AotNative;
+    manifest.bytecode_version = None;
+    let object = NativeObject {
+        format_version: NATIVE_OBJECT_FORMAT_VERSION.to_string(),
+        module_id: module_id.to_string(),
+        generation_id: generation,
+        tir_hash: fixture_digest(seed),
+        abi_profile: manifest.abi_profile.clone(),
+        symbols: BTreeMap::from([(
+            "themis_main".to_string(),
+            NativeSymbol {
+                params: Vec::new(),
+                result: TypeToken::I64,
+                implementation: NativeFunction::Executable(NativeExecutable {
+                    program,
+                    working_dir: None,
+                }),
+            },
+        )]),
+    };
+    (manifest, UnitArtifact::Native(object))
+}
+
+fn unit_for_path(
+    native_path: bool,
+    module_id: &str,
+    n: u64,
+    function_id: &str,
+    export_name: &str,
+    result_value: i64,
+    seed: char,
+) -> (ReloadableUnitManifest, UnitArtifact) {
+    if native_path {
+        native_unit(
+            module_id,
+            n,
+            function_id,
+            export_name,
+            result_value,
+            seed,
+            Tier::L2,
+        )
+    } else {
+        unit(module_id, n, function_id, export_name, result_value, seed)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
@@ -293,6 +448,17 @@ fn ck(passed: &mut bool, details: &mut Vec<String>, cond: bool, message: impl In
         *passed = false;
         details.push(format!("FAIL: {}", message));
     }
+}
+
+fn ck_for(
+    passed: &mut bool,
+    details: &mut Vec<String>,
+    path: &str,
+    cond: bool,
+    message: impl Into<String>,
+) {
+    let message = format!("{}: {}", path, message.into());
+    ck(passed, details, cond, message);
 }
 
 fn std_checks() -> Vec<ValidationCheck> {
@@ -321,7 +487,7 @@ fn contract(
 ) -> StateMigrationContract {
     StateMigrationContract {
         record_kind: "themis.state_migration_contract.v1".to_string(),
-        schema_version: "1.0".to_string(),
+        schema_version: RECORD_SCHEMA_VERSION.to_string(),
         migration_id: migration_id.to_string(),
         from_generation: from_generation.to_string(),
         to_generation: to_generation.to_string(),
@@ -481,74 +647,82 @@ fn run_load_01() -> Result<FixtureOutcome, String> {
     })
 }
 
-fn run_load_02() -> Result<FixtureOutcome, String> {
+fn load_02_path(path: &str, native_path: bool) -> Result<(bool, Vec<String>, Vec<String>), String> {
     let mut rt = new_runtime();
     let module = "fixture.revevo.order";
     let g1 = "fixture.revevo.order@g1";
     let g2 = "fixture.revevo.order@g2";
-    let (m1, a1) = unit(module, 1, "f.place", "place_order", 1, '1');
+    let (m1, a1) = unit_for_path(native_path, module, 1, "f.place", "place_order", 1, '1');
     rt.load_unit(&m1, a1)
-        .map_err(|error| format!("LOAD-02 load g1 failed: {}", error))?;
+        .map_err(|error| format!("LOAD-02 {} load g1 failed: {}", path, error))?;
     let frame = rt
         .enter(module, "place_order")
-        .map_err(|error| format!("LOAD-02 enter failed: {}", error))?;
+        .map_err(|error| format!("LOAD-02 {} enter failed: {}", path, error))?;
 
-    let (m2, a2) = unit(module, 2, "f.place", "place_order", 2, '2');
+    let (m2, a2) = unit_for_path(native_path, module, 2, "f.place", "place_order", 2, '2');
     let replaced = rt
         .replace_unit(&m2, a2, None)
-        .map_err(|error| format!("LOAD-02 replace failed: {}", error))?;
+        .map_err(|error| format!("LOAD-02 {} replace failed: {}", path, error))?;
 
     let mut passed = true;
     let mut details = Vec::new();
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         replaced.generation.name == g2,
         "g2 is current",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.current_generation(module).map(|g| g.name) == Some(g2.to_string()),
         "runtime current is g2",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.old_generation(module).map(|g| g.name) == Some(g1.to_string()),
         "runtime old is g1",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.call(module, "place_order", &[]) == Ok(Value::I64(2)),
         "new call enters g2 and returns 2",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         frame.invoke(&[]) == Ok(Value::I64(1)),
         "live frame completes on g1 and returns 1",
     );
 
     let report = rt
         .reachability_report(module, g1)
-        .map_err(|error| format!("LOAD-02 report failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-02 {} report failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         report.reachable_resources.len() == 1,
         "report lists 1 resource",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         report.reachable_resources.first().map(|r| r.category) == Some(HandleCategory::StackFrame),
         "report resource category is stack_frame",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         !report.reclaimable,
         "report reclaimable is false",
     );
@@ -557,122 +731,161 @@ fn run_load_02() -> Result<FixtureOutcome, String> {
     let error = rt
         .unload(module, g1)
         .expect_err("LOAD-02 unload while frame held must fail");
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.code == EvolutionErrorCode::Reachable,
         "unload error code is Reachable",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         !error.resources.is_empty(),
         "unload error carries resources",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.message.contains("REV-E-REACHABLE"),
         "unload error message contains REV-E-REACHABLE",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.old_generation(module).map(|g| g.name) == Some(g1.to_string()),
         "old g1 still present after rejected unload",
     );
 
     rt.release_handle(frame.handle_id())
-        .map_err(|error| format!("LOAD-02 release failed: {}", error))?;
+        .map_err(|error| format!("LOAD-02 {} release failed: {}", path, error))?;
     drop(frame);
     let report_empty = rt
         .reachability_report(module, g1)
-        .map_err(|error| format!("LOAD-02 empty report failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-02 {} empty report failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         report_empty.reachable_resources.is_empty() && report_empty.reclaimable,
         "report empty and reclaimable after release",
     );
     let quiescence = rt
         .quiesce(module, g1)
-        .map_err(|error| format!("LOAD-02 quiesce failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-02 {} quiesce failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         quiescence.accepted,
         "quiesce accepted",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         quiescence.accepted_after_seq.is_some(),
         "quiesce accepted_after_seq is set",
     );
     let quiescence_json = quiescence.to_json();
     let unloaded = rt
         .unload(module, g1)
-        .map_err(|error| format!("LOAD-02 unload failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-02 {} unload failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         unloaded.generation.name == g1,
         "unload returns g1",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.is_generation_reclaimed(module, g1),
         "g1 reclaimed flag is true",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.call(module, "place_order", &[]) == Ok(Value::I64(2)),
         "call still returns 2 after unload g1",
     );
+    let evidence = rt.runtime_evidence();
+    let expected_carrier = if native_path {
+        Carrier::AotNative
+    } else {
+        Carrier::Bytecode
+    };
+    let expected_tier = if native_path { Tier::L2 } else { Tier::L4 };
+    ck_for(
+        &mut passed,
+        &mut details,
+        path,
+        !evidence.module_generations.is_empty()
+            && evidence
+                .module_generations
+                .iter()
+                .all(|g| g.carrier == expected_carrier && g.tier == expected_tier),
+        "evidence records the expected carrier and tier for both generations",
+    );
 
-    let tables = vec![report_json, quiescence_json, rt.runtime_evidence_json()];
+    let tables = vec![report_json, quiescence_json, evidence.to_json()];
+    Ok((passed, details, tables))
+}
+
+fn run_load_02() -> Result<FixtureOutcome, String> {
+    let (vm_passed, mut details, vm_records) = load_02_path("vm", false)?;
+    let (native_passed, native_details, native_records) = load_02_path("native", true)?;
+    details.extend(native_details);
+    let mut records = vm_records;
+    records.extend(native_records);
     Ok(FixtureOutcome {
         fixture_id: "LOAD-02".to_string(),
-        passed,
+        passed: vm_passed && native_passed,
         details,
-        records: tables,
+        records,
     })
 }
 
-fn run_load_03() -> Result<FixtureOutcome, String> {
+fn load_03_path(path: &str, native_path: bool) -> Result<(bool, Vec<String>, Vec<String>), String> {
     let mut rt = new_runtime();
     let module = "fixture.revevo.order";
     let g1 = "fixture.revevo.order@g1";
     let g2 = "fixture.revevo.order@g2";
     let g3 = "fixture.revevo.order@g3";
-    let (m1, a1) = unit(module, 1, "f.place", "place_order", 1, '1');
+    let (m1, a1) = unit_for_path(native_path, module, 1, "f.place", "place_order", 1, '1');
     rt.load_unit(&m1, a1)
-        .map_err(|error| format!("LOAD-03 load g1 failed: {}", error))?;
+        .map_err(|error| format!("LOAD-03 {} load g1 failed: {}", path, error))?;
     let frame = rt
         .enter(module, "place_order")
-        .map_err(|error| format!("LOAD-03 enter failed: {}", error))?;
-    let (m2, a2) = unit(module, 2, "f.place", "place_order", 2, '2');
+        .map_err(|error| format!("LOAD-03 {} enter failed: {}", path, error))?;
+    let (m2, a2) = unit_for_path(native_path, module, 2, "f.place", "place_order", 2, '2');
     rt.replace_unit(&m2, a2, None)
-        .map_err(|error| format!("LOAD-03 replace g2 failed: {}", error))?;
+        .map_err(|error| format!("LOAD-03 {} replace g2 failed: {}", path, error))?;
 
-    let (m3, a3) = unit(module, 3, "f.place", "place_order", 3, '3');
+    let (m3, a3) = unit_for_path(native_path, module, 3, "f.place", "place_order", 3, '3');
     let error = rt
         .load_unit(&m3, a3)
         .expect_err("LOAD-03 third load must fail closed");
 
     let mut passed = true;
     let mut details = Vec::new();
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.code == EvolutionErrorCode::ThirdLoad,
         "third load error code is ThirdLoad",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.message.contains("BC-GEN-THIRD-LOAD"),
         "third load error message contains BC-GEN-THIRD-LOAD",
     );
@@ -682,93 +895,127 @@ fn run_load_03() -> Result<FixtureOutcome, String> {
         .iter()
         .filter(|event| event.outcome == ReplacementOutcome::RejectedThirdGeneration)
         .collect();
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rejected.len() == 1,
         "evidence has one rejected_third_generation event",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rejected
             .first()
             .and_then(|event| event.rejection_code.as_deref())
             == Some("BC-GEN-THIRD-LOAD"),
         "rejected event rejection_code is BC-GEN-THIRD-LOAD",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.old_generation(module).map(|g| g.name) == Some(g1.to_string()),
         "old g1 still present",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         !rt.is_generation_reclaimed(module, g1),
         "g1 not reclaimed",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         frame.invoke(&[]) == Ok(Value::I64(1)),
         "live frame still invokes g1 and returns 1",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.call(module, "place_order", &[]) == Ok(Value::I64(2)),
         "call still returns 2 with no purge or kill",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.current_generation(module).map(|g| g.name) == Some(g2.to_string()),
         "current remains g2",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.current_generation(module).map(|g| g.name) != Some(g3.to_string()),
         "rejected g3 was not installed",
+    );
+    let expected_carrier = if native_path {
+        Carrier::AotNative
+    } else {
+        Carrier::Bytecode
+    };
+    let expected_tier = if native_path { Tier::L2 } else { Tier::L4 };
+    ck_for(
+        &mut passed,
+        &mut details,
+        path,
+        evidence
+            .module_generations
+            .iter()
+            .any(|g| g.carrier == expected_carrier && g.tier == expected_tier),
+        "evidence records the expected carrier and tier",
     );
 
     let error_string = error.to_string();
     let evidence_json = evidence.to_json();
 
     rt.release_handle(frame.handle_id())
-        .map_err(|error| format!("LOAD-03 release failed: {}", error))?;
+        .map_err(|error| format!("LOAD-03 {} release failed: {}", path, error))?;
     drop(frame);
     rt.quiesce(module, g1)
-        .map_err(|error| format!("LOAD-03 quiesce failed: {}", error))?;
+        .map_err(|error| format!("LOAD-03 {} quiesce failed: {}", path, error))?;
     rt.unload(module, g1)
-        .map_err(|error| format!("LOAD-03 unload failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-03 {} unload failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         rt.is_generation_reclaimed(module, g1),
         "g1 reclaims after release and quiesce",
     );
 
+    Ok((passed, details, vec![error_string, evidence_json]))
+}
+
+fn run_load_03() -> Result<FixtureOutcome, String> {
+    let (vm_passed, mut details, vm_records) = load_03_path("vm", false)?;
+    let (native_passed, native_details, native_records) = load_03_path("native", true)?;
+    details.extend(native_details);
+    let mut records = vm_records;
+    records.extend(native_records);
     Ok(FixtureOutcome {
         fixture_id: "LOAD-03".to_string(),
-        passed,
+        passed: vm_passed && native_passed,
         details,
-        records: vec![error_string, evidence_json],
+        records,
     })
 }
 
-fn run_load_04() -> Result<FixtureOutcome, String> {
+fn load_04_path(path: &str, native_path: bool) -> Result<(bool, Vec<String>, Vec<String>), String> {
     let mut rt = new_runtime();
     let module = "fixture.revevo.handles";
     let g1 = "fixture.revevo.handles@g1";
-    let (m1, a1) = unit(module, 1, "f.main", "run", 1, '1');
+    let (m1, a1) = unit_for_path(native_path, module, 1, "f.main", "run", 1, '1');
     rt.load_unit(&m1, a1)
-        .map_err(|error| format!("LOAD-04 load g1 failed: {}", error))?;
-    let (m2, a2) = unit(module, 2, "f.main", "run", 2, '2');
+        .map_err(|error| format!("LOAD-04 {} load g1 failed: {}", path, error))?;
+    let (m2, a2) = unit_for_path(native_path, module, 2, "f.main", "run", 2, '2');
     rt.replace_unit(&m2, a2, None)
-        .map_err(|error| format!("LOAD-04 replace g2 failed: {}", error))?;
+        .map_err(|error| format!("LOAD-04 {} replace g2 failed: {}", path, error))?;
 
     let categories = [
         HandleCategory::StackFrame,
@@ -783,7 +1030,14 @@ fn run_load_04() -> Result<FixtureOutcome, String> {
         let owner = format!("owner-{}", category.as_str());
         let handle = rt
             .register_handle(module, g1, category, &owner)
-            .map_err(|error| format!("LOAD-04 register {} failed: {}", category.as_str(), error))?;
+            .map_err(|error| {
+                format!(
+                    "LOAD-04 {} register {} failed: {}",
+                    path,
+                    category.as_str(),
+                    error
+                )
+            })?;
         handles.push((handle, category));
     }
 
@@ -791,16 +1045,18 @@ fn run_load_04() -> Result<FixtureOutcome, String> {
     let mut details = Vec::new();
     let held_report = rt
         .reachability_report(module, g1)
-        .map_err(|error| format!("LOAD-04 held report failed: {}", error))?;
-    ck(
+        .map_err(|error| format!("LOAD-04 {} held report failed: {}", path, error))?;
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         held_report.reachable_resources.len() == 6,
         "held report lists 6 resources",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         held_report
             .reachable_resources
             .iter()
@@ -808,9 +1064,10 @@ fn run_load_04() -> Result<FixtureOutcome, String> {
             .eq(categories.iter().copied()),
         "held report resources are in registration order",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         !held_report.reclaimable,
         "held report reclaimable is false",
     );
@@ -819,63 +1076,71 @@ fn run_load_04() -> Result<FixtureOutcome, String> {
         .unload(module, g1)
         .expect_err("LOAD-04 unload while all handles held must fail");
     let rejected_unload_message = error.to_string();
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.code == EvolutionErrorCode::Reachable && error.resources.len() == 6,
         "unload rejected with 6 reachable resources",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         error.message.contains("REV-E-REACHABLE"),
         "unload error message contains REV-E-REACHABLE",
     );
-    ck(
+    ck_for(
         &mut passed,
         &mut details,
+        path,
         !rt.is_generation_reclaimed(module, g1),
         "no reclamation while handles held",
     );
 
     for (index, (handle, _)) in handles.iter().enumerate() {
         rt.release_handle(*handle)
-            .map_err(|error| format!("LOAD-04 release failed: {}", error))?;
+            .map_err(|error| format!("LOAD-04 {} release failed: {}", path, error))?;
         let remaining = handles.len() - index - 1;
         let report = rt
             .reachability_report(module, g1)
-            .map_err(|error| format!("LOAD-04 report after release failed: {}", error))?;
-        ck(
+            .map_err(|error| format!("LOAD-04 {} report after release failed: {}", path, error))?;
+        ck_for(
             &mut passed,
             &mut details,
+            path,
             report.reachable_resources.len() == remaining,
             format!("remaining resource count decrements to {}", remaining),
         );
         if remaining > 0 {
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 !report.reclaimable,
                 format!("reclaimable false with {} resources held", remaining),
             );
             let error = rt
                 .unload(module, g1)
                 .expect_err("LOAD-04 unload must fail while any handle is held");
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 error.code == EvolutionErrorCode::Reachable && !error.resources.is_empty(),
                 format!("unload rejected at removal step {}", index + 1),
             );
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 !rt.is_generation_reclaimed(module, g1),
                 format!("no reclamation at removal step {}", index + 1),
             );
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 rt.old_generation(module).map(|g| g.name) == Some(g1.to_string()),
                 format!("old still present at removal step {}", index + 1),
             );
@@ -883,48 +1148,89 @@ fn run_load_04() -> Result<FixtureOutcome, String> {
             let final_report_json = report.to_json();
             let quiescence = rt
                 .quiesce(module, g1)
-                .map_err(|error| format!("LOAD-04 quiesce failed: {}", error))?;
-            ck(
+                .map_err(|error| format!("LOAD-04 {} quiesce failed: {}", path, error))?;
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 report.reachable_resources.is_empty() && report.reclaimable,
                 "final report empty and reclaimable true",
             );
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 quiescence.accepted && quiescence.accepted_after_seq.is_some(),
                 "quiesce accepted with accepted_after_seq",
             );
-            rt.unload(module, g1)
-                .map_err(|error| format!("LOAD-04 unload failed: {}", error))?;
-            ck(
+            let expected_level = if native_path {
+                evo::QuiescenceLevel::Version
+            } else {
+                evo::QuiescenceLevel::Generation
+            };
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
+                quiescence.quiescence_level == expected_level,
+                "quiescence record carries the tier-mapped level",
+            );
+            rt.unload(module, g1)
+                .map_err(|error| format!("LOAD-04 {} unload failed: {}", path, error))?;
+            ck_for(
+                &mut passed,
+                &mut details,
+                path,
                 rt.is_generation_reclaimed(module, g1),
                 "unload succeeds and marks g1 reclaimed",
             );
-            ck(
+            ck_for(
                 &mut passed,
                 &mut details,
+                path,
                 rt.old_generation(module).is_none(),
                 "old g1 removed after unload",
+            );
+            let evidence = rt.runtime_evidence();
+            let expected_carrier = if native_path {
+                Carrier::AotNative
+            } else {
+                Carrier::Bytecode
+            };
+            ck_for(
+                &mut passed,
+                &mut details,
+                path,
+                evidence
+                    .module_generations
+                    .iter()
+                    .any(|g| g.carrier == expected_carrier),
+                "evidence records the expected carrier",
             );
             let records = vec![
                 rejected_unload_message,
                 final_report_json,
                 quiescence.to_json(),
-                rt.runtime_evidence_json(),
+                evidence.to_json(),
             ];
-            return Ok(FixtureOutcome {
-                fixture_id: "LOAD-04".to_string(),
-                passed,
-                details,
-                records,
-            });
+            return Ok((passed, details, records));
         }
     }
-    Err("LOAD-04 handle list was empty".to_string())
+    Err(format!("LOAD-04 {} handle list was empty", path))
+}
+
+fn run_load_04() -> Result<FixtureOutcome, String> {
+    let (vm_passed, mut details, vm_records) = load_04_path("vm", false)?;
+    let (native_passed, native_details, native_records) = load_04_path("native", true)?;
+    details.extend(native_details);
+    let mut records = vm_records;
+    records.extend(native_records);
+    Ok(FixtureOutcome {
+        fixture_id: "LOAD-04".to_string(),
+        passed: vm_passed && native_passed,
+        details,
+        records,
+    })
 }
 
 fn run_load_05() -> Result<FixtureOutcome, String> {
@@ -961,7 +1267,6 @@ fn run_load_05() -> Result<FixtureOutcome, String> {
             == Some("fixture.revevo.load05a@g1".to_string()),
         "pairA old g1 exists",
     );
-    records.push(rt.runtime_evidence_json());
 
     // Pair B: export change is rejected with TIR-CHANGE-CLASS-01.
     let module_b = "fixture.revevo.load05b";
@@ -1046,6 +1351,52 @@ fn run_load_05() -> Result<FixtureOutcome, String> {
         "pairC call returns 1",
     );
     records.push(error_c.to_string());
+
+    // Pair D: a same-size record field-layout change is rejected with
+    // REVO-ERR-ABI by the ABI compatibility check (LOAD-05).
+    let module_d = "fixture.revevo.load05d";
+    let (m1, a1) = unit(module_d, 1, "f.main", "run", 1, '1');
+    rt.load_unit(&m1, a1)
+        .map_err(|error| format!("LOAD-05 pairD load g1 failed: {}", error))?;
+    let (mut m2, a2) = unit(module_d, 2, "f.main", "run", 2, '2');
+    // The default layout puts id at offset 0 and amount at offset 8. Swap
+    // the two i64 fields: total record size, field count, field types and
+    // abi_profile.structures are unchanged, only the offsets change.
+    m2.field_layout = Some(vec![
+        field_entry("Order", "amount", 0, 8, "i64"),
+        field_entry("Order", "id", 8, 8, "i64"),
+        field_entry("Order", "note", 16, 16, "text"),
+    ]);
+    let error_d = rt
+        .replace_unit(&m2, a2, None)
+        .expect_err("LOAD-05 pairD field-layout change must be rejected");
+    ck(
+        &mut passed,
+        &mut details,
+        error_d.code == EvolutionErrorCode::Abi && error_d.code.as_str() == "REVO-ERR-ABI",
+        "pairD same-size field-layout change rejected with REVO-ERR-ABI",
+    );
+    ck(
+        &mut passed,
+        &mut details,
+        rt.current_generation(module_d).map(|g| g.name)
+            == Some("fixture.revevo.load05d@g1".to_string()),
+        "pairD current remains g1",
+    );
+    ck(
+        &mut passed,
+        &mut details,
+        rt.old_generation(module_d).is_none(),
+        "pairD old is None",
+    );
+    ck(
+        &mut passed,
+        &mut details,
+        rt.call(module_d, "run", &[]) == Ok(Value::I64(1)),
+        "pairD call returns 1",
+    );
+    records.push(error_d.to_string());
+    records.push(rt.runtime_evidence_json());
 
     Ok(FixtureOutcome {
         fixture_id: "LOAD-05".to_string(),

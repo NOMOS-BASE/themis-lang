@@ -3,7 +3,7 @@
 """Conformance runner for tests/preservation (WP-13).
 
 Exercises the released tir-opt binary against the frozen TIR fixture corpus and
-the deterministic DB-0.1 generator, validates the three per-profile TCB
+the deterministic DB-0.1 generator (whose programs are inside DB-1.0), validates the three per-profile TCB
 manifests and the tir-opt preservation contract against THEMIS-PRES-001, and
 runs negative probes against the local record validators.
 
@@ -139,8 +139,8 @@ def validate_run(record, ctx: str = "preservation_run") -> None:
         "frozen_corpus", "subset_generator", "subset_generator_with_bounded_mutations"
     ):
         fail_record(ctx, "invalid input_source")
-    if record["defined_behaviour_subset"] != "DB-0.1":
-        fail_record(ctx, "defined_behaviour_subset must be DB-0.1")
+    if record["defined_behaviour_subset"] != "DB-1.0":
+        fail_record(ctx, "defined_behaviour_subset must be DB-1.0")
     seeds = record["seeds"]
     if not (isinstance(seeds, list) and len(seeds) >= 1 and all(is_int(s) for s in seeds)):
         fail_record(ctx, "seeds must be a non-empty integer array")
@@ -443,8 +443,8 @@ def validate_contract(record, ctx: str = "preservation_contract") -> None:
         fail_record(ctx, "pass_id and pass_version must be non-empty")
     if record["contract"] != CONTRACT_EXACT:
         fail_record(ctx, "contract text differs from the normative claim")
-    if record["defined_behaviour_subset"] != "DB-0.1":
-        fail_record(ctx, "defined_behaviour_subset must be DB-0.1")
+    if record["defined_behaviour_subset"] != "DB-1.0":
+        fail_record(ctx, "defined_behaviour_subset must be DB-1.0")
     if not is_nonempty_str(record["tir_schema_version"]):
         fail_record(ctx, "tir_schema_version must be non-empty")
     mechanisms = record["mechanisms"]
@@ -602,10 +602,10 @@ def main() -> int:
             validate_run(record, "corpus")
             assert_true(record["cases"] == 49, "cases %r != 49" % record["cases"])
             assert_true(record["defect_count"] == 0, "defect_count %r != 0" % record["defect_count"])
-            assert_true(record["unsupported_count"] == 44, "unsupported_count %r != 44" % record["unsupported_count"])
+            assert_true(record["unsupported_count"] == 43, "unsupported_count %r != 43" % record["unsupported_count"])
             assert_true(record["result"] == "no_disagreement", "result %r" % record["result"])
             assert_true(record["run_kind"] == "frozen_corpus", "run_kind %r" % record["run_kind"])
-            return "cases=49 defect_count=0 unsupported_count=44"
+            return "cases=49 defect_count=0 unsupported_count=43"
 
         def t02():
             r1 = state["corpus1"][3]
@@ -623,11 +623,11 @@ def main() -> int:
             assert_true(record["pass_id"] == "tir-opt", "pass_id %r" % record["pass_id"])
             assert_true(record["pass_version"] == "0.1.0", "pass_version %r" % record["pass_version"])
             assert_true(record["mechanism"] == "differential-execution", "mechanism")
-            assert_true(record["defined_behaviour_subset"] == "DB-0.1", "subset")
+            assert_true(record["defined_behaviour_subset"] == "DB-1.0", "subset")
             assert_true(record["seeds"] == [1], "seeds %r" % record["seeds"])
             assert_true(record["input_source"] == "frozen_corpus", "input_source")
             assert_true(record["generator_id"] is None and record["generator_version"] is None, "generator fields")
-            assert_true(record["oracle"]["tir_schema_version"] == "0.0.8", "oracle tir schema")
+            assert_true(record["oracle"]["tir_schema_version"] == "0.0.9", "oracle tir schema")
             assert_true("clang" in record["environment"]["llvm_pin"], "llvm_pin missing clang")
             assert_true(record["limitations"], "limitations empty")
             return "closed run record shape valid"
@@ -724,8 +724,8 @@ def main() -> int:
                     assert_true(entry["coverage"] == "base_member", "%s %s not base_member" % (profile, entry_id))
                     assert_true(entry["acceptance"]["state"] == "validated", "%s %s not validated" % (profile, entry_id))
                 verifier = entries["TCB-VERIFIER"]["component"]
-                assert_true("themis-verify.obligations.v2" in verifier, "%s verifier ruleset missing" % profile)
-                assert_true("0.1.0" in verifier, "%s verifier version missing" % profile)
+                assert_true("themis-verify.obligations.v3" in verifier, "%s verifier ruleset missing" % profile)
+                assert_true("0.2.0" in verifier, "%s verifier version missing" % profile)
                 assert_true(entries["TCB-POLICY"]["component_kind"] == "policy_engine", "policy kind")
                 assert_true(
                     entries["TCB-DECISION-EMITTER"]["component_kind"] == "decision_record_emitter",

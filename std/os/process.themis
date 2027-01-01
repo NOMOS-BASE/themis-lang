@@ -33,15 +33,23 @@ module os_process id "std.os.process" generation 1 aliasing tree_borrows do
   //   V1 set {15}, 3 target outside the V1 profile, 4 host failure. The module
   //   maps 1..3 to STD-E-OS-04 (operation outside the V1 profile or host
   //   refusal, section 9.3) and 4 (and any other nonzero value) to
-  //   STD-E-OS-06. V1 self-request semantics (Q10 ruling): target 0 and signal
-  //   15 (SIGTERM) record a self termination request in the host runtime
-  //   without sending a signal and without exiting the process.
-  // - Q7 gap (same as std.fs.file/read): module code cannot observe bytes
-  //   copied from a host buffer, so process_arg and process_env expose the
-  //   byte length of the argument or environment value (the ABI 0.3.0
-  //   length-query form out_ptr = 0, out_cap = 0) and do not allocate a
-  //   module buffer. Reopening: language Bytes/Text construction from a host
-  //   buffer.
+  //   STD-E-OS-06. V1 self-signal delivery (WP-29 closure): target 0 and
+  //   signal 15 (SIGTERM) record the self termination request in the host
+  //   runtime and deliver SIGTERM to the calling process. Under the default
+  //   disposition the process terminates with SIGTERM (shell status 143); a
+  //   caller with a SIGTERM handler observes the delivery and the call returns
+  //   ok(unit). A host kill failure returns STD-E-OS-06. target != 0 and
+  //   signal != 15 remain refused with STD-E-OS-04 without sending a signal.
+  // - Byte observability (WP-29 closure of the Q7 gap; same rule as
+  //   std.fs.file): process_arg and process_env keep the ABI 0.3.0 length-query
+  //   form and return the byte length; process_arg_into and process_env_into
+  //   copy the whole UTF-8 value into a caller-supplied Text buffer (the
+  //   caller allocates the buffer from its own explicit allocator inside its
+  //   own region) and return the byte length. The host copies only when the
+  //   whole value fits; a buffer smaller than the value returns STD-E-OS-04
+  //   without a partial copy. The caller reads the copied bytes with
+  //   text_len / text_byte_at / text_slice; no bytes are allocated or returned
+  //   by this module.
   // - process_identity selector is closed: 1 pid, 2 ppid, 3 uid, 4 euid. A
   //   selector outside the closed set returns STD-E-OS-04 without calling the
   //   host (matching the host refusal).
@@ -63,6 +71,12 @@ module os_process id "std.os.process" generation 1 aliasing tree_borrows do
     ret 0
   end
   export version 1 fn rt_process_env_raw (grant cap: capability process_control_cap, name: Text, out_ptr: Int, out_cap: Int) -> Int effects process_control do
+    ret 0
+  end
+  export version 1 fn rt_process_arg_into_raw (grant cap: capability process_control_cap, index: Int, out: Text) -> Int effects process_control do
+    ret 0
+  end
+  export version 1 fn rt_process_env_into_raw (grant cap: capability process_control_cap, name: Text, out: Text) -> Int effects process_control, environment do
     ret 0
   end
   export version 1 fn rt_process_identity_raw (grant cap: capability process_control_cap, selector: Int) -> Int effects process_control do
@@ -109,6 +123,28 @@ module os_process id "std.os.process" generation 1 aliasing tree_borrows do
     ret if status lt 0 then err(process_error_code(status)) else ok(status)
   end
 
+  // Copy the UTF-8 bytes of the argument at `index` into the caller-supplied
+  // Text buffer `out` and return the byte length (the whole value is copied
+  // only when it fits). Out-of-range index -> STD-E-OS-02; an empty or
+  // too-small buffer -> STD-E-OS-04 without a partial copy; a refused
+  // capability -> STD-E-OS-04.
+  export version 1 fn process_arg_into (grant c: capability process_control_cap, index: Int, out: Text) -> Result <Int, Text> effects process_control do
+    let cap: Int = text_len(out)
+    let status: Int = if cap gt 0 then rt_process_arg_into_raw(index, out) else 0 sub 4
+    ret if status lt 0 then err(process_error_code(status)) else if status gt cap then err("STD-E-OS-04") else ok(status)
+  end
+
+  // Copy the UTF-8 bytes of the environment variable `name` into the
+  // caller-supplied Text buffer `out` and return the byte length (the whole
+  // value is copied only when it fits). Absent -> STD-E-OS-01; invalid name ->
+  // STD-E-OS-03; an empty or too-small buffer -> STD-E-OS-04 without a partial
+  // copy; a refused capability -> STD-E-OS-04.
+  export version 1 fn process_env_into (grant c: capability process_control_cap, name: Text, out: Text) -> Result <Int, Text> effects process_control, environment do
+    let cap: Int = text_len(out)
+    let status: Int = if cap gt 0 then rt_process_env_into_raw(name, out) else 0 sub 4
+    ret if status lt 0 then err(process_error_code(status)) else if status gt cap then err("STD-E-OS-04") else ok(status)
+  end
+
   // Process identity by closed selector: 1 pid, 2 ppid, 3 uid, 4 euid.
   // Returns ok(value) or STD-E-OS-04 for a selector outside the closed set or
   // a refused capability.
@@ -118,10 +154,14 @@ module os_process id "std.os.process" generation 1 aliasing tree_borrows do
     ret if selector_ok then (if status lt 0 then err(process_error_code(status)) else ok(status)) else err("STD-E-OS-04")
   end
 
-  // V1 termination request: target 0 (self) and signal 15 (SIGTERM) only; the
-  // host records the request without sending a signal. Returns ok(unit) or a
-  // section 9.3 error code (STD-E-OS-04 for target/signal outside the V1
-  // profile or a refused capability, STD-E-OS-06 for a host failure).
+  // V1 termination request with real self-signal delivery: target 0 (self)
+  // and signal 15 (SIGTERM) only; the host records the request and sends
+  // SIGTERM to the calling process. Returns ok(unit) when the signal was
+  // delivered or a section 9.3 error code (STD-E-OS-04 for target/signal
+  // outside the V1 profile or a refused capability, STD-E-OS-06 for a host
+  // failure). Under the default SIGTERM disposition the process terminates
+  // before the Result is observed; a caller with a SIGTERM handler observes
+  // the delivery and ok(unit).
   export version 1 fn process_terminate (grant c: capability process_control_cap, target: Int, signal: Int) -> Result <Unit, Text> effects process_control do
     let status: Int = rt_process_terminate_raw(target, signal)
     ret if status eq 0 then ok(unit) else err(terminate_error_code(status))

@@ -1,39 +1,33 @@
-export version 1 fn fixture_terminate (grant c: capability process_control_cap) -> Int effects process_control do
-  let rt: Result <Unit, Text> = process_terminate(0, 15)
-  ret match rt { ok(_) -> 0, err(_) -> 1 }
+fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
+  ret if i ge n then true else match text_byte_at(buf, i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then fx_bytes_eq(buf, expected, i add 1, n) else false, none -> false }, none -> false }
 end
-export version 1 fn fixture_identity_euid (grant c: capability process_control_cap) -> Int effects process_control do
-  let r: Result <Int, Text> = process_identity(4)
-  let okv: Bool = match r { ok(v) -> v ge 0, err(_) -> false }
-  ret if okv then fixture_terminate() else 1
-end
-export version 1 fn fixture_identity_uid (grant c: capability process_control_cap) -> Int effects process_control do
-  let r: Result <Int, Text> = process_identity(3)
-  let okv: Bool = match r { ok(v) -> v ge 0, err(_) -> false }
-  ret if okv then fixture_identity_euid() else 1
-end
-export version 1 fn fixture_identity_ppid (grant c: capability process_control_cap) -> Int effects process_control do
-  let r: Result <Int, Text> = process_identity(2)
-  let okv: Bool = match r { ok(v) -> v gt 0, err(_) -> false }
-  ret if okv then fixture_identity_uid() else 1
-end
-export version 1 fn fixture_identity_pid (grant c: capability process_control_cap) -> Int effects process_control do
-  let r: Result <Int, Text> = process_identity(1)
-  let okv: Bool = match r { ok(v) -> v gt 0, err(_) -> false }
-  ret if okv then fixture_identity_ppid() else 1
-end
-export version 1 fn fixture_env (grant c: capability process_control_cap) -> Int effects process_control, environment do
-  let r: Result <Int, Text> = process_env("THEMIS_STDLIB_FIXTURE")
-  let okv: Bool = match r { ok(v) -> v eq 13, err(_) -> false }
-  ret if okv then fixture_identity_pid() else 1
-end
-export version 1 fn fixture_arg (grant c: capability process_control_cap) -> Int effects process_control, environment do
-  let r: Result <Int, Text> = process_arg(1)
-  let okv: Bool = match r { ok(v) -> v eq 18, err(_) -> false }
-  ret if okv then fixture_env() else 1
-end
-export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control, environment do
+
+export version 1 fn fixture_check (grant c: capability process_control_cap, allocator heap: Allocator) -> Int effects process_control, environment, memory_mutate do
   let r: Result <Int, Text> = process_arg_count()
-  let okv: Bool = match r { ok(v) -> v eq 2, err(_) -> false }
-  ret if okv then fixture_arg() else 1
+  let count_ok: Bool = match r { ok(v) -> v eq 2, err(_) -> false }
+  let ra: Result <Int, Text> = process_arg(1)
+  let arg_len_ok: Bool = match ra { ok(v) -> v eq 18, err(_) -> false }
+  let re: Result <Int, Text> = process_env("THEMIS_STDLIB_FIXTURE")
+  let env_len_ok: Bool = match re { ok(v) -> v eq 13, err(_) -> false }
+  let ri1: Result <Int, Text> = process_identity(1)
+  let pid_ok: Bool = match ri1 { ok(v) -> v gt 0, err(_) -> false }
+  let ri2: Result <Int, Text> = process_identity(2)
+  let ppid_ok: Bool = match ri2 { ok(v) -> v gt 0, err(_) -> false }
+  let ri3: Result <Int, Text> = process_identity(3)
+  let uid_ok: Bool = match ri3 { ok(v) -> v ge 0, err(_) -> false }
+  let ri4: Result <Int, Text> = process_identity(4)
+  let euid_ok: Bool = match ri4 { ok(v) -> v ge 0, err(_) -> false }
+  region rb alloc heap do
+    let b0: Text = " "
+    let b1: Text = text_concat(b0, b0, heap)
+    let b2: Text = text_concat(b1, b1, heap)
+    let b3: Text = text_concat(b2, b2, heap)
+    let b4: Text = text_concat(b3, b3, heap)
+    let b5: Text = text_concat(b4, b4, heap)
+    let ra_into: Result <Int, Text> = process_arg_into(1, b5)
+    let arg_bytes_ok: Bool = match ra_into { ok(n) -> (n eq 18) and fx_bytes_eq(b5, "themis-fixture-arg", 0, 18), err(_) -> false }
+    let re_into: Result <Int, Text> = process_env_into("THEMIS_STDLIB_FIXTURE", b5)
+    let env_bytes_ok: Bool = match re_into { ok(n) -> (n eq 13) and fx_bytes_eq(b5, "fixture-value", 0, 13), err(_) -> false }
+    ret if count_ok and arg_len_ok and env_len_ok and pid_ok and ppid_ok and uid_ok and euid_ok and arg_bytes_ok and env_bytes_ok then 0 else 1
+  end
 end

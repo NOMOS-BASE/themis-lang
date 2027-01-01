@@ -72,14 +72,23 @@ fn type_token(ty: ValueType) -> &'static str {
         ValueType::I64 => "i64",
         ValueType::Bool => "bool",
         ValueType::Unit => "unit",
+        ValueType::Text => "text",
+        ValueType::Bytes => "bytes",
+        ValueType::Fn => "fn",
     }
 }
 
-fn literal_json(value: Value) -> String {
+fn literal_json(value: &Value) -> String {
     match value {
         Value::I64(number) => number.to_string(),
         Value::Bool(flag) => flag.to_string(),
         Value::Unit => q("unit"),
+        Value::Text(bytes) => q(&String::from_utf8_lossy(bytes)),
+        Value::Bytes(bytes) => q(&bytes
+            .iter()
+            .map(|byte| format!("{:02x}", byte))
+            .collect::<String>()),
+        Value::Fn(id) => q(id),
     }
 }
 
@@ -241,7 +250,7 @@ fn item_json(item: &Item) -> String {
             "{{\"op\":\"const\",\"id\":{},\"type\":{},\"literal\":{}}}",
             q(id),
             q(type_token(value.value_type())),
-            literal_json(*value)
+            literal_json(value)
         ),
         Item::Let { id, value } => {
             format!("{{\"op\":\"let\",\"id\":{},\"value\":{}}}", q(id), q(value))
@@ -739,11 +748,15 @@ fn args_for(kind: ArgKind, state: &mut u64) -> Vec<Value> {
     }
 }
 
-fn value_bits(value: Value) -> u64 {
+fn value_bits(value: &Value) -> u64 {
     match value {
-        Value::I64(number) => number as u64,
-        Value::Bool(flag) => flag as u64,
+        Value::I64(number) => *number as u64,
+        Value::Bool(flag) => *flag as u64,
         Value::Unit => 0,
+        Value::Text(bytes) | Value::Bytes(bytes) => {
+            bytes.iter().fold(0u64, |acc, b| acc ^ (*b as u64))
+        }
+        Value::Fn(id) => id.bytes().fold(0u64, |acc, b| acc ^ (b as u64)),
     }
 }
 
@@ -759,7 +772,7 @@ fn measure_program(program: &Program, index: usize) -> u64 {
             let args = args_for(program.arg, &mut state);
             let result = execute_container(&program.container, program.entry, &args)
                 .expect("corpus program must execute and return");
-            checksum = checksum.wrapping_add(value_bits(result));
+            checksum = checksum.wrapping_add(value_bits(&result));
         }
         let elapsed = start.elapsed().as_nanos() as u64;
         std::hint::black_box(checksum);

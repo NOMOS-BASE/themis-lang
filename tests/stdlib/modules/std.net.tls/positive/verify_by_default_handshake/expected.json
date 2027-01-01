@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/positive/verify_by_default_handshake",
+  "module_id": "std.net.tls",
+  "kind": "positive",
+  "conformance_id": "STD-NET-01",
+  "phase": "build",
+  "description": "Real TLS 1.2 loopback handshake with certificate verification by default (verify_mode 1, entropy_source 0, CA-signed EC P-256 server certificate): tls_loopback completes a client+server handshake against the supplied CA trust anchor and server name localhost; the pair unpacks to server/client TLS handles; client->server and server->client bytes are sent with tls_send and observed with tls_recv_bytes (host-buffer copy into a caller Text buffer); count-only tls_recv stays compatible; both TLS handles close; result 0.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/positive/verify_by_default_handshake/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_loopback",
+          "tls_pair_server",
+          "tls_pair_client",
+          "tls_send",
+          "tls_recv_bytes",
+          "tls_recv",
+          "tls_close"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

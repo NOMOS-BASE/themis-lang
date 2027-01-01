@@ -282,6 +282,30 @@ fn life_fails_borrow_of_move_result() {
     assert_fail(&document, "LIFE-BORROW-AFTER-MOVE");
 }
 
+#[test]
+fn life_fails_borrow_type_undeclared_region() {
+    let mut document = load_spec_value("TIR-12.json");
+    let instructions = instructions_mut(func_mut(&mut document, 0), 0, 0);
+    assert_eq!(
+        instructions[0].get("kind").and_then(Value::as_str),
+        Some("borrow")
+    );
+    let borrow_type = obj_mut(&mut instructions[0])
+        .get_mut("type")
+        .expect("borrow type");
+    set_field(borrow_type, "region", str_value("r_missing"));
+    let report = evaluate(&document, None);
+    assert!(
+        report
+            .claims
+            .iter()
+            .any(|claim| claim.verdict == "failed"
+                && claim.rule_id == "LIFE-BORROW-REGION-UNDECLARED"),
+        "claims: {:?}",
+        report.claims
+    );
+}
+
 // --- VR-RGN ---------------------------------------------------------------
 
 #[test]
@@ -515,14 +539,15 @@ fn scp_seconds_timeout_still_fails_join_missing() {
 }
 
 #[test]
-fn scp_seconds_timeout_complete_is_unknown_only() {
+fn scp_seconds_timeout_complete_is_proven() {
     let mut document = load_spec_value("TIR-39.json");
     set_scope_timeout_seconds(&mut document);
     let report = report_for(&document);
-    assert_unknown(&report, "VR-SCP", "SCP-TIMEOUT-UNIT-UNKNOWN");
-    assert!(!report.claims.iter().any(|claim| {
-        claim.rule_id == "SCP-STRUCTURED-DISCIPLINE" && claim.verdict == "proven_static"
-    }));
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
+    assert!(!report
+        .claims
+        .iter()
+        .any(|claim| { claim.rule_id == "SCP-TIMEOUT-UNIT-UNKNOWN" }));
 }
 
 fn assert_eval_fail(document: &Value, expected: &str) {
@@ -969,36 +994,36 @@ fn unknown_rgn_low_level() {
 }
 
 #[test]
-fn unknown_scp_timeout_seconds() {
+fn scp_seconds_timeout_is_proven() {
     let mut document = load_spec_value("TIR-21.json");
     let function = func_mut(&mut document, 0);
     let scope = region_mut(function, 1);
     let timeout = obj_mut(scope).get_mut("timeout").expect("timeout");
     set_field(timeout, "unit", str_value("seconds"));
     let report = report_for(&document);
-    assert_unknown(&report, "VR-SCP", "SCP-TIMEOUT-UNIT-UNKNOWN");
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
 }
 
 #[test]
-fn unknown_conc_call_inside_task_region() {
+fn conc_call_inside_task_region_is_analyzed() {
     let mut document = load_spec_value("TIR-39.json");
     let function = func_mut(&mut document, 0);
     instructions_mut(function, 2, 0).push(parse_value(
         r#"{"arguments":[],"callee":"f0","id":"v4","kind":"call","type":{"kind":"unit"}}"#,
     ));
     let report = report_for(&document);
-    assert_unknown(&report, "VR-CONC", "CONC-INTERPROCEDURAL-UNKNOWN");
+    assert_proven(&report, "VR-CONC", "CONC-DR-SUBSET");
 }
 
 #[test]
 fn unknown_eff_analysis_incomplete() {
-    let report = verify_bytes(&read_spec_bytes("TIR-06.json"));
+    let report = verify_bytes(&read_spec_bytes("TIR-49.json"));
     assert_unknown(&report, "VR-EFF", "EFF-ANALYSIS-INCOMPLETE");
 }
 
 #[test]
 fn unknown_cap_analysis_incomplete() {
-    let report = verify_bytes(&read_spec_bytes("TIR-06.json"));
+    let report = verify_bytes(&read_spec_bytes("TIR-49.json"));
     assert_unknown(&report, "VR-CAP", "CAP-ANALYSIS-INCOMPLETE");
 }
 
@@ -1345,7 +1370,7 @@ fn claims_have_sequential_ids_and_matching_evidence() {
     }
     let report = verify_bytes(&read_obl_bytes("TIR-OBL-02.json"));
     for claim in &report.claims {
-        if claim.obligation_id != "VR-STRUCT" {
+        if claim.obligation_id != "VR-STRUCT" && claim.obligation_id != "VR-ABI" {
             assert!(claim.location.function.starts_with('f'));
         }
     }
@@ -1366,10 +1391,10 @@ fn report_to_json_is_deterministic_canonical_and_complete() {
         first
     );
     for token in [
-        "\"canonical_form_version\":\"0.0.8\"",
-        "\"ruleset\":\"themis-verify.obligations.v2\"",
-        "\"ruleset_version\":\"0.1.0\"",
-        "\"tir_schema_version\":\"0.0.8\"",
+        "\"canonical_form_version\":\"0.0.9\"",
+        "\"ruleset\":\"themis-verify.obligations.v3\"",
+        "\"ruleset_version\":\"0.2.0\"",
+        "\"tir_schema_version\":\"0.0.9\"",
         "\"verdict\":\"pass\"",
         "\"verifier\":\"themis-verify\"",
         "\"verifier_version\":\"0.1.0\"",

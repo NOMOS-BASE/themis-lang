@@ -1,0 +1,26 @@
+{
+  "actual": "call to send requires right(s) write on capability net_cap but the available capability `d` holds only read",
+  "category": "capability",
+  "code": "CAP-RIGHT-ABSENT",
+  "constraints": [
+    "a capability value holds only the rights it was granted or attenuated to; an operation whose grant parameter requires a right the value does not hold is rejected statically"
+  ],
+  "expected": [
+    "a capability `net_cap` on the call path holding the required right(s) write"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 9:18: CAP-RIGHT-ABSENT: expected a capability `net_cap` on the call path holding the required right(s) write, found call to send requires right(s) write on capability net_cap but the available capability `d` holds only read",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 434,
+    "end_col": 24,
+    "end_line": 9,
+    "file": "tests/diagnostics/fixtures/diag_cap_right_absent.themis",
+    "start_byte": 428,
+    "start_col": 18,
+    "start_line": 9
+  },
+  "subject": null
+}

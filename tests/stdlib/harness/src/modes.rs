@@ -834,6 +834,7 @@ pub fn run_call(args: &[String]) -> i32 {
     ));
 
     let trap = descriptor.trap();
+    let expected_signal = descriptor.expected_signal();
     let mut returned_results: Vec<i64> = Vec::new();
     if let Some(trap) = trap {
         let signal_name = trap.get("signal").and_then(Value::as_str).unwrap_or("");
@@ -897,6 +898,58 @@ pub fn run_call(args: &[String]) -> i32 {
                 "expected stderr line {:?}; observed stderr: {:?}",
                 expected_line, observation.stderr
             ),
+        ));
+    } else if let Some(signal_name) = expected_signal {
+        // Real process-terminating signal (WP-29 self-signal delivery): the
+        // entry asks the host to deliver SIGTERM to its own process and the
+        // process dies by that signal before the launcher prints a result.
+        let expected_number = match signal_name {
+            "SIGTERM" => 15,
+            _ => 0,
+        };
+        let shell_expected = 128 + expected_number as i64;
+        checks.push(Check::new(
+            "expected_signal",
+            observation.signal == Some(expected_number),
+            format!(
+                "observed signal {:?}, expected {} ({})",
+                observation.signal, expected_number, signal_name
+            ),
+        ));
+        checks.push(Check::new(
+            "signal_shell_status",
+            observation.shell_status == shell_expected,
+            format!(
+                "shell_status {}, expected {}",
+                observation.shell_status, shell_expected
+            ),
+        ));
+        let mut exit_errors = Vec::new();
+        for entry in &entries {
+            let expected_exit = entry
+                .get("expected_exit_status")
+                .and_then(Value::as_i64)
+                .unwrap_or(-1);
+            if observation.shell_status != expected_exit {
+                exit_errors.push(format!(
+                    "shell_status {} != expected_exit_status {}",
+                    observation.shell_status, expected_exit
+                ));
+            }
+        }
+        checks.push(Check::new(
+            "signal_exit_status",
+            exit_errors.is_empty(),
+            if exit_errors.is_empty() {
+                "shell status matches every entry expected_exit_status".to_string()
+            } else {
+                exit_errors.join("; ")
+            },
+        ));
+        checks.push(Check::new(
+            "signal_stdout_empty",
+            observation.stdout.is_empty(),
+            format!("stdout={:?}", observation.stdout),
         ));
     } else {
         checks.push(Check::new(

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/runtime/themis-runtime-evolution.schema.json",
-  "title": "Themis Runtime Evolution and Supervisor record schemas, version 0.0.1",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-REVEVO-001, version 0.0.1: reloadable unit manifest, reachability handle and report, quiescence record, state migration contract and validation, supervisor health request and response, supervisor restart policy, generation archive, supervisor durable state, deployment record and runtime evidence. Every object is closed (additionalProperties false).",
+  "title": "Themis Runtime Evolution and Supervisor record schemas, version 0.1.0 (record schema version 1.1)",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-REVEVO-001, version 0.1.0: reloadable unit manifest (including the optional field-level layout), reachability handle and report, quiescence record, state migration contract and validation, supervisor health request and response, supervisor restart policy, generation archive, supervisor durable state, deployment record and runtime evidence. Every object is closed (additionalProperties false).",
   "description_detail": "A document validates against exactly one record schema in oneOf; each record schema is a closed object with its own required keys and its record_kind constant.",
   "oneOf": [
     { "$ref": "#/$defs/reloadable_unit_manifest" },
@@ -20,7 +20,7 @@
     { "$ref": "#/$defs/runtime_evidence" }
   ],
   "$defs": {
-    "schema_version": { "const": "1.0" },
+    "schema_version": { "const": "1.1" },
     "abi_profile_version": { "const": "0.0.1" },
     "runtime_evidence_version": { "const": "0.0.1" },
     "module_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
@@ -67,6 +67,22 @@
         "export_name": { "$ref": "#/$defs/non_empty_string" },
         "slot_symbol": { "$ref": "#/$defs/non_empty_string" },
         "target_symbol": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "field_layout_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "field", "offset", "size", "type"],
+      "description": "One record field of the per-generation ABI layout: its record, field name, byte offset, byte size and closed TIR kind name (THEMIS-ABI-001 section 2.1).",
+      "properties": {
+        "record": { "$ref": "#/$defs/non_empty_string" },
+        "field": { "$ref": "#/$defs/non_empty_string" },
+        "offset": { "type": "integer", "minimum": 0 },
+        "size": { "type": "integer", "minimum": 0 },
+        "type": {
+          "type": "string",
+          "enum": ["i64", "f64", "bool", "unit", "text", "bytes", "allocator", "region", "arena", "capability", "result", "option", "record", "enum", "tuple", "array", "slice", "linear", "atomic", "borrow", "fn"]
+        }
       }
     },
     "reachable_resource": {
@@ -117,6 +133,11 @@
           "description": "Format version of THEMIS-BYTECODE-001 when the carrier is bytecode; null for an AOT native carrier."
         },
         "abi_profile": { "$ref": "#/$defs/abi_profile" },
+        "field_layout": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field_layout_entry" },
+          "description": "Optional per-record field layout of the generation, sorted by record then field. When present it is compared entry by entry (offset, size, type) by the ABI compatibility check of THEMIS-REVEVO-001 section 1.4 step 6; a change is rejected with REVO-ERR-ABI."
+        },
         "dispatch_slots": {
           "type": "array",
           "items": { "$ref": "#/$defs/dispatch_slot" },

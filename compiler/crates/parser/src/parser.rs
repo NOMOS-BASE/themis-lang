@@ -846,12 +846,84 @@ impl Parser {
         if self.peek_kind() == Some(TokenKind::Colon) {
             self.advance();
             let ty = self.parse_type()?;
+            let mut requires = Vec::new();
+            if self.at_keyword("requires") {
+                let requires_token = self.advance();
+                let is_grant_capability = modifier == Some(ParamMod::Grant)
+                    && matches!(
+                        &ty,
+                        Type::Named { name, args, .. }
+                            if name.name == "capability" && args.len() == 1
+                    );
+                if !is_grant_capability {
+                    return self.fail(
+                        "SYN-UNEXPECTED-TOKEN",
+                        requires_token.span,
+                        vec!["a grant capability parameter `grant NAME: capability CAP`".to_string()],
+                        "requires".to_string(),
+                        vec![
+                            "the requires annotation is allowed only on a grant capability parameter".to_string(),
+                        ],
+                        Vec::new(),
+                        None,
+                    );
+                }
+                let mut seen: Vec<(Right, Span)> = Vec::new();
+                loop {
+                    let (right, right_span) = self.parse_right()?;
+                    if let Some((_, first_span)) =
+                        seen.iter().find(|(seen_right, _)| *seen_right == right)
+                    {
+                        let related = vec![first_span.clone()];
+                        let actual = right.as_str().to_string();
+                        return self.fail(
+                            "SYN-DUPLICATE-RIGHT",
+                            right_span,
+                            vec!["each right at most once in one rights set".to_string()],
+                            actual,
+                            vec!["rights in one requires list are unique".to_string()],
+                            related,
+                            None,
+                        );
+                    }
+                    seen.push((right, right_span));
+                    requires.push(right);
+                    // A comma continues the requires list only when the next
+                    // token is another right keyword; otherwise it separates
+                    // the next parameter of the enclosing parameter list.
+                    if self.peek_kind() == Some(TokenKind::Comma) {
+                        let next_is_right = matches!(
+                            self.tokens.get(self.index + 1),
+                            Some(token)
+                                if token.kind == TokenKind::Keyword
+                                    && matches!(
+                                        token.text.as_str(),
+                                        "read" | "write" | "call" | "attenuate"
+                                    )
+                        );
+                        if next_is_right {
+                            self.advance();
+                            continue;
+                        }
+                    }
+                    break;
+                }
+                // Canonical order of the closed rights set: read, write, call,
+                // attenuate (the attenuation canonical order).
+                requires.sort_by_key(|right| match right {
+                    Right::Read => 0,
+                    Right::Write => 1,
+                    Right::Call => 2,
+                    Right::Attenuate => 3,
+                });
+            }
             let end = self.prev_span();
             let span = combine(&start, &end);
             Ok(Param {
                 modifier,
                 name,
                 ty,
+                requires,
                 span,
             })
         } else if matches!(

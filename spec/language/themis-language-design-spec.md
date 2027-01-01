@@ -175,7 +175,7 @@ The grammar MUST:
 - Define language-version compatibility.
 - Include positive, negative, ambiguity and round-trip conformance suites.
 
-The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.36). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection; version 0.0.24 adds the SYN-NESTING-DEPTH diagnostic template for the parser nesting depth guard of 128 to the additive diagnostics registry; version 0.0.25 corrects the canonical format whitespace and layout prose (one space before `[` and `<` for generic parameters and arguments, no blank line between top-level items) to match the canonical printer and the golden corpus, without changing any canonical rule. The TIR schema companion artifact is published under `spec/tir/` at schema version 0.0.5 and canonical form version 0.0.5 ([THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md), records [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)), covering the V1 closed subset of DR-LDS-O14. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
+The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.36). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection; version 0.0.24 adds the SYN-NESTING-DEPTH diagnostic template for the parser nesting depth guard of 128 to the additive diagnostics registry; version 0.0.25 corrects the canonical format whitespace and layout prose (one space before `[` and `<` for generic parameters and arguments, no blank line between top-level items) to match the canonical printer and the golden corpus, without changing any canonical rule; version 0.0.39 publishes grammar v1.2 and adds the keyword `requires` and the optional `grant_requires` annotation on a grant capability parameter (§8.2), with 112 keywords, the 13-token punctuation allowlist and the 18 reserved excluded words unchanged. The TIR schema companion artifact is published under `spec/tir/` at schema version 0.0.9 and canonical form version 0.0.9 ([THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md), records [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)), covering the V1 closed subset of DR-LDS-O14. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
 
 The parser MUST NOT infer intent from incomplete syntax or probabilistic context.
 
@@ -282,13 +282,31 @@ finite sequence of bytes (0 to 255).
 | `bytes_get` | `bytes_get(b: Bytes, index: Int) -> Option <Int>` | For `0 <= index < bytes_len(b)` the result is `some(v)` where `v` is the unsigned byte value 0 to 255 at offset `index`; for every other `index` value, including a negative value, the result is `none`. |
 | `bytes_slice` | `bytes_slice(b: Bytes, start: Int, end: Int, allocator: Allocator) -> Option <Bytes>` | The range rule and the emptiness rule of `text_slice` over `bytes_len(b)`; a valid range yields `some` of a fresh `Bytes` with the bytes `[start, end)` allocated through `allocator` in the enclosing region and every other range yields `none`. |
 | `bytes_concat` | `bytes_concat(a: Bytes, b: Bytes, allocator: Allocator) -> Bytes` | A fresh `Bytes` of the bytes of `a` followed by the bytes of `b`, allocated through `allocator` in the enclosing region. |
+| `bytes_from_text` | `bytes_from_text(t: Text, allocator: Allocator) -> Bytes` | A fresh `Bytes` holding the bytes of `t` unchanged, allocated through `allocator` in the enclosing region; the result has the byte length `text_len(t)` and no encoding validation is performed (V1.1 closure, WP-27). |
+| `byte_text` | `byte_text(n: Int, allocator: Allocator) -> Option <Text>` | For `0 <= n <= 255` the result is `some(t)` where `t` is a fresh one-byte `Text` whose single byte is the unsigned value `n`, allocated through `allocator` in the enclosing region; for every other `n`, including a negative value, the result is `none`. With `text_from_bytes`/`bytes_from_text` this lets a pure-source program construct an arbitrary byte sequence, including the twelve byte values (`0xC0`, `0xC1`, `0xF5` to `0xFF`) that never occur in valid UTF-8 (V1.1 closure, WP-27/V1.2 network closure prerequisite). |
+| `text_from_bytes` | `text_from_bytes(b: Bytes, allocator: Allocator) -> Text` | A fresh `Text` holding the bytes of `b` unchanged, allocated through `allocator` in the enclosing region; the result is total and byte-oriented, and no UTF-8 validation or replacement is performed: like `text_slice`, the bytes are copied as written (V1.1 closure, WP-27). |
+| `bytes_eq` (operator form) | `a eq b` and `a ne b` for `a: Bytes`, `b: Bytes` | `Bool`: `eq` holds when the two byte sequences have equal length and equal bytes at every offset; `ne` is its negation. Bytes equality is total, allocates nothing and has no effect. Ordering comparisons (`lt`, `le`, `gt`, `ge`) remain Int/Float only. A lowerer emits the TIR `bytes_eq` instruction with `op` `eq` or `ne` (V1.1 closure, WP-27). |
 
-The four allocating primitives (`text_slice`, `text_concat`, `bytes_slice`, `bytes_concat`)
-take the allocator value as an explicit argument and MUST be called inside a lexical
-`region` or `arena` block of §6.4; there is no implicit default allocator, the enclosing
-region and the allocator identifier are recorded in canonical TIR like the `alloc`
-instruction, and a call outside a region block or without its allocator argument is
-rejected.
+The seven allocating primitives (`text_slice`, `text_concat`, `bytes_slice`, `bytes_concat`,
+`bytes_from_text`, `text_from_bytes`, `byte_text`) take the allocator value as an explicit argument and
+MUST be called inside a lexical `region` or `arena` block of §6.4; there is no implicit
+default allocator, the enclosing region and the allocator identifier are recorded in
+canonical TIR like the `alloc` instruction, and a call outside a region block or without
+its allocator argument is rejected.
+
+Allocator resolution for an allocating primitive (V1.1 closure, WP-27; design choice of
+this artifact): when the allocator argument is an explicit allocator parameter or handle
+of the enclosing function (`allocator heap: Allocator`), the allocation is performed
+through that handle and is owned by that allocator, not by the lexical region block that
+encloses the call; the region block does not free it at exit. The host heap handle `0` is
+the process-lifetime default heap, so a `Text` or `Bytes` value allocated through an
+explicit allocator parameter and returned from the function remains valid and readable by
+the caller. The lexical region/arena handle is used only when the allocator identifier
+names the region itself. Reason: pure-source standard-library functions such as
+`std.fs.path.path_join` and the digest and HTTP serializers take an explicit allocator
+parameter and return the allocated `Text`/`Bytes`; binding that allocation to an inner
+lexical region would free it before the return. Reopening condition: a region-escape rule
+that makes allocator-parameter allocations region-bounded.
 
 `Int` is the 64-bit two's-complement wrapping integer recorded in TIR as `i64`. The six
 bitwise primitives operate on the 64-bit pattern of their arguments and return the 64-bit
@@ -501,6 +519,32 @@ The capability grant, attenuation and revocation model is DECIDED by record [DR-
 - **Effect sets remain explicit with call-site inclusion; no handler is added.** An operation that requires an effect outside the caller's declared effect set is rejected (§8.1), and an operation that requires a capability not present on the call path is rejected.
 
 A function that requires a capability MUST declare the requirement in its canonical semantics. An access that requires a capability not present on the call path MUST be rejected. No hidden network, filesystem, process or privileged operation is permitted.
+
+**Grant capability parameter requirements (grammar v1.2, V1.1 closure WP-27).** A `grant`
+capability parameter of a function or trait signature MAY carry the annotation
+`requires RIGHT (, RIGHT)*`, where each RIGHT is a unique member of the closed rights set
+`read`, `write`, `call`, `attenuate` and the canonical form lists the rights in that fixed
+order. An annotated grant parameter declares the rights a boundary must supply for the
+function; an unannotated grant parameter keeps the full rights set. The annotation is
+rejected with `SYN-UNEXPECTED-TOKEN` on any parameter that is not a grant capability
+parameter, with `SYN-INVALID-CAPABILITY-RIGHT` for a right outside the closed set and
+with `SYN-DUPLICATE-RIGHT` for a repeated right.
+
+- **Static right check.** A call to a function whose grant capability parameter declares
+  `requires RIGHT, ...` is statically accepted only when the caller holds a live
+  capability value for that capability that carries every required right (a capability
+  value holds only the rights it was granted or attenuated to). A call through a live
+  attenuated read-only value to an operation that `requires write` or `requires call` is
+  rejected with `CAP-RIGHT-ABSENT`; the rule is static and is never downgraded to a runtime
+  check. A function with no capability on the call path is rejected with `CAP-ABSENT` as
+  before. Reason: the closed rights set of DR-LDS-O13 already carries the attenuation
+  subset rule; operation-level requirements make the read-only attenuated refusal of the
+  standard library (for example a write operation reached with a `{ read }`-attenuated
+  filesystem or network capability) statically decidable. Reopening condition: a decision
+  record that assigns rights per class or per operation outside the annotation.
+- Canonical TIR records the required right list of every annotated grant argument under
+  the function argument's `requires` field (schema 0.0.9); the independent verifier can
+  re-derive the static right obligation from TIR.
 
 TIR MUST record an analysis coverage marker that distinguishes "capability absent" from "capability analysis partial" (§15), plus the derivation record, rights subset, parent link and root-grant audit marker of every capability.
 
@@ -904,3 +948,4 @@ The governing principle is:
 | 0.0.65 | 31 December 2026 | PATCH: version header aligned to the 0.0.65 release set (THEMIS-BENCH-001 0.0.3 RFC 8785 artifact-side fix); no language rule, §1, §19.1 or §20 AC-12 value changed | THEMIS-LANG-LDS-001 |
 | 0.0.66 | 31 December 2026 | PATCH: version header aligned to the 0.0.66 release set (THEMIS-BENCH-001 0.0.4 single-arm run clarification); no language rule, §1, §19.1 or §20 AC-12 value changed | THEMIS-LANG-LDS-001 |
 | 0.1.0 | 1 January 2027 | MINOR: version header aligned to the 0.1.0 V1 release set (release-set milestone recorded in the change record under THEMIS-VERSION-001 §5.1: all thirteen gates GATE-01 to GATE-13 `Passed`); no language rule, §1, §19.1 or §20 AC-12 value changed | THEMIS-LANG-LDS-001 |
+| 0.1.1 (WP-27; release-set header unchanged at 0.1.0) | 1 January 2027 | Additive PATCH content for the V1.1/V1.2 closure (WP-27): grammar v1.2 adds the keyword `requires` and the grant capability parameter annotation `grant c: capability CAP requires RIGHT, ...` with the static capability-right obligation and the new `CAP-RIGHT-ABSENT` diagnostic (§8.2); §4.5 adds the predeclared conversion primitives `bytes_from_text(t, allocator) -> Bytes`, `text_from_bytes(b, allocator) -> Text`, `byte_text(n, allocator) -> Option<Text>` and `Bytes` equality `eq`/`ne` (lowered to the `bytes_eq` TIR instruction), and records that an allocating primitive passed an explicit allocator parameter allocates through that allocator handle and outlives the lexical region block; TIR schema 0.0.9 records `requires` on grant arguments, the two conversions, `bytes_eq`, `fn_ref` and `call_indirect`. No DECIDED value in §18 changed; the release-set version header is aligned by the release-closure work package. | THEMIS-LANG-LDS-001 |

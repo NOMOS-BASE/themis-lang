@@ -16,6 +16,16 @@
           "export_name": "rand_bytes",
           "native_symbol": "themis_std_x2ecrypto_x2erandom__rand_x5fbytes",
           "visibility": "global"
+        },
+        {
+          "export_name": "rand_into",
+          "native_symbol": "themis_std_x2ecrypto_x2erandom__rand_x5finto",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rand_bytes_value",
+          "native_symbol": "themis_std_x2ecrypto_x2erandom__rand_x5fbytes_x5fvalue",
+          "visibility": "global"
         }
       ]
     }

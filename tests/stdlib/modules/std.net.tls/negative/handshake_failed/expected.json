@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-NET-02",
   "phase": "build",
-  "description": "A live loopback connection (bind 127.0.0.1:0 TCP, listen backlog 8, connect) with valid anchors, verify_mode 1, valid server name localhost, entropy_source 0 and timeout 1000 reaches the host policy boundary; the V1 host ships no TLS provider and returns -8, mapped to STD-E-NET-08 (handshake failed, 1008). No fabricated handshake.",
+  "description": "A live loopback raw connection whose peer sends a plain HTTP error response instead of a TLS ServerHello: the real TLS 1.2 client handshake fails with host -8 mapped to STD-E-NET-08 (handshake failed, 1008). No fabricated handshake.",
   "source": {
     "module_source": "std/net/tls.themis",
     "driver": "tests/stdlib/modules/std.net.tls/negative/handshake_failed/driver.themis"

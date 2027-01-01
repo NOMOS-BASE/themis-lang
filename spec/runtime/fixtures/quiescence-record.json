@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.quiescence_record.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "module_id": "fixture.revevo.order",
   "generation": "fixture.revevo.order@g1",
   "tier": "L4",

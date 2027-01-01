@@ -32,6 +32,8 @@ Items:   fn | record | enum | trait | impl | capability NAME CLASS? |
          grant NAME at boundary BOUNDARY audit? | const |
          export version N <fn|capability|const> | low_level do <items> end
 Fn:      fn NAME [T: Bound] [region r] (move?|allocator?|grant?|region?|cancel? p: Type, ...) -> Type
+         // grant capability parameter requirement annotation (v1.2):
+         // grant c: capability CAP requires read, write
              effects none | effects E, ... do
              <statements>
          end

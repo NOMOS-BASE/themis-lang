@@ -1,0 +1,4 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control do
+  let r: Result <Unit, Text> = process_terminate(0, 15)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

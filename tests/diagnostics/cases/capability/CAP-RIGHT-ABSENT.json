@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_right_absent.themis"
+  ],
+  "code": "CAP-RIGHT-ABSENT",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_right_absent.themis"
+  ],
+  "note": "Stage B/WP-27 typeck negative fixture: a read-only attenuated capability reaches a `requires write` grant parameter.",
+  "tool": "themis-check"
+}

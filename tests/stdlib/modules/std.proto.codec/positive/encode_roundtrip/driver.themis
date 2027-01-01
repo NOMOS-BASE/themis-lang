@@ -1,0 +1,91 @@
+// Codec encode side (ABI 0.5.0 closure): fixed little/big-endian word
+// encodings and LEB128 varint encoding using the Bytes primitives, with
+// explicit allocator/region, out_limit bounds, and encode/decode round trips.
+fn fx_get (b: Bytes, i: Int) -> Int effects none do
+  ret match bytes_get(b, i) { some(v) -> v, none -> 0 sub 1 }
+end
+
+fn fx_len_eq (b: Bytes, n: Int) -> Bool effects none do
+  ret bytes_len(b) eq n
+end
+
+fn fx_words_le (heap: Allocator) -> Bool effects memory_mutate do
+  region r1 alloc heap do
+    // 0x0102030405060708 little-endian -> 08 07 06 05 04 03 02 01.
+    let e1: Result <Bytes, Text> = codec_encode_u64_le(72623859790382856, 8, heap)
+    let ok1: Bool = match e1 { ok(b) -> fx_len_eq(b, 8) and (fx_get(b, 0) eq 8) and (fx_get(b, 1) eq 7) and (fx_get(b, 2) eq 6) and (fx_get(b, 3) eq 5) and (fx_get(b, 4) eq 4) and (fx_get(b, 5) eq 3) and (fx_get(b, 6) eq 2) and (fx_get(b, 7) eq 1) and match codec_decode_u64_le(text_from_bytes(b, heap), 0) { ok(v) -> v eq 72623859790382856, err(_) -> false }, err(_) -> false }
+    // 0x11223344 little-endian -> 44 33 22 11.
+    let e2: Result <Bytes, Text> = codec_encode_u32_le(287454020, 4, heap)
+    let ok2: Bool = match e2 { ok(b) -> fx_len_eq(b, 4) and (fx_get(b, 0) eq 68) and (fx_get(b, 1) eq 51) and (fx_get(b, 2) eq 34) and (fx_get(b, 3) eq 17) and match codec_decode_u32_le(text_from_bytes(b, heap), 0) { ok(v) -> v eq 287454020, err(_) -> false }, err(_) -> false }
+    // 0xABCD little-endian -> CD AB.
+    let e3: Result <Bytes, Text> = codec_encode_u16_le(43981, 2, heap)
+    let ok3: Bool = match e3 { ok(b) -> fx_len_eq(b, 2) and (fx_get(b, 0) eq 205) and (fx_get(b, 1) eq 171) and match codec_decode_u16_le(text_from_bytes(b, heap), 0) { ok(v) -> v eq 43981, err(_) -> false }, err(_) -> false }
+    // -1 has the all-FF 64-bit pattern; decode u64_le/i64_le both return -1.
+    let e4: Result <Bytes, Text> = codec_encode_u64_le(0 sub 1, 8, heap)
+    let ok4: Bool = match e4 { ok(b) -> fx_len_eq(b, 8) and (fx_get(b, 0) eq 255) and (fx_get(b, 7) eq 255) and match codec_decode_u64_le(text_from_bytes(b, heap), 0) { ok(v) -> v eq (0 sub 1), err(_) -> false }, err(_) -> false }
+    ret ok1 and ok2 and ok3 and ok4
+  end
+end
+
+fn fx_words_be (heap: Allocator) -> Bool effects memory_mutate do
+  region r2 alloc heap do
+    // 0x0102030405060708 big-endian -> 01 02 03 04 05 06 07 08.
+    let e1: Result <Bytes, Text> = codec_encode_u64_be(72623859790382856, 8, heap)
+    let ok1: Bool = match e1 { ok(b) -> fx_len_eq(b, 8) and (fx_get(b, 0) eq 1) and (fx_get(b, 1) eq 2) and (fx_get(b, 2) eq 3) and (fx_get(b, 3) eq 4) and (fx_get(b, 4) eq 5) and (fx_get(b, 5) eq 6) and (fx_get(b, 6) eq 7) and (fx_get(b, 7) eq 8) and match codec_decode_u64_be(text_from_bytes(b, heap), 0) { ok(v) -> v eq 72623859790382856, err(_) -> false }, err(_) -> false }
+    // 0x11223344 big-endian -> 11 22 33 44 (selector 6).
+    let e2: Result <Bytes, Text> = codec_encode_u32_be(287454020, 8, heap)
+    let ok2: Bool = match e2 { ok(b) -> fx_len_eq(b, 4) and (fx_get(b, 0) eq 17) and (fx_get(b, 1) eq 34) and (fx_get(b, 2) eq 51) and (fx_get(b, 3) eq 68) and match codec_decode_select(text_from_bytes(b, heap), 0, 6) { ok(v) -> v eq 287454020, err(_) -> false }, err(_) -> false }
+    // Selector 7 (u16_be): 0xABCD -> AB CD.
+    let e3: Result <Bytes, Text> = codec_encode_select(43981, 7, 2, heap)
+    let ok3: Bool = match e3 { ok(b) -> fx_len_eq(b, 2) and (fx_get(b, 0) eq 171) and (fx_get(b, 1) eq 205) and match codec_decode_u16_be(text_from_bytes(b, heap), 0) { ok(v) -> v eq 43981, err(_) -> false }, err(_) -> false }
+    ret ok1 and ok2 and ok3
+  end
+end
+
+fn fx_bounds (heap: Allocator) -> Bool effects memory_mutate do
+  region r3 alloc heap do
+    let a1: Result <Bytes, Text> = codec_encode_u64_le(1, 7, heap)
+    let e1: Bool = match a1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-08" }
+    let a2: Result <Bytes, Text> = codec_encode_u32_le(1, 0 sub 1, heap)
+    let e2: Bool = match a2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-08" }
+    let a3: Result <Bytes, Text> = codec_encode_select(1, 8, 8, heap)
+    let e3: Bool = match a3 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+    let a4: Result <Bytes, Text> = codec_encode_select(1, 0, 8, heap)
+    let e4: Bool = match a4 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+    let a5: Result <Bytes, Text> = codec_encode_varint(300, 0, 8, heap)
+    let e5: Bool = match a5 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+    let a6: Result <Bytes, Text> = codec_encode_varint(0 sub 1, 9, 8, heap)
+    let e6: Bool = match a6 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-08" }
+    let a7: Result <Bytes, Text> = codec_encode_varint(300, 9, 1, heap)
+    let e7: Bool = match a7 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-08" }
+    let a8: Result <Bytes, Text> = codec_encode_varint(16384, 2, 8, heap)
+    let e8: Bool = match a8 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-08" }
+    ret e1 and e2 and e3 and e4 and e5 and e6 and e7 and e8
+  end
+end
+
+fn fx_varint (heap: Allocator) -> Bool effects memory_mutate do
+  region r4 alloc heap do
+    // 300 -> AC 02; 0 -> 00; 127 -> 7F; 128 -> 80 01.
+    let a1: Result <Bytes, Text> = codec_encode_varint(300, 9, 8, heap)
+    let ok1: Bool = match a1 { ok(b) -> fx_len_eq(b, 2) and (fx_get(b, 0) eq 172) and (fx_get(b, 1) eq 2) and match codec_decode_varint(text_from_bytes(b, heap), 0, 9) { ok(v) -> (v.value eq 300) and (v.consumed eq 2), err(_) -> false }, err(_) -> false }
+    let a2: Result <Bytes, Text> = codec_encode_varint(0, 9, 8, heap)
+    let ok2: Bool = match a2 { ok(b) -> fx_len_eq(b, 1) and (fx_get(b, 0) eq 0) and match codec_decode_varint(text_from_bytes(b, heap), 0, 9) { ok(v) -> (v.value eq 0) and (v.consumed eq 1), err(_) -> false }, err(_) -> false }
+    let a3: Result <Bytes, Text> = codec_encode_varint(128, 9, 8, heap)
+    let ok3: Bool = match a3 { ok(b) -> fx_len_eq(b, 2) and (fx_get(b, 0) eq 128) and (fx_get(b, 1) eq 1) and match codec_decode_varint(text_from_bytes(b, heap), 0, 9) { ok(v) -> (v.value eq 128) and (v.consumed eq 2), err(_) -> false }, err(_) -> false }
+    // Maximum 63-bit value 2^63-1 encodes as 9 bytes FF*8 7F.
+    let a4: Result <Bytes, Text> = codec_encode_varint(9223372036854775807, 9, 16, heap)
+    let ok4: Bool = match a4 { ok(b) -> fx_len_eq(b, 9) and (fx_get(b, 0) eq 255) and (fx_get(b, 8) eq 127) and match codec_decode_varint(text_from_bytes(b, heap), 0, 9) { ok(v) -> (v.value eq 9223372036854775807) and (v.consumed eq 9), err(_) -> false }, err(_) -> false }
+    ret ok1 and ok2 and ok3 and ok4
+  end
+end
+
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  region rx alloc heap do
+    let ok1: Bool = fx_words_le(heap)
+    let ok2: Bool = fx_words_be(heap)
+    let ok3: Bool = fx_bounds(heap)
+    let ok4: Bool = fx_varint(heap)
+    ret if not ok1 then 11 else if not ok2 then 12 else if not ok3 then 13 else if not ok4 then 14 else 0
+  end
+end

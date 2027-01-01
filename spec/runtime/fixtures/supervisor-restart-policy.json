@@ -1,6 +1,6 @@
 {
   "record_kind": "themis.supervisor_restart_policy.v1",
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "policy_id": "restart-policy.v1",
   "policy_source": "policy decision record of the deployment",
   "max_restarts": 3,

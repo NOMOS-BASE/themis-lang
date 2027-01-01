@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/preservation/themis-preservation-and-tcb.schema.json",
-  "title": "Themis Preservation Contract and TCB Manifest record schemas, version 0.0.3",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PRES-001, artifact version 0.0.3: preservation contract, preservation run, assumption record and per-profile TCB manifest. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.8. Defined-behaviour TIR subset: DB-0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19).",
+  "title": "Themis Preservation Contract and TCB Manifest record schemas, version 0.0.5",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PRES-001, artifact version 0.0.5: preservation contract, preservation run, assumption record and per-profile TCB manifest. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.9. Defined-behaviour TIR subset: DB-1.0. Canonical JSON profile: jcs-rfc8785-1 (D-19).",
   "oneOf": [
     { "$ref": "#/$defs/preservation_contract" },
     { "$ref": "#/$defs/preservation_run" },
@@ -172,7 +172,7 @@
         "contract": {
           "const": "preserves observable behaviour on the defined-behaviour TIR subset of section 5, for every input in that subset"
         },
-        "defined_behaviour_subset": { "const": "DB-0.1" },
+        "defined_behaviour_subset": { "const": "DB-1.0" },
         "mechanisms": {
           "type": "array",
           "minItems": 1,
@@ -283,7 +283,7 @@
         },
         "generator_id": { "oneOf": [ { "type": "string", "minLength": 1 }, { "type": "null" } ] },
         "generator_version": { "oneOf": [ { "type": "string", "minLength": 1 }, { "type": "null" } ] },
-        "defined_behaviour_subset": { "const": "DB-0.1" },
+        "defined_behaviour_subset": { "const": "DB-1.0" },
         "seeds": {
           "type": "array",
           "minItems": 1,

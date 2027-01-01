@@ -13,7 +13,8 @@
     },
     "function_effects": {
       "run": [
-        "cancel"
+        "cancel",
+        "task_control"
       ]
     },
     "mandatory_runtime_checks": {

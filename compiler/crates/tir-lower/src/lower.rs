@@ -398,6 +398,18 @@ fn lower_low_level_function(
             };
             pairs.push(("modifier", string(text)));
         }
+        if param.modifier == Some(themis_parser::ParamMod::Grant) && !param.requires.is_empty() {
+            pairs.push((
+                "requires",
+                Value::Array(
+                    param
+                        .requires
+                        .iter()
+                        .map(|right| string(right.as_str()))
+                        .collect(),
+                ),
+            ));
+        }
         lowerer.env.insert(param.name.name.clone(), (value_id, ty));
         arguments.push(object(pairs));
     }
@@ -2435,7 +2447,7 @@ impl<'a> Lowerer<'a> {
     }
 
     /// Lower one predeclared core function call of THEMIS-LANG-LDS-001 section
-    /// 4.5 to its schema 0.0.8 primitive instruction. Allocating primitives
+    /// 4.5 to its schema 0.0.9 primitive instruction. Allocating primitives
     /// carry the explicit allocator identifier and the enclosing region
     /// (region_alloc or arena) under the same rules as the `alloc` instruction.
     fn lower_builtin_call(
@@ -2534,6 +2546,48 @@ impl<'a> Lowerer<'a> {
                     vec![
                         ("left", string(&left)),
                         ("right", string(&right)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "bytes_from_text" => {
+                let text = self.lower_expr(&args[0])?;
+                let allocator = Self::allocator_ident(&args[1], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "bytes_from_text",
+                    vec![
+                        ("text", string(&text)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "text_from_bytes" => {
+                let bytes = self.lower_expr(&args[0])?;
+                let allocator = Self::allocator_ident(&args[1], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "text_from_bytes",
+                    vec![
+                        ("bytes", string(&bytes)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "byte_text" => {
+                let n = self.lower_expr(&args[0])?;
+                let allocator = Self::allocator_ident(&args[1], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "byte_text",
+                    vec![
+                        ("n", string(&n)),
                         ("allocator", string(&allocator)),
                         ("region", string(&region)),
                     ],
@@ -2697,6 +2751,24 @@ impl<'a> Lowerer<'a> {
             TypedExprKind::BinOp { op, lhs, rhs } => {
                 let left = self.lower_expr(lhs)?;
                 let right = self.lower_expr(rhs)?;
+                // Bytes equality is not an i64/scalar binop: bytes values are
+                // fat pointers, so `eq`/`ne` on Bytes lowers to the closed
+                // `bytes_eq` instruction (TIR 0.0.9) with the byte-wise
+                // equality of the two byte sequences. The type checker already
+                // admits Bytes equality and rejects ordering comparisons.
+                if matches!((&lhs.ty, op.as_str()), (Ty::Prim(Prim::Bytes), "eq" | "ne")) {
+                    return Ok(self.emit_instr(
+                        "bytes_eq",
+                        vec![
+                            ("op", string(op.as_str())),
+                            (
+                                "operands",
+                                Value::Array(vec![string(&left), string(&right)]),
+                            ),
+                        ],
+                        ty_to_tir(&expr.ty)?,
+                    ));
+                }
                 let block_id = self.current_block().id.clone();
                 let instruction_id = self.emit_instr(
                     "binop",
@@ -2980,10 +3052,25 @@ impl<'a> Lowerer<'a> {
                     themis_typeck::TypedCallTarget::Builtin { name, .. } => {
                         self.lower_builtin_call(name, args, &expr.ty)
                     }
-                    themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                        "indirect call through a function value is not representable in TIR 0.0.8"
-                            .to_string(),
-                    ),
+                    themis_typeck::TypedCallTarget::Indirect { .. } => {
+                        // A call through a function value: the callee is lowered
+                        // to a value of static `fn (...)` type and the call uses
+                        // TIR 0.0.9 `call_indirect` (callee value + arguments,
+                        // result type; the fn type carries the signature).
+                        let callee_id = self.lower_expr(callee)?;
+                        let mut arguments = Vec::new();
+                        for arg in args {
+                            arguments.push(string(&self.lower_expr(arg)?));
+                        }
+                        Ok(self.emit_instr(
+                            "call_indirect",
+                            vec![
+                                ("callee", string(&callee_id)),
+                                ("arguments", Value::Array(arguments)),
+                            ],
+                            ty_to_tir(&expr.ty)?,
+                        ))
+                    }
                 }
             }
         }
@@ -3235,10 +3322,22 @@ impl<'a> Lowerer<'a> {
                 vec![("symbol", string(symbol_id))],
                 ty_to_tir(ty)?,
             )),
-            TypedIdentTarget::Fn { symbol_id, .. } => Err(format!(
-                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.7",
-                name, symbol_id
-            )),
+            TypedIdentTarget::Fn { symbol_id, .. } => {
+                // A function name used as a value is a first-class function
+                // reference: TIR 0.0.9 `fn_ref` names the module function id;
+                // the result type is the static `fn (...)` type.
+                let function_id = self.fn_ids.get(symbol_id).cloned().ok_or_else(|| {
+                    format!(
+                        "function value {:?} ({}) has no TIR function",
+                        name, symbol_id
+                    )
+                })?;
+                Ok(self.emit_instr(
+                    "fn_ref",
+                    vec![("symbol", string(&function_id))],
+                    ty_to_tir(ty)?,
+                ))
+            }
             TypedIdentTarget::Variant {
                 enum_name,
                 variant_name,
@@ -3882,6 +3981,19 @@ impl<'a> Lowerer<'a> {
             ];
             if let Some(modifier) = &param.modifier {
                 pairs.push(("modifier", string(modifier)));
+            }
+            let ast_param = &self.ast_fn.params[index];
+            if param.modifier.as_deref() == Some("grant") && !ast_param.requires.is_empty() {
+                pairs.push((
+                    "requires",
+                    Value::Array(
+                        ast_param
+                            .requires
+                            .iter()
+                            .map(|right| string(right.as_str()))
+                            .collect(),
+                    ),
+                ));
             }
             self.arguments.push(object(pairs));
             let mut bound = value_id.clone();

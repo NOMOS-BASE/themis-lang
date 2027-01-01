@@ -8,7 +8,8 @@ The runner drives the released `themis-runtime-demo` binary, the external
 (including `SIGKILL` fault injection), and a small QA probe under
 `tests/runtime-evolution/probe/` that calls the public library API of
 `themis-runtime` and `themis-supervisor` for behaviour the demo binary does
-not expose (tier-to-quiesce mapping, single handle categories, unknown
+not expose (per-tier native load and quiesce mapping, native generation
+lifecycle, field-layout detection, single handle categories, unknown
 generation, unload gates, rollback switch, stale durable write sequence).
 
 It validates every emitted record against
@@ -34,8 +35,8 @@ the probe into a temporary target directory. All durable directories, archive
 specs, scripts and temporary builds live under one temporary root removed at
 exit.
 
-A passing run prints one line per case and `ALL 54 CASES PASS`; any failure
-prints `N/54 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 58 CASES PASS`; any failure
+prints `N/58 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -53,19 +54,24 @@ tests/runtime-evolution/README.md                         this file
 
 ## Cases
 
-54 cases, C01-C54:
+58 cases, C01-C58:
 
 - C01-C05: D-13 `LOAD-01`..`LOAD-05` through `themis-runtime-demo`, including
   replace while a stack frame is active, third load fail-closed with no
   purge-kill, the unload gate over all six handle categories, and the
-  change-class check `TIR-CHANGE-CLASS-01`.
+  change-class check `TIR-CHANGE-CLASS-01`. `LOAD-02`, `LOAD-03` and
+  `LOAD-04` each execute twice: once on the L4 bytecode VM path and once on
+  the L2 `aot_native` native path; C02-C04 assert both detail streams and
+  both carriers. `LOAD-05` adds the field-layout rejection with
+  `REVO-ERR-ABI`.
 - C06-C09: D-13 `MIG-01` split into forward switch, invalid contract abort,
   state incompatibility `reject_switch_rollback`, and irreversible rollback
   fail-closed with the declared reverse transform.
 - C10-C14: D-29 quiescence levels for tiers L0, L1 (process), L2, L3
-  (version) and L4 (generation) via the QA probe, including the L4 accepted
-  `themis.quiescence_record.v1` and the F1 loader's `REVO-ERR-TIER` rejection
-  for native tiers.
+  (version) and L4 (generation) via the QA probe. L0-L3 `aot_native` units
+  load, execute through the native symbol table and produce an accepted
+  `themis.quiescence_record.v1` at the mapped level; L4 executes on the
+  VM and produces the `generation`-level record.
 - C15-C20: one independent case per reachability category (`stack_frame`,
   `callback` outstanding, `thread`, `task`, `function_reference`,
   `external_handle`): unload rejected with `REV-E-REACHABLE`, no reclamation
@@ -100,33 +106,68 @@ tests/runtime-evolution/README.md                         this file
   flag without `pending.json`, and `pending.json` without the state flag) with
   abort evidence entries and schema-valid evidence; supervisor slow-start
   readiness inside `worker_start_timeout_ms` (one bounded restart, no
-  escalation); LOAD-05 layout scope (`abi_profile.structures` change rejected
-  `REVO-ERR-ABI`, field-level record layout limitation asserted from the spec
-  and runtime README); and the closed section 8 error code table of
-  THEMIS-REVEVO-001 0.0.2.
+  escalation); LOAD-05 layout scope (`field_layout` schema member, spec and
+  runtime README updated, record schema version 1.1); and the closed
+  section 8 error code table of THEMIS-REVEVO-001 0.1.0.
+- C55-C57: L0-L3 native lifecycle via the QA probe (load, dispatch, live
+  native frame, third-load `BC-GEN-THIRD-LOAD`, registry-gated unload,
+  reload, rollback and evidence carriers); LOAD-05 field-level layout
+  detection (same-size offset swap, field type and name changes, omitted
+  `field_layout` all rejected `REVO-ERR-ABI`); and an external supervisor
+  replace/rollback over retained L2 `aot_native` generation archives
+  (`native_object` artifact, null `bytecode_version`).
+- C58: the native machine-code bridge. With the pinned macOS ARM64 toolchain
+  available the runner builds three real Mach-O executables from canonical
+  TIR with `themis-build` (g1/g2/g3 returning 1/2/3 through the OS exit
+  status), runs them directly, and drives a load/replace/live-frame/
+  third-load/reclaim/reload/rollback sequence through the QA probe's
+  `native-executable` scenario. On a host without that toolchain the case
+  records the documented platform skip and asserts the crate integration
+  test (`compiler/crates/runtime/tests/native_exec.rs`) and the spec's
+  DECIDED limitation text. The crate integration test also builds a
+  `themis-build --lib` native library object and checks its embedded
+  `themis.module_meta.v1` identity and mangled export symbol.
 
 ## Observed behaviour and known limitations
 
 Locked by this suite (evidence in `RESULTS.md`):
 
-- F1 loader only carries L4 bytecode. Loading an L0-L3 native manifest
-  fails closed with `REVO-ERR-TIER` ("native carrier is out of scope for the
-  F1 bytecode loader", `compiler/crates/runtime/src/evolution.rs:1870`).
-  Quiescence level mapping for L0-L4 is verified through
-  `quiescence_level_for_tier`; quiescence records are only produced for L4.
+- The loader carries L4 bytecode on the verified VM and L0-L3 `aot_native`
+  units through a runtime-side native object and symbol table. `REVO-ERR-TIER`
+  is returned only for genuinely unsupported tiers/assets: an L4 unit that is
+  not bytecode, an L0-L3 unit that is not `aot_native`, an artifact whose
+  carrier disagrees with the manifest carrier, or a native object whose
+  format version is not `0.0.1`. Binding native symbols to AArch64 machine
+  code produced by the LLVM backend remains the native toolchain boundary
+  (`compiler/crates/llvm` and `compiler/crates/host-runtime`) and is not
+  wired to this runtime engine as an in-process loader. The machine-code
+  path is process-isolated: an `Executable`-backed native symbol runs a real
+  Mach-O executable built by `themis-build` (`themis_main () -> i64`) and
+  maps its exit status to the `i64` result. C58 exercises that bridge with
+  actual LLVM-generated executables; C55 and the `LOAD-02`..`LOAD-04` native
+  paths exercise the symbol-table bridge. In-process `dlopen`/FFI is the
+  DECIDED limitation of THEMIS-REVEVO-001 section 9.3 item 8
+  (`themis-runtime` is std-only and `#![forbid(unsafe_code)]`); the bridge is
+  nullary and single-entry, so argument-passing entry points, multi-export
+  units and in-process symbol binding need a safe host-owned loader API or
+  a launcher protocol from the native toolchain.
 - Every error code asserted by this suite is a row of the THEMIS-REVEVO-001
-  section 8 stable code table (artifact version 0.0.2) or one of the reused
+  section 8 stable code table (artifact version 0.1.0) or one of the reused
   codes it names (`BC-GEN-THIRD-LOAD`, `TIR-CHANGE-CLASS-01`).
   `REV-E-MIGRATION` is a message prefix and not an error code. C54 asserts
   this closure against the spec text; no expected code is kept outside the
   table.
-- LOAD-05 layout detection is limited to the layout-bearing manifest member
-  `abi_profile.structures`: a change in it is rejected with `REVO-ERR-ABI`
-  (C53), an export or signature change with `TIR-CHANGE-CLASS-01` (C05). A
-  field-level record layout change (names, order, types, offsets) is not
-  carried by the manifest or the bytecode v0.0.1 module payload and is
-  accepted as a body-only change (THEMIS-REVEVO-001 section 6.2 LOAD-05 and
-  section 9.3 item 7; C53 asserts the documented limitation).
+- LOAD-05 layout detection reads `abi_profile.structures` and the optional
+  per-record `field_layout` member of the manifest (record, field, offset,
+  size, type). A change in either is rejected with `REVO-ERR-ABI` (C53, C56);
+  an export or signature change is rejected with `TIR-CHANGE-CLASS-01` (C05).
+  A same-total-size field-layout change (two equal-size fields exchanging
+  offsets, a renamed field, a same-size type change) is detected, and an
+  incoming generation that omits `field_layout` while the current generation
+  carries it is rejected `REVO-ERR-ABI`. A manifest that omits `field_layout`
+  on both generations is compared on `abi_profile.structures`, exports and
+  signatures only (THEMIS-REVEVO-001 section 6.2 LOAD-05 and section 9.3
+  item 7).
 - Supervisor archive verification failure records one rollback event with
   `result` `failed_validation` for a tampered archive and `failed_not_available`
   for a missing archive, never `succeeded`; the current generation stays
@@ -145,12 +186,23 @@ Locked by this suite (evidence in `RESULTS.md`):
   promotion decision; the rule identifier does not open a decision row.
 - `python3 scripts/check-docs.py` reports 12/12 rules at the time of writing;
   the card expected 11/11 rules, the extra rule is live repository state.
+- The record schema version is `1.1` in THEMIS-REVEVO-001 0.1.0 (the
+  `field_layout` member is an additive optional field); every fixture and
+  emitted record carries `schema_version` `1.1`.
+- C58 requires the macOS ARM64 native toolchain (`themis-build` with pinned
+  Apple clang 21.0.0 and the embedded host-runtime archive), like
+  `tests/native`. On other hosts the runner records the platform skip; the
+  machine-code bridge itself is covered on macOS ARM64 by
+  `cargo test -p themis-runtime --test native_exec`.
 
 ## Notes for replay
 
-- `LOAD-04` emits only the final reachability report record (`query_seq` 7);
-  the intermediate reports are asserted through the fixture detail lines and
-  the `REV-E-REACHABLE` error text listing all six resources in registration
-  order.
+- `LOAD-04` emits only the final reachability report record (`query_seq` 7)
+  for each execution path; the intermediate reports are asserted through the
+  fixture detail lines and the `REV-E-REACHABLE` error text listing all six
+  resources in registration order.
+- `LOAD-02`, `LOAD-03` and `LOAD-04` emit one report/quiescence/evidence
+  record set per execution path (L4 VM, then L2 native); the suite selects
+  records by record kind and carrier rather than by position.
 - `MIG-01` emits one evidence record per sub-case module; the suite selects
   the evidence record by module id instead of record position.

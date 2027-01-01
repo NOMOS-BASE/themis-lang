@@ -1,0 +1,6 @@
+export version 1 fn fixture_check (grant c: capability policy_cap) -> capability policy_cap effects none do
+  let d: capability policy_cap = attenuate c { write }
+  let p: agent_policy = { class_tag: 1, rights_mask: 1, audit: 0 }
+  let r: Result <Int, Text> = policy_check(p)
+  ret d
+end

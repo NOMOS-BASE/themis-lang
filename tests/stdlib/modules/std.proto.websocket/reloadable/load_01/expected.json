@@ -33,6 +33,31 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_bind_raw",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__rt_x5fnet_x5fbind_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_listen_raw",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__rt_x5fnet_x5flisten_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_accept_raw",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__rt_x5fnet_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_raw",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__rt_x5fnet_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_bytes_raw",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__rt_x5fnet_x5frecv_x5fbytes_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "ws_parse_upgrade_request",
           "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5fparse_x5fupgrade_x5frequest",
           "visibility": "global"
@@ -65,6 +90,26 @@
         {
           "export_name": "ws_client_upgrade",
           "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5fclient_x5fupgrade",
+          "visibility": "global"
+        },
+        {
+          "export_name": "ws_sha1_hex",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5fsha1_x5fhex",
+          "visibility": "global"
+        },
+        {
+          "export_name": "ws_accept_key",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5faccept_x5fkey",
+          "visibility": "global"
+        },
+        {
+          "export_name": "ws_frame_encode",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5fframe_x5fencode",
+          "visibility": "global"
+        },
+        {
+          "export_name": "ws_read_frame",
+          "native_symbol": "themis_std_x2eproto_x2ewebsocket__ws_x5fread_x5fframe",
           "visibility": "global"
         }
       ]

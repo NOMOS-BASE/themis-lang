@@ -1,0 +1,479 @@
+{
+  "cases": [
+    {
+      "failed_rules": [
+        "OWN-USE-AFTER-MOVE"
+      ],
+      "fixture": "own-use-after-move.json",
+      "id": "V01",
+      "obligations": {
+        "VR-OWN": "fail(OWN-USE-AFTER-MOVE)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-OWN; WP-32",
+      "title": "Moved value is not used after its move (VR-OWN)",
+      "unknown_rules": [],
+      "verdict": "fail(OWN-USE-AFTER-MOVE)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "own-moved-result.json",
+      "id": "V02",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-OWN": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "OWN-LINEAR-DISCIPLINE"
+      ],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-OWN; WP-32",
+      "title": "Moved result used once is proven (VR-OWN)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "exh-closed-switch.json",
+      "id": "V03",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EXH-MATCH-DISCIPLINE"
+      ],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-EXH; WP-32",
+      "title": "Closed switch exhaustiveness is proven (VR-EXH)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "exh-open-default.json",
+      "id": "V04",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EXH-MATCH-DISCIPLINE"
+      ],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-EXH; WP-32",
+      "title": "Open record match with default is proven (VR-EXH)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "EXH-PAYLOAD-ATTRIBUTION"
+      ],
+      "fixture": "exh-payload-scrutinee.json",
+      "id": "V05",
+      "obligations": {
+        "VR-EXH": "fail(EXH-PAYLOAD-ATTRIBUTION)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-EXH; WP-32",
+      "title": "Payload reading a different scrutinee is rejected (VR-EXH)",
+      "unknown_rules": [],
+      "verdict": "fail(EXH-PAYLOAD-ATTRIBUTION)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "abi-themis-main.json",
+      "id": "V06",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "ABI-CONTRACT-DISCIPLINE"
+      ],
+      "spec": "THEMIS-ABI-001 3.1; THEMIS-ASSURANCE-SPEC-001 5.2 VR-ABI; WP-32",
+      "title": "themis_main with the fixed () -> i64 signature is accepted (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "ABI-ENTRY-SIGNATURE"
+      ],
+      "fixture": "abi-entry-signature.json",
+      "id": "V07",
+      "obligations": {
+        "VR-ABI": "fail(ABI-ENTRY-SIGNATURE)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ABI-001 3.1; WP-32",
+      "title": "themis_main with parameters is rejected (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "fail(ABI-ENTRY-SIGNATURE)"
+    },
+    {
+      "failed_rules": [
+        "ABI-ENTRY-SHAPE"
+      ],
+      "fixture": "abi-entry-shape.json",
+      "id": "V08",
+      "obligations": {
+        "VR-ABI": "fail(ABI-ENTRY-SHAPE)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ABI-001 3.1; WP-32",
+      "title": "themis_main const export is rejected (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "fail(ABI-ENTRY-SHAPE)"
+    },
+    {
+      "failed_rules": [
+        "ABI-EXPORT-VISIBILITY"
+      ],
+      "fixture": "abi-export-visibility.json",
+      "id": "V09",
+      "obligations": {
+        "VR-ABI": "fail(ABI-EXPORT-VISIBILITY)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ABI-001 3.3; WP-32",
+      "title": "Exported function with private visibility is rejected (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "fail(ABI-EXPORT-VISIBILITY)"
+    },
+    {
+      "failed_rules": [
+        "ABI-CAPABILITY-GRANT"
+      ],
+      "fixture": "abi-capability-grant.json",
+      "id": "V10",
+      "obligations": {
+        "VR-ABI": "fail(ABI-CAPABILITY-GRANT)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ABI-001 3.5; WP-32",
+      "title": "Exported capability without a grant boundary is rejected (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "fail(ABI-CAPABILITY-GRANT)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "abi-export-table.json",
+      "id": "V11",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "ABI-CONTRACT-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.2.1; WP-32",
+      "title": "Export table with fn, capability and const entries is proven (VR-ABI)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "cap-rights-sufficient.json",
+      "id": "V12",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-CAP": "pass",
+        "VR-EFF": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "CAP-DISCIPLINE"
+      ],
+      "spec": "THEMIS-LANG-LDS-001 8.2; THEMIS-ASSURANCE-SPEC-001 5.2 VR-CAP; WP-32",
+      "title": "Capability with sufficient derived rights is proven (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "CAP-REQUIRED-RIGHT"
+      ],
+      "fixture": "cap-required-right.json",
+      "id": "V13",
+      "obligations": {
+        "VR-CAP": "fail(CAP-REQUIRED-RIGHT)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-LANG-LDS-001 8.2; WP-32",
+      "title": "Attenuated capability missing a required right is rejected (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "fail(CAP-REQUIRED-RIGHT)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "rgn-byte-positive.json",
+      "id": "V14",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-RGN": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "RGN-REGION-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 bytes_from_text/text_from_bytes/byte_text; WP-32",
+      "title": "Bytes conversion primitives in a declared region are proven (VR-RGN)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "RGN-ALLOCATOR-MISMATCH"
+      ],
+      "fixture": "rgn-byte-allocator.json",
+      "id": "V15",
+      "obligations": {
+        "VR-RGN": "fail(RGN-ALLOCATOR-MISMATCH)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.6; WP-32",
+      "title": "Bytes conversion allocator mismatch is rejected (VR-RGN)",
+      "unknown_rules": [],
+      "verdict": "fail(RGN-ALLOCATOR-MISMATCH)"
+    },
+    {
+      "failed_rules": [
+        "RGN-ESCAPE"
+      ],
+      "fixture": "rgn-byte-escape.json",
+      "id": "V16",
+      "obligations": {
+        "VR-RGN": "fail(RGN-ESCAPE)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.6; WP-32",
+      "title": "Bytes conversion used outside its region is rejected (VR-RGN)",
+      "unknown_rules": [],
+      "verdict": "fail(RGN-ESCAPE)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "bytes-eq-positive.json",
+      "id": "V17",
+      "obligations": {
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "RGN-REGION-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 bytes_eq; WP-32",
+      "title": "bytes_eq operands are type-checked and accepted (VR-STRUCT)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "eff-indirect-positive.json",
+      "id": "V18",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EFF": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EFF-INCLUSION"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 fn_ref/call_indirect; WP-32",
+      "title": "Indirect call through a direct fn_ref includes callee effects (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "EFF-OUTSIDE-SET"
+      ],
+      "fixture": "eff-indirect-effect.json",
+      "id": "V19",
+      "obligations": {
+        "VR-EFF": "fail(EFF-OUTSIDE-SET)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 fn_ref/call_indirect; WP-32",
+      "title": "Indirect call target effect outside the declared set is rejected (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "fail(EFF-OUTSIDE-SET)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "conc-indirect-task.json",
+      "id": "V20",
+      "obligations": {
+        "VR-CONC": "pass",
+        "VR-EFF": "pass",
+        "VR-EXH": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "CONC-DR-SUBSET",
+        "EXH-MATCH-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 call_indirect; WP-32 pass 2",
+      "title": "Indirect call inside a task region is analyzed interprocedurally (VR-CONC)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "eff-dispatch-positive.json",
+      "id": "V21",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-CAP": "pass",
+        "VR-EFF": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EFF-INCLUSION",
+        "CAP-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.2.1 export table; WP-32 pass 2",
+      "title": "Dispatch effects are resolved through the export table (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "EFF-OUTSIDE-SET"
+      ],
+      "fixture": "eff-dispatch-effect.json",
+      "id": "V22",
+      "obligations": {
+        "VR-EFF": "fail(EFF-OUTSIDE-SET)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 5.2 VR-EFF; WP-32 pass 2",
+      "title": "Dispatch target effect outside the declared set is rejected (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "fail(EFF-OUTSIDE-SET)"
+    },
+    {
+      "failed_rules": [
+        "EFF-OUTSIDE-SET"
+      ],
+      "fixture": "eff-indirect-fn-type.json",
+      "id": "V23",
+      "obligations": {
+        "VR-EFF": "fail(EFF-OUTSIDE-SET)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-TIR-SCHEMA-001 0.0.9 fn_ref/call_indirect; WP-32 pass 2",
+      "title": "Indirect call through a statically known fn type checks matching candidates (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "fail(EFF-OUTSIDE-SET)"
+    },
+    {
+      "failed_rules": [
+        "CAP-REQUIRED-RIGHT"
+      ],
+      "fixture": "cap-block-param.json",
+      "id": "V24",
+      "obligations": {
+        "VR-CAP": "fail(CAP-REQUIRED-RIGHT)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-LANG-LDS-001 8.2; WP-32 pass 2",
+      "title": "Required rights through a block-parameter join are intersected (VR-CAP)",
+      "unknown_rules": [],
+      "verdict": "fail(CAP-REQUIRED-RIGHT)"
+    },
+    {
+      "failed_rules": [
+        "CONC-DATA-RACE"
+      ],
+      "fixture": "conc-interprocedural-race.json",
+      "id": "V25",
+      "obligations": {
+        "VR-CONC": "fail(CONC-DATA-RACE)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-ASSURANCE-SPEC-001 13; DR-LDS-D04; WP-32 pass 2",
+      "title": "Interprocedural callee write through a shared argument is a data race (VR-CONC)",
+      "unknown_rules": [],
+      "verdict": "fail(CONC-DATA-RACE)"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "scp-seconds-timeout.json",
+      "id": "V26",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-EXH": "pass",
+        "VR-SCP": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "SCP-STRUCTURED-DISCIPLINE"
+      ],
+      "spec": "THEMIS-TIR-SCHEMA-001 1.5 timeout seconds; WP-32 pass 2",
+      "title": "Scope timeout in seconds is modeled (VR-SCP)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [],
+      "fixture": "eff-capability-grant.json",
+      "id": "V27",
+      "obligations": {
+        "VR-ABI": "pass",
+        "VR-CAP": "pass",
+        "VR-EFF": "pass",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [
+        "EFF-INCLUSION",
+        "CAP-DISCIPLINE"
+      ],
+      "spec": "THEMIS-STDLIB-001 14.4; WP-32 grant exemption",
+      "title": "Host-provisioned boundary capability_grant is exempt from class effects (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "pass"
+    },
+    {
+      "failed_rules": [
+        "EFF-OUTSIDE-SET"
+      ],
+      "fixture": "eff-capability-derive.json",
+      "id": "V28",
+      "obligations": {
+        "VR-EFF": "fail(EFF-OUTSIDE-SET)",
+        "VR-STRUCT": "pass"
+      },
+      "proven_rules": [],
+      "spec": "THEMIS-STDLIB-001 14.4; WP-32 grant exemption",
+      "title": "capability_derive still requires its class effect (VR-EFF)",
+      "unknown_rules": [],
+      "verdict": "fail(EFF-OUTSIDE-SET)"
+    }
+  ],
+  "ruleset": "themis-verify.obligations.v3",
+  "ruleset_version": "0.2.0",
+  "suite": "themis-verify conformance",
+  "tir_schema_version": "0.0.9",
+  "verifier_version": "0.1.0"
+}

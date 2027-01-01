@@ -1,7 +1,7 @@
 # Themis Diagnostics Schema and Code Registry
 
 **Document ID:** THEMIS-DIAG-REG-001  
-**Version:** 0.0.5  
+**Version:** 0.0.6  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §13  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §13](../language/themis-language-design-spec.md))  
@@ -23,10 +23,10 @@ registry for all categories, the runtime-check diagnostic record shape, the
 golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping,
 and the conformance-ID to code map.
 
-This registry version publishes schema_version `1.2` and registry_version `0.0.5`:
-121 codes across 13 categories (syntax 41, type 20, coherence 3, budget 5,
+This registry version publishes schema_version `1.2` and registry_version `0.0.6`:
+122 codes across 13 categories (syntax 41, type 20, coherence 3, budget 5,
 monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3,
-capability 6, error 12). Two fixtures under `spec/diagnostics/fixtures/` carry
+capability 7, error 12). Two fixtures under `spec/diagnostics/fixtures/` carry
 schema_version `1.2` as well; the third fixture is the runtime-check record of §5.
 
 ## 1. Schema
@@ -225,17 +225,18 @@ removed or renamed, no code is removed or renamed and no meaning changes.
 
 ## 2. Diagnostic code registry
 
-The table below is the full registry for this version: 121 codes across 13
+The table below is the full registry for this version: 122 codes across 13
 categories (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9,
-ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12).
+ownership 5, borrow 4, region 4, scope 4, effect 3, capability 7, error 12).
 Every code has severity `error`. The syntax rows summarize the 41 templates owned
 by [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md); the remaining rows
-name codes used by the later stages. Registry version `0.0.5` is additive over
-`0.0.4`: it adds the single `tir` code `TIR-CHANGE-CLASS-01` of §3.9 for the
-`LOAD-05` change-class rule of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md);
-no existing row changed and no category member was added. The
+name codes used by the later stages. Registry version `0.0.6` is additive over
+`0.0.5`: it adds one `capability` code, `CAP-RIGHT-ABSENT` (a call to a function
+whose `grant ... requires RIGHT, ...` annotation names a right the caller's live
+capability value does not hold; emitted by the authority checker for WP-27 static
+capability rights); no existing row changed and no category member was added. The
 machine-readable copy [`registry.json`](registry.json) carries `registry_version`
-`0.0.5` and `schema_version` `1.2` and lists the same 121 codes sorted by code.
+`0.0.6` and `schema_version` `1.2` and lists the same 122 codes sorted by code.
 
 | Code | Category | Severity | Title | Emitted by |
 |---|---|---|---|---|
@@ -251,6 +252,7 @@ machine-readable copy [`registry.json`](registry.json) carries `registry_version
 | `CAP-ABSENT` | capability | error | Required capability is not present on the call path | authority checker |
 | `CAP-ANALYSIS-PARTIAL` | capability | error | Capability analysis coverage is partial and reported as unknown, not absent | authority checker (coverage marker) |
 | `CAP-DERIVED-NON-ATTENUABLE` | capability | error | Derived capability of a non-attenuable root grant | authority checker |
+| `CAP-RIGHT-ABSENT` | capability | error | A required capability right is not held by the available capability value | authority checker |
 | `CAP-RIGHTS-WIDEN` | capability | error | Attenuation requests a right the parent capability does not hold | authority checker |
 | `CAP-SCOPE-ESCAPE` | capability | error | Capability escapes the lexical scope that granted it | authority checker |
 | `CAP-UNTRACEABLE-PARENT` | capability | error | Capability derivation record does not trace to an origin grant | authority checker |
@@ -419,7 +421,7 @@ Source: [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md).
 | Conformance test ID | Schema element |
 |---|---|
 | `DIAG-SCHEMA-01` | Every diagnostic validates against schema `1.2` and every diagnostics document carries `schema_version` (§1, §1.5, §1.6, §4) |
-| `DIAG-REG-01` | Every `code` is a member of `registry.json` (121 codes, §2); an unregistered code is rejected |
+| `DIAG-REG-01` | Every `code` is a member of `registry.json` (122 codes, §2); an unregistered code is rejected |
 | `DIAG-ENUM-01` | `severity` and `category` are the closed enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | `remediation` uses `{span, replacement, applicability}` with the four grades of §1.2; only `MachineApplicable` is auto-applied |
 | `DIAG-SNAP-01` | Golden snapshots keyed by stable `code` match across repeated runs (§6.1) |
@@ -504,7 +506,7 @@ that the suites for the group belong to.
 | Region (`region`) | Lexical region and arena with an explicit allocator value; no value escapes its region | `REG-BLOCK-01`, `REG-ALLOC-01`; VT-11 | `RGN-ESCAPE`, `RGN-ALLOCATOR-MISMATCH`, `RGN-RELEASE-LIVE-VALUE`, `RGN-GENERATION-EXPIRED` | VGATE-03 |
 | Scope and concurrency (`scope`) | One structured scope; two-tier atomics; no data race; cooperative cancellation only | `TASK-SCOPE-01`, `TASK-JOIN-01`, `TASK-POLICY-01`, `TASK-CANCEL-01`, `MM-TIER-01`; VT-13 | `SCP-DATA-RACE`, `SCP-JOIN-ESCAPE`, `SCP-TASK-ESCAPE`, `SCP-CANCEL-MISUSE` | VGATE-03 |
 | Effects (`effect`) | Explicit effect sets with call-site inclusion; no handler; coverage marker never reports partial as absent | `SUB-EFF-01`, `EFX-OUTSIDE-SET-01` (VT-12) | `EFX-OUTSIDE-SET`, `EFX-CANCEL-WITHOUT-TOKEN`, `EFX-ANALYSIS-PARTIAL` | VGATE-03 |
-| Capabilities and authority (`capability`) | Linear capabilities, no ambient authority, boundary grants, attenuation rights subset, non-attenuable root grants, lexical revocation, coverage marker | `CAP-GRANT-01`, `CAP-LINEAR-01`, `CAP-NO-AMBIENT-01`, `CAP-ATTEN-01`, `CAP-DERIV-01`, `CAP-REVOKE-01`, `CAP-ROOT-01`, `CAP-AUDIT-01`, `CAP-PANIC-01`, `CAP-COVERAGE-01`, `SUB-CAP-01`; VT-12 | `CAP-ABSENT`, `CAP-RIGHTS-WIDEN`, `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE`, `CAP-SCOPE-ESCAPE`, `CAP-ANALYSIS-PARTIAL` | VGATE-03, VGATE-04 |
+| Capabilities and authority (`capability`) | Linear capabilities, no ambient authority, boundary grants, attenuation rights subset, non-attenuable root grants, lexical revocation, coverage marker | `CAP-GRANT-01`, `CAP-LINEAR-01`, `CAP-NO-AMBIENT-01`, `CAP-ATTEN-01`, `CAP-DERIV-01`, `CAP-REVOKE-01`, `CAP-ROOT-01`, `CAP-AUDIT-01`, `CAP-PANIC-01`, `CAP-COVERAGE-01`, `SUB-CAP-01`; VT-12 | `CAP-ABSENT`, `CAP-RIGHT-ABSENT`, `CAP-RIGHTS-WIDEN`, `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE`, `CAP-SCOPE-ESCAPE`, `CAP-ANALYSIS-PARTIAL` | VGATE-03, VGATE-04 |
 | Error model and panic (`error`) | Result/Option only; postfix propagate operand and return match; one declared conversion relation, no blanket or chained conversion; three panic classes; abort default with declared unwind opt-in; live-linear panic rejected | `PROP-RES-01`, `PROP-TYPE-01`, `PROP-MATCH-01`, `PROP-DESUGAR-01`, `PROP-NODE-01`, `PROP-FAILPATH-01`, `PROP-SPAN-01`, `CONV-DECL-01`, `CONV-MISSING-01`, `CONV-AMBIG-01`, `CONV-NO-BLANKET-01`, `CONV-NO-CHAIN-01`, `CONV-NODE-01`, `CONV-SITE-01`, `PAN-CLASS-01`, `PAN-ABORT-01`, `PAN-UNWIND-01`, `PAN-NO-RESULT-01`, `PAN-LINEAR-01`, `PAN-CLEANUP-01`, `PAN-BOUNDARY-01`, `PAN-RTCHECK-01`; VT-14 | `ERR-PROPAGATE-OPERAND`, `ERR-PROPAGATE-RETURN-MISMATCH`, `ERR-CONVERSION-MISSING`, `ERR-CONVERSION-AMBIGUOUS`, `ERR-CONVERSION-BLANKET`, `ERR-CONVERSION-CHAIN`, `ERR-CONVERSION-NOT-FAILURE-PATH`, `ERR-PANIC-LIVE-LINEAR`, `ERR-PANIC-LIVE-CAPABILITY`, `ERR-PANIC-BOUNDARY-MIX`, `ERR-PANIC-IMPLICIT-UNWIND`, `ERR-RUNTIME-CHECK-UNATTRIBUTED` | VGATE-03 |
 
 The syntax templates for the same families stay in the `syntax` category and are
@@ -950,7 +952,7 @@ internal field that the target can express
 | Conformance test ID | Fixed by this artifact |
 |---|---|
 | `DIAG-SCHEMA-01` | `schema_version` `1.2` required in every diagnostics document (fields table, §1.5, §1.6, §4) |
-| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 121 codes (§2) |
+| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 122 codes (§2) |
 | `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | Remediation shape and four grades of §1.2; only `MachineApplicable` auto-applied |
 | `DIAG-TEXT-01` | Rendered formula of §1.4 |
@@ -967,3 +969,4 @@ internal field that the target can express
 | 0.0.3 | 31 December 2026 | Additive registry change for grammar v1.1 part 1 (release set 0.0.37): adds 13 `syntax` codes (SYN-AMBIGUOUS-LIFETIME, SYN-CANCEL-TOKEN-UNDECLARED, SYN-CHILD-HANDLE-ESCAPE, SYN-LIFETIME-UNDECLARED, SYN-LOW-LEVEL-MISPLACED, SYN-MISSING-ALLOCATOR, SYN-MISSING-LIFETIME-PARAM, SYN-MISSING-SCOPE-JOIN, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-SCOPE-TIMEOUT-INVALID, SYN-TASK-OUTSIDE-SCOPE), 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code; adds §3.7 conformance-ID map; schema_version stays `1.1`, no existing code changed. | THEMIS-DIAG-REG-001 |
 | 0.0.4 | 31 December 2026 | Schema version 1.2 (MINOR additive from 1.1): the closed `category` enumeration gains `ownership`, `borrow`, `region`, `scope`, `effect`, `capability` and `error` (six to 13 members; option A recorded in §1.6, option B mapping to `type` rejected). Registry version 0.0.4 adds 47 codes: 9 `syntax` codes for grammar v1.1 part 2 (SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT, SYN-INVALID-CAPABILITY-CLASS, SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT, SYN-DUPLICATE-RIGHT, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED, SYN-UNWIND-MISPLACED) and 38 semantic Stage B codes (ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), 120 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.8 Stage B code map with VGATE-03 and VGATE-04; fixtures moved to schema 1.2 (`diagnostic-1.2.json`, `remediation-grades.json`, `runtime-check-record.json`); no existing code changed. | THEMIS-DIAG-REG-001 |
 | 0.0.5 | 31 December 2026 | Additive registry change for the `LOAD-05` change-class rule of DR-ARCH-D13 (release set 0.0.50): adds one `tir` code, `TIR-CHANGE-CLASS-01` (two TIR documents of the same `module_id` differ in a layout, export or signature change class; a body-only change is allowed; emitted by the verifier module load-time change-class check; remediation never `MachineApplicable`), 121 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.9 code map; schema_version stays `1.2` and the 13-member `category` enumeration is unchanged; no existing code changed. Naming choice: category `tir` rather than a new `VER-` family or a new category member because the verifier already emits `tir` registry codes (`TIR-18`, `TIR-21`, `TIR-22`) and no `VER-` prefix exists in the registry. | THEMIS-DIAG-REG-001 |
+| 0.0.6 | 1 January 2027 | Additive registry change for WP-27 static capability rights (V1.1 closure): adds one `capability` code, `CAP-RIGHT-ABSENT` (a call to a function whose `grant ... requires RIGHT, ...` annotation names a right that the caller's live capability value does not hold; emitted by the authority checker; remediation never `MachineApplicable`), 122 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 7, error 12), sorted by code; schema_version stays `1.2` and the 13-member `category` enumeration is unchanged; no existing code changed. | THEMIS-DIAG-REG-001 |

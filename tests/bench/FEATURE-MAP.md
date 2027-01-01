@@ -27,4 +27,9 @@ Sources: `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001),
 | Negative: invalid seed, unknown arm, unknown flag exit 2 | B17 |
 | Seeds 2 and 3 reproduce the DR cross-seed report hashes | B18 |
 | Single-arm run records limitation and recomputes hash (`BR-VR-07`) | B19 |
+| Model-backed arm report schema 2.0 with three arms, model identity and transcript hash (`BR-VR-21`, `BR-VR-22`, `BR-VR-24`, `BR-VR-25`) | B24 |
+| Schema 2.0 thresholds evaluated on candidate arm `model_runner_arm`, not `cold_start_arm` (`BR-VR-23`) | B24, B26 |
+| Deterministic stub parity between built-in stub and external runner process (`BR-13`, `BR-14`) | B25 |
+| Model runner protocol failure modes: closed stdout, invalid JSON, wrong protocol, changed identity, mismatched files, CLI conflicts (`BR-13`, `BR-15`) | B27 |
+| Model repair attempt: `diagnostic_codes` and `previous_candidate` requests, transcript and token recomputation (`BR-VR-22`, `BR-VR-24`) | B28 |
 | ASCII/English tracked, python3 stdlib runner | suite files are ASCII; runner imports stdlib only |

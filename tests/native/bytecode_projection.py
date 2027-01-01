@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Projection from a canonical TIR 0.0.8 document (DB-0.1 subset) to a
+"""Projection from a canonical TIR 0.0.9 document (DB-0.1 subset) to a
 THEMIS-BYTECODE-001 container in the JSON framing projection of spec 2.
 
-Only the closed DB-0.1 execution subset of the reference TIR evaluator is
-projected: const/let/binop(add, sub, mul, eq, lt)/call, return and cond_br.
-Anything else raises UnsupportedProjection instead of being approximated.
+Only the closed DB-1.0 execution subset of the reference TIR evaluator is
+projected: DB-0.1 (const/let/binop(add, sub, mul, eq, lt)/call, return and
+cond_br) plus the TIR 0.0.9 WP-27 constructs `const` text/bytes,
+`bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref` and
+`call_indirect`. Anything else raises UnsupportedProjection instead of being
+approximated. `byte_text` and the other 0.0.8 text/bytes primitives remain
+outside DB-1.0.
 """
 
 from __future__ import annotations
@@ -12,11 +16,11 @@ from __future__ import annotations
 import json
 
 SUPPORTED_BINOPS = ("add", "sub", "mul", "eq", "lt")
-SUPPORTED_TYPES = ("i64", "bool", "unit")
+SUPPORTED_TYPES = ("i64", "bool", "unit", "text", "bytes", "fn")
 OBLIGATIONS = ("ownership", "lifetime", "effect", "capability")
 MAGIC = "THEMISVM"
-FORMAT_VERSION = "0.0.1"
-SCHEMA_VERSION = "0.0.1"
+FORMAT_VERSION = "0.0.2"
+SCHEMA_VERSION = "0.0.2"
 REQUIRED_TAG = 0x0001
 CODE_TAG = 0x0002
 REQUIRED_BIT = 1
@@ -53,8 +57,20 @@ def convert_instruction(instruction) -> dict:
             if not isinstance(raw, bool):
                 raise UnsupportedProjection("const bool needs a boolean literal")
             literal = raw
-        else:
+        elif ty == "text":
+            if not isinstance(raw, str):
+                raise UnsupportedProjection("const text needs a text literal")
+            literal = raw
+        elif ty == "bytes":
+            if not isinstance(raw, str) or len(raw) % 2 != 0 or any(
+                ch not in "0123456789abcdef" for ch in raw
+            ):
+                raise UnsupportedProjection("const bytes needs a lowercase hex literal")
+            literal = raw
+        elif ty == "unit":
             literal = "unit"
+        else:
+            raise UnsupportedProjection("const of type %r is outside DB-1.0" % (ty,))
         return {"op": "const", "id": ident, "type": ty, "literal": literal}
     if kind == "let":
         value = instruction.get("value")
@@ -75,7 +91,40 @@ def convert_instruction(instruction) -> dict:
         if not isinstance(callee, str) or not isinstance(arguments, list):
             raise UnsupportedProjection("call needs callee and arguments")
         return {"op": "call", "id": ident, "callee": callee, "args": list(arguments)}
-    raise UnsupportedProjection("instruction kind %r is outside DB-0.1" % (kind,))
+    if kind == "bytes_from_text":
+        text = instruction.get("text")
+        if not isinstance(text, str):
+            raise UnsupportedProjection("bytes_from_text needs a text operand")
+        return {"op": "bytes_from_text", "id": ident, "text": text}
+    if kind == "text_from_bytes":
+        raw = instruction.get("bytes")
+        if not isinstance(raw, str):
+            raise UnsupportedProjection("text_from_bytes needs a bytes operand")
+        return {"op": "text_from_bytes", "id": ident, "bytes": raw}
+    if kind == "bytes_eq":
+        op = instruction.get("op")
+        operands = instruction.get("operands")
+        if op not in ("eq", "ne") or not isinstance(operands, list) or len(operands) != 2:
+            raise UnsupportedProjection("bytes_eq needs op eq|ne and two operands")
+        return {
+            "op": "bytes_eq",
+            "id": ident,
+            "cmp": op,
+            "lhs": operands[0],
+            "rhs": operands[1],
+        }
+    if kind == "fn_ref":
+        symbol = instruction.get("symbol")
+        if not isinstance(symbol, str):
+            raise UnsupportedProjection("fn_ref needs a function id symbol")
+        return {"op": "fn_ref", "id": ident, "symbol": symbol}
+    if kind == "call_indirect":
+        callee = instruction.get("callee")
+        arguments = instruction.get("arguments")
+        if not isinstance(callee, str) or not isinstance(arguments, list):
+            raise UnsupportedProjection("call_indirect needs callee and arguments")
+        return {"op": "call_indirect", "id": ident, "callee": callee, "args": list(arguments)}
+    raise UnsupportedProjection("instruction kind %r is outside DB-1.0" % (kind,))
 
 
 def convert_terminator(terminator) -> dict:
@@ -105,6 +154,12 @@ def dummy_const(prefix: str, result_kind: str) -> dict:
         return {"op": "const", "id": prefix, "type": "bool", "literal": False}
     if result_kind == "unit":
         return {"op": "const", "id": prefix, "type": "unit", "literal": "unit"}
+    if result_kind == "text":
+        return {"op": "const", "id": prefix, "type": "text", "literal": ""}
+    if result_kind == "bytes":
+        return {"op": "const", "id": prefix, "type": "bytes", "literal": ""}
+    if result_kind == "fn":
+        raise UnsupportedProjection("a cond_br function result of fn type is outside DB-1.0")
     return {"op": "const", "id": prefix, "type": "i64", "literal": 0}
 
 
@@ -123,8 +178,18 @@ def convert_function(function) -> tuple[dict, dict]:
     for argument in arguments:
         params.append({"id": argument.get("id"), "type": type_kind(argument.get("type"))})
     regions = function.get("regions") or []
-    if len(regions) != 1 or regions[0].get("kind") != "function_body":
-        raise UnsupportedProjection("function %s needs one function_body region" % ident)
+    # DB-1.0 admits allocating conversions in a function whose single region is
+    # a region_alloc or arena region; the allocator/region identifiers are
+    # recorded metadata with no observable DB-1.0 effect (pure copy semantics,
+    # no region marker or br is required).
+    if len(regions) != 1 or regions[0].get("kind") not in (
+        "function_body",
+        "region_alloc",
+        "arena",
+    ):
+        raise UnsupportedProjection(
+            "function %s needs one function_body, region_alloc or arena region" % ident
+        )
     blocks = {}
     order = []
     for block in regions[0].get("blocks") or []:

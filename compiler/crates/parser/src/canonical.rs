@@ -105,6 +105,7 @@ fn is_keyword(token: &str) -> bool {
             | "grant"
             | "at"
             | "boundary"
+            | "requires"
             | "attenuate"
             | "audit"
             | "read"
@@ -393,6 +394,15 @@ impl Printer {
             };
             line.ident(&param.name).tok(":");
             self.ty(line, &param.ty);
+            if !param.requires.is_empty() {
+                line.tok("requires");
+                for (index, right) in param.requires.iter().enumerate() {
+                    if index > 0 {
+                        line.tok(",");
+                    }
+                    line.tok(right.as_str());
+                }
+            }
         }
         line.tok(")");
     }

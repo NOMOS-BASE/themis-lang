@@ -245,6 +245,43 @@ mod tests {
         );
     }
 
+    fn native_spec(dir: &Path, generation: &str, payload: &[u8]) -> ArchiveSpec {
+        let mut spec = spec(dir, generation, payload);
+        spec.tier = "L2".into();
+        spec.carrier = "aot_native".into();
+        spec.bytecode_version = None;
+        let path = spec.files[0].path.clone();
+        spec.files = vec![ArchiveFile {
+            artifact_kind: ArtifactKind::NativeObject,
+            path,
+        }];
+        spec
+    }
+
+    #[test]
+    fn retain_and_verify_native_generation_archive() {
+        let dir = temp_dir("native");
+        let spec = native_spec(&dir, "fixture.revevo.order@g1", b"native-object-v1");
+        let (rec, digest) = retain_archive(&dir, &spec).unwrap();
+        assert_eq!(rec.tier, "L2");
+        assert_eq!(rec.carrier, "aot_native");
+        assert_eq!(rec.bytecode_version, None);
+        assert_eq!(rec.artifacts.len(), 1);
+        assert_eq!(rec.artifacts[0].artifact_kind, ArtifactKind::NativeObject);
+        assert_eq!(
+            check_archive(&dir, "fixture.revevo.order@g1", Some(&digest)),
+            ArchiveCheck::Ok(Box::new(rec.clone()))
+        );
+        let payload =
+            generation_dir(&dir, "fixture.revevo.order@g1").join("artifact-0-native_object");
+        assert_eq!(fs::read(&payload).unwrap(), b"native-object-v1");
+        let record_json = rec.to_json().to_string_compact();
+        assert!(record_json.contains("\"tier\":\"L2\""));
+        assert!(record_json.contains("\"carrier\":\"aot_native\""));
+        assert!(record_json.contains("\"bytecode_version\":null"));
+        assert!(record_json.contains("\"artifact_kind\":\"native_object\""));
+    }
+
     #[test]
     fn tampered_archive_record_fails_digest_comparison() {
         let dir = temp_dir("tamper-record");

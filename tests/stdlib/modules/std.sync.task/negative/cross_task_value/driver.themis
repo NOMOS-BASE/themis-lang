@@ -1,6 +1,10 @@
+fn child_unused (env: Int) -> Int effects none do
+  ret 0
+end
+
 export version 1 fn fixture_check () -> Int effects task_control, clock do
   let opened: Result <task_scope, Text> = scope_open(41, 1, 10000000000)
   let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
-  let spawned: Result <Int, Text> = scope_spawn(s, 3, 0, 0)
+  let spawned: Result <Int, Text> = scope_spawn(s, 3, child_unused, 0)
   ret match spawned { ok(_) -> 0, err(m) -> if m eq "STD-E-SYN-04" then 304 else 1 }
 end

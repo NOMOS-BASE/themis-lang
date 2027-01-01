@@ -46,6 +46,31 @@
           "export_name": "verify_tag",
           "native_symbol": "themis_std_x2ecrypto_x2edigest__verify_x5ftag",
           "visibility": "global"
+        },
+        {
+          "export_name": "sha256_bytes_digest",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__sha256_x5fbytes_x5fdigest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "hmac_sha256_bytes_digest",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__hmac_x5fsha256_x5fbytes_x5fdigest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "verify_tag_bytes",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__verify_x5ftag_x5fbytes",
+          "visibility": "global"
+        },
+        {
+          "export_name": "sha256_hex_bytes",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__sha256_x5fhex_x5fbytes",
+          "visibility": "global"
+        },
+        {
+          "export_name": "hmac_sha256_hex_bytes",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__hmac_x5fsha256_x5fhex_x5fbytes",
+          "visibility": "global"
         }
       ]
     }

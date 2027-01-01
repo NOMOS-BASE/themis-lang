@@ -1,21 +1,69 @@
+fn h_ok (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 200, body_len: 12 })
+end
+
+fn h_404 (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 404, body_len: 0 })
+end
+
+fn h_204 (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 204, body_len: 0 })
+end
+
+fn h_201 (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 201, body_len: 5 })
+end
+
+fn h_200_8 (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 200, body_len: 8 })
+end
+
+// Echo handler: returns status 200 and body_len = length of the request path,
+// so a passing response proves the application handler function value was
+// called directly with the request value.
+fn h_echo (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret ok({ status: 200, body_len: text_len(r.path) })
+end
+
+// Failing handlers: middleware_run maps any handler err to STD-E-HTT-06.
+fn h_boom (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret err("boom")
+end
+
+fn h_other (r: mw_request) -> Result <mw_response, Text> effects none do
+  ret err("custom failure text")
+end
+
 fn fx_err (r: Result <mw_response, Text>, code: Text) -> Bool effects none do
   ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_resp (r: Result <mw_response, Text>, status: Int, body_len: Int) -> Bool effects none do
+  ret match r { ok(resp) -> (resp.status eq status) and (resp.body_len eq body_len), err(_) -> false }
 end
 
 fn fx_reg (c: chain, tag: Int) -> chain effects none do
   ret match middleware_register(c, tag) { ok(v) -> v, err(_) -> c }
 end
 
+fn fx_reg_err (c: chain, tag: Int, code: Text) -> Bool effects none do
+  ret match middleware_register(c, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_first_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_first_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_valid (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
 fn fx_req (method: Int, path: Text, headers: Int, body: Int) -> mw_request effects none do
   ret { method: method, path: path, header_count: headers, body_len: body }
-end
-
-fn fx_res (status: Int, body: Int) -> mw_response effects none do
-  ret { status: status, body_len: body }
-end
-
-fn fx_resp (r: Result <mw_response, Text>, status: Int, body_len: Int) -> Bool effects none do
-  ret match r { ok(resp) -> (resp.status eq status) and (resp.body_len eq body_len), err(_) -> false }
 end
 
 export version 1 fn fixture_check () -> Int effects none do
@@ -23,18 +71,19 @@ export version 1 fn fixture_check () -> Int effects none do
   let c0: chain = middleware_new()
   let c13: chain = fx_reg(fx_reg(c0, 1), 3)
   let req_ok: mw_request = fx_req(1, "/users/42", 2, 10)
-  let hr: Result <mw_response, Text> = ok(fx_res(200, 8))
-  let hr_fail: Result <mw_response, Text> = err("handler exploded")
-  let a: Bool = fx_err(middleware_run(fx_reg(c0, 1), fx_req(1, "/", 0, 0), hr), c05)
-  let b: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 0, 1048577), hr), c05)
-  let d: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 0, 0 sub 1), hr), c05)
-  let e: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 65, 0), hr), c05)
-  let f: Bool = fx_err(middleware_run(fx_reg(c0, 3), fx_req(1, "/", 33, 0), hr), c05)
-  let g: Bool = fx_err(middleware_run(fx_reg(c0, 3), fx_req(1, "/", 0 sub 1, 0), hr), c05)
-  let h: Bool = fx_err(middleware_run(c13, fx_req(1, "/", 0, 0), hr), c05)
-  let short_first: Bool = fx_err(middleware_run(c13, fx_req(1, "/", 0, 1048577), hr_fail), c05)
+  // h_boom would map to STD-E-HTT-06 when called; every rejection below
+  // returns STD-E-HTT-05, proving the handler is not called on a
+  // short-circuiting slot or a forged chain.
+  let a: Bool = fx_err(middleware_run(fx_reg(c0, 1), fx_req(1, "/", 0, 0), h_boom), c05)
+  let b: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 0, 1048577), h_boom), c05)
+  let d: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 0, 0 sub 1), h_boom), c05)
+  let e: Bool = fx_err(middleware_run(fx_reg(c0, 2), fx_req(1, "/", 65, 0), h_boom), c05)
+  let f: Bool = fx_err(middleware_run(fx_reg(c0, 3), fx_req(1, "/", 33, 0), h_boom), c05)
+  let g: Bool = fx_err(middleware_run(fx_reg(c0, 3), fx_req(1, "/", 0 sub 1, 0), h_boom), c05)
+  let h: Bool = fx_err(middleware_run(c13, fx_req(1, "/", 0, 0), h_boom), c05)
+  let short_first: Bool = fx_err(middleware_run(c13, fx_req(1, "/", 0, 1048577), h_boom), c05)
   let forged: chain = { count: 2, m0: 1, m1: 8, m2: 0, m3: 0, m4: 0, m5: 0, m6: 0, m7: 0 }
-  let bad_chain: Bool = fx_err(middleware_run(forged, req_ok, hr), c05)
-  let ctl: Bool = fx_resp(middleware_run(c13, req_ok, hr), 200, 8)
+  let bad_chain: Bool = fx_err(middleware_run(forged, req_ok, h_boom), c05)
+  let ctl: Bool = fx_resp(middleware_run(c13, req_ok, h_200_8), 200, 8)
   ret if a and b and d and e and f and g and h and short_first and bad_chain and ctl then 1205 else 1
 end

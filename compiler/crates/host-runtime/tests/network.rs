@@ -457,11 +457,16 @@ fn tls_policy_anchors_and_handshake_refusal() {
         -9
     );
     let valid_pem = b"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    // ABI 0.5.0 ships a real TLS provider: with the policy checks passed but
+    // no TLS peer answering on the accepted raw connection, the handshake is
+    // bounded by the declared timeout (STD-E-NET-03). The positive handshake,
+    // STD-E-NET-07 verification failure and opt-in disable paths live in
+    // `network_closure.rs` with the local CA-signed certificate pair.
     assert_eq!(
-        tls(cap, client, b"localhost", valid_pem, 1, 0, 0, 1000, 0),
-        -8
+        tls(cap, client, b"localhost", valid_pem, 1, 0, 0, 50, 0),
+        -3
     );
-    assert_eq!(tls(cap, client, b"localhost", b"", 2, 1, 0, 1000, 0), -8);
+    assert_eq!(tls(cap, client, b"localhost", b"", 2, 1, 0, 50, 0), -3);
     assert_eq!(tls(cap, client, b"", valid_pem, 1, 0, 0, 1000, 0), -5);
     assert_eq!(
         tls(cap, client, b"bad name", valid_pem, 1, 0, 0, 1000, 0),

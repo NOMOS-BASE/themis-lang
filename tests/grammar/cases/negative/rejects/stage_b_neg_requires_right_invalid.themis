@@ -1,0 +1,7 @@
+module m id "p" generation 1 aliasing tree_borrows do
+  capability net_cap network
+  grant net_cap at boundary main
+  fn send (grant c: capability net_cap requires admin) -> Int effects network do
+    ret 0
+  end
+end

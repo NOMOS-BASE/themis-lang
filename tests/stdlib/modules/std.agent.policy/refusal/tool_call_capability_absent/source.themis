@@ -1,0 +1,10 @@
+module agent_policy_refusal id "themis.stdlib.agent.policy.refusal" generation 1 aliasing tree_borrows do
+  export version 1 capability policy_cap filesystem
+  grant policy_cap at boundary main
+  export version 1 fn tool_handler (grant h: capability policy_cap, arg: Int) -> Int effects filesystem do
+    ret arg
+  end
+  export version 1 fn dispatch_without_cap (arg: Int) -> Int effects filesystem do
+    ret tool_handler(arg)
+  end
+end

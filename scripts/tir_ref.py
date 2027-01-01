@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.8.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.9.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,7 +10,7 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.8 mirrored by
+  * the closed-world structural validation of schema v0.0.9 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
     instruction set, the switch terminator with enum, record and
@@ -34,8 +34,9 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.8"
-CANONICAL_FORM_VERSION = "0.0.8"
+TIR_SCHEMA_VERSION = "0.0.9"
+CANONICAL_FORM_VERSION = "0.0.9"
+ACCEPTED_SCHEMA_VERSIONS = ("0.0.7", "0.0.8", "0.0.9")
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -267,6 +268,12 @@ INSTRUCTION_KINDS = frozenset(
         "bytes_slice",
         "bytes_concat",
         "int_bitwise",
+        "bytes_from_text",
+        "text_from_bytes",
+        "bytes_eq",
+        "fn_ref",
+        "call_indirect",
+        "byte_text",
     }
 )
 
@@ -276,7 +283,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.8."""
+    """A document violates the closed-world schema of v0.0.9."""
 
 
 class CborError(Exception):
@@ -1397,12 +1404,12 @@ def validate_document(document) -> list:
         errors,
     ):
         return errors
-    if document["tir_schema_version"] != TIR_SCHEMA_VERSION:
+    if document["tir_schema_version"] not in ACCEPTED_SCHEMA_VERSIONS:
         errors.append(
             "document.tir_schema_version: unsupported version %r; expected %r"
             % (document["tir_schema_version"], TIR_SCHEMA_VERSION)
         )
-    if document["canonical_form_version"] != CANONICAL_FORM_VERSION:
+    if document["canonical_form_version"] not in ACCEPTED_SCHEMA_VERSIONS:
         errors.append(
             "document.canonical_form_version: unsupported version %r; expected %r"
             % (document["canonical_form_version"], CANONICAL_FORM_VERSION)
@@ -1982,7 +1989,7 @@ def validate_document(document) -> list:
         "document.module.export_table",
         errors,
     ):
-        if export_table["schema_version"] != TIR_SCHEMA_VERSION:
+        if export_table["schema_version"] not in ACCEPTED_SCHEMA_VERSIONS:
             errors.append(
                 "document.module.export_table.schema_version: unsupported version %r"
                 % export_table["schema_version"]
@@ -2175,7 +2182,7 @@ def _validate_function(function, context, errors):
     for arg_index, argument in enumerate(arguments):
         arg_path = "%s.arguments[%d]" % (path, arg_index)
         if not _check_optional_keys(
-            argument, ("id", "name", "type"), ("modifier",), arg_path, errors
+            argument, ("id", "name", "type"), ("modifier", "requires"), arg_path, errors
         ):
             arg_types.append(None)
             continue
@@ -2194,6 +2201,42 @@ def _validate_function(function, context, errors):
             )
         t = validate_type(argument["type"], arg_path + ".type", errors, records)
         arg_types.append(t)
+        if "requires" in argument:
+            requires_path = arg_path + ".requires"
+            is_grant_capability = (
+                argument.get("modifier") == "grant"
+                and isinstance(t, dict)
+                and t.get("kind") == "capability"
+            )
+            if not is_grant_capability:
+                errors.append(
+                    "%s: requires is allowed only on a grant capability argument" % requires_path
+                )
+            requires = argument["requires"]
+            if not isinstance(requires, list):
+                errors.append("%s: expected array" % requires_path)
+            else:
+                if not requires:
+                    errors.append("%s: expected non-empty array" % requires_path)
+                seen_rights = []
+                last_rank = None
+                for index, right in enumerate(requires):
+                    ipath = "%s[%d]" % (requires_path, index)
+                    if right not in CAPABILITY_RIGHTS:
+                        errors.append("%s: value is not in the closed set" % ipath)
+                        continue
+                    if right in seen_rights:
+                        errors.append("%s: duplicate required right %s" % (ipath, right))
+                        continue
+                    rank = ("read", "write", "call", "attenuate").index(right)
+                    if last_rank is not None and rank < last_rank:
+                        errors.append(
+                            "%s: required rights must be in canonical order read, write, call, attenuate"
+                            % ipath
+                        )
+                    last_rank = rank
+                    seen_rights.append(right)
+        # end requires
         if not isinstance(value_id, str) or not VALUE_ID_RE.match(value_id):
             errors.append("%s.id: expected v<digits>" % arg_path)
         elif value_id in value_types:
@@ -3352,6 +3395,127 @@ def _validate_function(function, context, errors):
             check_allocator_and_region(instruction, instr_path)
             if t is not None and not types_equal(t, {"kind": "bytes"}):
                 errors.append("%s.type: bytes_concat yields bytes" % instr_path)
+        elif kind == "bytes_from_text":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "text", "allocator", "region", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["text"], instr_path + ".text", {"kind": "text"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(t, {"kind": "bytes"}):
+                errors.append("%s.type: bytes_from_text yields bytes" % instr_path)
+        elif kind == "text_from_bytes":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "bytes", "allocator", "region", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["bytes"], instr_path + ".bytes", {"kind": "bytes"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(t, {"kind": "text"}):
+                errors.append("%s.type: text_from_bytes yields text" % instr_path)
+        elif kind == "byte_text":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "n", "allocator", "region", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["n"], instr_path + ".n", {"kind": "i64"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(
+                t, {"kind": "option", "element": {"kind": "text"}}
+            ):
+                errors.append("%s.type: byte_text yields option<text>" % instr_path)
+        elif kind == "bytes_eq":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "op", "operands", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            op = instruction["op"]
+            if not isinstance(op, str) or op not in ("eq", "ne"):
+                errors.append("%s.op: value is not in the closed set" % instr_path)
+                continue
+            operands = instruction["operands"]
+            if not isinstance(operands, list) or len(operands) != 2:
+                errors.append("%s.operands: expected two bytes values" % instr_path)
+                continue
+            for index, operand in enumerate(operands):
+                get_value(
+                    operand, "%s.operands[%d]" % (instr_path, index), {"kind": "bytes"}
+                )
+            if t is not None and not types_equal(t, {"kind": "bool"}):
+                errors.append("%s.type: bytes_eq yields bool" % instr_path)
+        elif kind == "fn_ref":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "symbol", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            symbol = instruction["symbol"]
+            header = context["headers"].get(symbol) if isinstance(symbol, str) else None
+            if header is None:
+                errors.append("%s.symbol: unresolved function reference %r" % (instr_path, symbol))
+                continue
+            if header["generic_params"]:
+                errors.append("%s.symbol: fn_ref cannot reference a generic function" % instr_path)
+                continue
+            if header["signature"] is None:
+                errors.append("%s.symbol: fn_ref target function has no signature" % instr_path)
+                continue
+            params, result = header["signature"]
+            expected = {"kind": "fn", "params": params, "result": result}
+            if t is not None and not types_equal(t, expected):
+                errors.append(
+                    "%s.type: fn_ref type does not match the referenced function signature"
+                    % instr_path
+                )
+        elif kind == "call_indirect":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "callee", "arguments", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            callee_ty = get_value(instruction["callee"], instr_path + ".callee")
+            args = instruction["arguments"]
+            if not isinstance(args, list):
+                errors.append("%s.arguments: expected array" % instr_path)
+                continue
+            if callee_ty is None:
+                continue
+            if not isinstance(callee_ty, dict) or callee_ty.get("kind") != "fn":
+                errors.append("%s.callee: callee must have fn type" % instr_path)
+                continue
+            params = callee_ty.get("params", [])
+            result = callee_ty.get("result")
+            if len(args) != len(params):
+                errors.append(
+                    "%s.arguments: argument count does not match callee fn type params" % instr_path
+                )
+            else:
+                for index, arg in enumerate(args):
+                    get_value(
+                        arg,
+                        "%s.arguments[%d]" % (instr_path, index),
+                        params[index],
+                    )
+            if t is not None and not types_equal(t, result):
+                errors.append(
+                    "%s.type: call_indirect type does not match callee fn type result" % instr_path
+                )
         elif kind == "int_bitwise":
             if not _check_keys(
                 instruction,
@@ -4442,8 +4606,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.8"
-        + b"\x00\x00\x00\x050.0.8"
+        + b"\x00\x00\x00\x050.0.9"
+        + b"\x00\x00\x00\x050.0.9"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -5853,6 +6017,14 @@ def run_self_test() -> int:
                 "type": bytes_type,
             },
             {"kind": "int_bitwise", "id": "v12", "op": "not", "operands": ["v1"], "type": i64},
+            {
+                "kind": "byte_text",
+                "id": "v13",
+                "n": "v1",
+                "allocator": "arena_alloc",
+                "region": "scratch",
+                "type": option_text,
+            },
         ]
         fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v4"}
         return d
@@ -5884,6 +6056,14 @@ def run_self_test() -> int:
     primitive_mutation(
         "validate-text-len-type-mismatch",
         lambda d: primitive_instr(d, "v4").__setitem__("type", {"kind": "bool"}),
+    )
+    primitive_mutation(
+        "validate-byte-text-result-type",
+        lambda d: primitive_instr(d, "v13").__setitem__("type", {"kind": "text"}),
+    )
+    primitive_mutation(
+        "validate-byte-text-n-type",
+        lambda d: primitive_instr(d, "v13").__setitem__("n", "v2"),
     )
 
     # Case 6: type substitution and specialization identity rendering.

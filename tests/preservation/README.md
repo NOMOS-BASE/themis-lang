@@ -33,7 +33,7 @@ file location). Temporary reports go into a scratch directory removed at exit.
 Checks:
 
 - `tir-opt --diff-corpus spec/tir/fixtures`: exit 0, cases 49, defect_count 0,
-  unsupported_count 44, result `no_disagreement`; two runs produce a
+  unsupported_count 43, result `no_disagreement`; two runs produce a
   deterministic report apart from `duration_ms`; the report matches the
   recorded `docs/design/preservation-report-tir-opt-corpus.json` apart from
   `duration_ms`; the closed run-record shape of section 4.3 is valid.
@@ -62,7 +62,7 @@ Checks:
   to the corpus and fuzz reports.
 - Negative preservation `pres_negative_preserve_check_removal`: fixture
   `cases/negative-preserve-check-removal/TIR-90-check-control.json` carries a
-  mandatory `overflow` runtime check (`rc.f0.b0.0`, `trap`) inside DB-0.1.
+  mandatory `overflow` runtime check (`rc.f0.b0.0`, `trap`) inside DB-1.0
   Control: `tir-opt --diff-corpus` over that fixture exits 0 with
   `defect_count=0` and `result=no_disagreement`, and the real optimized output
   keeps the check. Mutant A (`TIR-91-check-removed.json`) removes the check

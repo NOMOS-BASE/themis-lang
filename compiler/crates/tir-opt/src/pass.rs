@@ -116,6 +116,22 @@ fn scalar_kind(value: &Value) -> Option<&str> {
     }
 }
 
+/// DB-1.0 type kinds: DB-0.1 scalars plus the bytes/text and function-value
+/// types of the TIR 0.0.9 WP-27 surface (THEMIS-PRES-001 section 5.1).
+fn db10_kind(value: &Value) -> Option<&'static str> {
+    let map = value.as_object()?;
+    let kind = map.get("kind")?.as_str()?;
+    match kind {
+        "i64" => Some("i64"),
+        "bool" => Some("bool"),
+        "unit" => Some("unit"),
+        "text" => Some("text"),
+        "bytes" => Some("bytes"),
+        "fn" => Some("fn"),
+        _ => None,
+    }
+}
+
 fn has_no_generic_params(function: &Value) -> bool {
     match function.get("generic_params") {
         None => true,
@@ -240,6 +256,186 @@ fn instruction_supported(instruction: &Value, functions_by_id: &BTreeMap<String,
         }
         _ => false,
     }
+}
+
+/// DB-1.0 instruction admission: the DB-0.1 instructions plus the TIR 0.0.9
+/// bytes conversions and equality, first-class function references and
+/// indirect calls. Any other instruction is outside DB-1.0.
+fn instruction_supported_db10(
+    instruction: &Value,
+    functions_by_id: &BTreeMap<String, &Value>,
+) -> bool {
+    let Some(kind) = instruction.get("kind").and_then(Value::as_str) else {
+        return false;
+    };
+    let Some(type_value) = instruction.get("type") else {
+        return false;
+    };
+    let Some(type_kind) = db10_kind(type_value) else {
+        return false;
+    };
+    match kind {
+        "bytes_from_text" => {
+            type_kind == "bytes" && instruction.get("text").and_then(Value::as_str).is_some()
+        }
+        "text_from_bytes" => {
+            type_kind == "text" && instruction.get("bytes").and_then(Value::as_str).is_some()
+        }
+        "bytes_eq" => {
+            type_kind == "bool"
+                && matches!(
+                    instruction.get("op").and_then(Value::as_str),
+                    Some("eq" | "ne")
+                )
+                && match instruction.get("operands").and_then(Value::as_array) {
+                    Some(operands) if operands.len() == 2 => {
+                        operands.iter().all(|item| item.as_str().is_some())
+                    }
+                    _ => false,
+                }
+        }
+        "fn_ref" => {
+            type_kind == "fn"
+                && match instruction.get("symbol").and_then(Value::as_str) {
+                    Some(symbol) => match functions_by_id.get(symbol) {
+                        Some(target) => has_no_generic_params(target),
+                        None => false,
+                    },
+                    None => false,
+                }
+        }
+        "call_indirect" => {
+            instruction.get("callee").and_then(Value::as_str).is_some()
+                && instruction
+                    .get("arguments")
+                    .and_then(Value::as_array)
+                    .is_some_and(|arguments| arguments.iter().all(|item| item.as_str().is_some()))
+        }
+        "const" => matches!(type_kind, "i64" | "bool" | "unit" | "text" | "bytes"),
+        "let" => instruction.get("value").and_then(Value::as_str).is_some(),
+        "binop" => {
+            let Some(op) = instruction.get("op").and_then(Value::as_str) else {
+                return false;
+            };
+            let expected = match op {
+                "add" | "sub" | "mul" => "i64",
+                "eq" | "lt" => "bool",
+                _ => return false,
+            };
+            if type_kind != expected {
+                return false;
+            }
+            match instruction.get("operands").and_then(Value::as_array) {
+                Some(operands) if operands.len() == 2 => {
+                    operands.iter().all(|item| item.as_str().is_some())
+                }
+                _ => false,
+            }
+        }
+        "call" => {
+            let Some(callee) = instruction.get("callee").and_then(Value::as_str) else {
+                return false;
+            };
+            let Some(target) = functions_by_id.get(callee) else {
+                return false;
+            };
+            has_no_generic_params(target)
+                && instruction
+                    .get("arguments")
+                    .and_then(Value::as_array)
+                    .is_some()
+        }
+        _ => false,
+    }
+}
+
+/// DB-1.0 function admission: one `function_body` region with no block
+/// parameters, `return`/`cond_br` terminators without branch arguments, and
+/// every instruction admitted by `instruction_supported_db10`.
+pub fn function_supported_db10(
+    function: &Value,
+    functions_by_id: &BTreeMap<String, &Value>,
+) -> bool {
+    if function.get("low_level").and_then(Value::as_bool) == Some(true) {
+        return false;
+    }
+    if !has_no_generic_params(function) {
+        return false;
+    }
+    let Some(signature) = function.get("signature") else {
+        return false;
+    };
+    let Some(params) = signature.get("params").and_then(Value::as_array) else {
+        return false;
+    };
+    if !params.iter().all(|param| db10_kind(param).is_some()) {
+        return false;
+    }
+    if signature.get("result").and_then(db10_kind).is_none() {
+        return false;
+    }
+    let Some(arguments) = function.get("arguments").and_then(Value::as_array) else {
+        return false;
+    };
+    if arguments.len() != params.len() {
+        return false;
+    }
+    for (argument, param) in arguments.iter().zip(params.iter()) {
+        let Some(arg_kind) = argument.get("type").and_then(db10_kind) else {
+            return false;
+        };
+        if Some(arg_kind) != db10_kind(param) {
+            return false;
+        }
+    }
+    let Some(regions) = function.get("regions").and_then(Value::as_array) else {
+        return false;
+    };
+    if regions.len() != 1 {
+        return false;
+    }
+    let region = &regions[0];
+    // DB-1.0 admits the allocating conversions in a function whose single
+    // region is a `region_alloc` or `arena` region (the allocator/region
+    // identifiers are recorded metadata with no observable DB-1.0 effect and
+    // no `region_alloc` marker or `br` terminator is needed); plain
+    // `function_body` regions carry the non-allocating DB-1.0 programs.
+    if !matches!(
+        region.get("kind").and_then(Value::as_str),
+        Some("function_body" | "region_alloc" | "arena")
+    ) {
+        return false;
+    }
+    let Some(blocks) = region.get("blocks").and_then(Value::as_array) else {
+        return false;
+    };
+    if blocks.is_empty() {
+        return false;
+    }
+    for block in blocks {
+        if let Some(params_value) = block.get("params") {
+            match params_value {
+                Value::Array(items) if items.is_empty() => {}
+                _ => return false,
+            }
+        }
+        let Some(instructions) = block.get("instructions").and_then(Value::as_array) else {
+            return false;
+        };
+        if !instructions
+            .iter()
+            .all(|instruction| instruction_supported_db10(instruction, functions_by_id))
+        {
+            return false;
+        }
+        let Some(terminator) = block.get("terminator") else {
+            return false;
+        };
+        if !terminator_supported(terminator) {
+            return false;
+        }
+    }
+    true
 }
 
 pub(crate) fn function_supported(

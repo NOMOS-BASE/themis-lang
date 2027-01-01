@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-HTT-02",
   "phase": "build",
-  "description": "A second route for the same method and pattern Text returns STD-E-HTT-04 (1204) from route_register: GET /users twice, POST /users twice on a table that also holds GET /users, GET /users/{id} twice, and a duplicate at the full eight-route table (duplicate is reported before the capacity code). Controls: POST /users on a table holding only GET /users registers; GET /users/{name} is not a duplicate of GET /users/{id} (different pattern Text) and the earliest parameterized route (tag 6) still wins for /users/9; POST /users -> 3.",
+  "description": "STD-HTT-02 duplicate_route with handler function values: a second route for the same method and pattern Text (with a different handler value) returns STD-E-HTT-04, for exact and parameterized patterns, and at the 8-route cap; a different method or a parameterized pattern with a different parameter name is not a duplicate; the surviving route dispatches to its first-registered handler; result 1204.",
   "source": {
     "module_source": "std/http/router.themis",
     "driver": "tests/stdlib/modules/std.http.router/negative/duplicate_route/driver.themis"

@@ -21,7 +21,7 @@ pub const RECORD_KIND_DEPLOYMENT: &str = "themis.deployment_record.v1";
 pub const RECORD_KIND_CONTROL_REQUEST: &str = "themis.supervisor_control_request.v1";
 pub const RECORD_KIND_CONTROL_RESPONSE: &str = "themis.supervisor_control_response.v1";
 
-pub const SCHEMA_VERSION: &str = "1.0";
+pub const SCHEMA_VERSION: &str = "1.1";
 pub const RUNTIME_EVIDENCE_VERSION: &str = "0.0.1";
 
 pub fn is_valid_module_id(s: &str) -> bool {

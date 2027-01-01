@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/refusal/tool_call_capability_absent",
+  "module_id": "std.agent.policy",
+  "conformance_id": "STD-AGT-04",
+  "kind": "refusal",
+  "phase": "check",
+  "description": "Static compile-and-verification refusal for the policy module's own refusal fixture (WP-29 closure of gap g): a tool call whose handler capability requirement is absent from the call path is refused by themis-check with CAP-ABSENT.",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.agent.policy/refusal/tool_call_capability_absent/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

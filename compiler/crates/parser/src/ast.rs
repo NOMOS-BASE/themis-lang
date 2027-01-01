@@ -161,6 +161,10 @@ pub struct Param {
     pub modifier: Option<ParamMod>,
     pub name: Ident,
     pub ty: Type,
+    /// `requires RIGHT (, RIGHT)*` annotation on a grant capability parameter
+    /// (THEMIS-GRAMMAR-001 v1.2; THEMIS-LANG-LDS-001 section 8.2). Empty when
+    /// the annotation is absent.
+    pub requires: Vec<Right>,
     pub span: Span,
 }
 

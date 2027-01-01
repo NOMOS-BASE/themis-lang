@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.path/positive/path_join_allocator",
+  "module_id": "std.fs.path",
+  "kind": "positive",
+  "conformance_id": "STD-FS-01",
+  "phase": "build",
+  "description": "Allocating path join called from a fixture entry that receives an explicit allocator parameter (entry_allocator true, host heap handle 0): relative join a/b, trailing-separator a/ + b, absolute b overrides a, rooted /a + b and /a/ + /b, and invalid empty or NUL paths return STD-E-FS-01.",
+  "source": {
+    "module_source": "std/fs/path.themis",
+    "driver": "tests/stdlib/modules/std.fs.path/positive/path_join_allocator/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2epath__fixture_x5fcheck",
+        "exercises": [
+          "path_join"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

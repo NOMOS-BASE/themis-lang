@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.codec/positive/encode_roundtrip",
+  "module_id": "std.proto.codec",
+  "kind": "positive",
+  "conformance_id": "STD-PRO-01",
+  "phase": "build",
+  "description": "Codec encode side over the Bytes primitives with the explicit allocator: little-endian u64/u32/u16 and big-endian u64/u32/u16 encodings checked byte-exactly and decoded back (including the all-FF -1 64-bit pattern), codec_encode_select closed selector bounds, out_limit and unsupported-selector failures (STD-E-PRO-08 / STD-E-PRO-03), and LEB128 varint encoding for 0, 128, 300 and the 9-byte maximum 2^63-1 with decode round trips; result 0.",
+  "source": {
+    "module_source": "std/proto/codec.themis",
+    "driver": "tests/stdlib/modules/std.proto.codec/positive/encode_roundtrip/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ecodec__fixture_x5fcheck",
+        "exercises": [
+          "codec_encode_u64_le",
+          "codec_encode_u32_le",
+          "codec_encode_u16_le",
+          "codec_encode_u64_be",
+          "codec_encode_select",
+          "codec_encode_varint"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

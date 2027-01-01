@@ -1,509 +1,509 @@
 {
-  "record_kind": "themis.benchmark_report.v1",
-  "schema_version": "1.0",
-  "canonicalization_version": "jcs-rfc8785-1",
-  "report_id": "report-template-001",
-  "corpus_version": "0.0.1",
-  "corpus_sha256": "982fbe9a2aacd2c4a74d72e73ed36afdde9247dd67d9a255f683a61d430e4261",
-  "seed_manifest_version": "0.0.1",
-  "seed_manifest_sha256": "5a4ffb8072a842df0d1c85b0ef02a3a3fcab8b0e1c229827f4e42cb89b2c08a8",
-  "seeds": [
-    101
-  ],
-  "run_record": {
-    "harness_version": "0.0.0-template",
-    "harness_sha256": null,
-    "oracle": {
-      "compiler_revision": "template",
-      "tir_schema_version": "0.0.8",
-      "verifier_ruleset": "themis-verify.obligations.v2 0.1.0",
-      "diagnostics_schema_version": "1.2",
-      "agent_api_schema_version": "1.0"
-    },
-    "measured": {
-      "recorded_at_utc": "2026-12-31T00:00:00Z",
-      "host": "template"
-    }
-  },
-  "thresholds": {
-    "threshold_state": "fixed",
-    "decision_record": "DR-LDS-O15",
-    "ac12_outcome": "fail",
-    "rows": [
-      {
-        "metric": "first_pass_parse_rate",
-        "operator": "ge",
-        "threshold": 0.875,
-        "value": 0.5,
-        "outcome": "fail"
-      },
-      {
-        "metric": "first_pass_verification_success",
-        "operator": "ge",
-        "threshold": 0.75,
-        "value": 0,
-        "outcome": "fail"
-      },
-      {
-        "metric": "generation_tokens",
-        "operator": "le",
-        "threshold": 60,
-        "value": 128,
-        "outcome": "fail"
-      },
-      {
-        "metric": "context_size",
-        "operator": "le",
-        "threshold": 800,
-        "value": 111.75,
-        "outcome": "pass"
-      },
-      {
-        "metric": "repair_iterations",
-        "operator": "le",
-        "threshold": 0.25,
-        "value": 3.75,
-        "outcome": "fail"
-      },
-      {
-        "metric": "regression_rate",
-        "operator": "le",
-        "threshold": 0,
-        "value": 0.222222,
-        "outcome": "fail"
-      },
-      {
-        "metric": "build_time",
-        "operator": "le",
-        "threshold": 5,
-        "value": 10.5,
-        "outcome": "fail"
-      },
-      {
-        "metric": "verification_cost",
-        "operator": "le",
-        "threshold": 5,
-        "value": 22.75,
-        "outcome": "fail"
-      }
-    ]
-  },
   "arms": [
     {
-      "arm_id": "syntax_reference_arm",
       "arm_definition": {
         "context_contains_syntax_reference": true,
         "diagnostics_available_for_repair": true
       },
-      "metrics": {
-        "first_pass_parse_rate": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 4,
-            "denominator": 4,
-            "value": 1
-          }
-        },
-        "first_pass_verification_success": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 2,
-            "denominator": 4,
-            "value": 0.5
-          }
-        },
-        "generation_tokens": {
-          "unit": "tokens",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 198,
-            "denominator": 4,
-            "value": 49.5
-          }
-        },
-        "context_size": {
-          "unit": "tokens",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 1006,
-            "denominator": 4,
-            "value": 251.5
-          }
-        },
-        "repair_iterations": {
-          "unit": "count",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 3,
-            "denominator": 4,
-            "value": 0.75
-          }
-        },
-        "regression_rate": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 0,
-            "denominator": 9,
-            "value": 0
-          }
-        },
-        "build_time": {
-          "unit": "milliseconds",
-          "class": "measured",
-          "aggregate": null
-        },
-        "verification_cost": {
-          "unit": "milliseconds",
-          "class": "measured",
-          "aggregate": null
-        }
-      },
+      "arm_id": "syntax_reference_arm",
       "measured": {
         "metrics": {
           "build_time": {
-            "numerator": 34,
             "denominator": 4,
+            "numerator": 34,
             "value": 8.5
           },
           "verification_cost": {
-            "numerator": 38,
             "denominator": 4,
+            "numerator": 38,
             "value": 9.5
           }
         }
       },
-      "tasks": [
-        {
-          "task_id": "task-contest-0001",
-          "stratum": "contamination_free_contest",
-          "attempt1": {
-            "parsed": true,
-            "verified": true,
-            "diagnostic_codes": []
+      "metrics": {
+        "build_time": {
+          "aggregate": null,
+          "class": "measured",
+          "unit": "milliseconds"
+        },
+        "context_size": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 1006,
+            "value": 251.5
           },
-          "repair_iterations": 0,
-          "solved": true,
-          "generation_tokens": 26,
-          "context_size": 214,
-          "baseline_checks": 2,
-          "regressed_checks": 0,
-          "regression_rate": {
+          "class": "deterministic",
+          "unit": "tokens"
+        },
+        "first_pass_parse_rate": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 4,
+            "value": 1
+          },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "first_pass_verification_success": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 2,
+            "value": 0.5
+          },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "generation_tokens": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 198,
+            "value": 49.5
+          },
+          "class": "deterministic",
+          "unit": "tokens"
+        },
+        "regression_rate": {
+          "aggregate": {
+            "denominator": 9,
             "numerator": 0,
-            "denominator": 2,
             "value": 0
           },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "repair_iterations": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 3,
+            "value": 0.75
+          },
+          "class": "deterministic",
+          "unit": "count"
+        },
+        "verification_cost": {
+          "aggregate": null,
+          "class": "measured",
+          "unit": "milliseconds"
+        }
+      },
+      "tasks": [
+        {
+          "attempt1": {
+            "diagnostic_codes": [],
+            "parsed": true,
+            "verified": true
+          },
+          "baseline_checks": 2,
+          "context_size": 214,
+          "generation_tokens": 26,
           "measured": {
             "build_time_ms": 0,
             "verifier_calls": 1,
             "verifier_cpu_ms": 3,
             "verifier_peak_rss_bytes": 12582912
-          }
-        },
-        {
-          "task_id": "task-repo-0001",
-          "stratum": "repository_level",
-          "attempt1": {
-            "parsed": true,
-            "verified": false,
-            "diagnostic_codes": [
-              "TYP-MISMATCH"
-            ]
           },
-          "repair_iterations": 2,
-          "solved": true,
-          "generation_tokens": 112,
-          "context_size": 318,
-          "baseline_checks": 2,
           "regressed_checks": 0,
           "regression_rate": {
-            "numerator": 0,
             "denominator": 2,
+            "numerator": 0,
             "value": 0
           },
+          "repair_iterations": 0,
+          "solved": true,
+          "stratum": "contamination_free_contest",
+          "task_id": "task-contest-0001"
+        },
+        {
+          "attempt1": {
+            "diagnostic_codes": [
+              "TYP-MISMATCH"
+            ],
+            "parsed": true,
+            "verified": false
+          },
+          "baseline_checks": 2,
+          "context_size": 318,
+          "generation_tokens": 112,
           "measured": {
             "build_time_ms": 14,
             "verifier_calls": 3,
             "verifier_cpu_ms": 22,
             "verifier_peak_rss_bytes": 20971520
-          }
-        },
-        {
-          "task_id": "task-terminal-0001",
-          "stratum": "terminal_agentic",
-          "attempt1": {
-            "parsed": true,
-            "verified": false,
-            "diagnostic_codes": []
           },
-          "repair_iterations": 1,
-          "solved": true,
-          "generation_tokens": 41,
-          "context_size": 268,
-          "baseline_checks": 1,
           "regressed_checks": 0,
           "regression_rate": {
+            "denominator": 2,
             "numerator": 0,
-            "denominator": 1,
             "value": 0
           },
+          "repair_iterations": 2,
+          "solved": true,
+          "stratum": "repository_level",
+          "task_id": "task-repo-0001"
+        },
+        {
+          "attempt1": {
+            "diagnostic_codes": [],
+            "parsed": true,
+            "verified": false
+          },
+          "baseline_checks": 1,
+          "context_size": 268,
+          "generation_tokens": 41,
           "measured": {
             "build_time_ms": 11,
             "verifier_calls": 1,
             "verifier_cpu_ms": 9,
             "verifier_peak_rss_bytes": 16777216
-          }
-        },
-        {
-          "task_id": "task-unit-0001",
-          "stratum": "unit_level",
-          "attempt1": {
-            "parsed": true,
-            "verified": true,
-            "diagnostic_codes": []
           },
-          "repair_iterations": 0,
-          "solved": true,
-          "generation_tokens": 19,
-          "context_size": 206,
-          "baseline_checks": 4,
           "regressed_checks": 0,
           "regression_rate": {
+            "denominator": 1,
             "numerator": 0,
-            "denominator": 4,
             "value": 0
           },
+          "repair_iterations": 1,
+          "solved": true,
+          "stratum": "terminal_agentic",
+          "task_id": "task-terminal-0001"
+        },
+        {
+          "attempt1": {
+            "diagnostic_codes": [],
+            "parsed": true,
+            "verified": true
+          },
+          "baseline_checks": 4,
+          "context_size": 206,
+          "generation_tokens": 19,
           "measured": {
             "build_time_ms": 9,
             "verifier_calls": 1,
             "verifier_cpu_ms": 4,
             "verifier_peak_rss_bytes": 10485760
-          }
+          },
+          "regressed_checks": 0,
+          "regression_rate": {
+            "denominator": 4,
+            "numerator": 0,
+            "value": 0
+          },
+          "repair_iterations": 0,
+          "solved": true,
+          "stratum": "unit_level",
+          "task_id": "task-unit-0001"
         }
       ]
     },
     {
-      "arm_id": "cold_start_arm",
       "arm_definition": {
         "context_contains_syntax_reference": false,
         "diagnostics_available_for_repair": false
       },
-      "metrics": {
-        "first_pass_parse_rate": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 2,
-            "denominator": 4,
-            "value": 0.5
-          }
-        },
-        "first_pass_verification_success": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 0,
-            "denominator": 4,
-            "value": 0
-          }
-        },
-        "generation_tokens": {
-          "unit": "tokens",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 512,
-            "denominator": 4,
-            "value": 128
-          }
-        },
-        "context_size": {
-          "unit": "tokens",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 447,
-            "denominator": 4,
-            "value": 111.75
-          }
-        },
-        "repair_iterations": {
-          "unit": "count",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 15,
-            "denominator": 4,
-            "value": 3.75
-          }
-        },
-        "regression_rate": {
-          "unit": "fraction",
-          "class": "deterministic",
-          "aggregate": {
-            "numerator": 2,
-            "denominator": 9,
-            "value": 0.222222
-          }
-        },
-        "build_time": {
-          "unit": "milliseconds",
-          "class": "measured",
-          "aggregate": null
-        },
-        "verification_cost": {
-          "unit": "milliseconds",
-          "class": "measured",
-          "aggregate": null
-        }
-      },
+      "arm_id": "cold_start_arm",
       "measured": {
         "metrics": {
           "build_time": {
-            "numerator": 42,
             "denominator": 4,
+            "numerator": 42,
             "value": 10.5
           },
           "verification_cost": {
-            "numerator": 91,
             "denominator": 4,
+            "numerator": 91,
             "value": 22.75
           }
         }
       },
-      "tasks": [
-        {
-          "task_id": "task-contest-0001",
-          "stratum": "contamination_free_contest",
-          "attempt1": {
-            "parsed": false,
-            "verified": false,
-            "diagnostic_codes": [
-              "SYN-EXPECTED-TOKEN"
-            ]
+      "metrics": {
+        "build_time": {
+          "aggregate": null,
+          "class": "measured",
+          "unit": "milliseconds"
+        },
+        "context_size": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 447,
+            "value": 111.75
           },
-          "repair_iterations": 5,
-          "solved": false,
-          "generation_tokens": 186,
-          "context_size": 98,
-          "baseline_checks": 2,
-          "regressed_checks": 1,
-          "regression_rate": {
-            "numerator": 1,
-            "denominator": 2,
+          "class": "deterministic",
+          "unit": "tokens"
+        },
+        "first_pass_parse_rate": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 2,
             "value": 0.5
           },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "first_pass_verification_success": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 0,
+            "value": 0
+          },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "generation_tokens": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 512,
+            "value": 128
+          },
+          "class": "deterministic",
+          "unit": "tokens"
+        },
+        "regression_rate": {
+          "aggregate": {
+            "denominator": 9,
+            "numerator": 2,
+            "value": 0.222222
+          },
+          "class": "deterministic",
+          "unit": "fraction"
+        },
+        "repair_iterations": {
+          "aggregate": {
+            "denominator": 4,
+            "numerator": 15,
+            "value": 3.75
+          },
+          "class": "deterministic",
+          "unit": "count"
+        },
+        "verification_cost": {
+          "aggregate": null,
+          "class": "measured",
+          "unit": "milliseconds"
+        }
+      },
+      "tasks": [
+        {
+          "attempt1": {
+            "diagnostic_codes": [
+              "SYN-EXPECTED-TOKEN"
+            ],
+            "parsed": false,
+            "verified": false
+          },
+          "baseline_checks": 2,
+          "context_size": 98,
+          "generation_tokens": 186,
           "measured": {
             "build_time_ms": 0,
             "verifier_calls": 6,
             "verifier_cpu_ms": 21,
             "verifier_peak_rss_bytes": 12582912
-          }
-        },
-        {
-          "task_id": "task-repo-0001",
-          "stratum": "repository_level",
-          "attempt1": {
-            "parsed": true,
-            "verified": false,
-            "diagnostic_codes": [
-              "TYP-MISMATCH"
-            ]
+          },
+          "regressed_checks": 1,
+          "regression_rate": {
+            "denominator": 2,
+            "numerator": 1,
+            "value": 0.5
           },
           "repair_iterations": 5,
           "solved": false,
-          "generation_tokens": 168,
-          "context_size": 142,
-          "baseline_checks": 2,
-          "regressed_checks": 1,
-          "regression_rate": {
-            "numerator": 1,
-            "denominator": 2,
-            "value": 0.5
+          "stratum": "contamination_free_contest",
+          "task_id": "task-contest-0001"
+        },
+        {
+          "attempt1": {
+            "diagnostic_codes": [
+              "TYP-MISMATCH"
+            ],
+            "parsed": true,
+            "verified": false
           },
+          "baseline_checks": 2,
+          "context_size": 142,
+          "generation_tokens": 168,
           "measured": {
             "build_time_ms": 19,
             "verifier_calls": 6,
             "verifier_cpu_ms": 41,
             "verifier_peak_rss_bytes": 20971520
-          }
+          },
+          "regressed_checks": 1,
+          "regression_rate": {
+            "denominator": 2,
+            "numerator": 1,
+            "value": 0.5
+          },
+          "repair_iterations": 5,
+          "solved": false,
+          "stratum": "repository_level",
+          "task_id": "task-repo-0001"
         },
         {
-          "task_id": "task-terminal-0001",
-          "stratum": "terminal_agentic",
           "attempt1": {
+            "diagnostic_codes": [],
             "parsed": true,
-            "verified": false,
-            "diagnostic_codes": []
+            "verified": false
           },
-          "repair_iterations": 2,
-          "solved": true,
-          "generation_tokens": 84,
-          "context_size": 121,
           "baseline_checks": 1,
-          "regressed_checks": 0,
-          "regression_rate": {
-            "numerator": 0,
-            "denominator": 1,
-            "value": 0
-          },
+          "context_size": 121,
+          "generation_tokens": 84,
           "measured": {
             "build_time_ms": 13,
             "verifier_calls": 3,
             "verifier_cpu_ms": 17,
             "verifier_peak_rss_bytes": 16777216
-          }
-        },
-        {
-          "task_id": "task-unit-0001",
-          "stratum": "unit_level",
-          "attempt1": {
-            "parsed": false,
-            "verified": false,
-            "diagnostic_codes": [
-              "SYN-EXPECTED-TOKEN"
-            ]
           },
-          "repair_iterations": 3,
-          "solved": true,
-          "generation_tokens": 74,
-          "context_size": 86,
-          "baseline_checks": 4,
           "regressed_checks": 0,
           "regression_rate": {
+            "denominator": 1,
             "numerator": 0,
-            "denominator": 4,
             "value": 0
           },
+          "repair_iterations": 2,
+          "solved": true,
+          "stratum": "terminal_agentic",
+          "task_id": "task-terminal-0001"
+        },
+        {
+          "attempt1": {
+            "diagnostic_codes": [
+              "SYN-EXPECTED-TOKEN"
+            ],
+            "parsed": false,
+            "verified": false
+          },
+          "baseline_checks": 4,
+          "context_size": 86,
+          "generation_tokens": 74,
           "measured": {
             "build_time_ms": 10,
             "verifier_calls": 4,
             "verifier_cpu_ms": 12,
             "verifier_peak_rss_bytes": 10485760
-          }
+          },
+          "regressed_checks": 0,
+          "regression_rate": {
+            "denominator": 4,
+            "numerator": 0,
+            "value": 0
+          },
+          "repair_iterations": 3,
+          "solved": true,
+          "stratum": "unit_level",
+          "task_id": "task-unit-0001"
         }
       ]
     }
   ],
-  "summary": {
-    "corpus_task_count": 4,
-    "strata_task_counts": {
-      "unit_level": 1,
-      "repository_level": 1,
-      "contamination_free_contest": 1,
-      "terminal_agentic": 1
-    },
-    "solved_counts": {
-      "syntax_reference_arm": 4,
-      "cold_start_arm": 2
-    },
-    "limitations": [
-      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.2; the values illustrate the report shape and are not measurements.",
-      "Thresholds are fixed by decision record DR-LDS-O15 and evaluated against the candidate arm (cold_start_arm in report schema version 1.0); syntax_reference_arm is the reference baseline only."
-    ]
-  },
+  "canonicalization_version": "jcs-rfc8785-1",
+  "corpus_sha256": "982fbe9a2aacd2c4a74d72e73ed36afdde9247dd67d9a255f683a61d430e4261",
+  "corpus_version": "0.0.1",
+  "record_kind": "themis.benchmark_report.v1",
   "report_content_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "hash_algorithm": "sha-256",
-    "digest": "49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877"
+    "digest": "7100fdf6e9f2967a56eed6b64588af732302646ae91a44191fd1418fc9eea421",
+    "hash_algorithm": "sha-256"
+  },
+  "report_id": "report-template-001",
+  "run_record": {
+    "harness_sha256": null,
+    "harness_version": "0.0.0-template",
+    "measured": {
+      "host": "template",
+      "recorded_at_utc": "2026-12-31T00:00:00Z"
+    },
+    "oracle": {
+      "agent_api_schema_version": "1.0",
+      "compiler_revision": "template",
+      "diagnostics_schema_version": "1.2",
+      "tir_schema_version": "0.0.9",
+      "verifier_ruleset": "themis-verify.obligations.v3 0.2.0"
+    }
+  },
+  "schema_version": "1.0",
+  "seed_manifest_sha256": "5a4ffb8072a842df0d1c85b0ef02a3a3fcab8b0e1c229827f4e42cb89b2c08a8",
+  "seed_manifest_version": "0.0.1",
+  "seeds": [
+    101
+  ],
+  "summary": {
+    "corpus_task_count": 4,
+    "limitations": [
+      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.5; the values illustrate the report shape and are not measurements.",
+      "Thresholds are fixed by decision record DR-LDS-O15 and evaluated against the candidate arm (cold_start_arm in report schema version 1.0); syntax_reference_arm is the reference baseline only."
+    ],
+    "solved_counts": {
+      "cold_start_arm": 2,
+      "syntax_reference_arm": 4
+    },
+    "strata_task_counts": {
+      "contamination_free_contest": 1,
+      "repository_level": 1,
+      "terminal_agentic": 1,
+      "unit_level": 1
+    }
+  },
+  "thresholds": {
+    "ac12_outcome": "fail",
+    "decision_record": "DR-LDS-O15",
+    "rows": [
+      {
+        "metric": "first_pass_parse_rate",
+        "operator": "ge",
+        "outcome": "fail",
+        "threshold": 0.875,
+        "value": 0.5
+      },
+      {
+        "metric": "first_pass_verification_success",
+        "operator": "ge",
+        "outcome": "fail",
+        "threshold": 0.75,
+        "value": 0
+      },
+      {
+        "metric": "generation_tokens",
+        "operator": "le",
+        "outcome": "fail",
+        "threshold": 60,
+        "value": 128
+      },
+      {
+        "metric": "context_size",
+        "operator": "le",
+        "outcome": "pass",
+        "threshold": 800,
+        "value": 111.75
+      },
+      {
+        "metric": "repair_iterations",
+        "operator": "le",
+        "outcome": "fail",
+        "threshold": 0.25,
+        "value": 3.75
+      },
+      {
+        "metric": "regression_rate",
+        "operator": "le",
+        "outcome": "fail",
+        "threshold": 0,
+        "value": 0.222222
+      },
+      {
+        "metric": "build_time",
+        "operator": "le",
+        "outcome": "fail",
+        "threshold": 5,
+        "value": 10.5
+      },
+      {
+        "metric": "verification_cost",
+        "operator": "le",
+        "outcome": "fail",
+        "threshold": 5,
+        "value": 22.75
+      }
+    ],
+    "threshold_state": "fixed"
   }
 }

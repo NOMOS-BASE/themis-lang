@@ -1,0 +1,4 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem, memory_mutate do
+  let ro: Result <Int, Text> = file_open("wp23_rib.tmp", 15)
+  ret match ro { ok(h) -> match file_write(h, "themis") { ok(_) -> match file_seek(h, 0, 0) { ok(_) -> match file_read_into(h, 0, "") { ok(_) -> 1, err(m) -> if m eq "STD-E-FS-04" then 704 else 1 }, err(_) -> 1 }, err(_) -> 1 }, err(_) -> 1 }
+end

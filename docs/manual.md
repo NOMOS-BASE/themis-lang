@@ -5,6 +5,8 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
 
+> **V1.1/V1.2 closure in progress.** The reference describes the working tree on branch `v1.1-closure`; the release set stays 0.1.0 and GATE-14/GATE-15 have no gate records yet. TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O1`/`-O2` and the benchmark model-runner protocol are closure-work surface; the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+
 ## 0. Purpose and scope
 
 This manual maps every executable that the compiler workspace builds to the crate that builds it, records the usage line and flags that each binary prints, and gives one runnable example per tool and per workflow.
@@ -28,7 +30,7 @@ The workspace under `compiler/crates/` has 24 crates. Eighteen of them build 22 
 | `themis-parse` | `themis-parser` | Parse a `.themis` source file, optionally canonicalize it or emit diagnostics as JSON. | Front end |
 | `themis-check` | `themis-typeck` | Type-check and analyse source files; `--check` sets the exit status on a diagnostic. | Front end |
 | `themis-fuzz` | `themis-parser` | Fuzz the parser with a seeded, time-bounded input campaign. | Front end |
-| `themis-lower` | `themis-tir-lower` | Lower source to canonical TIR 0.0.8 JSON and compute the TIR hash. | TIR |
+| `themis-lower` | `themis-tir-lower` | Lower source to canonical TIR 0.0.9 JSON and compute the TIR hash. | TIR |
 | `themis-print` | `themis-tir-lower` | Print canonical source from a canonical TIR document. | TIR |
 | `tir-check` | `themis-tir-check` | Validate a TIR document against the schema and canonical form; verify fixture hashes. | TIR |
 | `tir-opt` | `themis-tir-opt` | TIR optimisation pass, differential corpus run and fuzz driver. | TIR |
@@ -87,7 +89,7 @@ cargo build --release
 cd ..
 ```
 
-The toolchain is pinned by `compiler/rust-toolchain.toml` (channel `1.101.0`, `minimal` profile, `rustfmt` component) and the native path has a second pin: `themis-build` runs `/usr/bin/clang --version` and accepts only the string `Apple clang version 21.0.0 (clang-2100.5.3.3)`. A different value fails with `BUILD-E-TOOLCHAIN-PIN`. The native path accepts `-O0` only.
+The toolchain is pinned by `compiler/rust-toolchain.toml` (channel `1.101.0`, `minimal` profile, `rustfmt` component) and the native path has a second pin: `themis-build` runs `/usr/bin/clang --version` and accepts only the string `Apple clang version 21.0.0 (clang-2100.5.3.3)`. A different value fails with `BUILD-E-TOOLCHAIN-PIN`. The native path accepts `-O0` (default), `-O1` and `-O2`; each level's pass set is declared in the build record and the TCB manifests (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
 
 Run a binary from the repository root with the path `compiler/target/release/<binary>`. The rest of this manual writes `B=compiler/target/release` once and uses `$B/<binary>`.
 
@@ -199,11 +201,11 @@ themis-lower [--json] [--hash] [--profile FILE] [--source-revision S] [FILE|-]
 | `--source-revision S` | Bind the lowered document to a non-empty source revision string. |
 | `FILE` or `-` | Input path, or standard input. |
 
-`--json` and `--hash` are mutually exclusive. Output: canonical TIR 0.0.8 JSON, or the digest record. Exit status: `0` on success, `1` when lowering reports a diagnostic (the line is printed and no document is written), `2` on usage or read errors.
+`--json` and `--hash` are mutually exclusive. Output: canonical TIR 0.0.9 JSON, or the digest record. Exit status: `0` on success, `1` when lowering reports a diagnostic (the line is printed and no document is written), `2` on usage or read errors.
 
 ```
 $ $B/themis-lower --hash examples/hello.themis
-{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+{"canonicalization_version":"0.0.9","digest":"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344","hash_algorithm":"sha-256"}
 ```
 
 ```
@@ -249,7 +251,7 @@ Exit status: `0` on success, `1` on a rejected document or fixture failure, `2` 
 
 ```
 $ $B/tir-check --document hello.tir.json; echo "exit=$?"
-{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+{"canonicalization_version":"0.0.9","digest":"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344","hash_algorithm":"sha-256"}
 exit=0
 ```
 
@@ -287,7 +289,7 @@ Exit status: `0` when the pass or harness reports no defect, `1` on a defect or 
 
 ```
 $ $B/tir-opt hello.tir.json --out hello.opt.tir.json
-{"changed":false,"contract_id":"PRES-CONTRACT-TIR-OPT-01","defined_behaviour_subset":"DB-0.1","eliminated_instructions":0,"folded_binops":0,"pass_id":"tir-opt","pass_version":"0.1.0","preservation_contract":"themis.preservation_contract.v1","supported_functions":1,"tir_schema_version":"0.0.8","unsupported_functions":0}
+{"changed":false,"contract_id":"PRES-CONTRACT-TIR-OPT-01","defined_behaviour_subset":"DB-0.1","eliminated_instructions":0,"folded_binops":0,"pass_id":"tir-opt","pass_version":"0.1.0","preservation_contract":"themis.preservation_contract.v1","supported_functions":1,"tir_schema_version":"0.0.9","unsupported_functions":0}
 ```
 
 ```
@@ -321,12 +323,12 @@ tir-verify --fuzz N --seed S [--fixtures DIR]
 
 ```
 $ $B/tir-verify --json hello.tir.json | head -c 120; echo
-{"canonical_form_version":"0.0.8","claims":[{"claim_id":"clm_000001","domain":"capability","evidence_id"
+{"canonical_form_version":"0.0.9","claims":[{"claim_id":"clm_000001","domain":"abi","evidence_id"
 ```
 
 ```
 $ $B/tir-verify --fuzz 4 --seed 1
-{"cases":4,"corpus_fixtures":81,"crashes":0,"duration_ms":0,"hangs":0,"mutations":8,"random":1,"seed":1}
+{"cases":4,"corpus_fixtures":81,"crashes":0,"duration_ms":3,"hangs":0,"mutations":8,"random":1,"seed":1}
 ```
 
 ### 3.4 Native
@@ -350,7 +352,7 @@ Output: LLVM IR text for the Apple ARM64 target, or the module metadata JSON wit
 ```
 $ $B/themis-llc hello.tir.json | head -4
 ; Themis LLVM IR emitted by themis-llvm 0.0.1
-; ABI profile 0.0.1; TIR schema 0.0.8
+; ABI profile 0.0.1; TIR schema 0.0.9
 target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32"
 target triple = "arm64-apple-macosx14.0.0"
 ```
@@ -360,7 +362,7 @@ target triple = "arm64-apple-macosx14.0.0"
 Usage:
 
 ```
-themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]
+themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]
 ```
 
 | Flag | Meaning |
@@ -371,10 +373,10 @@ themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--spa
 | `--tir <tir.json>` | Skip parse, type check and lowering and build from a canonical TIR document. |
 | `--span-table <json>` | Read a span table. |
 | `--source-root <dir>` | Root against which source coordinates are made relative. A source file outside the root fails with `BUILD-E-SOURCE-PATH`. |
-| `--opt O0` | Optimisation level. Only `O0` is accepted; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. |
+| `--opt O0\|O1\|O2` | Optimisation level: `O0` (default), `O1` or `O2`; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. The build record carries `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`, and the pass set is declared in the TCB manifests (`TCB-LLVM-PASSES`). The 0.1.0 release recorded `-O0` only. |
 | `--host-bindings <FILE>` | Read the host bindings file. |
 
-Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors.
+Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors. In the closure work the linked executable is byte-reproducible (`provenance.reproducible` and `build.json.reproducible_binary` are `true`); the 0.1.0 release recorded `reproducible_binary=false` because the Mach-O UUID differed between builds.
 
 ```
 $ $B/themis-build examples/hello.themis -o out/hello --source-root .; echo "exit=$?"
@@ -452,7 +454,9 @@ Usage:
 
 ```
 themis-bench 0.0.1
+Usage:
   themis-bench run [--corpus DIR] [--seed N] [--arm NAME|--both] [--out FILE] [--deterministic-out FILE]
+  themis-bench run [--corpus DIR] [--seed N] --model-runner <cmd> [--out FILE] [--deterministic-out FILE]
   themis-bench verify [--corpus DIR]
   themis-bench --help
 ```
@@ -460,10 +464,11 @@ themis-bench 0.0.1
 | Form | Meaning |
 |---|---|
 | `run` | Run the corpus and seed manifests. Arms: `syntax_reference_arm`, `cold_start_arm`, `both` (default). `--seed N` selects the run seed; `--out FILE` writes the report; `--deterministic-out FILE` writes the determinism record. |
+| `run ... --model-runner <cmd>` | Report schema 2.0: start an external model runner command once per run and speak `themis-bench-runner-v1` (one JSON request line on stdin, one JSON response line on stdout per candidate attempt). The report contains all three arms and evaluates thresholds on the candidate arm `model_runner_arm`. `--model-runner stub` uses the built-in deterministic stub, which is a protocol baseline and **not a language model**. `--arm` and `--both` cannot be combined with `--model-runner`. |
 | `verify [--corpus DIR]` | Check the corpus and seed manifests and print `task_count`, `strata_counts`, `corpus_sha256` and `seed_manifest_sha256`. |
 | `--help` | Print the usage block. |
 
-Output of `run`: the corpus and seed manifest digests, `report_id`, `report_content_hash`, `threshold_state`, `solved_counts` and the eight-metric table. Both arms are deterministic transcript arms that make no model call. The contract is in [THEMIS-BENCH-001](../spec/benchmark/themis-benchmark.md). Exit status: `0` on success, `2` on usage errors, `1` on runtime or corpus errors.
+Output of `run`: the corpus and seed manifest digests, `report_id`, `report_content_hash`, `threshold_state`, `solved_counts` and the eight-metric table. Both default arms are deterministic transcript arms that make no model call. A model-arm run requires the explicit `--model-runner` option; the recorded `--model-runner stub` baseline is a protocol/schema baseline, not a real-model baseline. The contract is in [THEMIS-BENCH-001](../spec/benchmark/themis-benchmark.md). Exit status: `0` on success, `2` on usage errors, `1` on runtime or corpus errors.
 
 ```
 $ $B/themis-bench run --seed 1 --both | tail -9
@@ -475,8 +480,8 @@ generation_tokens                50.958333             43.333333
 context_size                     798.125               105.125
 repair_iterations                0.208333              0.041667
 regression_rate                  0.0                   0.0
-build_time                       0.0                   0.0
-verification_cost                0.0                   0.0
+build_time                       2.208333              2.708333
+verification_cost                0.958333              1.25
 ```
 
 ### 3.7 Translation, policy and assurance
@@ -757,7 +762,7 @@ Usage: themis-lsp [--version | --help]
 Runs the Themis language server over stdio.
 ```
 
-The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument.
+The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The server is public V1.1 work package WP-26 under plan-level gate GATE-14; the conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 24 of 24 cases, and GATE-14 has no gate record yet.
 
 ```
 $ printf '' | $B/themis-lsp; echo "exit=$?"
@@ -788,13 +793,13 @@ exit=0
 $ $B/themis-lower --json examples/hello.themis > hello.tir.json; echo "exit=$?"
 exit=0
 $ $B/tir-check --document hello.tir.json; echo "exit=$?"
-{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+{"canonicalization_version":"0.0.9","digest":"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344","hash_algorithm":"sha-256"}
 exit=0
 $ $B/tir-verify --json hello.tir.json | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["verdict"], d["verifier"], d["verifier_version"], d["ruleset"], d["tir_schema_version"], len(d["claims"]))'
-pass themis-verify 0.1.0 themis-verify.obligations.v2 0.0.8 9
+pass themis-verify 0.1.0 themis-verify.obligations.v3 0.0.9 11
 ```
 
-`tir-verify` reports `pass` when no claim is `fail`; claims whose coverage is incomplete are `unknown` with a rule such as `CAP-ANALYSIS-INCOMPLETE`. An `unknown` claim does not count as `proven_static`.
+`tir-verify` reports `pass` when no claim is `fail`; claims whose coverage is incomplete are `unknown` with a rule such as `CAP-ANALYSIS-INCOMPLETE`. An `unknown` claim does not count as `proven_static`. The hello program reports all 11 obligation ids as `proven_static` under ruleset v3; the residual unknown triggers are documented in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 
 ### 4.2 Build and run a native executable
 
@@ -850,7 +855,7 @@ seed_manifest_version: v1
 seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22
 seeds: 1
 report_id: report-seed-1-arm-both
-report_content_hash: 1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9
+report_content_hash: 9185aeb4836e5ddf4651e930907d7d4d240aba1ae960930daa1815871d7a5395
 threshold_state: fixed
 solved_counts: syntax_reference_arm=24 cold_start_arm=24
 ```
@@ -871,7 +876,7 @@ seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3
 $ $B/themis-translate generate --tir hello.tir.json --profile human_review --out report.json; echo "exit=$?"
 exit=0
 $ $B/themis-translate validate --report report.json --evidence tests/translator/fixtures/evidence-mock.json
-{"findings":[],"invalid_reason":null,"report_id":"rpt_human_review_b83fc0b2354b","status":"valid","tctl_validation":{"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"},"validator_version":"0.1.0"}
+{"findings":[],"invalid_reason":null,"report_id":"rpt_human_review_c990ffd07bde","status":"valid","tctl_validation":{"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"},"validator_version":"0.1.0"}
 $ $B/themis-translate tctl --report report.json; echo "exit=$?"
 {"findings":[],"registry_id":"themis-tctl-terminology","registry_path":"spec/tctl/terminology-registry.json","registry_version":"0.0.2","status":"valid","validator_version":"0.1.0"}
 exit=0
@@ -1042,16 +1047,16 @@ The suite is `python3 tests/diagnostics/run_diagnostics_suite.py` (131 cases).
 
 State expectations against the recorded limits:
 
-- **Early design, no production claim.** The specification set is at version 0.1.0, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
-- **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. The L0 to L3 `aot_native` tier is outside the Stage F loader and is rejected with `REVO-ERR-TIER`.
+- **Early design, no production claim.** The specification set is at version 0.1.0; all thirteen gates GATE-01 to GATE-13 were recorded `Passed` at the 0.1.0 release, and the project sets no 1.0.0 version. The additive V1.1/V1.2 closure (WP-26 to WP-35; GATE-14 and GATE-15) is in progress on branch `v1.1-closure` and has no gate record yet. Do not treat the tools as production-ready.
+- **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. The 0.1.0 release record rejected L0 to L3 `aot_native` units with `REVO-ERR-TIER`; THEMIS-REVEVO-001 0.1.0 (closure work) adds the L0 to L3 native path through a process-isolated native executable bridge, with the DECIDED limit of §9.3 item 8 (no in-process Mach-O loading, nullary `i64` entry points only). The tracked runtime-evolution suite and the crate integration test `compiler/crates/runtime/tests/native_exec.rs` exercise the native bridge; the demo itself remains the six-fixture L4 demo.
 - **The supervisor is exercised with a stub worker.** `themis-supervisor` is driven with `themis-supervisor-stub` in the tracked suite because the runtime host adapter is not integrated yet (`tests/runtime-evolution/README.md`). Behaviour of the `themis-runtime` and `themis-supervisor` libraries that the demo does not show is defined in [THEMIS-REVEVO-001](../spec/runtime/themis-runtime-evolution.md) and covered by the suite.
 - **No standalone VM command.** `themis-bytecode` and `themis-vm` are libraries. The conformance runner `tests/native/run_native_suite.py` drives the reference TIR evaluator and the validated VM.
-- **One native target.** The native path targets macOS Apple Silicon ARM64 with `/usr/bin/clang` Apple clang 21.0.0 and `-O0` only. The native and VM paths cover the defined-behaviour subset `DB-0.1`.
-- **The benchmark makes no model call.** Both benchmark arms are deterministic transcript arms that measure the arm strategies, not a language model (recorded limitation in [Build plan](plan/build-plan.md)).
-- **Verifier coverage is bounded.** `tir-verify` reports `unknown` for obligations outside its declared logic (`VR-CAP` and `VR-EFF` on the hello program); an `unknown` claim never counts as proven.
+- **One native target.** The native path targets macOS Apple Silicon ARM64 with `/usr/bin/clang` Apple clang 21.0.0. The 0.1.0 release recorded `-O0` only; the closure work supports `-O0` (default), `-O1` and `-O2`. The shared native, reference-evaluator and VM paths cover the defined-behaviour subset `DB-0.1`; `DB-1.0` is not reached.
+- **The benchmark makes no model call by default.** The two default arms are deterministic transcript arms that measure the arm strategies, not a language model. Report schema 2.0 adds the `model_runner_arm` external runner protocol; the recorded model-arm baseline is the built-in deterministic stub, not a real language-model baseline (see [THEMIS-BENCH-001](../spec/benchmark/themis-benchmark.md)).
+- **Verifier coverage is bounded.** `tir-verify` reports all 11 obligation ids and `proven_static` for the hello program under ruleset `themis-verify.obligations.v3` 0.2.0, but it reports `unknown` for constructs outside its declared logic (for example dynamic dispatch effects, indirect calls inside task regions and low-level or unsupported constructs); an `unknown` claim never counts as proven. Residual unknown triggers are listed in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 - **Agent limits.** `run_compiler` supports the `tir` and `tir-opt` targets, and the bridge operations `translator_report` and `runtime_state_trace` answer `result.supported` `false` ([Build plan](plan/build-plan.md), Declared limitations).
 - **Success is not the exit status of every tool.** `themis-parse` without `--check` exits `0` on a diagnostic, and `themis-policy evaluate` exits `0` for a `block` decision. Read the printed record.
-- **Executable bytes are not reproducible.** Two native builds produce equal IR text, span table, source map, provenance and object file, but the linked Mach-O executable differs in its UUID.
+- **Executable bytes.** The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID). In the closure work two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md).
 - **No `--help` on some tools.** `themis-diag`, `themis-translate`, `themis-supervisor`, `themis-policy`, `themis-assurance`, `themis-agent`, `themis-llc`, `themis-runtime-demo`, `tir-opt` and `tir-verify` print a usage block on a bad argument instead of implementing `--help`. `themis-diag`, `themis-translate`, `tir-verify` and `themis-supervisor` print an error for `--help` itself and exit `2`.
 
 ## 6. Where to read next

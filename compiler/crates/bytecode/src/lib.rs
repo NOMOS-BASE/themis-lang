@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
-//! Container encoder and strict decoder for THEMIS-BYTECODE-001 parts 1 and 2.
+//! Container encoder and strict decoder for THEMIS-BYTECODE-001 (version 0.0.2,
+//! DB-1.0: adds the DB-1.0 type tokens `text`, `bytes` and `fn` and the
+//! `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref` and
+//! `call_indirect` op records on top of 0.0.1).
 //!
 //! Spec §8 leaves the binary wire encoding unfixed and publishes only the JSON
 //! framing projection of §2, so this crate's container wire encoding is that
@@ -17,8 +20,8 @@ use std::fmt;
 use crate::json::Json;
 
 pub const MAGIC: &str = "THEMISVM";
-pub const FORMAT_VERSION: &str = "0.0.1";
-pub const SCHEMA_VERSION: &str = "0.0.1";
+pub const FORMAT_VERSION: &str = "0.0.2";
+pub const SCHEMA_VERSION: &str = "0.0.2";
 pub const REQUIRED_TAG: u16 = 0x0001;
 pub const CODE_TAG: u16 = 0x0002;
 pub const DEBUG_TAG: u16 = 0x0003;

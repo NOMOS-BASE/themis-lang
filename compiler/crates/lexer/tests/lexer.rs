@@ -2,7 +2,7 @@
 
 use themis_lexer::{lex, LexOutput, TokenKind};
 
-const KEYWORDS: [&str; 111] = [
+const KEYWORDS: [&str; 112] = [
     "module",
     "id",
     "generation",
@@ -22,6 +22,7 @@ const KEYWORDS: [&str; 111] = [
     "grant",
     "at",
     "boundary",
+    "requires",
     "attenuate",
     "audit",
     "read",
@@ -147,7 +148,7 @@ fn kinds(source: &str) -> Vec<TokenKind> {
 
 #[test]
 fn all_keywords_are_keyword() {
-    assert_eq!(KEYWORDS.len(), 111);
+    assert_eq!(KEYWORDS.len(), 112);
     for word in KEYWORDS {
         let result = out(word);
         assert!(

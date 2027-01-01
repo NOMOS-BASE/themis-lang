@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-CRY-02",
   "phase": "build",
-  "description": "An entropy source selector outside the closed ABI set (source 1, 2 or -1; only 0 is platform OS entropy) is rejected by the host symbol themis_rt_random with -1 and rand_bytes returns STD-E-CRY-04 (entropy source unavailable).",
+  "description": "Unavailable entropy source -> STD-E-CRY-04 (904): rand_bytes, rand_into and rand_bytes_value with source selectors 1, 2 and -1 each return STD-E-CRY-04.",
   "source": {
     "module_source": "std/crypto/random.themis",
     "driver": "tests/stdlib/modules/std.crypto.random/negative/entropy_unavailable/driver.themis"
@@ -16,13 +16,16 @@
         "export_name": "fixture_check",
         "native_symbol": "themis_std_x2ecrypto_x2erandom__fixture_x5fcheck",
         "exercises": [
-          "rand_bytes"
+          "rand_bytes",
+          "rand_into",
+          "rand_bytes_value"
         ],
         "arguments": [],
         "expected_result": 904,
         "expected_exit_status": 0
       }
     ],
-    "error_code": "STD-E-CRY-04"
+    "error_code": "STD-E-CRY-04",
+    "entry_allocator": true
   }
 }

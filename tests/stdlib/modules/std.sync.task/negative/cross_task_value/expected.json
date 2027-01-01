@@ -5,7 +5,7 @@
   "kind": "negative",
   "conformance_id": "STD-SYN-03",
   "phase": "build",
-  "description": "Spawning a value whose explicit Send/Sync-like class is not admitted (shared mutable non-atomic class 3) returns STD-E-SYN-04 without calling the host.",
+  "description": "Spawning a child body with a value whose explicit Send/Sync-like class is not admitted (shared mutable non-atomic class 3) returns STD-E-SYN-04 without calling the host.",
   "source": {
     "module_source": "std/sync/task.themis",
     "driver": "tests/stdlib/modules/std.sync.task/negative/cross_task_value/driver.themis"

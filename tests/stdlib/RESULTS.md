@@ -2,9 +2,9 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `82e0d0549ab3fcfee76d2b28f6dc6896dff14a5e`.
-- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
+- Repository HEAD at the recorded run: `7ac434ef96fc57efb2920028337148b14240d93c`.
+- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.7 (parsed at run time).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 58 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -18,13 +18,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
 - Status: `complete`
-- Spec version: 0.0.5
+- Spec version: 0.0.7
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 318, passed 318, failed 0, not implemented 0
+- Fixtures: total 350, passed 350, failed 0, not implemented 0
 - Modules: 27, missing coverage: 0
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 0
-- ABI host runtime symbols: 47
+- ABI host runtime symbols: 58
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
@@ -40,24 +40,24 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
-| `std.fs.path` | 1 | 1 | 0 | 0 | 5 |
-| `std.fs.file` | 1 | 5 | 2 | 0 | 5 |
-| `std.fs.dir` | 1 | 5 | 2 | 0 | 5 |
-| `std.os.process` | 1 | 4 | 3 | 0 | 5 |
+| `std.fs.path` | 2 | 2 | 0 | 0 | 5 |
+| `std.fs.file` | 1 | 6 | 3 | 0 | 5 |
+| `std.fs.dir` | 1 | 6 | 3 | 0 | 5 |
+| `std.os.process` | 2 | 5 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
-| `std.crypto.digest` | 1 | 4 | 0 | 0 | 5 |
+| `std.crypto.digest` | 1 | 6 | 0 | 0 | 5 |
 | `std.crypto.random` | 1 | 2 | 1 | 0 | 5 |
-| `std.net.socket` | 2 | 7 | 3 | 0 | 5 |
-| `std.net.tls` | 2 | 6 | 4 | 0 | 5 |
-| `std.net.dns` | 2 | 6 | 2 | 0 | 5 |
-| `std.proto.http` | 3 | 9 | 2 | 0 | 5 |
-| `std.proto.websocket` | 2 | 8 | 2 | 0 | 5 |
-| `std.proto.codec` | 2 | 5 | 0 | 0 | 5 |
+| `std.net.socket` | 3 | 7 | 4 | 0 | 5 |
+| `std.net.tls` | 4 | 8 | 5 | 0 | 5 |
+| `std.net.dns` | 3 | 6 | 2 | 0 | 5 |
+| `std.proto.http` | 4 | 9 | 3 | 0 | 5 |
+| `std.proto.websocket` | 4 | 8 | 3 | 0 | 5 |
+| `std.proto.codec` | 3 | 5 | 0 | 0 | 5 |
 | `std.http.router` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
-| `std.http.server` | 3 | 9 | 2 | 0 | 5 |
-| `std.agent.tool` | 2 | 11 | 3 | 1 | 5 |
-| `std.agent.policy` | 1 | 2 | 0 | 0 | 5 |
+| `std.http.server` | 4 | 9 | 3 | 0 | 5 |
+| `std.agent.tool` | 3 | 13 | 4 | 1 | 5 |
+| `std.agent.policy` | 1 | 2 | 1 | 1 | 5 |
 
 ### Fixture results
 
@@ -140,8 +140,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.test.introspect/reloadable/load_03` | pass | load | 0 | ok |
 | `std.test.introspect/reloadable/load_04` | pass | load | 0 | ok |
 | `std.test.introspect/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.fs.path/positive/path_join_allocator` | pass | call | 0 | ok |
 | `std.fs.path/positive/path_validate_join` | pass | call | 0 | ok |
 | `std.fs.path/negative/invalid_path` | pass | call | 0 | ok |
+| `std.fs.path/negative/path_join_invalid` | pass | call | 0 | ok |
 | `std.fs.path/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.fs.path/reloadable/load_02` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_03` | pass | load | 0 | ok |
@@ -153,6 +155,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.file/negative/invalid_path` | pass | call | 0 | ok |
 | `std.fs.file/negative/io_failure` | pass | call | 0 | ok |
 | `std.fs.file/negative/kind_mismatch` | pass | call | 0 | ok |
+| `std.fs.file/negative/read_into_empty_buffer` | pass | call | 0 | ok |
+| `std.fs.file/capability/attenuated_read_only_write` | pass | check | 0 | ok |
 | `std.fs.file/capability/no_capability_absent` | pass | check | 0 | ok |
 | `std.fs.file/capability/scope_escape` | pass | check | 0 | ok |
 | `std.fs.file/reloadable/load_01` | pass | load01 | 0 | ok |
@@ -166,6 +170,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.dir/negative/invalid_path` | pass | call | 0 | ok |
 | `std.fs.dir/negative/io_failure` | pass | call | 0 | ok |
 | `std.fs.dir/negative/kind_mismatch` | pass | call | 0 | ok |
+| `std.fs.dir/negative/name_into_empty_buffer` | pass | call | 0 | ok |
+| `std.fs.dir/capability/attenuated_read_only_write` | pass | check | 0 | ok |
 | `std.fs.dir/capability/no_capability_absent` | pass | check | 0 | ok |
 | `std.fs.dir/capability/scope_escape` | pass | check | 0 | ok |
 | `std.fs.dir/reloadable/load_01` | pass | load01 | 0 | ok |
@@ -174,7 +180,9 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.dir/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.dir/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.os.process/positive/args_env_identity` | pass | call | 0 | ok |
+| `std.os.process/positive/self_signal_delivery` | pass | call | 0 | ok |
 | `std.os.process/negative/arg_out_of_range` | pass | call | 0 | ok |
+| `std.os.process/negative/byte_buffer_too_small` | pass | call | 0 | ok |
 | `std.os.process/negative/env_absent` | pass | call | 0 | ok |
 | `std.os.process/negative/env_name_invalid` | pass | call | 0 | ok |
 | `std.os.process/negative/op_unavailable` | pass | call | 0 | ok |
@@ -195,6 +203,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.system/reloadable/load_04` | pass | load | 0 | ok |
 | `std.os.system/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.crypto.digest/positive/digest_vectors` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/bytes_invalid_key` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/bytes_invalid_tag_length` | pass | call | 0 | ok |
 | `std.crypto.digest/negative/invalid_key` | pass | call | 0 | ok |
 | `std.crypto.digest/negative/invalid_length` | pass | call | 0 | ok |
 | `std.crypto.digest/negative/tag_mismatch` | pass | call | 0 | ok |
@@ -213,6 +223,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.random/reloadable/load_03` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_04` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.socket/positive/recv_bytes_loopback` | pass | call | 0 | ok |
 | `std.net.socket/positive/tcp_udp_loopback` | pass | call | 0 | ok |
 | `std.net.socket/positive/timeouts_cancel_check` | pass | call | 0 | ok |
 | `std.net.socket/negative/bind_in_use` | pass | call | 0 | ok |
@@ -224,29 +235,36 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.socket/negative/unsupported_param` | pass | call | 0 | ok |
 | `std.net.socket/capability/attenuation_widen` | pass | check | 0 | ok |
 | `std.net.socket/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.net.socket/capability/read_only_right_refusal` | pass | check | 0 | ok |
 | `std.net.socket/capability/scope_escape` | pass | check | 0 | ok |
 | `std.net.socket/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.net.socket/reloadable/load_02` | pass | load | 0 | ok |
 | `std.net.socket/reloadable/load_03` | pass | load | 0 | ok |
 | `std.net.socket/reloadable/load_04` | pass | load | 0 | ok |
 | `std.net.socket/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.tls/positive/opt_in_disable` | pass | call | 0 | ok |
 | `std.net.tls/positive/policy_surface` | pass | call | 0 | ok |
+| `std.net.tls/positive/verify_by_default_handshake` | pass | call | 0 | ok |
 | `std.net.tls/positive/verify_default_policy` | pass | call | 0 | ok |
 | `std.net.tls/negative/anchors_missing` | pass | call | 0 | ok |
 | `std.net.tls/negative/cancelled_scope` | pass | call | 0 | ok |
 | `std.net.tls/negative/handshake_failed` | pass | call | 0 | ok |
+| `std.net.tls/negative/hostname_mismatch` | pass | call | 0 | ok |
 | `std.net.tls/negative/invalid_server_name` | pass | call | 0 | ok |
 | `std.net.tls/negative/timeout_zero` | pass | call | 0 | ok |
 | `std.net.tls/negative/unsupported_param` | pass | call | 0 | ok |
+| `std.net.tls/negative/untrusted_chain` | pass | call | 0 | ok |
 | `std.net.tls/capability/effect_random_missing` | pass | check | 0 | ok |
 | `std.net.tls/capability/missing_anchor_param` | pass | check | 0 | ok |
 | `std.net.tls/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.net.tls/capability/read_only_right_refusal` | pass | check | 0 | ok |
 | `std.net.tls/capability/scope_escape` | pass | check | 0 | ok |
 | `std.net.tls/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.net.tls/reloadable/load_02` | pass | load | 0 | ok |
 | `std.net.tls/reloadable/load_03` | pass | load | 0 | ok |
 | `std.net.tls/reloadable/load_04` | pass | load | 0 | ok |
 | `std.net.tls/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.dns/positive/address_formatting` | pass | call | 0 | ok |
 | `std.net.dns/positive/must_timeouts_cancel` | pass | call | 0 | ok |
 | `std.net.dns/positive/resolve_localhost` | pass | call | 0 | ok |
 | `std.net.dns/negative/cancelled_scope` | pass | call | 0 | ok |
@@ -262,6 +280,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.dns/reloadable/load_03` | pass | load | 0 | ok |
 | `std.net.dns/reloadable/load_04` | pass | load | 0 | ok |
 | `std.net.dns/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.proto.http/positive/loopback_exchange` | pass | call | 0 | ok |
 | `std.proto.http/positive/must_stream_pool_limit_timeout_cancel` | pass | call | 0 | ok |
 | `std.proto.http/positive/parse_head_limits` | pass | call | 0 | ok |
 | `std.proto.http/positive/pool_reuse` | pass | call | 0 | ok |
@@ -275,14 +294,17 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.http/negative/timeout_zero` | pass | call | 0 | ok |
 | `std.proto.http/negative/unsupported_method` | pass | call | 0 | ok |
 | `std.proto.http/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.proto.http/capability/read_only_right_refusal` | pass | check | 0 | ok |
 | `std.proto.http/capability/scope_escape` | pass | check | 0 | ok |
 | `std.proto.http/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.proto.http/reloadable/load_02` | pass | load | 0 | ok |
 | `std.proto.http/reloadable/load_03` | pass | load | 0 | ok |
 | `std.proto.http/reloadable/load_04` | pass | load | 0 | ok |
 | `std.proto.http/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.proto.websocket/positive/accept_and_frame_codec` | pass | call | 0 | ok |
 | `std.proto.websocket/positive/must_stream_timeout_cancel` | pass | call | 0 | ok |
 | `std.proto.websocket/positive/upgrade_and_header` | pass | call | 0 | ok |
+| `std.proto.websocket/positive/upgrade_frame_loopback` | pass | call | 0 | ok |
 | `std.proto.websocket/negative/cancelled_scope` | pass | call | 0 | ok |
 | `std.proto.websocket/negative/frame_too_large` | pass | call | 0 | ok |
 | `std.proto.websocket/negative/invalid_header_name` | pass | call | 0 | ok |
@@ -292,6 +314,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.websocket/negative/unsupported_opcode` | pass | call | 0 | ok |
 | `std.proto.websocket/negative/upgrade_rejected` | pass | call | 0 | ok |
 | `std.proto.websocket/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.proto.websocket/capability/read_only_right_refusal` | pass | check | 0 | ok |
 | `std.proto.websocket/capability/scope_escape` | pass | check | 0 | ok |
 | `std.proto.websocket/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.proto.websocket/reloadable/load_02` | pass | load | 0 | ok |
@@ -299,6 +322,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.websocket/reloadable/load_04` | pass | load | 0 | ok |
 | `std.proto.websocket/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.proto.codec/positive/decode_roundtrip` | pass | call | 0 | ok |
+| `std.proto.codec/positive/encode_roundtrip` | pass | call | 0 | ok |
 | `std.proto.codec/positive/must_bounds` | pass | call | 0 | ok |
 | `std.proto.codec/negative/must_bounds` | pass | call | 0 | ok |
 | `std.proto.codec/negative/over_limit` | pass | call | 0 | ok |
@@ -333,6 +357,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.middleware/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.middleware/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.http.server/positive/dispatch_head` | pass | call | 0 | ok |
+| `std.http.server/positive/drain_dynamic_body` | pass | call | 0 | ok |
 | `std.http.server/positive/must_graceful_timeout_cancel` | pass | call | 0 | ok |
 | `std.http.server/positive/serve_lifecycle` | pass | call | 0 | ok |
 | `std.http.server/negative/cancelled_scope` | pass | call | 0 | ok |
@@ -345,16 +370,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.server/negative/shutdown_in_progress` | pass | call | 0 | ok |
 | `std.http.server/negative/shutdown_timeout` | pass | call | 0 | ok |
 | `std.http.server/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.http.server/capability/read_only_right_refusal` | pass | check | 0 | ok |
 | `std.http.server/capability/scope_escape` | pass | check | 0 | ok |
 | `std.http.server/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.http.server/reloadable/load_02` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_03` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.agent.tool/positive/handler_fn_values` | pass | call | 0 | ok |
 | `std.agent.tool/positive/register_and_invoke` | pass | call | 0 | ok |
 | `std.agent.tool/positive/requirement_coverage` | pass | call | 0 | ok |
 | `std.agent.tool/negative/cancelled_token` | pass | call | 0 | ok |
 | `std.agent.tool/negative/duplicate_tool_name` | pass | call | 0 | ok |
+| `std.agent.tool/negative/handler_elapsed_timeout` | pass | call | 0 | ok |
+| `std.agent.tool/negative/handler_input_validation` | pass | call | 0 | ok |
 | `std.agent.tool/negative/input_missing_argument` | pass | call | 0 | ok |
 | `std.agent.tool/negative/input_out_of_bound` | pass | call | 0 | ok |
 | `std.agent.tool/negative/input_size_exceeded` | pass | call | 0 | ok |
@@ -364,6 +393,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.tool/negative/policy_denied` | pass | call | 0 | ok |
 | `std.agent.tool/negative/timeout_expired` | pass | call | 0 | ok |
 | `std.agent.tool/negative/tool_not_found` | pass | call | 0 | ok |
+| `std.agent.tool/capability/attenuated_without_read_refused` | pass | check | 0 | ok |
 | `std.agent.tool/capability/attenuation_widen` | pass | check | 0 | ok |
 | `std.agent.tool/capability/root_grant_without_audit` | pass | check | 0 | ok |
 | `std.agent.tool/capability/scope_escape` | pass | check | 0 | ok |
@@ -376,6 +406,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.policy/positive/policy_eval_allow` | pass | call | 0 | ok |
 | `std.agent.policy/negative/invalid_policy_declaration` | pass | call | 0 | ok |
 | `std.agent.policy/negative/policy_check_denied` | pass | call | 0 | ok |
+| `std.agent.policy/capability/attenuated_without_read_refused` | pass | check | 0 | ok |
+| `std.agent.policy/refusal/tool_call_capability_absent` | pass | check | 0 | ok |
 | `std.agent.policy/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.agent.policy/reloadable/load_02` | pass | load | 0 | ok |
 | `std.agent.policy/reloadable/load_03` | pass | load | 0 | ok |
