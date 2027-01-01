@@ -1,10 +1,10 @@
 # Post-V1 Static Semantics: IFC, Refinement, Dependent Arrays, Specialization
 
-Status: implemented in `compiler/crates/typeck` (task-7), with conformance
+Status: implemented in `compiler/crates/typeck`, with conformance
 fixtures under `tests/ifc`, `tests/refinement` and `tests/specialization`.
-Syntax/AST is owned by task-5 (`docs/design/post-v1-language-syntax.md`);
-runtime semantics of effect handlers and detached tasks are owned by task-8
-(`docs/design/post-v1-runtime-semantics.md`). This note defines exactly what
+Syntax/AST is defined in `docs/design/post-v1-language-syntax.md`; runtime
+semantics of effect handlers and detached tasks are defined in
+`docs/design/post-v1-runtime-semantics.md`. This note defines exactly what
 `themis-check` (the type-checking front end) enforces and where the fragment
 ends.
 
@@ -302,9 +302,10 @@ dependent types:
 
 ### 5.1 Coherence
 
-`impl special Trait for Head do ... end` (the `special` marker is parsed by
-task-5; `ImplDecl.special`) is coherent with every impl it overlaps only when
-it is **strictly more specific**. Define, over resolved V1 `Ty` heads:
+`impl special Trait for Head do ... end` (the `special` marker is
+`ImplDecl.special`, parsed by the syntax layer) is coherent with every impl it
+overlaps only when it is **strictly more specific**. Define, over resolved V1
+`Ty` heads:
 
 ```
 covers(general, special)  -- every instance of `special` is an instance of `general`
@@ -376,7 +377,7 @@ python3 tests/refinement/run_refinement_suite.py
 python3 tests/specialization/run_specialization_suite.py
 ```
 
-Recorded on the final worktree (see each `RESULTS.md` for the transcript):
+Recorded results (see each `RESULTS.md` for the transcript):
 
 * `tests/ifc`: **19 passed, 0 failed, 19 total** (7 accept + 12 reject,
   including 2 detached-task label fixtures).
@@ -421,7 +422,9 @@ optional `selection` map `"trait for_type" -> impl identity`.
 * Handlers/perform/resume receive only conservative V1 typing in `expr.rs`
   (`perform` and `resume` results are `Ty::Error`, which unifies with any
   expected type) and conservative IFC/refinement traversal; effect-handler
-  runtime semantics and operation result typing belong to task-8.
+  runtime semantics and operation result typing are implemented by
+  `themis-post-run` in `compiler/crates/post`
+  (`docs/design/post-v1-runtime-semantics.md`).
 * Detached tasks are traversed by IFC, refinement, ownership/region/scope/
   effects/capability/error-model passes, but static data-race analysis
   (`concurrency.rs`) does not model detached task accesses; detached tasks

@@ -1,7 +1,7 @@
 # Post-V1 language syntax surface (grammar v1.3 / artifact 0.0.40)
 
 Status: implemented syntax/AST/canonical surface; final bounded post-V1 static and runtime semantics are recorded in the companion design notes below
-Task: task-5 (post-V1 language syntax surface); static semantics task-7; runtime task-8
+Components: syntax, AST and canonical printer in `compiler/crates/lexer` and `compiler/crates/parser`; static semantics in `compiler/crates/typeck`; runtime semantics in `compiler/crates/post` (`themis-post-run`)
 Grammar artifact: `spec/grammar/themis-grammar-v1.ebnf`, `themis-grammar-v1.md`,
 `lexer-allowlist.json`, `canonical-format.md`, `conformance.json`, `grammar-reference.md`
 (version 0.0.40, grammar v1.3, release set 0.3.0).
@@ -133,8 +133,9 @@ Notes and precedence:
   other than `task` is `SYN-EXPECTED-TOKEN` (expected `task`). This surface
   adds no await, handle or named-join form: `join` remains the structured
   scope exit marker. A detached task may be fire-and-forget at runtime; the
-  runtime semantics are owned by the post-V1 runtime task and are not fixed by
-  this grammar.
+  runtime semantics are defined in
+  [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) and are not
+  fixed by this grammar.
 - Handler clauses: at least one clause; at most one `return` clause; clauses
   are separated by commas with no trailing comma; operation parameters are bare
   identifier bindings (no type annotations); `return` binds exactly one
@@ -325,7 +326,7 @@ Within this note's scope:
   conservatively so query/inspect operations compile; `secret`/`refine` erase
   to base in type text, and `SymbolKind::Effect` maps to `"type"`.
 
-The bounded fragments, their static checks and their limits are owned by
+The bounded fragments, their static checks and their limits are defined in
 [`post-v1-static-semantics.md`](post-v1-static-semantics.md),
 [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) and the
 normative companion
@@ -365,11 +366,12 @@ state.
   Note: a wholesale `make_cases.py` run also rewrites pre-existing tracked
   corpus cases from the stale `experiments/grammar-v1` sources (legacy effect
   names such as `io`/`state`) and does not emit the previously-tracked
-  `stage_b_grant_requires` fixtures; this drift predates task-5. The tracked
-  cases were restored with `git checkout` and only the 12 new post-V1 fixture
-  files were kept.
+  `stage_b_grant_requires` fixtures; this is a pre-existing generator drift
+  unrelated to the post-V1 syntax surface. Only the 12 new post-V1 fixture
+  files are added from that run; the pre-existing tracked corpus cases remain
+  the baseline.
 
-### 7.1 Verification commands and results (task-5)
+### 7.1 Verification commands and results
 
 Run from `compiler/` unless noted; `export PATH="$HOME/.cargo/bin:$PATH"` is
 required for cargo in this environment.
@@ -384,14 +386,10 @@ required for cargo in this environment.
   — all suites pass, including 6 new `tir-lower` post-V1 tests (erasure and
   clear unsupported errors).
 - `cargo test -p themis-tir-lower --quiet` — 128 unit tests + 8 CLI tests pass.
-- `cargo check --workspace` — clean after typeck compile arms landed.
+- `cargo check --workspace` — clean.
 - `cargo fmt --all` — applied across the workspace.
 - `cargo test --quiet` (from `compiler/`) — exit code 0; all 140 test
-  binaries/suites report `test result: ok`; no failures. (An earlier run
-  transiently failed 31 tests in `themis-typeck`, `themis-tir-lower` and
-  `themis-llvm` while the concurrent post-V1 IFC pass in `typeck` was being
-  landed; those failures were not caused by the syntax surface and are gone
-  in the final run.)
+  binaries/suites report `test result: ok`; no failures.
 - `python3 tests/grammar/run_conformance.py` (from repository root) — all 5
   suites pass:
   - GX-CON-POS-01: 146/146
@@ -400,7 +398,7 @@ required for cargo in this environment.
   - GX-CON-RT-01: 146/146
   - GX-CON-CAN-01: 146/146
 - Targeted `cargo test -p themis-parser -p themis-lexer -p themis-tir-lower -p themis-tir -p themis-agent --quiet`
-  passes with 0 failures in the final run.
+  passes with 0 failures.
 
 ## 8. Deviations and limitations
 
@@ -408,9 +406,9 @@ required for cargo in this environment.
    surface.** This note fixes the syntax, AST, canonical form and symbol surface.
    The final static semantics are implemented in
    `compiler/crates/typeck/src/ifc.rs`, `refinement.rs` and `specialization.rs`
-   (task-7); the runtime semantics are implemented in `compiler/crates/post`
-   (`themis-post-run`, task-8). The exact fragments, tiers and limits are owned
-   by [`post-v1-static-semantics.md`](post-v1-static-semantics.md),
+   and the runtime semantics are implemented in `compiler/crates/post`
+   (`themis-post-run`). The exact fragments, tiers and limits are defined in
+   [`post-v1-static-semantics.md`](post-v1-static-semantics.md),
    [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) and the
    normative companion
    [`spec/language/themis-post-v1-extensions.md`](../../spec/language/themis-post-v1-extensions.md).
@@ -418,8 +416,8 @@ required for cargo in this environment.
    no full type checker, ownership/borrow checker, scheduler or verifier.
 2. **No await/join surface for detached tasks.** The planned surface only
    specified `detached task NAME do ... end`; `join` remains the scope-exit
-   marker. No named join or await syntax was invented. Runtime task ownership
-   and completion semantics are recorded in
+   marker. No named join or await syntax was invented. Runtime semantics for
+   detached tasks are recorded in
    [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md):
    `detached task` is a statement with no value; tasks are fire-and-forget and
    are joined only by `join_tasks()`, a parent task's exit or program exit; a
