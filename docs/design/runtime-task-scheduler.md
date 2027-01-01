@@ -1052,6 +1052,15 @@ gates; run them under their own runners when the memory constraint permits and
 record their results in the same `RESULTS.*` artifacts. Full suites are heavy;
 run the targeted task tests first.
 
+A stdlib run at `d30d838` recorded 309 of 363 fixtures passing, including all
+11 `std.sync.task` rows; the 54 failures were all `launcher_link` failures for
+the four direct-into symbols (`_themis_rt_net_recv_into`,
+`_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
+`_themis_rt_fs_dir_name_into`) that the runtime resource manager's stdlib
+allocator rebindings reference and that the concurrent zero-copy work has not
+yet added to `lib.rs`. That run's `tests/stdlib/RESULTS.*` side effects were
+restored; the stdlib gate is expected green again once the zero-copy slot lands.
+
 ### 8.2 New scheduler unit tests
 
 Unit tests live in `compiler/crates/host-runtime/src/scheduler.rs` under
@@ -1175,9 +1184,17 @@ Landed status (1 January 2027):
   `THEMIS_RESOURCE_*` shared knobs (`jobs`, `max_tasks`, `max_threads`,
   `limit_bytes`) so the runtime resource manager and scheduler agree on the
   effective values; the legacy `THEMIS_RUNTIME_*` aliases remain fallback only.
+- Archive evidence at `d30d838`: compiling `compiler/crates/host-runtime/src/lib.rs`
+  as a staticlib and listing `T` symbols matching `_themis_rt_*` gives 65
+  symbols, exactly the 69-entry `HOST_SYMBOLS` list minus the four direct-into
+  symbols still pending in the zero-copy slot; `scheduler.rs` contains no
+  `#[no_mangle]` item.
 - M3 full regression gates (stdlib 363, effect 42, detached 28,
   runtime-evolution 54, native) and the stale "own host thread" wording update
-  remain pending. The targeted host-runtime results are in section 8.1.
+  remain pending. The stdlib run at `d30d838` passed 309 of 363 including all
+  11 `std.sync.task` rows; its 54 failures were link errors for the four
+  direct-into symbols pending in the zero-copy slot (section 8.1). The targeted
+  host-runtime results are in section 8.1.
 
 Rollout and rollback:
 

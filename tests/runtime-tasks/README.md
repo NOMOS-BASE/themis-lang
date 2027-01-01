@@ -103,7 +103,12 @@ integration landed, the host-runtime crate targets recorded:
 The stdlib 363, effect 42, detached 28, runtime-evolution 54 and native suites
 remain required gates and are recorded in their own `RESULTS.*` artifacts when
 run; the targeted scheduler tests above are the focused evidence for this
-module.
+module. A stdlib run at `d30d838` passed 309 of 363, including all 11
+`std.sync.task` rows; the 54 failures were `launcher_link` failures for the
+four direct-into symbols (`_themis_rt_net_recv_into`,
+`_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
+`_themis_rt_fs_dir_name_into`) still pending in the zero-copy slot. That run's
+`tests/stdlib/RESULTS.*` side effects were restored.
 
 ## Notes and limits
 
