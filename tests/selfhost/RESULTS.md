@@ -6,7 +6,7 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `f9b935e987ca49cc007803231638bec5d066f997` (working tree dirty: False)
+- Repository revision: `ab1bddbc80c4cc89e915989d0a61ec8bbf8b279c` (working tree dirty: False)
 - Suite status: **pass** -- 447 of 447 checks passed, 0 failed
 - Bootstrap tier: SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
@@ -30,12 +30,12 @@ files. Elapsed wall-clock time is printed to standard output only.
 
 | Artifact | Bytes | sha256 |
 |---|---:|---|
-| stage1_object |  | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
-| stage1_lowered_tir | 24100669 | `9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd` |
-| stage2_object |  | `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8` |
-| stage3_object |  | `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8` |
-| stage1_self_tir | 24810615 | `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` |
-| stage2_self_tir | 24810615 | `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` |
+| stage1_object |  | `b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6` |
+| stage1_lowered_tir | 24752691 | `d1b3398e79aa684a8ff21717044c9cb5fb702babb5df74f0871b801ba685130b` |
+| stage2_object |  | `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` |
+| stage3_object |  | `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` |
+| stage1_self_tir | 25480539 | `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` |
+| stage2_self_tir | 25480539 | `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` |
 
 `stage1_self_tir` and `stage2_self_tir` are the TIR emitted by stage1 and stage2 for
 `selfhost/compiler.themis`; they are byte-identical. The stage2 object is built from
@@ -119,13 +119,13 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | Check | Result | Detail |
 |---|---|---|
 | toolchain_binaries_present | pass | themis-lower, themis-build, tir-check |
-| selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=369295 sha256=7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5 fragments=7 |
+| selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=385620 sha256=368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a fragments=7 |
 | host_runtime_archive_built | pass |  |
 | stage1_lowered_by_stage0 | pass |  |
 | stage1_object_built | pass |  |
 | stage1_linked | pass | $WORK/stage1 |
 | stage1_self_compile | pass |  |
-| stage1_self_compile_produces_tir | pass | bytes=24810615 |
+| stage1_self_compile_produces_tir | pass | bytes=25480539 |
 | stage2_object_built | pass |  |
 | stage2_linked | pass | $WORK/stage2 |
 | examples/hello.themis :: stage0_lower | pass |  |
@@ -218,15 +218,15 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/mut_assign.themis :: stage2_compile | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_exit | pass | stage2 exit=42 expected=42 |
-| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"dff2e9d18ef48da193e1a7fa8f5e813aa41b3c27745d7c61f9722e063508816d" |
+| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"1dfed45416208006882ba57d33ef44919aafbdc0ee021de0e87d10c04d7e544e" |
 | stage2_self_compile | pass |  |
 | stage1_stage2_self_tir_byte_identical | pass |  |
-| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"dff2e9d18ef48da193e1a7fa8f5e813aa41b3c27745d7c61f9722e063508816d" |
-| stage2_stage3_object_byte_identical | pass | stage2=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 stage3=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 |
+| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"1dfed45416208006882ba57d33ef44919aafbdc0ee021de0e87d10c04d7e544e" |
+| stage2_stage3_object_byte_identical | pass | stage2=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f stage3=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f |
 | negative_program_rejected | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146 |
 | full_language_corpus_suite | pass | checks=340/340 |
 | full::toolchain_binaries_present | pass | themis-lower, themis-build, tir-check, themis-check |
-| full::selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=369295 sha256=7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5 fragments=7 |
+| full::selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=385620 sha256=368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a fragments=7 |
 | full::host_runtime_archive_built | pass |  |
 | full::stage1_lowered_by_stage0 | pass |  |
 | full::stage1_object_built | pass |  |
@@ -518,7 +518,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | full::stage2_self_compile | pass |  |
 | full::stage1_stage2_self_tir_byte_identical | pass |  |
 | full::stage2_self_tir_check | pass | ok |
-| full::stage2_stage3_object_byte_identical | pass | stage2=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 stage3=dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8 |
+| full::stage2_stage3_object_byte_identical | pass | stage2=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f stage3=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f |
 | full::negative :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: array literal type or size mismatch |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_atomic_place.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown place |
