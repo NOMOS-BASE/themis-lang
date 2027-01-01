@@ -1,0 +1,102 @@
+# Self-containment audit toolkit: recorded run
+
+- Date: 1 January 2027
+- Host: macOS 27.3.1 (Darwin 27.3.0), Apple silicon `arm64`; Python 3; `/usr/bin/codesign`
+- Commands are run from the repository root. Artifacts are generated and are not committed; `<out-dir>` is a temporary output directory.
+- No timestamps, elapsed times or temporary host paths are recorded. The artifact hashes are content hashes and are reproducible from the commands below.
+
+## 1. Self-tests
+
+```sh
+python3 scripts/audit-selfcontained.py self-test
+```
+
+Result: `SUMMARY: 45 passed, 0 failed`.
+
+The suite builds its own signed arm64 Mach-O fixture with stdlib code in `scripts/audit-selfcontained.py`; it does not use `/tmp/selfhost-spike`, clang, ld or otool. It covers parsing, embedded signature verification, `codesign --verify --strict`, tamper rejection (own hashes, `codesign` and kernel execution), 17 negative artifact mutations, Tier B and string allowlists, source scanning, comment stripping, missing paths, clean `PATH`, the compile+run harness and output mismatch detection. See [`README.md`](README.md) for the coverage list.
+
+## 2. Prototype target artifacts (independent audit)
+
+Prototype commits: `38c032b` (template Mach-O emitter) and `377bae8` (TIR constant-return mode). Build/emit with the backend stream's runner:
+
+```sh
+python3 scripts/run_macho_backend.py --out-dir <out-dir>
+# and, for TIR mode:
+compiler/target/release/themis-lower --json <source.themis> > <out-dir>/input.tir.json
+python3 scripts/run_macho_backend.py --tir <out-dir>/input.tir.json --out-dir <out-dir>
+```
+
+Then audit with the independent tool:
+
+```sh
+python3 scripts/audit-selfcontained.py audit \
+  --artifact <template-out-dir>/out.macho \
+  --artifact <tir-out-dir>/out.macho \
+  --scan-source selfhost/backend \
+  --tamper-exec --json
+```
+
+| Target | Size | SHA-256 | Audit | `codesign --verify --strict` | Tamper (codesign) | Tamper (execution) |
+|---|---:|---|---|---|---|---|
+| Template mode | 16,640 | `54b6982b366bb507173d7c13d698c9c01110d3a5c81f4c1ee75e57e08723c934` | PASS | pass | rejected | killed (`-9`) |
+| TIR mode (`themis_main` returns 42) | 16,640 | `833e293dd40aaa79cd79aead66736be888e7ec2d35f7e5f20b4db50eef2bee11` | PASS | pass | rejected | killed (`-9`) |
+
+Both targets have: arm64 `MH_EXECUTE`, flags `0x200085`, `__PAGEZERO` / `__TEXT` (one `__text`, code at `0x400`) / `__LINKEDIT`, `LC_BUILD_VERSION` 14.0, `LC_LOAD_DYLINKER` exactly `/usr/lib/dyld`, `LC_MAIN` entryoff `0x400`, `LC_CODE_SIGNATURE` dataoff `0x4000` datasize 256, no `LC_LOAD_DYLIB`, no undefined symbols, and no tool/runtime strings found. The template target prints its message and exits 42; the TIR target prints nothing and exits 42. The independent parser agrees with `otool -L` (no libraries) and `nm -u` (no symbols) for the TIR target.
+
+Source scan:
+
+```sh
+python3 scripts/audit-selfcontained.py scan \
+  --source selfhost/backend --source selfhost/src --source selfhost/compiler.themis --json
+```
+
+Result: 10 files scanned, 0 findings. `selfhost/backend` contains the Themis emitter and the C bootstrap writer; the writer performs file output only. This is a lexical scan, not proof of no tool invocation.
+
+## 3. Seed emitter and clean-environment gap
+
+The generator path is not self-contained yet. `scripts/run_macho_backend.py` builds `macho_emit` with `themis-build --lib`, clang, the C driver `selfhost/backend/macho_driver.c` and the Rust host-runtime archive. `macho_emit` runs on the host runtime and writes the target bytes returned by the Themis emitter. Auditing it is expected to fail:
+
+```sh
+python3 scripts/audit-selfcontained.py audit \
+  --artifact <out-dir>/macho_emit --no-tamper --json
+```
+
+Result: FAIL with 32 errors at the recorded run: 3 forbidden `LC_LOAD_DYLIB` entries (`Security`, `CoreFoundation`, `libSystem`), 1 aggregated undefined-symbol error covering 254 undefined symbols, 14 undefined process/tool symbols (for example `pthread_create`), and 14 artifact tool/runtime strings (including `libthemis_host_runtime` and framework paths). This is the expected seed boundary: the seed may build the first self-contained artifact, but it is not the released compiler.
+
+The clean-environment harness can still run the seed emitter in TIR mode because the emitter invokes no external tool at run time:
+
+```sh
+python3 scripts/audit-selfcontained.py compile-run \
+  --compiler <out-dir>/macho_emit \
+  --fixture <tir.json> \
+  --compile-arg=--tir --compile-arg='{source}' --compile-arg='{output}' \
+  --expect-exit 42 --no-tamper --json
+```
+
+Recorded result:
+
+- `harness.ok = true`; compile exit 0; produced TIR target SHA-256 `833e293d...`; produced-artifact audit PASS; run exit 42; stdout empty.
+- `clean_env.path_is_empty_directory = true`; `clean_env.path_contains_forbidden_tools = false`; none of `clang`, `ld`, `as`, `codesign`, `python*`, `themis-*`, `tir-*` resolve through `PATH`.
+- `compiler_audit.ok = false` with the same 32 seed errors above; overall exit is 1.
+- `source_scan.ok = true` for `selfhost/backend`.
+
+This validates the harness path against a real generated target. It does not validate a self-contained compiler.
+
+## 4. Gaps and non-claims at this record
+
+- The emitter is not a source compiler: it accepts a template or a stage0-produced TIR document for `themis_main() -> Int` constant return. `macho_emit --tir <tir.json>` is not the `themis` source-compile CLI; the clean-env harness therefore cannot compile `examples/hello.themis` through it.
+- Stage0 `themis-lower` is still used to produce the TIR input for the TIR-mode target. The target generation itself uses no LLVM/clang/C/host-runtime/stage0.
+- The generator still depends on the C bootstrap driver, the Rust host runtime, stage0 `themis-build` and clang. The first self-contained artifact (`C1`) has not been produced; `C1`/`C2`/`C3` fixed-point evidence does not exist.
+- No clean VM has been run. `PATH` stripping is not isolation; absolute paths, shebang interpreters (the harness self-test's fake compiler deliberately uses `/bin/cp` and `/bin/sh`) and direct syscalls can bypass it.
+- This record is not full R9 acceptance and not an independent audit. The language corpus, self-compile, standard-library and import suites are out of scope here.
+
+## 5. Reproduce
+
+```sh
+python3 scripts/audit-selfcontained.py self-test
+python3 scripts/audit-selfcontained.py audit --artifact <artifact> --scan-source <compiler-source> --tamper-exec --json
+python3 scripts/audit-selfcontained.py scan --source selfhost/backend --json
+python3 scripts/audit-selfcontained.py compile-run --compiler <candidate> --fixture <tir-or-source> --expect-exit 42 --json
+```
+
+See [`README.md`](README.md) for the full command reference, allowlists and limits, and [`docs/design/self-contained-compiler.md`](../../docs/design/self-contained-compiler.md) for the R9 plan that consumes this evidence.

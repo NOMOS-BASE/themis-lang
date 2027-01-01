@@ -462,6 +462,8 @@ R9 is a new track; existing R1-R6 labels remain front-end coverage labels. The s
 
 **Artifact audits.** The R9 suite should parse the produced Mach-O itself or use `otool` only as an audit tool (not inside the compiler). It records: load commands, `LC_LOAD_DYLINKER` path, `LC_LOAD_DYLIB` absence or allowlist, `LC_CODE_SIGNATURE` presence and validity, undefined symbols, segment sizes/page alignment, entry point, and whether the compile path launched any process. The audit is evidence about the artifact, not a runtime dependency.
 
+**Acceptance toolkit.** The independent stdlib-only audit tool is [`scripts/audit-selfcontained.py`](../../scripts/audit-selfcontained.py); usage, checks and limits are in [`tests/selfcontained-audit/README.md`](../../tests/selfcontained-audit/README.md). It parses Mach-O without third-party dependencies, checks the required load commands and segment layout, verifies the embedded ad-hoc signature and `codesign --verify --strict`, checks tamper rejection, scans source and artifact strings for external tool invocation, and runs a clean-environment compile+run harness. R9.1 uses `audit` on backend outputs; R9.3 uses `compile-run` on `C1`/`C2`; the toolkit `self-test` builds its own synthetic signed fixtures. Its limits are recorded in that README: `PATH` stripping is not a clean VM, the scans are lexical heuristics, and passing the toolkit is not full R9 acceptance.
+
 **What can start now, before R6/imports finish.**
 
 - The Mach-O writer/signer, startup, syscall layer and a minimal runtime (R9.1/R9.2) against the current selfhost TIR and native corpus.
