@@ -133,6 +133,32 @@ fn v1_catalog_anchors_are_unique_inside_their_source_files() {
 }
 
 #[test]
+fn v1_catalog_anchors_are_bounded_and_source_local() {
+    // A mutation anchor must stay a compact, local source tag. Giant anchors
+    // that span unrelated functions silently drift whenever any code inside
+    // the span changes (for example the dispatch_external additions in the
+    // verifier concurrency summary), so keep anchors and replacements bounded.
+    for class in v1_classes() {
+        for m in &class.mutants {
+            assert!(
+                m.anchor.len() <= 1024,
+                "mutant {} in {} has an oversized anchor of {} bytes",
+                m.id,
+                m.file,
+                m.anchor.len()
+            );
+            assert!(
+                m.replacement.len() <= 1024,
+                "mutant {} in {} has an oversized replacement of {} bytes",
+                m.id,
+                m.file,
+                m.replacement.len()
+            );
+        }
+    }
+}
+
+#[test]
 fn score_formula_matches_d15() {
     assert_eq!(score_components(20, 17, 1).unwrap(), (17, 19));
     assert_eq!(score_components(10, 9, 0).unwrap(), (9, 10));
