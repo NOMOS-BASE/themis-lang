@@ -1,14 +1,18 @@
 # Package manifest, resolver, store and provenance conformance suite (WP-20)
 
 Tracked conformance suite for the package tool `themis-pkg` and the record
-formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001).
+formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001,
+artifact version 0.1.0; manifest record schema 1.0 and 1.1; module table
+`themis.package_module_table.v1`).
 
 The suite drives the released `themis-pkg` binary over tracked package
 fixtures, checks lock determinism, MVS selection, hard errors, yank handling,
 store immutability, build provenance, reproducibility and the
 `themis.package_module_table.v1` module table, and cross-checks the seed
-records under `spec/packaging/example-package/` and
-`spec/packaging/example-evidence/`. It never modifies compiler sources, specs
+records under `spec/packaging/example-package/`,
+`spec/packaging/example-evidence/`, `spec/packaging/example-module-package/`
+and `spec/packaging/example-module-evidence/`. It also runs
+`spec/packaging/check-package.py`. It never modifies compiler sources, specs
 or recorded evidence.
 
 ## Layout
@@ -39,6 +43,16 @@ The module fixtures add schema 1.1 packages `mod_core` 1.0.0, `mod_lib`
 `mod_core` 1.0.0) and `local_root` (a `local_path` development root). The
 runner also generates temporary schema 1.1 and schema 1.0 roots for the
 negative, data-only and stale-lock cases.
+
+The published seed records under `spec/packaging/` are covered by the same
+runner: `example-module-package/` is a schema 1.1 package (`demo_mod_app`
+0.1.0, modules `demo_mod.alpha` and `demo_mod.main`, one unlisted source) with
+its canonical empty-pin release lock, and
+`example-module-evidence/module-table.json` is the canonical module table.
+`pkg_spec_module_seed_records` regenerates the lock and table with the current
+`themis-pkg` binary and requires byte equality with the tracked records;
+`pkg_spec_packaging_check_tool` runs `spec/packaging/check-package.py` and
+requires 11 schema-valid seed records and 47 rejected negative probes.
 
 ## Runner
 
@@ -99,5 +113,12 @@ Checks:
   module content tamper and missing store entry (`PKG-ERR-HASH-MISMATCH`),
   local module drift (`PKG-ERR-HASH-MISMATCH`), missing local package
   (`PKG-ERR-PACKAGE-MISSING`) and a stale lock (`PKG-ERR-LOCK-STALE`).
+- Published seed records: the generated schema 1.1 seed lock bytes and
+  canonical module table bytes equal the tracked files under
+  `spec/packaging/example-module-package/` and
+  `spec/packaging/example-module-evidence/`; the table root, lock, content and
+  `table_hash` bindings are recomputed independently in Python; unlisted
+  `src/unlisted.themis` is not a module; `check-package.py` validates the
+  schema 1.0 and 1.1 seed records and rejects its negative probes.
 
 See `RESULTS.md` for the recorded run and `FEATURE-MAP.md` for the mapping.

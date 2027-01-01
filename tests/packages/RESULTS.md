@@ -2,11 +2,11 @@
 
 ## Recorded run
 
-- Date: 2027-01-01 (Asia/Ho_Chi_Minh)
+- Date: 2027-01-02 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/packages/run_packages_suite.py`
-- Cases: 54, all pass (`ALL 54 PACKAGE CASES PASS`, exit 0)
-- Repeat run: same 54 pass results.
+- Cases: 56, all pass (`ALL 56 PACKAGE CASES PASS`, exit 0)
+- Repeat run: same 56 pass results.
 
 ## Group summary
 
@@ -22,7 +22,8 @@
 | reproducibility | 3 | 3 | 0 |
 | seed evidence records | 3 | 3 | 0 |
 | module manifest and table | 13 | 13 | 0 |
-| total | 54 | 54 | 0 |
+| published module seed records and check tool | 2 | 2 | 0 |
+| total | 56 | 56 | 0 |
 
 ## Case results
 
@@ -82,6 +83,8 @@
 | `pkg_module_local_path_development` | PASS | dev.app+pkg.mod.core+pkg.mod.lib; local drift -> PKG-ERR-HASH-MISMATCH; missing local_lib -> PKG-ERR-PACKAGE-MISSING |
 | `pkg_module_stale_lock_fail` | PASS | manifest changed without lock regeneration -> PKG-ERR-LOCK-STALE |
 | `pkg_module_cli_out_and_human` | PASS | --out canonical bytes without newline; stdout JSON equals file; human projection includes table_hash |
+| `pkg_spec_module_seed_records` | PASS | spec example-module-package lock and example-module-evidence/module-table.json reproduce byte-for-byte; table_hash 1db36022722576b7 |
+| `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected |
 
 ## Numerical notes
 
@@ -101,6 +104,17 @@
   selects `mod_alpha` 1.0.0, `mod_core` 1.0.0 and `mod_lib` 1.2.0, and the
   module table lists five modules with `pkg.mod.lib` from the 1.2.0 content
   hash `120d4740501379b0cec6141243e159c1b6f7a33a08d1faca6c5dd9f5891c9863`.
+- Published schema 1.1 seed `spec/packaging/example-module-package/`:
+  content hash
+  `18ae8fdf215d15669ef5c6ea15799d7e76b57e00bb8d34753e5e68d5c6915da9`,
+  manifest body hash
+  `94d35a538926fa022cd963da7ae997a9004c3016d27adacea4168b6b402b7e0d`,
+  lock hash
+  `c7f439145b4e195505a222eab1a98c6033c0c25f44039a9c1ed2b7d60d9a0f77`
+  and module `table_hash`
+  `1db36022722576b7811577c98d6fbd3c53f02abdf34ae3828e8b02e7f6b213de`.
+  `spec/packaging/check-package.py` reports 11 schema-valid seed records and
+  47 rejected negative probes.
 
 ## Replay
 

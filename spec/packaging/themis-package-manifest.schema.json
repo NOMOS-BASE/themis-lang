@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/packaging/themis-package-manifest.schema.json",
-  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.0.1",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.0.1: package manifest, package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index and resolver input. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
+  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.1.0",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.1.0: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input and package module table. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
   "oneOf": [
     { "$ref": "#/$defs/package_manifest" },
     { "$ref": "#/$defs/package_lock" },
@@ -11,7 +11,8 @@
     { "$ref": "#/$defs/resolver_determinism_report" },
     { "$ref": "#/$defs/yank_record" },
     { "$ref": "#/$defs/yank_index" },
-    { "$ref": "#/$defs/resolver_input" }
+    { "$ref": "#/$defs/resolver_input" },
+    { "$ref": "#/$defs/package_module_table" }
   ],
   "$defs": {
     "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -20,6 +21,11 @@
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
     "schema_version": { "const": "1.0" },
+    "manifest_schema_version": {
+      "type": "string",
+      "enum": ["1.0", "1.1"],
+      "description": "The manifest record schema version: 1.0 (no modules member) or 1.1 (optional modules member). Schema 1.0 readers reject 1.1; a 1.0 manifest with modules is rejected."
+    },
     "canonicalization_version": { "const": "jcs-rfc8785-1" },
     "package_name": {
       "type": "string",
@@ -29,6 +35,25 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
       "description": "Repository-relative ASCII path with / separators, no leading slash and no .. segment."
+    },
+    "module_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "description": "Stable module ID: dot-separated lower_snake_case segments."
+    },
+    "module_path": {
+      "type": "string",
+      "pattern": "^(?!\\.)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*(?:^|/)\\.themis(?:/|$))(?!themis\\.manifest\\.json$)(?!themis\\.lock\\.json$)(?!themis\\.provenance\\.json$)(?!reproducibility-report\\.json$)(?!resolver-determinism-report\\.json$)[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+      "description": "Package-relative module source path: ASCII, no leading slash or dot, no empty, dot or dot-dot segment, no backslash, and no path excluded from the package content tree (a .themis segment or a reserved top-level record file)."
+    },
+    "module_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/module_id" },
+        "path": { "$ref": "#/$defs/module_path" }
+      }
     },
     "digest_record": {
       "type": "object",
@@ -116,7 +141,7 @@
         "license", "policy_metadata", "provenance"
       ],
       "properties": {
-        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "schema_version": { "$ref": "#/$defs/manifest_schema_version" },
         "record_kind": { "const": "package_manifest" },
         "name": { "$ref": "#/$defs/package_name" },
         "version": { "$ref": "#/$defs/semver" },
@@ -138,6 +163,11 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" }
         },
+        "modules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/module_entry" },
+          "description": "Optional schema 1.1 module entries sorted ascending by id; no duplicate id (checked by the check tool). Omitted or empty for a data-only package; required by a module-table request."
+        },
         "license": { "type": "string", "minLength": 1 },
         "policy_metadata": {
           "oneOf": [ { "$ref": "#/$defs/policy_metadata" }, { "type": "null" } ]
@@ -146,7 +176,13 @@
           "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ],
           "description": "provenance_hash of the package provenance record, or null for a source manifest before a build; excluded from the manifest body hash."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "schema_version": { "const": "1.0" } }, "required": ["schema_version"] },
+          "then": { "not": { "required": ["modules"] } }
+        }
+      ]
     },
     "resolver": {
       "type": "object",
@@ -460,6 +496,64 @@
         },
         "rule": { "const": "same-graph-same-lock" },
         "result": { "type": "string", "enum": ["identical", "divergent"] }
+      }
+    },
+    "module_table_root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "manifest_hash", "content_hash"],
+      "properties": {
+        "name": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "manifest_hash": { "$ref": "#/$defs/digest_record" },
+        "content_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "module_table_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_id", "package", "version", "content_hash", "source_kind",
+        "source_locator", "path", "resolved_path"
+      ],
+      "properties": {
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "package": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "source_kind": { "type": "string", "enum": ["store", "local_path"] },
+        "source_locator": { "type": "string", "minLength": 1, "pattern": "^[ -~]+$" },
+        "path": { "$ref": "#/$defs/module_path" },
+        "resolved_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[ -~]+$",
+          "description": "Path the resolver opens (absolute when the invocation roots are absolute). Derived and excluded from table_hash."
+        }
+      }
+    },
+    "package_module_table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "build_profile", "root", "lock_hash",
+        "modules", "table_hash"
+      ],
+      "properties": {
+        "schema_version": { "const": "themis.package_module_table.v1" },
+        "record_kind": { "const": "package_module_table" },
+        "build_profile": { "type": "string", "enum": ["release", "development"] },
+        "root": { "$ref": "#/$defs/module_table_root" },
+        "lock_hash": { "$ref": "#/$defs/digest_record" },
+        "modules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/module_table_entry" },
+          "description": "Module records sorted strictly ascending by module_id; no duplicate module_id (checked by the check tool)."
+        },
+        "table_hash": {
+          "$ref": "#/$defs/digest_record",
+          "description": "Digest record over the canonical bytes of the record with table_hash and every resolved_path removed. It binds module identity, package identity, content hashes, source kind, source locator and package-relative paths, not the checkout or store location."
+        }
       }
     }
   }

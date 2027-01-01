@@ -1,0 +1,5 @@
+module unlisted id "demo_mod.unlisted" generation 1 aliasing tree_borrows do
+  export version 1 fn unlisted_value () -> Int effects none do
+    ret 9
+  end
+end

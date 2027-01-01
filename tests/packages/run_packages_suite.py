@@ -4,8 +4,8 @@
 
 Exercises the released themis-pkg binary against tracked package fixtures for
 deterministic MVS resolution, lock records, store immutability, yank handling,
-build provenance, reproducibility and the seed evidence records of
-THEMIS-PKG-001.
+build provenance, reproducibility, package module tables and the seed evidence
+records of THEMIS-PKG-001 (artifact version 0.1.0).
 
 Runnable from any working directory with python3 standard library only.
 """
@@ -30,6 +30,10 @@ MOD_FIX = FIX / "modules"
 ROOT_SRC = FIX / "root" / "src"
 EXAMPLE_PACKAGE = ROOT / "spec" / "packaging" / "example-package"
 EXAMPLE_EVIDENCE = ROOT / "spec" / "packaging" / "example-evidence"
+EXAMPLE_MODULE_PACKAGE = ROOT / "spec" / "packaging" / "example-module-package"
+EXAMPLE_MODULE_TABLE = (
+    ROOT / "spec" / "packaging" / "example-module-evidence" / "module-table.json"
+)
 
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -1427,6 +1431,58 @@ def main() -> int:
             assert_true("schema themis.package_module_table.v1" in human, "schema line %r" % human[:200])
             return "--out writes canonical record without newline; stdout JSON equals file; human projection works"
 
+        def t55():
+            base = tmpdir / "cases" / "spec_module_package"
+            if base.exists():
+                shutil.rmtree(base)
+            shutil.copytree(EXAMPLE_MODULE_PACKAGE, base)
+            lock = base / "themis.lock.json"
+            tracked_lock = (EXAMPLE_MODULE_PACKAGE / "themis.lock.json").read_bytes()
+            rc, out, err = resolve(base, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            assert_true(lock.read_bytes() == tracked_lock, "generated module seed lock differs from tracked lock")
+            table_out = tmpdir / "spec_module_table.json"
+            cmd = pkg_cmd([
+                "module-table", "themis.manifest.json", "--lock", "themis.lock.json",
+                "--store", str(store), "--root-dir", ".", "--json",
+                "--out", str(table_out),
+            ])
+            rc, out, err = run(cmd, cwd=base)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(err)[:300]))
+            tracked_table = EXAMPLE_MODULE_TABLE.read_bytes()
+            written = table_out.read_bytes()
+            assert_true(written == tracked_table, "generated module table differs from tracked seed table")
+            assert_true(out.strip() == tracked_table, "stdout JSON differs from tracked seed table")
+            record = parse_module_output(out)
+            manifest = json.loads((base / "themis.manifest.json").read_text(encoding="utf-8"))
+            assert_true(manifest["schema_version"] == "1.1", "seed manifest schema_version")
+            module_ids = [entry["id"] for entry in manifest["modules"]]
+            assert_true(module_ids == ["demo_mod.alpha", "demo_mod.main"], "seed module ids %s" % module_ids)
+            assert_true(record["root"] == {
+                "name": manifest["name"],
+                "version": manifest["version"],
+                "manifest_hash": manifest_body_hash(manifest),
+                "content_hash": manifest["content_hash"],
+            }, "seed table root binding")
+            assert_true(record["lock_hash"] == digest_of_bytes(tracked_lock), "seed table lock binding")
+            table_ids = [module["module_id"] for module in record["modules"]]
+            assert_true(table_ids == module_ids, "seed table ids %s" % table_ids)
+            assert_true("demo_mod.unlisted" not in table_ids, "unlisted seed source must not be a module")
+            assert_true(record["table_hash"] == module_table_hash(record), "seed table hash recomputation")
+            return "spec module seed lock/table reproduce exactly; table_hash %s" % record["table_hash"]["digest"][:16]
+
+        def t56():
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "spec" / "packaging" / "check-package.py")],
+                cwd=str(ROOT), capture_output=True, text=True,
+            )
+            assert_true(proc.returncode == 0, "check-package exit %d: %s" % (
+                proc.returncode, (proc.stdout + proc.stderr)[:300]
+            ))
+            assert_true("PASS: 11 seed records schema-valid" in proc.stdout, "stdout %r" % proc.stdout[:300])
+            assert_true("47 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
+            return "spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected"
+
         cases = [
             ("pkg_resolve_release_exit0", t01),
             ("pkg_resolve_twice_byte_identical", t02),
@@ -1482,6 +1538,8 @@ def main() -> int:
             ("pkg_module_local_path_development", t52),
             ("pkg_module_stale_lock_fail", t53),
             ("pkg_module_cli_out_and_human", t54),
+            ("pkg_spec_module_seed_records", t55),
+            ("pkg_spec_packaging_check_tool", t56),
         ]
 
         for name, fn in cases:

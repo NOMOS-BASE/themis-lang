@@ -2,7 +2,7 @@
 
 ## Requirement to case
 
-| Requirement (THEMIS-PKG-001 / WP-20) | Case(s) |
+| Requirement (THEMIS-PKG-001 version 0.1.0 / WP-20) | Case(s) |
 |---|---|
 | Resolve twice over the same manifest graph produces byte-identical lock bytes (PKG-LOCK-01, PKG-MVS-01) | `pkg_resolve_release_exit0`, `pkg_resolve_twice_byte_identical`, `pkg_lock_canonical_bytes` |
 | Resolver identity, version, policy `mvs` and fixed tie-break recorded in the lock | `pkg_lock_resolver_echo` |
@@ -42,6 +42,8 @@
 | Store module content verified before resolution; tamper and missing store entry fail (`PKG-ERR-HASH-MISMATCH`); missing local package (`PKG-ERR-PACKAGE-MISSING`) | `pkg_module_store_content_verified`, `pkg_module_local_path_development` |
 | Development `local_path` module resolution and drift detection; stale lock rejected before module resolution (`PKG-ERR-LOCK-STALE`) | `pkg_module_local_path_development`, `pkg_module_stale_lock_fail` |
 | Module table CLI: positional or `--manifest` manifest, inferred or explicit profile, `--json`, `--out`, human projection, `PKG-ERR-*` stderr and exit 1 | `pkg_module_cli_out_and_human`, `pkg_module_missing_file_fail`, `pkg_module_stale_lock_fail` |
+| Published schema 1.1 seed package and canonical `themis.package_module_table.v1` seed table; lock and table reproduce from `themis-pkg`; unlisted source not a module; root/lock/content/table_hash bindings | `pkg_spec_module_seed_records` |
+| `spec/packaging/check-package.py` validates 11 seed records and rejects 47 negative probes (1.0/1.1 compatibility, module paths, duplicates, body-hash coverage, table bindings, `resolved_path` exclusion) | `pkg_spec_packaging_check_tool` |
 
 ## Fixture map
 
@@ -74,3 +76,5 @@
 | `fixtures/modules/single` | `mod_app` | schema 1.1 root with `app.alpha` and `app.main` modules and an unlisted source file |
 | `fixtures/modules/mvs_root` | `mod_root` | schema 1.1 root requiring `mod_alpha =1.0.0` and `mod_lib ^1.0.0`; MVS module selection and store verification |
 | `fixtures/modules/local_root` | `dev_root` | schema 1.1 development root requiring `mod_lib` from `local_path` `local_lib` |
+| `spec/packaging/example-module-package` | `demo_mod_app` | published schema 1.1 seed package: modules `demo_mod.alpha`/`demo_mod.main`, unlisted `src/unlisted.themis`, canonical empty-pin release lock |
+| `spec/packaging/example-module-evidence/module-table.json` | `demo_mod_app` | published canonical module table seed with `table_hash` |

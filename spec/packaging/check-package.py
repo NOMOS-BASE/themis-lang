@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validation for THEMIS-PKG-001 seed records (manifest, lock, provenance, reports).
+"""Validation for THEMIS-PKG-001 seed records (manifest, lock, provenance, reports, module table).
 
 Run from the repository root:
 
@@ -17,12 +17,23 @@ Checks:
      release and the provenance toolchain pin is an exact major.minor.patch.
   5. The reproducibility report records two equal content hashes for identical
      inputs; the resolver determinism report records two equal lock hashes.
-  6. Negative probes are rejected: schema probes (bare digest, unknown field,
+  6. The schema 1.1 example module package and the
+     `themis.package_module_table.v1` seed table are checked: module paths are
+     covered by the content tree, module IDs are sorted and unique, the table
+     root/lock bindings match the manifest and canonical lock bytes, and
+     `table_hash` follows the canonical projection rule.
+  7. Negative probes are rejected: schema probes (bare digest, unknown field,
      wrong schema_version, range requirement, wrong resolver policy, non-exact
      pin, floating LLVM pin, absolute path, yanked false, one-build report,
-     unknown tie-break, incomplete digest record) and semantic probes (stale
-     lock, local_path release pin, non-exact LLVM pin, divergent content hash,
-     unsorted pins, mismatched resolver lock hash).
+     unknown tie-break, incomplete digest record, schema 1.0 manifest with
+     modules, escaping or excluded module path, bad module ID, unknown module
+     entry member, module table missing table_hash or resolved_path, module
+     table with unknown field or wrong schema_version) and semantic probes
+     (stale lock, local_path release pin, non-exact LLVM pin, divergent content
+     hash, unsorted pins, mismatched resolver lock hash, unsorted or duplicate
+     manifest/table modules, manifest body hash ignoring modules, table hash
+     binding resolved_path, module path outside the content tree, missing
+     modules listing).
 """
 
 from __future__ import annotations
@@ -37,6 +48,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PKG_DIR = os.path.join(ROOT, "spec", "packaging", "example-package")
 EV_DIR = os.path.join(ROOT, "spec", "packaging", "example-evidence")
+MODULE_PKG_DIR = os.path.join(ROOT, "spec", "packaging", "example-module-package")
+MODULE_TABLE_PATH = os.path.join(
+    ROOT, "spec", "packaging", "example-module-evidence", "module-table.json"
+)
 SCHEMA_PATH = os.path.join(ROOT, "spec", "packaging", "themis-package-manifest.schema.json")
 
 try:
@@ -109,6 +124,15 @@ def manifest_body_hash(manifest: dict) -> dict:
     return digest_record(canonical_bytes(body))
 
 
+def module_table_hash(record: dict) -> dict:
+    """Digest record over the canonical record minus table_hash and resolved_path."""
+    projection = copy.deepcopy(record)
+    projection.pop("table_hash", None)
+    for module in projection.get("modules", []):
+        module.pop("resolved_path", None)
+    return digest_record(canonical_bytes(projection))
+
+
 def load(name: str, base: str = PKG_DIR):
     with open(os.path.join(base, name), encoding="utf-8") as fh:
         return json.load(fh)
@@ -131,6 +155,11 @@ def main() -> int:
     resolver_report = load("resolver-determinism-report.json", EV_DIR)
     resolver_input = load("resolver-input.json", EV_DIR)
     demo_lib = load("demo-lib.manifest.json", EV_DIR)
+    module_manifest = load("themis.manifest.json", MODULE_PKG_DIR)
+    module_lock = load("themis.lock.json", MODULE_PKG_DIR)
+    with open(MODULE_TABLE_PATH, "rb") as fh:
+        module_table_bytes = fh.read()
+    module_table = json.loads(module_table_bytes.decode("utf-8"))
 
     records = {
         "themis.manifest.json": manifest,
@@ -141,6 +170,9 @@ def main() -> int:
         "resolver-determinism-report.json": resolver_report,
         "resolver-input.json": resolver_input,
         "demo-lib.manifest.json": demo_lib,
+        "example-module-package/themis.manifest.json": module_manifest,
+        "example-module-package/themis.lock.json": module_lock,
+        "example-module-evidence/module-table.json": module_table,
     }
     for name, record in records.items():
         errors = list(validator.iter_errors(record))
@@ -270,6 +302,117 @@ def main() -> int:
     require(resolver_input["root_manifest"] == manifest,
             "resolver_input root_manifest != themis.manifest.json")
 
+    # 5b. Schema 1.1 module package and themis.package_module_table.v1 seed.
+    module_paths = content_tree_paths(MODULE_PKG_DIR)
+    require(
+        module_paths == ["src/alpha.themis", "src/main.themis", "src/unlisted.themis"],
+        f"unexpected module package content tree: {module_paths}",
+    )
+    module_content = package_content_hash(
+        MODULE_PKG_DIR, module_paths, module_manifest["content_hash"]["hash_algorithm"]
+    )
+    require(
+        module_manifest["content_hash"] == module_content,
+        f"module package content_hash {module_manifest['content_hash']['digest']} != recomputed {module_content['digest']}",
+    )
+    require(module_manifest["schema_version"] == "1.1", "module package manifest schema_version is not 1.1")
+    require("modules" in module_manifest, "module package manifest has no modules listing")
+    module_ids = [entry["id"] for entry in module_manifest.get("modules", [])]
+    require(
+        module_ids == ["demo_mod.alpha", "demo_mod.main"],
+        f"module package module IDs are not the expected sorted pair: {module_ids}",
+    )
+    require(module_ids == sorted(module_ids), "module package manifest modules not sorted by id")
+    require(len(module_ids) == len(set(module_ids)), "module package manifest has duplicate module IDs")
+    for entry in module_manifest.get("modules", []):
+        require(
+            entry["path"] in module_paths,
+            f"module {entry['id']} path {entry['path']} is not covered by the package content tree",
+        )
+    require("demo_mod.unlisted" not in module_ids, "unlisted file was auto-discovered as a module")
+
+    module_mhash = manifest_body_hash(module_manifest)
+    require(
+        module_lock["root"]["manifest_hash"] == module_mhash,
+        "module lock root.manifest_hash != module manifest body hash",
+    )
+    module_lock_file = open(os.path.join(MODULE_PKG_DIR, "themis.lock.json"), "rb").read()
+    require(
+        module_lock_file == canonical_bytes(module_lock),
+        "example-module-package/themis.lock.json bytes are not canonical JSON",
+    )
+    require(module_lock["pins"] == [], "module seed lock has pins but no dependencies")
+    require(module_lock["build_profile"] == "release", "module seed lock build_profile is not release")
+    require(
+        module_lock["root"]["name"] == module_manifest["name"]
+        and module_lock["root"]["version"] == module_manifest["version"],
+        "module lock root does not match the module manifest",
+    )
+    require(
+        module_lock["source_revision"] == module_manifest["source_revision"],
+        "module lock source_revision != module manifest source_revision",
+    )
+    module_lhash = digest_record(module_lock_file)
+
+    require(
+        module_table_bytes == canonical_bytes(module_table),
+        "example-module-evidence/module-table.json bytes are not the canonical JSON bytes of the record",
+    )
+    require(
+        module_table["schema_version"] == "themis.package_module_table.v1",
+        "module table schema_version is not themis.package_module_table.v1",
+    )
+    require(module_table["record_kind"] == "package_module_table", "module table record_kind is wrong")
+    require(module_table["build_profile"] == "release", "module table build_profile is not release")
+    require(
+        module_table["root"]
+        == {
+            "name": module_manifest["name"],
+            "version": module_manifest["version"],
+            "manifest_hash": module_mhash,
+            "content_hash": module_content,
+        },
+        "module table root does not bind the module manifest name, version, body hash and content hash",
+    )
+    require(module_table["lock_hash"] == module_lhash, "module table lock_hash != recomputed lock hash")
+    table_ids = [entry["module_id"] for entry in module_table["modules"]]
+    require(table_ids == sorted(table_ids), "module table modules not sorted by module_id")
+    require(len(table_ids) == len(set(table_ids)), "module table modules have duplicate module_id")
+    require(table_ids == module_ids, "module table module IDs do not equal the manifest modules listing")
+    manifest_by_id = {entry["id"]: entry for entry in module_manifest["modules"]}
+    for entry in module_table["modules"]:
+        expected = manifest_by_id[entry["module_id"]]
+        require(entry["package"] == module_manifest["name"], f"module table {entry['module_id']} package mismatch")
+        require(entry["version"] == module_manifest["version"], f"module table {entry['module_id']} version mismatch")
+        require(
+            entry["content_hash"] == module_content,
+            f"module table {entry['module_id']} content_hash mismatch",
+        )
+        require(entry["source_kind"] == "local_path", f"module table {entry['module_id']} source_kind mismatch")
+        require(entry["source_locator"] == ".", f"module table {entry['module_id']} source_locator mismatch")
+        require(entry["path"] == expected["path"], f"module table {entry['module_id']} path mismatch")
+        require(
+            entry["resolved_path"] == expected["path"],
+            f"module table {entry['module_id']} resolved_path is not the relative package path",
+        )
+    require(
+        module_table["table_hash"] == module_table_hash(module_table),
+        "module table table_hash != recomputed digest",
+    )
+    # The hash projection excludes resolved_path; changing only that field must
+    # not change the digest. Moving a module path must change the body hash.
+    resolved_changed = copy.deepcopy(module_table)
+    resolved_changed["modules"][0]["resolved_path"] = "/host/checkout/src/alpha.themis"
+    require(
+        module_table_hash(resolved_changed) == module_table["table_hash"],
+        "module table_hash binds resolved_path",
+    )
+    without_modules = {k: v for k, v in module_manifest.items() if k != "modules"}
+    require(
+        manifest_body_hash(without_modules) != module_mhash,
+        "module manifest body hash ignores the modules listing",
+    )
+
     # 6. Schema negative probes.
     schema_negative = []
 
@@ -333,6 +476,58 @@ def main() -> int:
     del p["canonicalization_version"]
     schema_negative.append(("digest record without canonicalization_version", p))
 
+    p = copy.deepcopy(module_manifest)
+    p["schema_version"] = "1.0"
+    schema_negative.append(("schema 1.0 manifest carrying a modules listing", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["path"] = "../escape.themis"
+    schema_negative.append(("module path with a parent segment", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["path"] = "/abs/alpha.themis"
+    schema_negative.append(("module path absolute", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["path"] = "themis.manifest.json"
+    schema_negative.append(("module path naming an excluded package record", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["path"] = ".themis/hidden.themis"
+    schema_negative.append(("module path under a .themis directory", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["id"] = "Demo.Bad"
+    schema_negative.append(("module ID outside the lower_snake_case grammar", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"][0]["unexpected"] = True
+    schema_negative.append(("module entry with an unknown member", p))
+
+    p = copy.deepcopy(module_manifest)
+    p["modules"] = {"demo_mod.alpha": "src/alpha.themis"}
+    schema_negative.append(("modules listing that is not an array", p))
+
+    p = copy.deepcopy(module_table)
+    p["unexpected_field"] = True
+    schema_negative.append(("module table with an unknown field", p))
+
+    p = copy.deepcopy(module_table)
+    p["schema_version"] = "1.0"
+    schema_negative.append(("module table with a family schema_version value", p))
+
+    p = copy.deepcopy(module_table)
+    del p["table_hash"]
+    schema_negative.append(("module table without table_hash", p))
+
+    p = copy.deepcopy(module_table)
+    del p["modules"][0]["resolved_path"]
+    schema_negative.append(("module table entry without resolved_path", p))
+
+    p = copy.deepcopy(module_table)
+    p["modules"][0]["source_kind"] = "registry"
+    schema_negative.append(("module table entry with an unknown source_kind", p))
+
     for label, value in schema_negative:
         if not list(validator.iter_errors(value)):
             failures.append(f"schema negative probe was accepted: {label}")
@@ -383,6 +578,124 @@ def main() -> int:
         )
     )
 
+    unsorted_modules = copy.deepcopy(module_manifest)
+    unsorted_modules["modules"] = list(reversed(unsorted_modules["modules"]))
+    semantic_negative.append(
+        (
+            "module manifest modules unsorted by id",
+            [entry["id"] for entry in unsorted_modules["modules"]]
+            == sorted(entry["id"] for entry in unsorted_modules["modules"]),
+        )
+    )
+
+    duplicate_modules = copy.deepcopy(module_manifest)
+    duplicate_modules["modules"][1]["id"] = duplicate_modules["modules"][0]["id"]
+    semantic_negative.append(
+        (
+            "duplicate module ID in the manifest",
+            len([entry["id"] for entry in duplicate_modules["modules"]])
+            == len({entry["id"] for entry in duplicate_modules["modules"]}),
+        )
+    )
+
+    uncovered = copy.deepcopy(module_manifest)
+    uncovered["modules"][0]["path"] = "src/missing.themis"
+    semantic_negative.append(
+        (
+            "module entry path not covered by the content tree",
+            all(entry["path"] in module_paths for entry in uncovered["modules"]),
+        )
+    )
+
+    no_listing = copy.deepcopy(module_manifest)
+    del no_listing["modules"]
+    semantic_negative.append(
+        (
+            "module table inputs without a modules listing",
+            "modules" in no_listing,
+        )
+    )
+
+    unsorted_table = copy.deepcopy(module_table)
+    unsorted_table["modules"] = list(reversed(unsorted_table["modules"]))
+    semantic_negative.append(
+        (
+            "module table modules unsorted by module_id",
+            [entry["module_id"] for entry in unsorted_table["modules"]]
+            == sorted(entry["module_id"] for entry in unsorted_table["modules"]),
+        )
+    )
+
+    duplicate_table = copy.deepcopy(module_table)
+    duplicate_table["modules"][1]["module_id"] = duplicate_table["modules"][0]["module_id"]
+    semantic_negative.append(
+        (
+            "duplicate module_id in the module table",
+            len([entry["module_id"] for entry in duplicate_table["modules"]])
+            == len({entry["module_id"] for entry in duplicate_table["modules"]}),
+        )
+    )
+
+    bad_table_content = copy.deepcopy(module_table)
+    bad_table_content["modules"][0]["content_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "module table content_hash mismatch",
+            bad_table_content["modules"][0]["content_hash"] == module_content,
+        )
+    )
+
+    bad_table_root = copy.deepcopy(module_table)
+    bad_table_root["root"]["manifest_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "module table root manifest_hash mismatch",
+            bad_table_root["root"]["manifest_hash"] == module_mhash,
+        )
+    )
+
+    bad_table_lock = copy.deepcopy(module_table)
+    bad_table_lock["lock_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "module table lock_hash mismatch",
+            bad_table_lock["lock_hash"] == module_lhash,
+        )
+    )
+
+    bad_table_hash = copy.deepcopy(module_table)
+    bad_table_hash["table_hash"]["digest"] = "0" * 64
+    semantic_negative.append(
+        (
+            "module table table_hash mismatch",
+            bad_table_hash["table_hash"] == module_table_hash(bad_table_hash),
+        )
+    )
+
+    semantic_negative.append(
+        (
+            "table_hash changes when only resolved_path changes",
+            module_table_hash(resolved_changed) != module_table["table_hash"],
+        )
+    )
+
+    semantic_negative.append(
+        (
+            "manifest body hash ignores the modules listing",
+            manifest_body_hash(without_modules) == module_mhash,
+        )
+    )
+
+    table_unlisted = copy.deepcopy(module_table)
+    table_unlisted["modules"][0]["module_id"] = "demo_mod.unlisted"
+    semantic_negative.append(
+        (
+            "module table lists a module absent from the manifest",
+            {entry["module_id"] for entry in table_unlisted["modules"]}
+            == set(module_ids),
+        )
+    )
+
     for label, condition in semantic_negative:
         if condition:
             failures.append(f"semantic negative probe was accepted: {label}")
@@ -393,9 +706,10 @@ def main() -> int:
             print(f"FAIL: {failure}")
         return 1
     print(
-        "PASS: 8 seed records schema-valid; content hash, manifest body hash, lock hash, "
-        "provenance hash, requirement graph hash and yank index hash recomputed and equal; "
-        f"release pin and determinism rules checked; {total_negative} negative probes rejected"
+        f"PASS: {len(records)} seed records schema-valid; content hash, manifest body hash, "
+        "lock hash, provenance hash, requirement graph hash, yank index hash and module "
+        "table hash recomputed and equal; release pin, determinism and module table rules "
+        f"checked; {total_negative} negative probes rejected"
     )
     return 0
 

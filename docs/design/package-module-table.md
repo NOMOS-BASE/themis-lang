@@ -1,8 +1,8 @@
 # Package module table: manifest schema 1.1 and `themis.package_module_table.v1`
 
-Status: implementation record for the package-tool slice (non-normative). Date: 1 January 2027. This note records the manifest schema 1.1 `modules` contract, the deterministic module table that `themis-pkg` derives from the root manifest, the lock and the verified package set, the public Rust API and the `module-table` command. It implements the package-side part of section 4.2 of [the module import design proposal](./module-import-resolution.md).
+Status: implementation record for the package-tool slice (non-normative). Date: 2 January 2027. This note records the manifest schema 1.1 `modules` contract, the deterministic module table that `themis-pkg` derives from the root manifest, the lock and the verified package set, the public Rust API and the `module-table` command. It implements the package-side part of section 4.2 of [the module import design proposal](./module-import-resolution.md). The contract is published normatively in [THEMIS-PKG-001 version 0.1.0](../../spec/packaging/themis-package-manifest.md) section 3.4 and section 10.
 
-This slice does not claim package imports end to end. The build driver still has to consume the table, check each module header `id` against its manifest entry, extract interfaces and bind interface hashes to modules, and carry the table into the build plan and provenance. The package manifest specification and its JSON schema still publish record schema 1.0; the exact files that need a version bump at freeze are listed in section 7.
+This slice does not claim package imports end to end. The build driver still has to consume the table, check each module header `id` against its manifest entry, extract interfaces and bind interface hashes to modules, and carry the table into the build plan and provenance. The package manifest specification, JSON Schema and check tool now publish manifest record schema 1.1 (with schema 1.0 still accepted) and `themis.package_module_table.v1`; the remaining general-document version pins are listed in section 7.2.
 
 ## 0. Scope and terms
 
@@ -279,7 +279,8 @@ The module table runs the lock verifier before reading a module source. A packag
 
 - [compiler/crates/pkg/tests/module_table.rs](../../compiler/crates/pkg/tests/module_table.rs) adds 15 integration tests: schema 1.1 parsing and 1.0 compatibility, duplicate and malformed entries, ID and path negatives, single-package sorting and unlisted-file exclusion, MVS multi-package selection (1.2.0 chosen over 1.0.0 and 1.4.0), duplicate IDs across packages, missing listing and missing files (local and store), content-tree exclusions, symlink traversal, store tamper/missing entry, development `local_path` resolution and drift/missing package, stale lock and incomplete development lock, portable `table_hash`, closed record validation, the loaded-record API and the CLI.
 - `cargo test --manifest-path compiler/Cargo.toml -p themis-pkg` passes 55 tests: 3 CLI, 8 digest/manifest, 15 module table, 14 resolver, 7 store/provenance, 8 verify.
-- [tests/packages/run_packages_suite.py](../../tests/packages/run_packages_suite.py) grows from 41 to 54 cases. The 13 new cases cover single-package modules, deterministic and portable table digest, MVS selection with modules, duplicate IDs, invalid paths, missing module file, missing listing, schema 1.0 not module-aware, data-only dependency, store content verification, `local_path` development resolution, stale lock and CLI `--out`/human output. New tracked fixtures live under `tests/packages/fixtures/packages/mod_*` and `tests/packages/fixtures/modules/`.
+- [tests/packages/run_packages_suite.py](../../tests/packages/run_packages_suite.py) grows from 41 to 56 cases. The 13 module cases cover single-package modules, deterministic and portable table digest, MVS selection with modules, duplicate IDs, invalid paths, missing module file, missing listing, schema 1.0 not module-aware, data-only dependency, store content verification, `local_path` development resolution, stale lock and CLI `--out`/human output; 2 seed-record cases cross-check `spec/packaging/example-module-package` and `example-module-evidence/module-table.json` against the tool's generated lock and canonical table bytes. New tracked fixtures live under `tests/packages/fixtures/packages/mod_*` and `tests/packages/fixtures/modules/`.
+- `python3 spec/packaging/check-package.py` passes with 11 seed records schema-valid (including the schema 1.1 module package, its lock and the module table) and 47 negative probes rejected; it recomputes the module table hash and checks the seed table bytes are canonical and equal to `themis-pkg module-table --out` output.
 - `python3 scripts/check-docs.py` passes 12/12 rules.
 
 See [tests/packages/RESULTS.md](../../tests/packages/RESULTS.md) for the recorded run and the exact digests.
@@ -294,18 +295,28 @@ See [tests/packages/RESULTS.md](../../tests/packages/RESULTS.md) for the recorde
 4. Carry module package bindings into per-module TIR/objects and the link verifier.
 5. Reconcile the driver's prototype workspace manifest reader with the canonical schema 1.1 form. The prototype fixtures under `tests/imports/cases` currently use a shorthand `"schema_version": "themis.package_manifest.v1.1"` and, in one positive case, an unsorted `modules` array. The package tooling accepts only the canonical `"schema_version": "1.1"` with modules sorted by ID; the driver must either read the canonical form or map the prototype shorthand before calling this API. These fixtures are owned by the imports workstream and are not changed here.
 
-### 7.2 Freeze pins
+### 7.2 Publication status and remaining pins
 
-At freeze, update these owning artifacts; this slice does not edit them:
+Published in this task (THEMIS-PKG-001 version 0.1.0, manifest record schema 1.1; other family records remain schema 1.0):
 
-| File | Change needed |
+| File | Published change |
 |---|---|
-| [spec/packaging/themis-package-manifest.md](../../spec/packaging/themis-package-manifest.md) | Publish record schema 1.1: optional sorted `modules` array with closed `{id, path}` entries, 1.0 still accepted, module ID/path rules, `modules` part of the manifest body hash. Add `package_module_table` / `themis.package_module_table.v1` as a record kind if the specification owns it, or reference this design note as a prototype record. Bump the artifact version and record schema version. |
-| [spec/packaging/themis-package-manifest.schema.json](../../spec/packaging/themis-package-manifest.schema.json) | Accept `schema_version` `1.0` and `1.1` (or a `oneOf` per version), add the closed `modules` array for 1.1, and add the module table record definition if published. |
-| [spec/packaging/check-package.py](../../spec/packaging/check-package.py) | Validate 1.1 manifests with modules and recompute the module table digest if the record is published. |
-| [docs/design/module-import-resolution.md](./module-import-resolution.md) | Section 4.2 and the stage table can record that the package module table, manifest 1.1 and store/local resolution landed. |
-| [docs/module-imports.md](../module-imports.md) | Owner: imports workstream. Record that the driver consumes `themis_pkg::module_table` once wired, and note the manifest schema 1.1 canonical form. |
-| [docs/README.md](../README.md) | Add this design note to the document hub if the lead wants it indexed there. |
+| [spec/packaging/themis-package-manifest.md](../../spec/packaging/themis-package-manifest.md) | Artifact version 0.1.0; manifest record schema 1.0/1.1 compatibility and 1.0+modules rejection; section 3.4 module entries and schema 1.1 rules; section 10 `themis.package_module_table.v1` fields, failure rules, determinism, API and CLI; section 2.4 module table hash projection; new error codes; `PKG-MODULE-01` and `PKG-TABLE-01`; driver-wiring limit recorded. |
+| [spec/packaging/themis-package-manifest.schema.json](../../spec/packaging/themis-package-manifest.schema.json) | Manifest `schema_version` enum `1.0`/`1.1`; 1.0 excludes `modules`; closed `module_entry` with module ID and content-tree-covered path patterns; module table record definitions. |
+| [spec/packaging/check-package.py](../../spec/packaging/check-package.py) | Validates 11 seed records, including `example-module-package/` and `example-module-evidence/module-table.json`; recomputes `table_hash`; 47 negative probes cover the 1.0/1.1 rules, module paths, duplicates, body-hash coverage, table bindings and the `resolved_path` exclusion. |
+| [spec/packaging/example-module-package/](../../spec/packaging/example-module-package/themis.manifest.json) and [spec/packaging/example-module-evidence/module-table.json](../../spec/packaging/example-module-evidence/module-table.json) | Schema 1.1 seed package with two modules and one unlisted source, its canonical empty-pin release lock, and the canonical derived module table. |
+
+Remaining version pins in general documentation, owned by task-33 and other workstreams and not edited here:
+
+| File | Current pin to update |
+|---|---|
+| `CHANGELOG.md` | Current-release affected-document list names THEMIS-PKG-001 at 0.0.1; the 31 December 2026 entry records version 0.0.1 and record schema 1.0. Add the 0.1.0/schema 1.1 entry and new record kind. |
+| `docs/plan/build-plan.md` | Companion artifact table and WP-20 summary record THEMIS-PKG-001 0.0.1 and record schema 1.0 (package cases 41/41, crate tests 40); update to 0.1.0, schema 1.1, 56/56 package cases and 55 crate tests. |
+| `spec/documentation-index.md` | `spec/packaging/` inventory, change log and version index record THEMIS-PKG-001 0.0.1 and record schema 1.0. |
+| `spec/registry/themis-registry.md` | Version fields table consumes THEMIS-PKG-001 0.0.1 record schema 1.0; review for the 1.1 compatibility statement. |
+| `docs/README.md` | Add this design note and the updated packaging artifact note to the document hub if the lead wants them indexed. |
+| `docs/design/module-import-resolution.md` | Section 4.2 and the stage table can record that manifest schema 1.1, the package module table, module-table CLI and store/local resolution landed. |
+| `docs/module-imports.md` | Owner: imports workstream. Record that the driver consumes `themis_pkg::module_table` once wired, and note the canonical manifest schema 1.1 form. |
 
 ### 7.3 Non-claims
 
@@ -314,4 +325,4 @@ At freeze, update these owning artifacts; this slice does not edit them:
 - Module headers, interface records, interface hashes and ABI checks are not read. The table binds source location and content identity only.
 - MVS stays package-level. No module-level resolver, module-level lock pin or second version selection is introduced. The lock format and resolver behavior are unchanged.
 - The table is not a committed lock record. It is a derived record for the driver and build evidence; `themis.lock.json` remains the package authority.
-- The specification still publishes schema 1.0 and no `package_module_table` record until the files in section 7.2 are updated.
+- The normative publication in section 7.2 covers the package-side contract only. The driver-wiring limits of section 7.1 and section 11.4 of THEMIS-PKG-001 still apply; general documentation pins in section 7.2 remain pending until their owners update them.
