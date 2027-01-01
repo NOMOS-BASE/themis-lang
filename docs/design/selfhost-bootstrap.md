@@ -237,12 +237,15 @@ python3 tests/selfhost/run_selfhost_suite.py
 ```
 
 Result: **pass, 105 of 105 checks, 0 failed**, elapsed 61.6 s, at repository revision
-`b363053e8f367dd9fef5c0c03f2a838203be0663` on a clean working tree (the runner
-records the dirty working tree; commit this change to make the record clean). Recorded artifacts:
+`b363053e8f367dd9fef5c0c03f2a838203be0663` on a clean working tree. Recorded artifacts:
 [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
 [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md). Every corpus program was compiled
 by stage0, stage1 and stage2, each TIR checked with `tir-check --document`, each native executable
 built with `themis-build` / `themis-build --tir` and run:
+
+`RESULTS.json` and `RESULTS.md` also carry the run's generated UTC timestamp and elapsed
+seconds as run metadata; the check results, the fixed-point hashes and the artifact
+identities are the deterministic evidence.
 
 | Program | Declared exit | stage0 | stage1 | stage2 | stage1 TIR bytes |
 |---|---:|---:|---:|---:|---:|

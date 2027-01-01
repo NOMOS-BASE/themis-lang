@@ -484,7 +484,10 @@ Observed results of the recorded run:
    design. Per-request caps are listed in section 6.7: 2000 files, 4096
    directories, 1 MiB per file, 16 MiB total text bytes across roots and
    overlays, 512 results; files over 1 MiB are skipped for workspace indexing,
-   and unopened request documents over 4 MiB are not read.
+   and unopened request documents over 4 MiB are not read. An unopened `file:`
+   URI supplied directly to a `textDocument/*` request is a trusted-editor
+   request and is not required to lie under a configured root; root containment
+   and symlink skipping apply to `workspace/symbol` discovery.
 7. **Incremental sync is still unsupported.** `didChange` with a `range` is
    logged and skipped as in V0; clients must use full-text changes
    (`textDocumentSync = 1`).

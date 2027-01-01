@@ -22,6 +22,11 @@ nav:
       - TIR Schema: spec/tir/themis-tir-schema.md
       - VM Bytecode Format: spec/bytecode/themis-bytecode.md
       - Versioning Policy: spec/compatibility/versioning-policy.md
+      - LSP Editor Protocol: spec/lsp/themis-lsp.md
+      - Remote Package Registry: spec/registry/themis-registry.md
+      - Distributed Runtime: spec/distributed/themis-distributed-runtime.md
+      - Post-V1 Language Extensions: spec/language/themis-post-v1-extensions.md
+      - Self-Hosted Compiler Bootstrap: spec/selfhost/themis-selfhost-bootstrap.md
   - Policies:
       - Policy index: policy/README.md
       - Contribution Policy: policy/THEMIS-CONTRIBUTION-POLICY.md
@@ -43,6 +48,15 @@ nav:
           - Claim evidence schema draft: docs/design/claim-evidence-schema-draft.md
           - Language design brief: docs/design/language-design-brief.md
           - TIR schema draft: docs/design/tir-schema-draft.md
+          - Post-V1 language syntax: docs/design/post-v1-language-syntax.md
+          - Post-V1 static semantics: docs/design/post-v1-static-semantics.md
+          - Post-V1 runtime semantics: docs/design/post-v1-runtime-semantics.md
+          - LSP symbol index and navigation: docs/design/lsp-symbols.md
+          - Remote package registry: docs/design/registry-remote-registry.md
+          - Distributed runtime: docs/design/distributed-runtime.md
+          - Self-hosted compiler bootstrap: docs/design/selfhost-bootstrap.md
+          - Post-V1 closure evidence audit: docs/design/post-v1-closure.md
+          - Independent post-V1 audit: docs/design/post-v1-audit.md
       - Decision records:
           - Decision register: docs/decisions/README.md
           - DR-ARCH-D01: docs/decisions/DR-ARCH-D01.md
@@ -65,8 +79,12 @@ nav:
           - DR-IDX-D26: docs/decisions/DR-IDX-D26.md
           - DR-IDX-D27: docs/decisions/DR-IDX-D27.md
           - DR-IDX-D28: docs/decisions/DR-IDX-D28.md
+          - DR-IDX-D34: docs/decisions/DR-IDX-D34.md
           - DR-LDS-D04: docs/decisions/DR-LDS-D04.md
           - DR-LDS-D12: docs/decisions/DR-LDS-D12.md
+          - DR-LDS-D31: docs/decisions/DR-LDS-D31.md
+          - DR-LDS-D32: docs/decisions/DR-LDS-D32.md
+          - DR-LDS-D33: docs/decisions/DR-LDS-D33.md
           - DR-LDS-O04: docs/decisions/DR-LDS-O04.md
           - DR-LDS-O05: docs/decisions/DR-LDS-O05.md
           - DR-LDS-O06: docs/decisions/DR-LDS-O06.md

@@ -108,6 +108,7 @@ Normative companion artifacts, owned by the specification set:
 | Post-V1 static semantics design record (IFC, refinement and dependent fragment, specialization) | Language implementers | Design record | [`docs/design/post-v1-static-semantics.md`](design/post-v1-static-semantics.md) |
 | Self-hosted bootstrap design record (SB-0.1 compiler, stage protocol and declared limits) | Language implementers, auditors | Design record | [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md) |
 | Post-V1 closure evidence audit | Auditors | Design record | [`docs/design/post-v1-closure.md`](design/post-v1-closure.md) |
+| Independent whole-repo audit for release 0.3.0 (post-V1 expansion, review fixes, docs and claims) | Auditors, maintainers | Design record | [`docs/design/post-v1-audit.md`](design/post-v1-audit.md) |
 | V1 acceptance audit (GATE-09 to GATE-12 criteria to evidence) | Auditors | Design record | [`docs/design/v1-acceptance-audit.md`](design/v1-acceptance-audit.md) and [`docs/design/v1-acceptance-audit.json`](design/v1-acceptance-audit.json) |
 
 ## Decisions
