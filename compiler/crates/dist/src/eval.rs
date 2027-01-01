@@ -198,6 +198,11 @@ pub enum EvalError {
     Cancelled,
     TimedOut,
     Resource,
+    /// The configured process CPU budget was exceeded at an evaluation
+    /// checkpoint; mapped by the node to `DIST-ERR-RESOURCE` without exiting.
+    CpuBudget {
+        budget_us: u64,
+    },
     Remote(String),
 }
 
@@ -208,16 +213,49 @@ pub struct EvalContext {
     pub cancel: Arc<AtomicBool>,
     pub steps: u64,
     pub max_steps: u64,
+    /// Process CPU budget from the node's `THEMIS_RESOURCE_*` contract; 0 = no
+    /// absolute cap.
+    pub cpu_budget_us: u64,
+    pub cpu_rate_explicit: bool,
+    pub cpu_rate_percent: u32,
+    pub cpu_total_cores: u32,
 }
 
 impl EvalContext {
     pub fn new(deadline: Instant, cancel: Arc<AtomicBool>) -> EvalContext {
+        let (cpu_budget_us, cpu_rate_explicit, cpu_rate_percent, cpu_total_cores) =
+            match crate::resource::current() {
+                Some(contract) => (
+                    contract.effective.cpu_budget_us,
+                    contract.rate_explicit(),
+                    contract.effective.cpu_rate_percent,
+                    contract.total_cores,
+                ),
+                None => (0, false, 85, 1),
+            };
         EvalContext {
             deadline,
             cancel,
             steps: 0,
             max_steps: MAX_EVAL_STEPS,
+            cpu_budget_us,
+            cpu_rate_explicit,
+            cpu_rate_percent,
+            cpu_total_cores,
         }
+    }
+
+    /// Attach an explicit contract to this context (tests and embedders that
+    /// do not run node startup).
+    pub fn with_resource_contract(
+        mut self,
+        contract: &themis_runner::runtime_contract::Contract,
+    ) -> EvalContext {
+        self.cpu_budget_us = contract.effective.cpu_budget_us;
+        self.cpu_rate_explicit = contract.rate_explicit();
+        self.cpu_rate_percent = contract.effective.cpu_rate_percent;
+        self.cpu_total_cores = contract.total_cores;
+        self
     }
 
     fn checkpoint(&self) -> std::result::Result<(), EvalError> {
@@ -226,6 +264,27 @@ impl EvalContext {
         }
         if Instant::now() >= self.deadline {
             return Err(EvalError::TimedOut);
+        }
+        // Check the process CPU budget at the first step of each invocation and
+        // every 64 steps after that; a cooperative rate sleep is applied only
+        // when a rate was explicitly configured. Overruns map to a closed
+        // invocation error, never a process exit, so the node keeps serving.
+        if self.cpu_budget_us > 0 || self.cpu_rate_explicit {
+            if self.steps == 0 || self.steps % 64 == 0 {
+                let outcome = themis_runner::runtime_contract::cpu_check_values(
+                    self.cpu_budget_us,
+                    self.cpu_rate_explicit,
+                    self.cpu_rate_percent,
+                    self.cpu_total_cores,
+                    "dist evaluation checkpoint",
+                    false,
+                );
+                if outcome.is_err() {
+                    return Err(EvalError::CpuBudget {
+                        budget_us: self.cpu_budget_us,
+                    });
+                }
+            }
         }
         Ok(())
     }
@@ -606,6 +665,40 @@ mod tests {
         ctx.max_steps = 1;
         let error = eval(&expr, &BTreeMap::new(), &mut ctx).unwrap_err();
         assert_eq!(error, EvalError::Resource);
+    }
+
+    #[test]
+    fn cpu_budget_overrun_maps_to_cpu_budget_error() {
+        let pairs: Vec<(String, String)> = [
+            ("THEMIS_RESOURCE_CPU_BUDGET_US", "1"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let contract =
+            themis_runner::runtime_contract::Contract::from_pairs(&pairs).expect("contract");
+        let expr = op(
+            "add",
+            vec![const_expr(Value::Int(1)), const_expr(Value::Int(2))],
+        );
+        let mut ctx = EvalContext::new(
+            Instant::now() + Duration::from_secs(5),
+            Arc::new(AtomicBool::new(false)),
+        )
+        .with_resource_contract(&contract);
+        // The budget is checked at the first evaluation step and every 64 steps
+        // after; a run of evaluations must surface the mapped CPU-budget error.
+        let mut seen = None;
+        for _ in 0..200 {
+            if let Err(EvalError::CpuBudget { budget_us }) = eval(&expr, &BTreeMap::new(), &mut ctx)
+            {
+                seen = Some(budget_us);
+                break;
+            }
+        }
+        assert_eq!(seen, Some(1));
     }
 
     #[test]

@@ -21,6 +21,7 @@ section 2 to the tests and regression gates that evidence them.
 | R13 | CPU budget fail-fast (exit 71 + `RES-E-CPU-BUDGET`) at checkpoints, cached host calls and monitor; cooperative CPU rate ceiling per design; explicit zero budget rejected, `auto`/empty/absent no-cap | `resources::tests::rate_allowance_and_sleep_steps_are_bounded`, `process_cpu_reader_reports_monotonic_time`, `cpu_snapshot_reports_config_and_rate_fields`, `cpu_budget_auto_empty_and_absent_mean_no_cap_zero_is_rejected`; `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_budget_zero_is_rejected_as_config_error`, `cpu_budget_auto_is_accepted_as_no_cap`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; existing task tests under default rate |
 | R14 | MAX_TASKS live-task admission and MAX_THREADS worker/thread cap enforced and observable; resource-derived jobs/max_threads/max_tasks mirrored when only TOTAL_CORES/USABLE_CORES are set | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`, `core_env_mirrors_resources_config`; `scheduler_env` stats assertions |
 | R15 | Runtime review regressions: arena-owned host-buffer handles invalidated on arena_destroy/finish_runtime; `_themis_rt_fs_read` closed 1..=1048576 capacity bound with no partial read | `resources::memory_budget_ledger_and_checked_allocator_statuses` (read-after-destroy and finish_runtime cases); `zero_copy::fs_read_into_capacity_bound_rejects_zero_and_too_large` |
+| R16 | R3 low-cap/soak stress and VM/post/dist contract slice: 16 MiB minimum, clean exit 70, output-sink charge, zero-drift soak; VM/post CPU budget exit 71; post MAX_TASKS/MAX_THREADS caps; dist CPU budget -> `DIST-ERR-RESOURCE` with node alive | `resource_stress` (8 tests); `themis-vm` `resource_contract` (5); `themis-post` `resource_contract` (6); `themis-dist` `resource_contract` (2); shared `themis_runner::runtime_contract` unit tests |
 
 ## Integration notes
 
@@ -56,7 +57,15 @@ section 2 to the tests and regression gates that evidence them.
   `USABLE_CORES` are authoritative (and the scheduler takes its CPU counts from
   the resource manager); `_themis_rt_fs_read` enforces the closed
   `1..=1_048_576` capacity bound; arena-owned host-buffer handles are removed
-  before arena blocks are freed in `arena_destroy` and `finish_runtime`. The zero-copy slot
+  before arena blocks are freed in `arena_destroy` and `finish_runtime`.
+- Task-32 R3 slice: native `resource_stress` low-cap/soak target; shared
+  `themis_runner::runtime_contract` safe contract/CPU reader; VM and post
+  startup validation + CPU budget/rate checkpoints (fail-fast 71); post
+  MAX_TASKS/MAX_THREADS detached-task caps; dist startup validation (usage exit
+  2) + CPU budget overrun mapped to `DIST-ERR-RESOURCE` with node alive.
+  Unaccounted Rust allocation inventory and remaining VM/post/dist heap and
+  per-invocation gaps are recorded in
+  `docs/design/runtime-resource-manager.md` sections 10.2.1, 11 and 12. The zero-copy slot
   `ccd4054` added the four direct-into symbols, so the archive test passes with
   all 69 symbols and the stdlib gate is 367/367; the scheduler adds no C symbol
   and its targeted suite still passes on `ccd4054`.
@@ -73,6 +82,8 @@ section 2 to the tests and regression gates that evidence them.
 | CPU budget/rate and task/thread limits | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resource_limits -- --test-threads=1` |
 | Arena host-buffer lifetime | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resources` |
 | fs_read direct-into bound | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test zero_copy` |
+| Low-cap/soak stress (R3) | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resource_stress -- --test-threads=1` |
+| VM/post/dist resource contracts (R3) | `cargo test --manifest-path compiler/Cargo.toml -p themis-vm -p themis-post -p themis-dist` |
 | Standard library | `python3 tests/stdlib/run_stdlib_suite.py` |
 | Effects | `python3 tests/effects/run_effects_suite.py` |
 | Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` |

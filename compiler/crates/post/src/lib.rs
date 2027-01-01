@@ -30,6 +30,7 @@
 //! limitations.
 
 pub mod report;
+pub mod resource;
 pub mod value;
 
 mod eval;

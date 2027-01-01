@@ -120,6 +120,74 @@ mod unix {
             setrlimit(0, &limit);
         }
     }
+
+    /// Process-wide CPU time (user + system, all threads) of the calling
+    /// process in microseconds, from in-process `getrusage(RUSAGE_SELF)`.
+    /// Used by VM/post/dist runtimes that cannot use `unsafe` themselves.
+    #[cfg(target_os = "macos")]
+    pub fn process_cpu_us() -> Option<u64> {
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Timeval {
+            tv_sec: i64,
+            tv_usec: i32,
+        }
+        #[repr(C)]
+        struct Rusage {
+            ru_utime: Timeval,
+            ru_stime: Timeval,
+            opaque: [i64; 14],
+        }
+        extern "C" {
+            fn getrusage(who: c_int, usage: *mut Rusage) -> c_int;
+        }
+        let mut usage: Rusage = unsafe { std::mem::zeroed() };
+        if unsafe { getrusage(0, &mut usage) } != 0 {
+            return None;
+        }
+        fn tv(sec: i64, usec: i32) -> u64 {
+            ((sec.max(0) as u128) * 1_000_000 + usec.max(0) as u128).min(u64::MAX as u128) as u64
+        }
+        Some(
+            tv(usage.ru_utime.tv_sec, usage.ru_utime.tv_usec)
+                .saturating_add(tv(usage.ru_stime.tv_sec, usage.ru_stime.tv_usec)),
+        )
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn process_cpu_us() -> Option<u64> {
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Timeval {
+            tv_sec: i64,
+            tv_usec: i64,
+        }
+        #[repr(C)]
+        struct Rusage {
+            ru_utime: Timeval,
+            ru_stime: Timeval,
+            opaque: [i64; 14],
+        }
+        extern "C" {
+            fn getrusage(who: c_int, usage: *mut Rusage) -> c_int;
+        }
+        let mut usage: Rusage = unsafe { std::mem::zeroed() };
+        if unsafe { getrusage(0, &mut usage) } != 0 {
+            return None;
+        }
+        fn tv(sec: i64, usec: i64) -> u64 {
+            ((sec.max(0) as u128) * 1_000_000 + usec.max(0) as u128).min(u64::MAX as u128) as u64
+        }
+        Some(
+            tv(usage.ru_utime.tv_sec, usage.ru_utime.tv_usec)
+                .saturating_add(tv(usage.ru_stime.tv_sec, usage.ru_stime.tv_usec)),
+        )
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    pub fn process_cpu_us() -> Option<u64> {
+        None
+    }
 }
 
 #[cfg(not(unix))]
@@ -130,9 +198,14 @@ mod unix {
     pub fn signal_group(_pid: u32, _signal_number: i32) {}
     pub fn signal_process(_pid: u32, _signal_number: i32) {}
     pub fn apply_cpu_rlimit(_seconds: u64) {}
+    pub fn process_cpu_us() -> Option<u64> {
+        None
+    }
 }
 
-pub use unix::{apply_cpu_rlimit, install_signal_handlers, signal_group, signal_process};
+pub use unix::{
+    apply_cpu_rlimit, install_signal_handlers, process_cpu_us, signal_group, signal_process,
+};
 
 #[cfg(target_os = "macos")]
 mod sample {
@@ -225,6 +298,15 @@ mod sample {
 }
 
 pub use sample::sample_child;
+
+/// Sample the current process's live resident/footprint memory in bytes.
+///
+/// macOS uses `proc_pid_rusage(RUSAGE_INFO_V4)` physical footprint (resident
+/// fallback); Linux reads `VmRSS` from `/proc/self/status`. Other targets
+/// return `None`, so the compiler watchdog is inactive there.
+pub fn sample_self_rss() -> Option<u64> {
+    sample_child(std::process::id()).rss_bytes
+}
 
 #[cfg(test)]
 mod tests {

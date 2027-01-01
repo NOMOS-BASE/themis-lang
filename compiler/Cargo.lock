@@ -55,6 +55,7 @@ dependencies = [
 name = "themis-dist"
 version = "0.1.0"
 dependencies = [
+ "themis-runner",
  "themis-tir",
 ]
 
@@ -132,6 +133,7 @@ name = "themis-post"
 version = "0.0.1"
 dependencies = [
  "themis-parser",
+ "themis-runner",
 ]
 
 [[package]]
@@ -220,4 +222,5 @@ name = "themis-vm"
 version = "0.0.1"
 dependencies = [
  "themis-bytecode",
+ "themis-runner",
 ]

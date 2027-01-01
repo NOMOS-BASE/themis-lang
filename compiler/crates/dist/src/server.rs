@@ -265,6 +265,7 @@ enum DispatchFailure {
     Cancelled,
     TimedOut,
     Resource,
+    CpuBudget { budget_us: u64 },
     Remote(String),
     Exec(String),
 }
@@ -310,6 +311,7 @@ fn handle_dispatch(state: &ServerState, value: Value) -> Result<(u16, Value)> {
                 EvalError::Cancelled => DispatchFailure::Cancelled,
                 EvalError::TimedOut => DispatchFailure::TimedOut,
                 EvalError::Resource => DispatchFailure::Resource,
+                EvalError::CpuBudget { budget_us } => DispatchFailure::CpuBudget { budget_us },
                 EvalError::Remote(message) => DispatchFailure::Remote(message),
             })
         }
@@ -349,6 +351,10 @@ fn handle_dispatch(state: &ServerState, value: Value) -> Result<(u16, Value)> {
                 "dispatch '{}' exceeded the evaluation step budget of {} steps",
                 request.request_id, MAX_EVAL_STEPS
             ),
+        )),
+        Err(DispatchFailure::CpuBudget { budget_us }) => Err(DistError::new(
+            DIST_ERR_RESOURCE,
+            crate::resource::cpu_budget_dispatch_message(&request.request_id, budget_us),
         )),
         Err(DispatchFailure::Remote(message)) => Err(DistError::new(
             DIST_ERR_REMOTE,
@@ -761,6 +767,10 @@ fn run_listener(listener: TcpListener, state: Arc<ServerState>) -> Result<()> {
 }
 
 fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
+    // Validate the ambient THEMIS_RESOURCE_* contract at node startup. An
+    // invalid contract is a usage error (exit 2); node config file errors keep
+    // their existing DIST-ERR-CONFIG exit 1.
+    crate::resource::init_from_env()?;
     if !config.bind.ip().is_loopback() {
         return Err(DistError::new(
             DIST_ERR_BIND,

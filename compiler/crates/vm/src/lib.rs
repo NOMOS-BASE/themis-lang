@@ -15,6 +15,7 @@ use std::fmt;
 
 pub mod e9;
 pub mod interp;
+pub mod resource;
 pub use interp::{execute_container, run_bytes, ExecError};
 
 pub const MAX_CALL_DEPTH: usize = 256;
@@ -242,6 +243,7 @@ impl std::error::Error for VmError {}
 
 /// Evaluate one function call on the module with the given arguments.
 pub fn eval(module: &Module, function_id: &str, args: &[Value]) -> Result<Value, VmError> {
+    resource::init();
     validate_module(module)?;
     if function_id.is_empty() {
         return Err(VmError::new(
@@ -566,6 +568,7 @@ fn eval_function(
             })?;
 
         for instr in &block.instructions {
+            resource::tick();
             if let Step::Call { id, callee, values } = step_instruction(module, &mut env, instr)? {
                 let result = eval_function(module, &callee, &values, depth + 1)?;
                 env.insert(id, result);

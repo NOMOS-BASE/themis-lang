@@ -28,6 +28,7 @@ pub mod flags;
 pub mod policy;
 pub mod record;
 pub mod run;
+pub mod runtime_contract;
 pub mod sys;
 
 pub use detect::Detected;

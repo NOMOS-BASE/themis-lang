@@ -56,6 +56,7 @@ pub fn execute_container(
     function_id: &str,
     args: &[Value],
 ) -> Result<Value, ExecError> {
+    crate::resource::init();
     validate(container).map_err(ExecError::Validation)?;
     let module = parse_module(container)
         .map_err(|()| ValidationError {
@@ -362,6 +363,7 @@ fn exec_body(
     depth: usize,
 ) -> Result<Flow, VmError> {
     for item in &body.items {
+        crate::resource::tick();
         match item {
             Item::Const { id, value } => {
                 env.insert(id.clone(), value.clone());

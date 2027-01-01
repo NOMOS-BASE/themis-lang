@@ -18,6 +18,8 @@ probe and automatic-parallelization scope are in
 | `compiler/crates/host-runtime/tests/scheduler_flags.rs` | Separate-process integration test | argv runtime flags override environment values and are consumed from the macOS process argument snapshot; application arguments remain visible |
 | `compiler/crates/host-runtime/tests/scheduler_env.rs` | Separate-process integration test | environment-only configuration: workers, queue, memory, priority and affinity sources; MAX_TASKS/MAX_THREADS/CPU rate observability |
 | `compiler/crates/host-runtime/tests/resource_limits.rs` | Separate-process parent/child integration tests | CPU budget checkpoint fail-fast (exit 71 + `RES-E-CPU-BUDGET`), CPU budget monitor fail-fast, explicit CPU-budget zero rejection (exit 2) and `auto` no-cap, cooperative CPU-rate throttling and default no-throttle, MAX_TASKS/MAX_THREADS admission and worker cap, task/queue refusal, core-env resource/scheduler config mirror |
+| `compiler/crates/host-runtime/tests/resource_stress.rs` | Separate-process low-cap/soak stress (R3) | 16/17/64 MiB low-cap matrix, 15 MiB below-minimum exit 2, implicit allocation fail-fast exit 70 at 16 MiB with preserved stdout and no signal/abort, output-sink 64 KiB charge/refusal, 400-iteration soak over heap/arena/host-buffer/output-sink with zero ledger drift |
+| `compiler/crates/{vm,post,dist}/tests/resource_contract.rs` | R3 interpreter contract tests | VM and post CPU-budget fail-fast exit 71 + contract validation exit 2; post MAX_TASKS/MAX_THREADS detached-task caps; dist invalid ambient contract usage exit 2, CPU-budget overrun -> `DIST-ERR-RESOURCE` with node staying alive |
 | `compiler/crates/host-runtime/tests/zero_copy.rs`, `resources.rs`, `network*.rs`, `host_runtime.rs` | Existing runtime targets | Zero-copy direct-into reads plus the `fs_read` 1 MiB capacity bound, memory quota/checked allocator plus arena-owned host-buffer invalidation (`arena_destroy`/`finish_runtime`), network, and the 53 host-runtime ABI tests (including 11 task tests) |
 
 Each integration test binary gets a fresh process, so the one-time scheduler
@@ -103,19 +105,27 @@ integration landed, the host-runtime crate targets recorded:
 | `--test scheduler_flags` | 1 passed, 0 failed |
 | `--test resource_limits` | 17 passed, 0 failed (parent checks over child processes) |
 | `--lib` (11 resources + 16 scheduler unit tests) | 27 passed, 0 failed |
+| `--test resource_stress` (R3) | 8 passed, 0 failed |
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
 | `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 10 passed, 0 failed |
-| Full `cargo test -p themis-host-runtime` | 143 passed, 0 failed |
+| Full `cargo test -p themis-host-runtime` | 151 passed, 0 failed |
 
 The stdlib, effect, detached, runtime-evolution and native suites remain
 required gates and are recorded in their own `RESULTS.*` artifacts when run;
 the targeted scheduler tests above are the focused evidence for this module.
-The R2 run on 1 January 2027 added `tests/resource_limits.rs`; full
-host-runtime is 143/143, all 6 scheduler commands pass, and the stdlib suite is
-367/367 after the zero-copy slot. Task-30 review fixes added the core-env
-mirror, CPU-budget zero/auto contract, arena-owned host-buffer invalidation and
-the `fs_read` 1 MiB capacity bound; `tests/runtime-resources` records 26/26
-checks against the wrapper's `auto` contract.
+The R2 run on 1 January 2027 added `tests/resource_limits.rs`; task-32 added
+`tests/resource_stress.rs` and the VM/post/dist `resource_contract.rs` targets.
+Full host-runtime is 151/151, all 6 scheduler commands pass, and the stdlib
+suite is 367/367 after the zero-copy slot. Task-30 review fixes added the
+core-env mirror, CPU-budget zero/auto contract, arena-owned host-buffer
+invalidation and the `fs_read` 1 MiB capacity bound; `tests/runtime-resources`
+records 26/26 checks against the wrapper's `auto` contract and its runner/docs
+are owned by lang-runtime-dev (left at 26 checks for its R3 evidence follow-up).
+VM/post/dist evidence: `cargo test -p themis-vm -p themis-post -p themis-dist`
+(VM 31, post 19, dist 47); detached suite 28/28. Full VM/post/dist heap
+accounting, distributed per-invocation overrides and the `DIST-ERR-RESOURCE`
+spec wording follow-up remain documented gaps in
+`docs/design/runtime-resource-manager.md` section 11.1/12.
 A stdlib run at `d30d838` passed 309 of 363, including all 11 `std.sync.task`
 rows; the 54 failures were `launcher_link` failures for the four direct-into
 symbols (`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,

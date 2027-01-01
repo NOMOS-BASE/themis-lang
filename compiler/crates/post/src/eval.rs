@@ -235,6 +235,9 @@ impl Interp {
                 ),
             )));
         }
+        // Process CPU budget/rate contract: fail-fast exit 71 on budget
+        // overrun, cooperative sleep only when a rate was explicitly set.
+        crate::resource::tick();
         Ok(())
     }
 
@@ -1340,13 +1343,23 @@ impl Interp {
 
     fn spawn_detached(&self, name: &Ident, body: &[Stmt], env: &Arc<Env>, span: &Span) -> Eval<()> {
         let seq = self.shared.next_task_seq.fetch_add(1, Ordering::SeqCst) + 1;
-        if seq > self.shared.limits.max_tasks {
-            return Err(Signal::Error(RunError::at(
-                "POST-RUN-TASK-LIMIT",
+        let (task_limit, resource_bound) =
+            crate::resource::task_limit(self.shared.limits.max_tasks);
+        if seq > task_limit {
+            let message = if resource_bound {
+                format!(
+                    "spawning detached task `{}` would exceed the resource contract limit of {} tasks per run",
+                    name.name, task_limit
+                )
+            } else {
                 format!(
                     "spawning detached task `{}` would exceed the declared limit of {} tasks per run",
-                    name.name, self.shared.limits.max_tasks
-                ),
+                    name.name, task_limit
+                )
+            };
+            return Err(Signal::Error(RunError::at(
+                "POST-RUN-TASK-LIMIT",
+                message,
                 &name.span,
             )));
         }
@@ -1589,6 +1602,9 @@ fn stmt_kind(stmt: &Stmt) -> &'static str {
 // ---------------------------------------------------------------------------
 
 pub fn run_module(module: &Module, options: &Options) -> RunReport {
+    // Validate the runtime resource contract before executing any source;
+    // an invalid THEMIS_RESOURCE_* value exits 2 with RES-E-* diagnostic.
+    crate::resource::init();
     let start = Instant::now();
     let mut report = RunReport {
         ok: false,
