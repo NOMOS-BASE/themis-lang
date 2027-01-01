@@ -3,11 +3,20 @@
 Status: design approved by the lead (ABI 0.6.0 additive bump with the four
 direct-into symbols, the runtime-resource task's additive `_themis_rt_alloc_checked`, and the three now-published output-sink symbols (61 -> 69 published symbols), 1 MiB network/file direct-read cap, DNS/directory any
 positive capacity, direct-into caller-buffer convention accepted as
-transitional); implementation is pending lead GO after the selfhost-dev
-output-sink change lands. The specification edits (`spec/abi/themis-abi-arm64.md`
-0.6.0, `spec/stdlib/themis-stdlib.md` 0.0.9), this design and the
-`tests/zero-copy` scaffolding are committed ahead of the GO; host-runtime,
-bindings and standard-library implementation edits are not.
+transitional). Selfhost-dev's A change landed as `0af9bf9`: host output
+sinks, ABI 0.6.0 with 69 published rows, `HOST_SYMBOLS` 69,
+`BINDINGS_ABI_ARTIFACT_VERSION`/`std/host-bindings.json` at 0.6.0 and the
+harness manifest literal at 0.6.0; the harness ABI count assertion 69 passes
+(24/24 integration tests). The direct-into read binding entries are NOT yet in
+`std/host-bindings.json` (runtime-resource-dev adds `_themis_rt_alloc_checked`
+and its five allocator rebindings in the memory slot; zero-copy adds the nine
+read entries in its rebase). Runtime-resource-dev is executing the
+host-runtime memory/alloc_checked/env slot; scheduler-dev follows; zero-copy
+implementation is pending those commits and lead GO. The specification edits
+(`spec/abi/themis-abi-arm64.md` 0.6.0, `spec/stdlib/themis-stdlib.md` 0.0.9),
+this design and the `tests/zero-copy` scaffolding are committed ahead of the
+GO; host-runtime, read bindings and standard-library implementation edits are
+not.
 Date: 1 January 2027.
 Scope: `std.fs.file`, `std.fs.dir`, `std.net.socket`, `std.net.tls`,
 `std.net.dns`, `std.http.server`, `std.proto.http`, `std.proto.websocket`,
@@ -545,23 +554,17 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
    `BINDINGS_ABI_ARTIFACT_VERSION` to 0.6.0. The lead authorized the additive
    bump and will update the release-doc, post-v1 and ABI-count pins at
    freeze. Exact pins known at design time:
-   - `compiler/crates/llvm/src/host_bindings.rs`: `BINDINGS_ABI_ARTIFACT_VERSION`
-     `0.5.0` -> `0.6.0`; `HOST_SYMBOLS` goes from 64 entries (61 published + 3
-     bootstrap-private) to **69 published entries**: the four direct-into
-     symbols, `_themis_rt_alloc_checked` and the three output-sink symbols are
-     all published in 0.6.0. selfhost-dev adds the three output rows and the
-     69 count to `spec/abi` and `HOST_SYMBOLS`; lang-runtime-dev's slot adds
-     `_themis_rt_alloc_checked` and the matching header/std.mem rebinding; the
-     zero-copy rebase adds only the read bindings and does not edit
-     `HOST_SYMBOLS`.
-   - `std/host-bindings.json`: header `abi_artifact_version` `0.5.0` -> `0.6.0`;
-     new binding entries.
-   - `tests/stdlib/harness/tests/harness_integration.rs`: ABI symbol count
-     assertion moves to 69 when the three output rows land in `spec/abi`; the one synthetic host-bindings manifest
-     literal (`abi_artifact_version: "0.5.0"`, used by the call-mode host
-     binding tests) must move to `0.6.0` in the same change that bumps
-     `BINDINGS_ABI_ARTIFACT_VERSION` (lang-runtime-dev's first host-runtime
-     slot, or the zero-copy rebase immediately after).
+   - `compiler/crates/llvm/src/host_bindings.rs`: **landed in `0af9bf9`** —
+     `BINDINGS_ABI_ARTIFACT_VERSION` is `0.6.0` and `HOST_SYMBOLS` has 69
+     published entries (the three output-sink, `_themis_rt_alloc_checked` and
+     four direct-into names are all present in the whitelist). The zero-copy
+     rebase adds only read bindings and does not edit `HOST_SYMBOLS`.
+   - `std/host-bindings.json`: header already `0.6.0` (landed in `0af9bf9`);
+     runtime-resource-dev adds the five `rt_alloc_raw` -> `themis_rt_alloc_checked`
+     rebindings; this workstream adds the nine read binding entries.
+   - `tests/stdlib/harness/tests/harness_integration.rs`: **landed in
+     `0af9bf9`** — ABI count assertion 69 and the synthetic host-bindings
+     manifest literal `0.6.0` both pass (24/24 integration tests).
    - `tests/post-v1/run_post_v1_suite.py`: `EXPECTED_ABI_SYMBOLS = 61` and the
      `**Version:** 0.5.0` / `abi_artifact_version == "0.5.0"` checks; owned by
      the lead at freeze.
