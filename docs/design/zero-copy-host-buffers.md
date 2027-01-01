@@ -334,7 +334,17 @@ entries.
   `themis_rt_alloc_checked`; `std.mem.allocator` maps any non-positive result
   to `STD-E-MEM-01`, `std.mem.region` maps `-3` to `STD-E-MEM-03` and other
   non-positive results to `STD-E-MEM-01`. `HOST-E-RESOURCE = -11` does not
-  collide with any direct-into ordinal.
+  collide with any direct-into ordinal. The split recorded with
+  lang-runtime-dev (`docs/design/runtime-resource-manager.md` commit `85fd70b`,
+  section 4.4): direct-into reads borrow the caller buffer, allocate nothing
+  and consume no runtime resource budget on the direct path (returning `-11`
+  only on a provider or host resource failure); the allocation-backed
+  host-buffer producers (`fs_read_bytes`, `fs_dir_name_bytes`,
+  `net_recv_bytes`, `net_udp_recv_bytes`, `net_resolve_addr`) return `-11` on
+  quota or OS allocation failure and keep their existing codes for
+  invalid/oversized requests; this workstream owns the `-11 -> STD-E-MEM-01`
+  read error mappings and leaves the producer allocation/ledger logic to the
+  runtime-resource task.
 
 ## 5. Ownership, lifetime and borrow rules
 
