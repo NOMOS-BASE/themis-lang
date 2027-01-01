@@ -6,6 +6,17 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Decision record [DR-LDS-D32](docs/decisions/DR-LDS-D32.md) (decision `D-32`): the standard-library delivery is a normative V1 acceptance criterion. [THEMIS-LANG-LDS-001 §20](spec/language/themis-language-design-spec.md) gains AC-15, [THEMIS-ARCH-LANG-001 §20](spec/architecture/themis-architecture-spec.md) gains criterion 11, and GATE-13 becomes the normative standard-library gate; the GATE-09 and GATE-10 re-records at the V1.1 revision cite 15 and 11 criteria.
+- Public V1.1 work package `WP-26` (editor language server) and plan-level gate `GATE-14` in the [build plan](docs/plan/build-plan.md); the LSP diagnostic server is promoted from an out-of-plan crate to a public work package and the editor-integration rows of the [feature roadmap](docs/feature-roadmap.md) record the V1.1 status.
+
+### Changed
+
+- Closed build plan open item `BP-Q-09` by decision `D-32` and open item `BP-Q-11` by the landed language-prerequisite cards (`c2e852d`, `ed649a3`, `b1e07fc`); the build plan revision history records the closures.
+- Closed the contribution-process open items: [CONTRIBUTING.md](CONTRIBUTING.md) records the `spec/` review and approval rule, the issue triage process and response times, and the scope of automated checks; [GOVERNANCE.md](GOVERNANCE.md) records the maintainer appointment and removal process; [SECURITY.md](SECURITY.md) updates the supported-version statement and the security response commitment.
+- Decision register counts recorded in the live documentation: 80 register rows, 80 DECIDED and 0 OPEN, with 47 decision records after adding `D-32`.
+
 ## [0.1.0] - 2027-01-01
 
 The V1 release set. The release set moves from 0.0.71 to 0.1.0 as a MINOR release under the release-set milestone clause of [THEMIS-VERSION-001 §5.1](spec/compatibility/versioning-policy.md): the V1 implementation program is complete, all thirteen gates GATE-01 to GATE-13 are `Passed` and the V1 release condition of the build plan is met. The release is compatible: no declared public surface is removed, renamed or changed in meaning, no companion artifact version changes, and the decision register still counts 79 rows, 79 DECIDED and 0 OPEN. The MAJOR component stays 0; no 1.0.0 version exists and the project owner approval gate of THEMIS-VERSION-001 §9 is unchanged. This release records the delivered V1 implementation (Stages A to F), the V1 standard library (GATE-13), the V1 acceptance gate records (GATE-09 to GATE-12) and the V1 documentation set in a release for the first time, together with the ecosystem policies, the `NOTICE` file and the DCO 1.1 check that were held under `## [Unreleased]` and are released here.

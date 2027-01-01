@@ -29,7 +29,7 @@ Maintainers keep the specification set consistent and review contributions. A ma
 - Triage issues and assign reviewers.
 - Approve a release below 1.0.0.
 
-How the project owner appoints or removes maintainers is OPEN and is recorded by the project owner.
+The project owner appoints and removes maintainers by a written owner decision recorded in this document and in [CHANGELOG.md](CHANGELOG.md). A maintainer may resign by written notice. There is no fixed term.
 
 ### Contributors
 
@@ -77,5 +77,5 @@ A change to this governance document needs approval from the project owner. Send
 
 Resolved by the ecosystem architecture: the project owner is an individual IP owner who retains the original IP and the trademarks, and contributions use DCO 1.1 sign-off without a CLA or copyright assignment. See [policy/THEMIS-IP-OWNERSHIP-POLICY.md](policy/THEMIS-IP-OWNERSHIP-POLICY.md) and [policy/THEMIS-CONTRIBUTION-POLICY.md](policy/THEMIS-CONTRIBUTION-POLICY.md).
 
-- The process for appointing and removing maintainers.
-- A response-time commitment for issues and security reports.
+- The process for appointing and removing maintainers is recorded under [Maintainers](#maintainers).
+- The response-time commitment for issues is recorded in [CONTRIBUTING.md](CONTRIBUTING.md) §Issue triage; the commitment for security reports is recorded in [SECURITY.md](SECURITY.md).

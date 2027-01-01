@@ -733,6 +733,8 @@ The architecture is conformant when each criterion below holds; the verification
   Verification: API contract and schema tests, plus a round trip of TIR, typed patch and TIR query.
 - Provenance is preserved end-to-end.
   Verification: trace test from artifact to source map to TIR to source; a negative test confirms that a broken link is detected.
+- Standard-library delivery matches the delivery contract.
+  Verification: the GATE-13 standard-library gate passes under [THEMIS-LANG-LDS-001 §20 AC-15](../language/themis-language-design-spec.md); the tracked suite covers all 13 clusters, every module and every conformance ID of [THEMIS-STDLIB-001](../stdlib/themis-stdlib.md), and the gate record names the measured revision and any declared limitation.
 
 ## 21. Final architecture position
 

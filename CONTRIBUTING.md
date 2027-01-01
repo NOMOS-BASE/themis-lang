@@ -60,10 +60,24 @@ Keep specification files under `spec/` consistent with the vocabulary and versio
 
 Add every user-visible change to [CHANGELOG.md](CHANGELOG.md) under the `Unreleased` heading, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categories.
 
-## Open items
+## Review and approval
 
-The following parts of the contribution process are not fixed yet:
+- Every change to `spec/` requires one approving review from a maintainer who is not the author. The approver role and the `maintainer` label are defined in [GOVERNANCE.md](GOVERNANCE.md) and [docs/decisions/README.md](docs/decisions/README.md).
+- A change that alters a DECIDED value, the project direction or the scope of a release also requires the project owner's approval under [GOVERNANCE.md](GOVERNANCE.md). An approver MUST NOT waive a failed gate condition; the condition is re-run after the defect is fixed on a new revision.
+- A decision record follows [docs/decisions/README.md](docs/decisions/README.md): the owning specification, the Index §3 row and the record are updated in the same change record.
+- A change to [GOVERNANCE.md](GOVERNANCE.md) requires project owner approval; a change to this document is approved by a maintainer and reported in the changelog.
 
-- The reviewer assignment and approval rule for changes to `spec/`.
-- The issue triage process and response times.
-- The scope of automated checks beyond `python3 scripts/check-docs.py`.
+## Issue triage
+
+- A maintainer triages a new issue within 5 working days and applies the labels `bug`, `docs`, `spec`, `proposal`, `decision` or `security` as applicable. A proposal that needs an owner decision gets the `decision` label and stays open until the owner decides.
+- Security reports follow [SECURITY.md](SECURITY.md): report in private through GitHub vulnerability reporting. The maintainers acknowledge a report within 3 working days and give an initial assessment within 10 working days; the disclosure timeline is agreed with the reporter.
+- The response times are best-effort commitments. They do not promise a fix, a release date or a particular outcome.
+
+## Automated checks
+
+The automated checks beyond the documentation check are fixed as follows:
+
+- On every push and pull request: `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` (the `docs-check` workflow), `python3 scripts/check-dco.py` sign-off verification (the `dco` workflow), and `cargo fmt --check` with `cargo test --quiet` in `compiler/` (the `rust` workflow).
+- Before a release: run the conformance suites under `tests/` on macOS Apple Silicon ARM64 with the pinned Rust 1.101.0 and Apple clang 21.0.0 toolchain. The native and standard-library suites require the pinned macOS toolchain; the other suites run on the same platform. Each suite records its run in its `RESULTS.md` and `RESULTS.json`.
+- A change in an area with a conformance suite runs that suite locally before the change is proposed. The conformance suites are release-gate evidence and are not substituted by the documentation check.
+- The workflows under `.github/workflows/` are the source of truth for the automated portion of this scope; a new workflow extends this list only with a documented owner decision.

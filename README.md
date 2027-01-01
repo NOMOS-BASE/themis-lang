@@ -48,7 +48,7 @@ scripts/     check-docs.py (documentation consistency) and check-dco.py (sign-of
 
 ## Documentation
 
-The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.1.0. Read the Documentation Index first: it owns the authority map and the consolidated decision register (all 79 rows DECIDED, 0 OPEN at this release).
+The [documentation hub](docs/README.md) lists every tracked document with its audience and nature. The normative specification set consists of the six documents below; all six are at version 0.1.0. Read the Documentation Index first: it owns the authority map and the consolidated decision register (80 rows DECIDED, 0 OPEN at the current working set; the 0.1.0 release recorded 79).
 
 | Document | Authoritative for | Path |
 |---|---|---|

@@ -4,9 +4,10 @@
 
 | Version | Supported |
 |---|---|
-| 0.0.1 | Best effort |
+| 0.1.0 | Best effort |
+| 0.2.0 (V1.1) | When released, best effort |
 
-Version 0.0.1 of Themis Lang is a specification set. No compiler, runtime or implementation exists yet, so there is no runnable product to patch. Security reports about the specifications, the documentation or the repository itself are still welcome.
+The release set 0.1.0 ships the specification set, the compiler workspace and the standard library. Security reports about the specifications, the compiler, the host runtime, the standard library, the documentation or the repository itself are welcome.
 
 ## Reporting a vulnerability
 
@@ -26,9 +27,9 @@ Do not include sensitive details, exploit code or personal data in a public GitH
 
 ## What to expect
 
+- The maintainers acknowledge a private report within 3 working days and give an initial assessment within 10 working days. The disclosure timeline is agreed with the reporter; no fixed public disclosure date is promised.
 - The maintainers review a report and confirm or reject the finding.
 - The maintainers credit the reporter in the release notes unless the reporter asks to stay anonymous.
-- Response times and a disclosure timeline are OPEN and are recorded by the project owner.
 
 ## Scope
 
