@@ -326,5 +326,5 @@ fn cli_output_is_deterministic_and_exits_zero() {
     assert!(stdout.contains("\"VR-ABI\":\"pass\""));
     assert!(!stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
-    assert_eq!(stdout.lines().count(), 81);
+    assert_eq!(stdout.lines().count(), 96);
 }
