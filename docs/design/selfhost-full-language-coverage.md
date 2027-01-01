@@ -291,8 +291,8 @@ checking and no source spans/source maps. Full V1 self-hosting is **not** claime
 ## 10. R2 landing record (1 January 2027)
 
 **Commits:** R2 landing commit `791d00d` adds `selfhost/compiler.themis` R2 support, the R1/R2
-corpus, the full-language runner and this public matrix; the follow-up docs/results commit
-records tracked RESULTS and final revision references. Recorded at revision
+corpus, the full-language runner and this public matrix; docs/results commit `6219404` records
+tracked RESULTS and final revision references. Recorded at revision
 `f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1` with `working_tree_dirty: true` because other tasks
 still carry uncommitted work; a clean-tree re-anchor is required at final freeze. Results:
 [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md) (**156 of 156**
