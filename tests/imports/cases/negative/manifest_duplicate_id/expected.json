@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-DUPLICATE-ID",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "duplicate module ID `imports.neg.dup` (already listed by `src/a.themis`)",
+      "constraint_contains": "module IDs are globally unique in one build plan",
+      "expected_contains": "unique module IDs in the manifest `modules` list"
+    }
+  ]
+}

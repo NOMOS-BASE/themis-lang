@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-MISSING",
+      "file": "src/app.themis",
+      "line": 2,
+      "col": 10,
+      "actual_contains": "\"imports.neg.missing\"",
+      "constraint_contains": "module table contains: imports.neg.app",
+      "expected_contains": "a module with ID \"imports.neg.missing\" in the module table"
+    }
+  ]
+}

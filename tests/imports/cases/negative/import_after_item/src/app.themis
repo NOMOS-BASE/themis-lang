@@ -1,0 +1,9 @@
+module app id "imports.neg.app" generation 1 aliasing tree_borrows do
+  fn helper () -> Int effects none do
+    ret 1
+  end
+  import "imports.neg.lib" as lib
+  export version 1 fn themis_main () -> Int effects none do
+    ret helper()
+  end
+end

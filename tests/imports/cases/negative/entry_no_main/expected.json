@@ -1,0 +1,17 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ENTRY",
+      "file": "src/lib.themis",
+      "line": 1,
+      "col": 8,
+      "actual_contains": "entry module `imports.neg.lib` does not export `themis_main`",
+      "constraint_contains": "the entry module must export the program entry `themis_main`"
+    }
+  ],
+  "args": [
+    "--entry",
+    "imports.neg.lib"
+  ]
+}

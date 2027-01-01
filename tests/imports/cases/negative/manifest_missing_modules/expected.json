@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-MANIFEST",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "manifest has no `modules` map; an import-aware build needs module IDs mapped to source paths",
+      "constraint_contains": "prototype `modules` shape"
+    }
+  ]
+}

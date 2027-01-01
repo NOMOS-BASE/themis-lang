@@ -70,6 +70,7 @@ version = "0.0.1"
 name = "themis-llvm"
 version = "0.0.1"
 dependencies = [
+ "themis-modules",
  "themis-parser",
  "themis-tir",
  "themis-tir-lower",
@@ -84,6 +85,16 @@ dependencies = [
  "themis-lexer",
  "themis-parser",
  "themis-tir",
+ "themis-typeck",
+]
+
+[[package]]
+name = "themis-modules"
+version = "0.0.1"
+dependencies = [
+ "themis-parser",
+ "themis-tir",
+ "themis-tir-lower",
  "themis-typeck",
 ]
 

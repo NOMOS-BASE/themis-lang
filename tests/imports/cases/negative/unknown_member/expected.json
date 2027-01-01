@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-UNKNOWN-MEMBER",
+      "file": "src/app.themis",
+      "line": 4,
+      "col": 13,
+      "actual_contains": "`lib.nope`",
+      "constraint_contains": "the member does not exist in the imported module"
+    }
+  ]
+}

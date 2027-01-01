@@ -125,7 +125,47 @@ pub(crate) fn check_build_internal(
     profile: BuildProfile,
     typed_enabled: bool,
 ) -> (crate::CheckResult, Option<crate::typed::TypedModule>) {
-    let mut modules: Vec<(String, Module)> = input.to_vec();
+    // Imports are resolved only by the workspace module-graph driver. The
+    // legacy single-file/multi-file `themis-check` path does not implement
+    // import semantics, so silently ignoring an import declaration would
+    // change the meaning of the source. Fail closed with a clear diagnostic
+    // instead; V1 sources have no import declarations and are unaffected.
+    let mut import_diags: Vec<Diagnostic> = Vec::new();
+    for (_, module) in input.iter() {
+        for import in module.imports.iter() {
+            let target = themis_parser::string_literal_value(&import.module_id.name);
+            import_diags.push(diag::make_in(
+                "MOD-ERR-WORKSPACE-REQUIRED",
+                "type",
+                &import.span,
+                vec!["a workspace module-graph check".to_string()],
+                format!("import \"{}\" as {}", target, import.alias.name),
+                vec![
+                    "import declarations are resolved only by `themis-build --workspace <dir> [--check]`; legacy `themis-check FILE...` does not implement import semantics"
+                        .to_string(),
+                ],
+                Vec::new(),
+            ));
+        }
+    }
+    if !import_diags.is_empty() {
+        let result = crate::finalize(
+            import_diags,
+            Vec::new(),
+            Vec::new(),
+            profile.budgets,
+            profile.caps,
+            Vec::new(),
+        );
+        return (result, None);
+    }
+    // Exported record/enum declarations are an import-surface feature. The
+    // workspace driver enforces visibility and strips the wrapper; direct
+    // single-module checking treats them as plain declarations.
+    let mut modules: Vec<(String, Module)> = input
+        .iter()
+        .map(|(file, module)| (file.clone(), themis_parser::normalize_exported_types(module)))
+        .collect();
     modules.sort_by(|left, right| {
         (
             themis_parser::string_literal_value(&left.1.id.name),

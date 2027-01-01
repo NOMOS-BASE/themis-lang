@@ -1,0 +1,17 @@
+module app id "imports.types.app" generation 1 aliasing tree_borrows do
+  import "imports.types.core" as core
+  export version 1 fn bump (p: core.pair) -> core.pair effects none do
+    ret core.make_pair(p.left add 1, p.right)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let p: core.pair = core.make_pair(4, 6)
+    let q: core.pair = bump(p)
+    let s: core.status = core.status.done(7)
+    let idle: core.status = core.status.idle
+    let part1: Int = core.sum_pair(q)
+    let part2: Int = match q { core.pair { left: l, right: r } -> l add r }
+    let part3: Int = core.finish(s)
+    let part4: Int = match idle { core.status.idle -> 3, core.status.done(n) -> n }
+    ret part1 add part2 add part3 add part4
+  end
+end

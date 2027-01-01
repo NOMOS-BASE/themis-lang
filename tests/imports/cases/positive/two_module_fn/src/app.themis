@@ -1,0 +1,7 @@
+module app id "imports.pos.app" generation 1 aliasing tree_borrows do
+  import "imports.pos.math" as math
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = math.add_one(41)
+    ret x
+  end
+end

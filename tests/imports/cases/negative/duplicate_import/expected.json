@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-DUPLICATE-IMPORT",
+      "file": "src/app.themis",
+      "line": 3,
+      "col": 3,
+      "actual_contains": "import \"imports.neg.lib\" as second",
+      "constraint_contains": "the same module ID may be imported only once per module",
+      "expected_contains": "one import per module ID"
+    }
+  ]
+}

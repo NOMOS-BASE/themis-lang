@@ -14,7 +14,23 @@ pub struct Module {
     pub id: Ident,
     pub generation: Ident,
     pub termination: Option<Termination>,
+    /// Explicit module imports, in declared source order
+    /// (`import "STABLE.MODULE.ID" as alias`). Only the import-aware
+    /// workspace driver interprets these; the single-module compiler and the
+    /// legacy multi-file `themis-check FILE...` path keep their existing
+    /// behavior.
+    pub imports: Vec<ImportDecl>,
     pub items: Vec<Item>,
+    pub span: Span,
+}
+
+/// One explicit module import declaration. `module_id` keeps the raw string
+/// token text (including quotes), matching `module.id`; use
+/// `string_literal_value` to decode it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportDecl {
+    pub module_id: Ident,
+    pub alias: Ident,
     pub span: Span,
 }
 
@@ -304,6 +320,12 @@ pub enum Exportable {
     Fn(FnDecl),
     Capability(CapabilityDecl),
     Const(ConstDecl),
+    /// Post-V1 exportable type declarations: importing modules may name these
+    /// types through an import alias. The merged workspace build strips the
+    /// export wrapper before type checking; TIR export tables remain limited
+    /// to `fn`, `capability` and `const`.
+    Record(RecordDecl),
+    Enum(EnumDecl),
 }
 
 impl Exportable {
@@ -312,7 +334,37 @@ impl Exportable {
             Exportable::Fn(d) => &d.span,
             Exportable::Capability(d) => &d.span,
             Exportable::Const(d) => &d.span,
+            Exportable::Record(d) => &d.span,
+            Exportable::Enum(d) => &d.span,
         }
+    }
+}
+
+/// Replace `export version N record ...` / `export version N enum ...` items
+/// with plain `record` / `enum` items. Exported types are an import-surface
+/// feature: the workspace driver enforces visibility before checking and then
+/// checks/lowers the merged single-module program, whose TIR export table stays
+/// limited to `fn`, `capability` and `const`. Normalization keeps the checker,
+/// typed model and lowerer unchanged for exported type declarations while
+/// preserving declaration order and spans.
+pub fn normalize_exported_types(module: &Module) -> Module {
+    let mut out = module.clone();
+    out.items = out.items.iter().map(normalize_exported_item).collect();
+    out
+}
+
+fn normalize_exported_item(item: &Item) -> Item {
+    match item {
+        Item::Export(export) => match &export.declaration {
+            Exportable::Record(record) => Item::Record(record.clone()),
+            Exportable::Enum(enumeration) => Item::Enum(enumeration.clone()),
+            _ => item.clone(),
+        },
+        Item::LowLevel { items, span } => Item::LowLevel {
+            items: items.iter().map(normalize_exported_item).collect(),
+            span: span.clone(),
+        },
+        other => other.clone(),
     }
 }
 

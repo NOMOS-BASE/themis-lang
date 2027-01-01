@@ -1,0 +1,15 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "imports_manifest",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "imports.manifest.tool",
+      "path": "lib/tool.themis"
+    },
+    {
+      "id": "imports.manifest.app",
+      "path": "main/app.themis"
+    }
+  ]
+}

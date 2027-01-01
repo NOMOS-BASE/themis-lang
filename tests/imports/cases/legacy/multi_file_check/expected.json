@@ -1,0 +1,7 @@
+{
+  "kind": "legacy-check-ok",
+  "files": [
+    "src/lib.themis",
+    "src/app.themis"
+  ]
+}

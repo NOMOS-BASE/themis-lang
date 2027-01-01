@@ -18,6 +18,7 @@ path = "src/bin/themis_build.rs"
 
 [dependencies]
 themis-tir = { path = "../tir" }
+themis-modules = { path = "../modules" }
 themis-tir-lower = { path = "../tir-lower" }
 themis-parser = { path = "../parser" }
 

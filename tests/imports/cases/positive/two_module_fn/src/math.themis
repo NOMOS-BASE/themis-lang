@@ -1,0 +1,5 @@
+module math id "imports.pos.math" generation 1 aliasing tree_borrows do
+  export version 1 fn add_one (n: Int) -> Int effects none do
+    ret n add 1
+  end
+end

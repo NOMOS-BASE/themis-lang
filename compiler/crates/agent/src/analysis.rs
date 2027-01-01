@@ -158,6 +158,8 @@ fn add_item(item: &Item, parent: &str, top_level: bool, counts: &mut Counts, mod
                 });
             }
             Exportable::Const(c) => add_const(c, parent, counts, model),
+            Exportable::Record(r) => add_record(r, parent, counts, model),
+            Exportable::Enum(e) => add_enum(e, parent, counts, model),
         },
         Item::LowLevel { items, .. } => {
             for inner in items {

@@ -1,0 +1,9 @@
+{
+  "kind": "run",
+  "entry": "imports.entry.b",
+  "exit": 11,
+  "deterministic": true,
+  "modules": [
+    "imports.entry.b"
+  ]
+}

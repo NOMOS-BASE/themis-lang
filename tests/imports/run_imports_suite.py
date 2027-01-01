@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Run the module-import suite (tests/imports).
+
+Stdlib only. Each case lives under cases/<category>/<name>/ with an
+expected.json descriptor. Positive cases are built and executed with
+themis-build; negative cases are checked with `themis-build --workspace DIR
+--check --diagnostics-json` and compared field-by-field (code, file, line,
+column, actual/expected/constraint substrings). Legacy cases exercise the
+existing single-module themis-build path and the legacy multi-file
+themis-check path.
+
+Usage:
+  python3 tests/imports/run_imports_suite.py [--debug] [--bin-dir DIR]
+      [--filter SUBSTR] [--build] [--write-results]
+
+The runner never modifies compiler sources or fixtures. Build artifacts go to
+a temporary directory.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
+CASES = os.path.join(SCRIPT_DIR, "cases")
+CATEGORIES = ("positive", "negative", "legacy")
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_expected(case_dir):
+    path = os.path.join(case_dir, "expected.json")
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def run_command(argv, cwd=None, timeout=600):
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+        )
+        return proc.returncode, proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", "TIMEOUT"
+
+
+def file_matches(actual, expected):
+    return actual == expected or actual.endswith("/" + expected)
+
+
+def match_diagnostics(actual, expected, context):
+    problems = []
+    if len(actual) != len(expected):
+        problems.append(
+            f"{context}: expected {len(expected)} diagnostic(s), got {len(actual)}: "
+            + "; ".join(f"{d.get('code')} at {d.get('span', {}).get('file')}" for d in actual)
+        )
+        return problems
+    for index, (want, got) in enumerate(zip(expected, actual)):
+        tag = f"{context} diagnostic[{index}]"
+        if got.get("code") != want["code"]:
+            problems.append(f"{tag}: code {got.get('code')!r} != {want['code']!r}")
+        span = got.get("span", {})
+        if not file_matches(span.get("file", ""), want["file"]):
+            problems.append(f"{tag}: file {span.get('file')!r} does not end with {want['file']!r}")
+        if "line" in want and span.get("start_line") != want["line"]:
+            problems.append(f"{tag}: line {span.get('start_line')} != {want['line']}")
+        if "col" in want and span.get("start_col") != want["col"]:
+            problems.append(f"{tag}: col {span.get('start_col')} != {want['col']}")
+        if "actual_contains" in want and want["actual_contains"] not in got.get("actual", ""):
+            problems.append(
+                f"{tag}: actual {got.get('actual')!r} lacks {want['actual_contains']!r}"
+            )
+        if "constraint_contains" in want:
+            if not any(want["constraint_contains"] in c for c in got.get("constraints", [])):
+                problems.append(
+                    f"{tag}: constraints {got.get('constraints')!r} lack {want['constraint_contains']!r}"
+                )
+        if "expected_contains" in want:
+            if not any(want["expected_contains"] in e for e in got.get("expected", [])):
+                problems.append(
+                    f"{tag}: expected {got.get('expected')!r} lacks {want['expected_contains']!r}"
+                )
+    return problems
+
+
+def parse_workspace_json(stdout):
+    start = stdout.find("{")
+    if start < 0:
+        raise ValueError(f"no JSON object in stdout: {stdout[:200]!r}")
+    return json.loads(stdout[start:])
+
+
+def modules_from_stdout(stdout):
+    match = re.search(r"modules=([^ ]+)", stdout)
+    if match:
+        return match.group(1).split(",") if match.group(1) else []
+    return None
+
+
+def modules_from_json(data):
+    return data.get("modules", [])
+
+
+def workspace_build(build_bin, workspace, workdir, name="app", extra=None):
+    exe = os.path.join(workdir, name)
+    tir = os.path.join(workdir, "program.tir.json")
+    plan = os.path.join(workdir, "program.build-plan.txt")
+    argv = [
+        build_bin,
+        "--workspace",
+        workspace,
+        "--emit-tir",
+        tir,
+        "--emit-build-plan",
+        plan,
+        "-o",
+        exe,
+    ] + (extra or [])
+    code, out, err = run_command(argv)
+    return code, out, err, exe, tir, plan
+
+
+def run_case(category, name, case_dir, expected, bins, work_root):
+    workdir = os.path.join(work_root, f"{category}_{name}")
+    os.makedirs(workdir, exist_ok=True)
+    kind = expected["kind"]
+    problems = []
+    evidence = []
+    entry_extra = []
+    if expected.get("entry"):
+        entry_extra = ["--entry", expected["entry"]]
+
+    if kind == "run":
+        code, out, err, exe, tir, plan = workspace_build(
+            bins["build"], case_dir, workdir, extra=entry_extra
+        )
+        if code != 0:
+            return [f"build failed exit {code}: {err.strip()[:800]}"], evidence
+        modules = modules_from_stdout(out)
+        if "modules" in expected and modules != expected["modules"]:
+            problems.append(f"module order {modules} != {expected['modules']}")
+        evidence.append("modules=" + ",".join(modules or []))
+        run_code, run_out, run_err = run_command([exe], timeout=120)
+        if run_code != expected["exit"]:
+            problems.append(f"run exit {run_code} != {expected['exit']}")
+        evidence.append(f"exit={run_code}")
+        evidence.append("tir=" + sha256_file(tir)[:16])
+        if expected.get("deterministic"):
+            second = os.path.join(workdir, "rebuild")
+            os.makedirs(second, exist_ok=True)
+            code2, out2, err2, exe2, tir2, plan2 = workspace_build(
+                bins["build"], case_dir, second, extra=entry_extra
+            )
+            if code2 != 0:
+                problems.append(f"second build failed exit {code2}: {err2.strip()[:400]}")
+            else:
+                for label, first, other in (
+                    ("tir", tir, tir2),
+                    ("build-plan", plan, plan2),
+                    ("executable", exe, exe2),
+                ):
+                    if sha256_file(first) != sha256_file(other):
+                        problems.append(
+                            f"determinism: {label} bytes differ between two builds "
+                            f"({sha256_file(first)[:16]} vs {sha256_file(other)[:16]})"
+                        )
+                evidence.append("deterministic=yes")
+
+    elif kind == "tir-equal":
+        tirs = []
+        plans = []
+        exes = []
+        module_lists = []
+        for variant in expected["workspaces"]:
+            variant_dir = os.path.join(workdir, variant)
+            os.makedirs(variant_dir, exist_ok=True)
+            workspace = os.path.join(case_dir, variant)
+            code, out, err, exe, tir, plan = workspace_build(
+                bins["build"], workspace, variant_dir, extra=entry_extra
+            )
+            if code != 0:
+                return [f"variant {variant} build failed exit {code}: {err.strip()[:600]}"], evidence
+            tirs.append(tir)
+            plans.append(plan)
+            exes.append(exe)
+            module_lists.append(modules_from_stdout(out))
+        if any(modules != expected.get("modules") for modules in module_lists):
+            problems.append(f"module order {module_lists} != {expected.get('modules')}")
+        for label, files in (("tir", tirs), ("build-plan", plans), ("executable", exes)):
+            hashes = [sha256_file(path) for path in files]
+            if len(set(hashes)) != 1:
+                problems.append(
+                    f"{label} bytes differ across import orders: "
+                    + ", ".join(h[:16] for h in hashes)
+                )
+        run_code, _, _ = run_command([exes[0]], timeout=120)
+        if run_code != expected["exit"]:
+            problems.append(f"run exit {run_code} != {expected['exit']}")
+        evidence.append("modules=" + ",".join(module_lists[0] or []))
+        evidence.append(f"exit={run_code}")
+        evidence.append("tir=" + sha256_file(tirs[0])[:16])
+        evidence.append("executable-equal=yes")
+
+    elif kind == "check-error":
+        argv = [
+            bins["build"],
+            "--workspace",
+            case_dir,
+            "--check",
+            "--diagnostics-json",
+        ] + expected.get("args", [])
+        code, out, err = run_command(argv)
+        if code != 1:
+            return [f"check exit {code} != 1 (stderr: {err.strip()[:400]})"], evidence
+        try:
+            data = parse_workspace_json(out)
+        except Exception as error:  # noqa: BLE001
+            return [f"cannot parse diagnostics JSON: {error}"], evidence
+        if data.get("ok"):
+            problems.append("diagnostics JSON reports ok=true")
+        problems.extend(
+            match_diagnostics(data.get("diagnostics", []), expected["diagnostics"], "workspace")
+        )
+        evidence.append("diagnostics=" + ",".join(d["code"] for d in expected["diagnostics"]))
+
+    elif kind == "legacy-build-run":
+        source = expected["source"]
+        exe = os.path.join(workdir, "app")
+        code, out, err = run_command([bins["build"], source, "-o", exe], cwd=case_dir)
+        if code != 0:
+            return [f"legacy build failed exit {code}: {err.strip()[:500]}"], evidence
+        run_code, _, _ = run_command([exe], timeout=120)
+        if run_code != expected["exit"]:
+            problems.append(f"run exit {run_code} != {expected['exit']}")
+        evidence.append(f"exit={run_code}")
+
+    elif kind == "legacy-check-ok":
+        files = [os.path.join(case_dir, rel) for rel in expected["files"]]
+        code, out, err = run_command([bins["check"], "--check"] + files)
+        if code != 0:
+            problems.append(f"legacy check exit {code}: {err.strip()[:500]}")
+        evidence.append("ok")
+        _ = out
+
+    elif kind == "legacy-check-error":
+        files = [os.path.join(case_dir, rel) for rel in expected["files"]]
+        code, out, err = run_command([bins["check"], "--json", "--check"] + files)
+        if code != 1:
+            problems.append(f"legacy check exit {code} != 1: {err.strip()[:400]}")
+        try:
+            data = json.loads(out)
+        except Exception as error:  # noqa: BLE001
+            return [f"cannot parse themis-check JSON: {error}"], evidence
+        problems.extend(
+            match_diagnostics(data.get("diagnostics", []), expected["diagnostics"], "legacy")
+        )
+        evidence.append("diagnostics=" + ",".join(d["code"] for d in expected["diagnostics"]))
+
+    else:
+        problems.append(f"unknown expected.json kind {kind!r}")
+    return problems, evidence
+
+
+def discover():
+    cases = []
+    for category in CATEGORIES:
+        category_dir = os.path.join(CASES, category)
+        if not os.path.isdir(category_dir):
+            continue
+        for name in sorted(os.listdir(category_dir)):
+            case_dir = os.path.join(category_dir, name)
+            if os.path.isdir(case_dir):
+                cases.append((category, name, case_dir))
+    return cases
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bin-dir", default=None)
+    parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--build", action="store_true")
+    parser.add_argument("--filter", default=None)
+    parser.add_argument("--write-results", action="store_true")
+    args = parser.parse_args()
+
+    profile = "debug" if args.debug else "release"
+    bin_dir = args.bin_dir or os.path.join(ROOT, "compiler", "target", profile)
+    build_bin = os.path.join(bin_dir, "themis-build")
+    check_bin = os.path.join(bin_dir, "themis-check")
+    if args.build:
+        cargo = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
+        profile_args = [] if args.debug else ["--release"]
+        for package, binary in (("themis-llvm", "themis-build"), ("themis-typeck", "themis-check")):
+            proc = subprocess.run(
+                [cargo, "build", "-p", package, "--bin", binary] + profile_args,
+                cwd=os.path.join(ROOT, "compiler"),
+            )
+            if proc.returncode != 0:
+                print(f"cargo build failed for {binary}", file=sys.stderr)
+                return 1
+    for binary in (build_bin, check_bin):
+        if not os.path.isfile(binary):
+            print(
+                f"missing binary {binary}; build with `cargo build -p themis-llvm --bin themis-build "
+                f"-p themis-typeck --bin themis-check --release` or pass --build",
+                file=sys.stderr,
+            )
+            return 2
+    bins = {"build": build_bin, "check": check_bin}
+
+    cases = discover()
+    if args.filter:
+        cases = [case for case in cases if args.filter in f"{case[0]}/{case[1]}"]
+    work_root = tempfile.mkdtemp(prefix="themis-imports-")
+    results = []
+    try:
+        for category, name, case_dir in cases:
+            label = f"{category}/{name}"
+            try:
+                expected = load_expected(case_dir)
+            except Exception as error:  # noqa: BLE001
+                results.append((label, "?", ["cannot read expected.json: " + str(error)], []))
+                continue
+            problems, evidence = run_case(category, name, case_dir, expected, bins, work_root)
+            results.append((label, expected["kind"], problems, evidence))
+            status = "PASS" if not problems else "FAIL"
+            print(f"{status} {label} [{expected['kind']}] {' '.join(evidence)}")
+            for problem in problems:
+                print(f"    {problem}")
+    finally:
+        shutil.rmtree(work_root, ignore_errors=True)
+
+    passed = sum(1 for _, _, problems, _ in results if not problems)
+    failed = len(results) - passed
+    print(f"\n{passed}/{len(results)} cases passed, {failed} failed ({profile} binaries)")
+    if args.write_results:
+        write_results(results, profile, bin_dir)
+    return 0 if failed == 0 else 1
+
+
+def write_results(results, profile, bin_dir):
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            text=True,
+        ).stdout.strip()
+    except Exception:  # noqa: BLE001
+        commit = "unknown"
+    passed = sum(1 for _, _, problems, _ in results if not problems)
+    lines = []
+    lines.append("# tests/imports results")
+    lines.append("")
+    lines.append(
+        "Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`."
+    )
+    lines.append("")
+    lines.append(f"- Base commit: `{commit}` (+ in-tree import-slice changes; see `internal/imports-slice-notes.md`)")
+    lines.append(f"- Binary profile: `{profile}` (`{os.path.relpath(bin_dir, ROOT)}`)")
+    lines.append(f"- Recorded (UTC): {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}")
+    lines.append(f"- Cases: {passed}/{len(results)} passed")
+    lines.append("")
+    lines.append("| Case | Kind | Result | Evidence |")
+    lines.append("|---|---|---|---|")
+    for label, kind, problems, evidence in results:
+        status = "PASS" if not problems else "FAIL"
+        detail = "; ".join(evidence) if not problems else "; ".join(problems)
+        detail = detail.replace("|", "\\|")
+        lines.append(f"| `{label}` | {kind} | {status} | {detail} |")
+    lines.append("")
+    lines.append("## What each group covers")
+    lines.append("")
+    lines.append("- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order.")
+    lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.")
+    lines.append("- `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.")
+    lines.append("")
+    lines.append("Not run here: full conformance, mutation, stdlib, selfhost and release gates; see `internal/imports-slice-notes.md` for stage limits.")
+    lines.append("")
+    path = os.path.join(SCRIPT_DIR, "RESULTS.md")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

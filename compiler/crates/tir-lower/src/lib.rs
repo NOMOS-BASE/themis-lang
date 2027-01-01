@@ -84,7 +84,8 @@ pub fn lower_module_with_revision(module: &Module, source_revision: &str) -> Low
     if source_revision.is_empty() {
         return LowerOutcome::internal("source_revision must be non-empty".to_string());
     }
-    let checked = check_module_typed(module);
+    let module = themis_parser::normalize_exported_types(module);
+    let checked = check_module_typed(&module);
     if !checked.result.ok {
         return LowerOutcome::parse_failure(checked.result.diagnostics);
     }
@@ -98,7 +99,7 @@ pub fn lower_module_with_revision(module: &Module, source_revision: &str) -> Low
     };
     finish_lowering(
         &typed,
-        module,
+        &module,
         source_revision,
         checked.result.compile_time_budgets,
         checked.result.monomorphization_caps,
@@ -130,6 +131,7 @@ pub fn lower_source_with_profile(
         Some(module) if parsed.ok && parsed.diagnostics.is_empty() => module,
         _ => return LowerOutcome::parse_failure(parsed.diagnostics),
     };
+    let module = themis_parser::normalize_exported_types(&module);
     let revision = match source_revision {
         Some(value) => {
             if value.is_empty() {

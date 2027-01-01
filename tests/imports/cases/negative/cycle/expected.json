@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-CYCLE",
+      "file": "src/a.themis",
+      "line": 2,
+      "col": 3,
+      "actual_contains": "import cycle: imports.neg.a -> imports.neg.b -> imports.neg.a",
+      "constraint_contains": "import cycles are rejected in the first increment",
+      "expected_contains": "an acyclic module import graph"
+    }
+  ]
+}

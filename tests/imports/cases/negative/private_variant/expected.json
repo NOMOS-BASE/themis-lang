@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-PRIVATE",
+      "file": "src/app.themis",
+      "line": 4,
+      "col": 36,
+      "actual_contains": "private declaration `lib.hidden_status.idle`",
+      "constraint_contains": "only explicitly exported declarations are visible through an import alias"
+    }
+  ]
+}

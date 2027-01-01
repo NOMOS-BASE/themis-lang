@@ -166,6 +166,7 @@ impl BuildIndex {
                             .push(c.ty.clone());
                     }
                     Exportable::Capability(_) => {}
+                    Exportable::Record(_) | Exportable::Enum(_) => {}
                 },
                 Item::Const(c) => {
                     self.consts
@@ -427,6 +428,7 @@ fn walk_items(items: &[Item], index: &BuildIndex, diags: &mut Vec<Diagnostic>) {
                 Exportable::Fn(f) => analyze_fn(f, index, diags),
                 Exportable::Const(c) => analyze_const(c, index, diags),
                 Exportable::Capability(_) => {}
+                Exportable::Record(_) | Exportable::Enum(_) => {}
             },
             Item::Impl(decl) => {
                 for method in decl.items.iter() {

@@ -1,0 +1,11 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "mismatch",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "imports.neg.manifest",
+      "path": "src/app.themis"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+module app id "imports.alias.app" generation 1 aliasing tree_borrows do
+  import "imports.alias.alpha" as a
+  import "imports.alias.beta" as b
+  export version 1 fn themis_main () -> Int effects none do
+    ret a.value() add b.value() add a.limit add b.limit
+  end
+end

@@ -1,0 +1,11 @@
+module lib id "imports.neg.lib" generation 1 aliasing tree_borrows do
+  fn hidden (n: Int) -> Int effects none do
+    ret n
+  end
+  record hidden_rec { value: Int }
+  export version 1 record widget { value: Int }
+  export version 1 enum status { idle, done(Int) }
+  export version 1 fn shown (n: Int) -> Int effects none do
+    ret n
+  end
+end

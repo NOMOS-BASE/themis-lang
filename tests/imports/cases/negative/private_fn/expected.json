@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-PRIVATE",
+      "file": "src/app.themis",
+      "line": 4,
+      "col": 13,
+      "actual_contains": "private declaration `lib.hidden`",
+      "constraint_contains": "only explicitly exported declarations are visible through an import alias",
+      "expected_contains": "a declaration exported with `export version N ...` in the target module"
+    }
+  ]
+}

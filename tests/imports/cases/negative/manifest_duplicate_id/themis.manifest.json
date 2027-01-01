@@ -1,0 +1,15 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "dup",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "imports.neg.dup",
+      "path": "src/a.themis"
+    },
+    {
+      "id": "imports.neg.dup",
+      "path": "src/b.themis"
+    }
+  ]
+}

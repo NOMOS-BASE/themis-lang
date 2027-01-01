@@ -1,0 +1,5 @@
+{
+  "kind": "legacy-build-run",
+  "source": "src/main.themis",
+  "exit": 5
+}

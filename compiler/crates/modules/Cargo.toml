@@ -1,0 +1,15 @@
+[package]
+name = "themis-modules"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_modules"
+path = "src/lib.rs"
+
+[dependencies]
+themis-parser = { path = "../parser" }
+themis-typeck = { path = "../typeck" }
+themis-tir = { path = "../tir" }
+themis-tir-lower = { path = "../tir-lower" }

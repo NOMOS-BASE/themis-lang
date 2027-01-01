@@ -1,0 +1,6 @@
+module beta id "imports.alias.beta" generation 1 aliasing tree_borrows do
+  export version 1 const limit: Int = 20 budget 10
+  export version 1 fn value () -> Int effects none do
+    ret 4
+  end
+end

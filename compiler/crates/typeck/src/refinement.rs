@@ -808,6 +808,7 @@ impl RefIndex {
                             .push(c.ty.clone());
                     }
                     Exportable::Capability(_) => {}
+                    Exportable::Record(_) | Exportable::Enum(_) => {}
                 },
                 Item::Const(c) => {
                     self.consts
@@ -2140,6 +2141,7 @@ fn walk_items(items: &[Item], index: &RefIndex, diags: &mut Vec<Diagnostic>) {
                 Exportable::Fn(f) => analyze_fn(f, index, diags, true),
                 Exportable::Const(c) => analyze_const(c, index, diags),
                 Exportable::Capability(_) => {}
+                Exportable::Record(_) | Exportable::Enum(_) => {}
             },
             Item::Impl(decl) => {
                 {

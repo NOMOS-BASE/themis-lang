@@ -126,6 +126,8 @@ pub fn collect_symbols(module: &Module) -> Vec<Symbol> {
                     emit_module_capability(&mut symbols, &root_id, c, &mut counts)
                 }
                 Exportable::Const(c) => emit_module_const(&mut symbols, &root_id, c, &mut counts),
+                Exportable::Record(r) => emit_module_record(&mut symbols, &root_id, r, &mut counts),
+                Exportable::Enum(e) => emit_module_enum(&mut symbols, &root_id, e, &mut counts),
             },
             Item::LowLevel { items, .. } => {
                 for inner in items {
@@ -154,6 +156,12 @@ pub fn collect_symbols(module: &Module) -> Vec<Symbol> {
                             }
                             Exportable::Const(c) => {
                                 emit_module_const(&mut symbols, &root_id, c, &mut counts)
+                            }
+                            Exportable::Record(r) => {
+                                emit_module_record(&mut symbols, &root_id, r, &mut counts)
+                            }
+                            Exportable::Enum(e) => {
+                                emit_module_enum(&mut symbols, &root_id, e, &mut counts)
                             }
                         },
                         Item::LowLevel { .. } => {}

@@ -1,0 +1,6 @@
+module unused id "imports.chain.unused" generation 1 aliasing tree_borrows do
+  import "imports.chain.not_present" as missing
+  export version 1 fn unused_value () -> Int effects none do
+    ret 999
+  end
+end

@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ENTRY",
+      "file": "src/a.themis",
+      "line": 1,
+      "col": 8,
+      "actual_contains": "2 modules export `themis_main`: imports.neg.a, imports.neg.b",
+      "constraint_contains": "pass `--entry MODULE_ID` to choose the program entry",
+      "expected_contains": "exactly one module exporting `themis_main`"
+    }
+  ]
+}

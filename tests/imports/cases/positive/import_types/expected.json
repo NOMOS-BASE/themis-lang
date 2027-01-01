@@ -1,0 +1,9 @@
+{
+  "kind": "run",
+  "exit": 32,
+  "deterministic": true,
+  "modules": [
+    "imports.types.core",
+    "imports.types.app"
+  ]
+}

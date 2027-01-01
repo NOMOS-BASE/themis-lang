@@ -1,0 +1,8 @@
+module app id "imports.values.app" generation 1 aliasing tree_borrows do
+  import "imports.values.limits" as limits
+  grant limits.audit_cap at boundary main
+  export version 1 fn themis_main (grant c: capability limits.audit_cap) -> Int effects none do
+    let x: Int = limits.bump(4)
+    ret x add limits.limit
+  end
+end

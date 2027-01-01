@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ALIAS-COLLISION",
+      "file": "src/app.themis",
+      "line": 2,
+      "col": 31,
+      "actual_contains": "import alias `lib`",
+      "constraint_contains": "an import alias is a reserved module-level name",
+      "expected_contains": "an alias that does not collide with a declaration"
+    }
+  ]
+}

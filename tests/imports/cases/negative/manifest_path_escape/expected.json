@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-MANIFEST",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "module `imports.neg.escape` path `../outside.themis`",
+      "constraint_contains": "module paths are relative to the manifest directory and may not escape it",
+      "expected_contains": "an ASCII package-relative path without `.`/`..` segments"
+    }
+  ]
+}

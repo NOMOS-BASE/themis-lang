@@ -1132,6 +1132,9 @@ impl Checker {
                                 None,
                                 Box::new(self.build_const_kind(c, module_idx)),
                             ),
+                            Exportable::Record(_) | Exportable::Enum(_) => unreachable!(
+                                "exported record/enum declarations are normalized before typed-model construction"
+                            ),
                         };
                     (
                         symbol_id.clone(),

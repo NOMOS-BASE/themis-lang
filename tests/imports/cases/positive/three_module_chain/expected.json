@@ -1,0 +1,10 @@
+{
+  "kind": "run",
+  "exit": 16,
+  "deterministic": true,
+  "modules": [
+    "imports.chain.base",
+    "imports.chain.middle",
+    "imports.chain.app"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "legacy-check-error",
+  "files": [
+    "src/app.themis"
+  ],
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-WORKSPACE-REQUIRED",
+      "file": "src/app.themis",
+      "line": 2,
+      "col": 3,
+      "actual_contains": "import \"imports.neg.lib\" as lib",
+      "constraint_contains": "import declarations are resolved only by `themis-build --workspace <dir> [--check]`",
+      "expected_contains": "a workspace module-graph check"
+    }
+  ]
+}

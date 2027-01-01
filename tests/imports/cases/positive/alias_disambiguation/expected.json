@@ -1,0 +1,10 @@
+{
+  "kind": "run",
+  "exit": 37,
+  "deterministic": true,
+  "modules": [
+    "imports.alias.alpha",
+    "imports.alias.beta",
+    "imports.alias.app"
+  ]
+}

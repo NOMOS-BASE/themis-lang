@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-UNKNOWN-MEMBER",
+      "file": "src/app.themis",
+      "line": 4,
+      "col": 22,
+      "actual_contains": "`lib.idle`",
+      "constraint_contains": "enum variants are referenced as `alias.EnumName.VariantName`"
+    }
+  ]
+}

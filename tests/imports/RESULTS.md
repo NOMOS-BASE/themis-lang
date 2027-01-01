@@ -1,0 +1,55 @@
+# tests/imports results
+
+Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
+
+- Base commit: `0839673` (+ in-tree import-slice changes; see `internal/imports-slice-notes.md`)
+- Binary profile: `release` (`compiler/target/release`)
+- Recorded (UTC): 2027-01-01T14:55:27Z
+- Cases: 36/36 passed
+
+| Case | Kind | Result | Evidence |
+|---|---|---|---|
+| `positive/alias_disambiguation` | run | PASS | modules=imports.alias.alpha,imports.alias.beta,imports.alias.app; exit=37; tir=2ce5aa6fd1ed42e5; deterministic=yes |
+| `positive/entry_flag` | run | PASS | modules=imports.entry.b; exit=11; tir=a3ee759bd4a68292; deterministic=yes |
+| `positive/import_order_independent` | tir-equal | PASS | modules=imports.order.alpha,imports.order.beta,imports.order.app; exit=7; tir=a6b67c4b4db2163f; executable-equal=yes |
+| `positive/import_types` | run | PASS | modules=imports.types.core,imports.types.app; exit=32; tir=07414d0cb0dad511; deterministic=yes |
+| `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; deterministic=yes |
+| `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; deterministic=yes |
+| `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; deterministic=yes |
+| `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; deterministic=yes |
+| `negative/alias_collision_decl` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
+| `negative/alias_collision_import` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
+| `negative/alias_collision_local` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
+| `negative/cycle` | check-error | PASS | diagnostics=MOD-ERR-CYCLE |
+| `negative/duplicate_id` | check-error | PASS | diagnostics=MOD-ERR-DUPLICATE-ID |
+| `negative/duplicate_import` | check-error | PASS | diagnostics=MOD-ERR-DUPLICATE-IMPORT |
+| `negative/entry_ambiguous` | check-error | PASS | diagnostics=MOD-ERR-ENTRY |
+| `negative/entry_missing` | check-error | PASS | diagnostics=MOD-ERR-ENTRY |
+| `negative/entry_no_main` | check-error | PASS | diagnostics=MOD-ERR-ENTRY |
+| `negative/import_after_item` | check-error | PASS | diagnostics=SYN-UNEXPECTED-TOKEN |
+| `negative/legacy_import_rejected` | legacy-check-error | PASS | diagnostics=MOD-ERR-WORKSPACE-REQUIRED |
+| `negative/manifest_duplicate_id` | check-error | PASS | diagnostics=MOD-ERR-DUPLICATE-ID |
+| `negative/manifest_id_mismatch` | check-error | PASS | diagnostics=MOD-ERR-ID-MISMATCH |
+| `negative/manifest_missing_modules` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
+| `negative/manifest_path_escape` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
+| `negative/missing_as` | check-error | PASS | diagnostics=SYN-EXPECTED-KEYWORD |
+| `negative/missing_module` | check-error | PASS | diagnostics=MOD-ERR-MISSING |
+| `negative/private_fn` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
+| `negative/private_type` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
+| `negative/private_variant` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
+| `negative/self_import` | check-error | PASS | diagnostics=MOD-ERR-SELF-IMPORT |
+| `negative/two_segment_variant` | check-error | PASS | diagnostics=MOD-ERR-UNKNOWN-MEMBER |
+| `negative/unknown_alias` | check-error | PASS | diagnostics=MOD-ERR-UNKNOWN-ALIAS |
+| `negative/unknown_member` | check-error | PASS | diagnostics=MOD-ERR-UNKNOWN-MEMBER |
+| `negative/unqualified_foreign_fn` | check-error | PASS | diagnostics=TYP-UNKNOWN-NAME |
+| `negative/unqualified_foreign_type` | check-error | PASS | diagnostics=TYP-UNKNOWN-TYPE |
+| `legacy/multi_file_check` | legacy-check-ok | PASS | ok |
+| `legacy/single_build` | legacy-build-run | PASS | exit=5 |
+
+## What each group covers
+
+- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order.
+- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.
+- `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.
+
+Not run here: full conformance, mutation, stdlib, selfhost and release gates; see `internal/imports-slice-notes.md` for stage limits.

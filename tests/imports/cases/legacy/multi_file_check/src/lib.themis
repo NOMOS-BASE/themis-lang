@@ -1,0 +1,5 @@
+module lib id "imports.legacy.lib" generation 1 aliasing tree_borrows do
+  fn helper () -> Int effects none do
+    ret 7
+  end
+end

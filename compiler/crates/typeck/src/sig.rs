@@ -119,6 +119,10 @@ impl Checker {
                         }
                     }
                     Exportable::Capability(c) => self.register_capability(c, item_idx),
+                    // Exported record/enum items are normalized to plain
+                    // declarations before checking (see check_build_internal);
+                    // they never reach name collection in this form.
+                    Exportable::Record(_) | Exportable::Enum(_) => {}
                 },
                 Item::Impl(_) | Item::Grant(_) | Item::LowLevel { .. } | Item::Effect(_) => {}
             }
@@ -404,6 +408,7 @@ impl Checker {
                             }
                         }
                         Exportable::Capability(_) => {}
+                        Exportable::Record(_) | Exportable::Enum(_) => {}
                     }
                 }
                 Item::Grant(g) => match self.lookup_value(&g.capability.name, &g.capability.span) {

@@ -1,0 +1,9 @@
+{
+  "kind": "run",
+  "exit": 42,
+  "deterministic": true,
+  "modules": [
+    "imports.manifest.tool",
+    "imports.manifest.app"
+  ]
+}

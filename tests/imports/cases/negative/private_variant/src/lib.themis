@@ -1,0 +1,6 @@
+module lib id "imports.neg.lib" generation 1 aliasing tree_borrows do
+  enum hidden_status { idle, done(Int) }
+  export version 1 fn shown (n: Int) -> Int effects none do
+    ret n
+  end
+end

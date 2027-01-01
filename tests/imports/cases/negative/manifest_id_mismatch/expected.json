@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ID-MISMATCH",
+      "file": "src/app.themis",
+      "line": 1,
+      "col": 15,
+      "actual_contains": "module id \"imports.neg.other\"",
+      "constraint_contains": "the manifest maps module ID `imports.neg.manifest` to `src/app.themis`; the file header must declare the same stable identity",
+      "expected_contains": "module id \"imports.neg.manifest\""
+    }
+  ]
+}

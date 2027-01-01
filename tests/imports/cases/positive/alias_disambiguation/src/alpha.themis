@@ -1,0 +1,6 @@
+module alpha id "imports.alias.alpha" generation 1 aliasing tree_borrows do
+  export version 1 const limit: Int = 10 budget 10
+  export version 1 fn value () -> Int effects none do
+    ret 3
+  end
+end

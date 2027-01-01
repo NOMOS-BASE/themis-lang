@@ -1,0 +1,6 @@
+module middle id "imports.chain.middle" generation 1 aliasing tree_borrows do
+  import "imports.chain.base" as base
+  export version 1 fn middle_value () -> Int effects none do
+    ret base.base_value() add 5
+  end
+end

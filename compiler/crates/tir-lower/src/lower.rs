@@ -122,6 +122,9 @@ fn unsupported_in_item(item: &Item) -> Option<String> {
             Exportable::Const(konst) => unsupported_in_type(&konst.ty)
                 .or_else(|| unsupported_in_expr(&konst.value)),
             Exportable::Capability(_) => None,
+            // Exported type declarations are normalized away before lowering;
+            // the TIR export table remains limited to fn/capability/const.
+            Exportable::Record(_) | Exportable::Enum(_) => None,
         },
         Item::Capability(_) | Item::Grant(_) => None,
         Item::LowLevel { items, .. } => items.iter().find_map(unsupported_in_item),
@@ -1213,6 +1216,8 @@ fn export_name_of(exportable: &Exportable) -> &str {
         Exportable::Fn(function) => &function.name.name,
         Exportable::Capability(capability) => &capability.name.name,
         Exportable::Const(konst) => &konst.name.name,
+        Exportable::Record(record) => &record.name.name,
+        Exportable::Enum(enumeration) => &enumeration.name.name,
     }
 }
 

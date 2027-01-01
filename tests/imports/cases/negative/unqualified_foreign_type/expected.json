@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "TYP-UNKNOWN-TYPE",
+      "file": "src/app.themis",
+      "line": 3,
+      "col": 12,
+      "actual_contains": "widget",
+      "constraint_contains": "type name must be a declared record, enum, trait or in-scope generic parameter"
+    }
+  ]
+}

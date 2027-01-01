@@ -565,6 +565,16 @@ impl Parser {
         };
         let do_token = self.expect_special_keyword("do")?;
         self.require_sep(&do_token.span, false)?;
+        // Contextual import declarations: `import` and `as` stay ordinary
+        // identifiers everywhere else, so V1 sources that use them as names
+        // keep parsing. Imports are only recognized at the top of the module
+        // body before any item.
+        let mut imports = Vec::new();
+        while self.at_contextual("import") {
+            let import = self.parse_import_decl()?;
+            self.require_sep(&do_token.span, false)?;
+            imports.push(import);
+        }
         let mut items = Vec::new();
         loop {
             if self.at_keyword("end") {
@@ -572,6 +582,20 @@ impl Parser {
             }
             if self.is_eof() {
                 return self.unterminated_block(&do_token.span);
+            }
+            if self.at_contextual("import") {
+                let span = self.current_span();
+                return self.fail(
+                    "SYN-UNEXPECTED-TOKEN",
+                    span,
+                    diag::strings(&EXPECTED_ITEM),
+                    "import".to_string(),
+                    diag::strings(&[
+                        "import declarations must appear at the top of the module body before any item",
+                    ]),
+                    Vec::new(),
+                    None,
+                );
             }
             let item = self.parse_module_item(&do_token.span, true)?;
             self.require_sep(&do_token.span, false)?;
@@ -587,7 +611,74 @@ impl Parser {
             id,
             generation,
             termination,
+            imports,
             items,
+            span,
+        })
+    }
+
+    /// True when the current token is a plain identifier with the given text
+    /// (contextual keyword recognition; the lexer keeps `import` and `as` as
+    /// ordinary identifiers).
+    fn at_contextual(&self, text: &str) -> bool {
+        match self.peek() {
+            Some(token) => token.kind == TokenKind::Ident && token.text == text,
+            None => false,
+        }
+    }
+
+    /// Parse `import "STABLE.MODULE.ID" as alias`. `import` and `as` are
+    /// contextual identifiers, not reserved keywords.
+    fn parse_import_decl(&mut self) -> PResult<ImportDecl> {
+        let import_token = self.advance();
+        let module_id = match self.peek_token_cloned() {
+            Some((TokenKind::String, text, span)) => {
+                self.advance();
+                Ident { name: text, span }
+            }
+            Some(_) => {
+                return self.fail_expected_token(
+                    vec!["STRING".to_string()],
+                    &[CONSTRAINT_GRAMMAR],
+                );
+            }
+            None => {
+                return self.unexpected_eof(
+                    vec!["STRING".to_string()],
+                    &[CONSTRAINT_GRAMMAR],
+                );
+            }
+        };
+        if !self.at_contextual("as") {
+            let span = self.current_span();
+            let actual = self.actual_current();
+            return self.fail(
+                "SYN-EXPECTED-KEYWORD",
+                span,
+                vec!["as".to_string()],
+                actual,
+                diag::strings(&["an import declaration requires `as` followed by an alias identifier"]),
+                Vec::new(),
+                None,
+            );
+        }
+        self.advance();
+        // An alias must be an ordinary identifier. Legacy keywords accepted as
+        // V1 identifiers (`arena`, `task`, `timeout`, `seconds`, `audit`) are
+        // not accepted here because they cannot name a type/expression in
+        // every qualified position.
+        if self.peek_kind() != Some(TokenKind::Ident) {
+            return self.fail_expected_token(
+                vec!["IDENT".to_string()],
+                &[CONSTRAINT_GRAMMAR],
+            );
+        }
+        let alias = self.parse_ident()?;
+        let end = self.prev_span();
+        let span = combine(&import_token.span, &end);
+        Ok(ImportDecl {
+            module_id,
+            alias,
             span,
         })
     }
@@ -725,6 +816,41 @@ impl Parser {
                 )
             }
         }
+    }
+
+    /// Extend an already-parsed identifier with `.IDENT` segments into a
+    /// qualified name. A qualified name is represented as one `Ident` whose
+    /// `name` contains dots (for example `core.widget`); the type checker never
+    /// sees the dotted spelling because the workspace driver resolves imports
+    /// before checking. The lexer needs no new token or keyword.
+    fn parse_qualified_ident_path(&mut self, first: Ident) -> PResult<Ident> {
+        let mut name = first.name;
+        let mut span = first.span;
+        while self.peek_kind() == Some(TokenKind::Dot) {
+            self.advance();
+            let (kind, text, seg_span) = match self.peek_token_cloned() {
+                Some(info) => info,
+                None => {
+                    return self.unexpected_eof(
+                        vec!["IDENT".to_string()],
+                        &["identifier required after `.`"],
+                    );
+                }
+            };
+            let segment_ok = kind == TokenKind::Ident
+                || (kind == TokenKind::Keyword && LEGACY_KEYWORD_IDENTS.contains(&text.as_str()));
+            if !segment_ok {
+                return self.fail_expected_token(
+                    vec!["IDENT".to_string()],
+                    &[CONSTRAINT_GRAMMAR],
+                );
+            }
+            self.advance();
+            name.push('.');
+            name.push_str(&text);
+            span = combine(&span, &seg_span);
+        }
+        Ok(Ident { name, span })
     }
 
     fn missing_annotation<T>(&mut self, name: &Ident) -> PResult<T> {
@@ -1477,6 +1603,9 @@ impl Parser {
     fn parse_grant_decl(&mut self) -> PResult<GrantDecl> {
         let grant_token = self.expect_keyword_plain("grant")?;
         let capability = self.parse_ident()?;
+        // Post-V1 qualified capability name (`grant core.audit_cap at boundary
+        // main`); a plain capability name is unchanged.
+        let capability = self.parse_qualified_ident_path(capability)?;
         self.expect_keyword_plain("at")?;
         self.expect_keyword_plain("boundary")?;
         let boundary = self.parse_ident()?;
@@ -1585,12 +1714,20 @@ impl Parser {
             Some((TokenKind::Keyword, text, _)) if text == "const" => {
                 Exportable::Const(self.parse_const_decl()?)
             }
+            Some((TokenKind::Keyword, text, _)) if text == "record" => {
+                Exportable::Record(self.parse_record_decl()?)
+            }
+            Some((TokenKind::Keyword, text, _)) if text == "enum" => {
+                Exportable::Enum(self.parse_enum_decl()?)
+            }
             Some(_) => {
                 return self.fail_expected_token(
                     vec![
                         "fn".to_string(),
                         "capability".to_string(),
                         "const".to_string(),
+                        "record".to_string(),
+                        "enum".to_string(),
                     ],
                     &[CONSTRAINT_GRAMMAR],
                 );
@@ -1601,6 +1738,8 @@ impl Parser {
                         "fn".to_string(),
                         "capability".to_string(),
                         "const".to_string(),
+                        "record".to_string(),
+                        "enum".to_string(),
                     ],
                     &[CONSTRAINT_GRAMMAR],
                 );
@@ -1835,6 +1974,7 @@ impl Parser {
                 "capability" => {
                     self.advance();
                     let cap_name = self.parse_ident()?;
+                    let cap_name = self.parse_qualified_ident_path(cap_name)?;
                     let cap_span = cap_name.span.clone();
                     let full = combine(&span, &cap_span);
                     let inner = Type::Named {
@@ -1884,10 +2024,11 @@ impl Parser {
         }
         if kind == TokenKind::Ident {
             self.advance();
-            let name = Ident {
+            let first = Ident {
                 name: text,
                 span: span.clone(),
             };
+            let name = self.parse_qualified_ident_path(first)?;
             if self.peek_kind() == Some(TokenKind::Lt) {
                 let args = self.parse_generic_args()?;
                 let end = self.prev_span();
@@ -3053,6 +3194,7 @@ impl Parser {
                     name: text,
                     span: span.clone(),
                 };
+                let name = self.parse_qualified_ident_path(name)?;
                 match self.peek_kind() {
                     Some(TokenKind::LParen) => {
                         let lp_span = self.current_span();
@@ -3114,10 +3256,11 @@ impl Parser {
             ),
             TokenKind::Ident => {
                 self.advance();
-                let name = Ident {
+                let first = Ident {
                     name: text,
                     span: span.clone(),
                 };
+                let name = self.parse_qualified_ident_path(first)?;
                 match self.peek_kind() {
                     Some(TokenKind::LParen) => {
                         // depth: nested variant pattern payloads.

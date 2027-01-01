@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-SELF-IMPORT",
+      "file": "src/app.themis",
+      "line": 2,
+      "col": 3,
+      "actual_contains": "import \"imports.neg.app\" as self_alias",
+      "constraint_contains": "a module cannot import itself",
+      "expected_contains": "a different module ID"
+    }
+  ]
+}

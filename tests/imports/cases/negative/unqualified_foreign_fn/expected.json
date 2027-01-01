@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "TYP-UNKNOWN-NAME",
+      "file": "src/app.themis",
+      "line": 3,
+      "col": 9,
+      "actual_contains": "shown",
+      "constraint_contains": "name is not bound in any enclosing scope or the module value namespace"
+    }
+  ]
+}

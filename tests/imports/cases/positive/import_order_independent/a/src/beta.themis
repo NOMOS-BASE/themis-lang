@@ -1,0 +1,5 @@
+module beta id "imports.order.beta" generation 1 aliasing tree_borrows do
+  export version 1 fn value () -> Int effects none do
+    ret 4
+  end
+end

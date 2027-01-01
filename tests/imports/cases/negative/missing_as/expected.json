@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "SYN-EXPECTED-KEYWORD",
+      "file": "src/app.themis",
+      "line": 2,
+      "col": 27,
+      "constraint_contains": "an import declaration requires `as` followed by an alias identifier",
+      "expected_contains": "as"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+module b id "imports.neg.b" generation 1 aliasing tree_borrows do
+  import "imports.neg.a" as a
+  export version 1 fn f () -> Int effects none do
+    ret 0
+  end
+end

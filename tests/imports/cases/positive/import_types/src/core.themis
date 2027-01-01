@@ -1,0 +1,13 @@
+module core id "imports.types.core" generation 1 aliasing tree_borrows do
+  export version 1 record pair { left: Int, right: Int }
+  export version 1 enum status { idle, done(Int) }
+  export version 1 fn make_pair (a: Int, b: Int) -> pair effects none do
+    ret { left: a, right: b }
+  end
+  export version 1 fn finish (s: status) -> Int effects none do
+    ret match s { idle -> 0, done(n) -> n }
+  end
+  export version 1 fn sum_pair (p: pair) -> Int effects none do
+    ret p.left add p.right
+  end
+end

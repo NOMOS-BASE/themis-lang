@@ -1,0 +1,7 @@
+module limits id "imports.values.limits" generation 1 aliasing tree_borrows do
+  export version 1 const limit: Int = 9 budget 10
+  export version 1 capability audit_cap filesystem
+  export version 1 fn bump (n: Int) -> Int effects none do
+    ret n add limit
+  end
+end

@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-DUPLICATE-ID",
+      "file": "src/b.themis",
+      "line": 1,
+      "col": 13,
+      "actual_contains": "duplicate module ID \"imports.neg.dup\"",
+      "constraint_contains": "is also declared by `src/a.themis`; module IDs are globally unique in one build plan"
+    }
+  ]
+}

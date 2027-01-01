@@ -128,6 +128,26 @@ impl ModuleIndex {
                             &export.span,
                         ));
                     }
+                    Exportable::Record(record) => {
+                        return Err(RunError::at(
+                            "POST-RUN-UNSUPPORTED",
+                            format!(
+                                "exported record `{}` is outside the declared post-V1 runtime subset",
+                                record.name.name
+                            ),
+                            &export.span,
+                        ));
+                    }
+                    Exportable::Enum(enumeration) => {
+                        return Err(RunError::at(
+                            "POST-RUN-UNSUPPORTED",
+                            format!(
+                                "exported enum `{}` is outside the declared post-V1 runtime subset",
+                                enumeration.name.name
+                            ),
+                            &export.span,
+                        ));
+                    }
                 },
                 Item::Effect(effect) => self.add_effect(effect)?,
                 Item::LowLevel { items, span } => {

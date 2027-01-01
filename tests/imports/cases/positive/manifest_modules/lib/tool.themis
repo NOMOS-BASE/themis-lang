@@ -1,0 +1,5 @@
+module tool id "imports.manifest.tool" generation 1 aliasing tree_borrows do
+  export version 1 fn twice (n: Int) -> Int effects none do
+    ret n add n
+  end
+end

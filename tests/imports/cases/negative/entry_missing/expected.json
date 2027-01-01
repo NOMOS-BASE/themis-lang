@@ -1,0 +1,18 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ENTRY",
+      "file": "themis.workspace",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "entry module `imports.neg.absent`",
+      "constraint_contains": "module table contains: imports.neg.app",
+      "expected_contains": "an entry module ID present in the module table"
+    }
+  ],
+  "args": [
+    "--entry",
+    "imports.neg.absent"
+  ]
+}

@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! `themis-modules`: first-increment module/import resolution for Themis.
+//!
+//! Scope of this prototype (stage 2 of `docs/design/module-import-resolution.md`):
+//!
+//! - explicit imports `import "STABLE.MODULE.ID" as alias` in a module header;
+//! - a module table built from a prototype `themis.manifest.json` `modules`
+//!   map or a deterministic directory scan of module headers;
+//! - strict visibility: only `export version N ...` declarations of the target
+//!   module are reachable through an alias; private names are rejected;
+//! - no implicit cross-module globals: unqualified names never resolve to
+//!   another module's declarations;
+//! - deterministic graph resolution (duplicate IDs, missing modules, self
+//!   import, duplicate import, alias collisions, cycles and entry selection are
+//!   diagnosed);
+//! - **merged lowering**: the reachable modules are linked into one synthetic
+//!   Themis module and compiled by the existing single-module pipeline. This
+//!   is not separate compilation and does not use the ABI external-symbol /
+//!   dispatch-slot external-reference design.
+//!
+//! Limits are listed in `internal/imports-slice-notes.md`.
+
+pub mod graph;
+mod diag;
+mod merge;
+
+use std::path::Path;
+
+pub use diag::{diagnostic, file_span, sort_diagnostics};
+pub use graph::{is_valid_module_id, link_workspace, LinkedWorkspace, ModuleFacts};
+use themis_parser::Diagnostic;
+use themis_tir::Value;
+
+/// Result of a workspace check (`themis-build --workspace DIR --check`).
+pub struct CheckWorkspace {
+    pub ok: bool,
+    pub diagnostics: Vec<Diagnostic>,
+    /// Reachable module IDs in deterministic build order when resolution
+    /// succeeded, even if checking failed.
+    pub module_ids: Vec<String>,
+    pub entry_id: Option<String>,
+    pub linked: Option<LinkedWorkspace>,
+}
+
+/// Result of a workspace lowering (`themis-build --workspace DIR ...`).
+pub struct LowerWorkspace {
+    pub ok: bool,
+    pub diagnostics: Vec<Diagnostic>,
+    pub internal_error: Option<String>,
+    pub tir: Option<Value>,
+    pub tir_json: Option<String>,
+    pub module_ids: Vec<String>,
+    pub entry_id: Option<String>,
+    pub linked: Option<LinkedWorkspace>,
+    /// Opaque build-plan summary used in the driver's success line.
+    pub plan_hash: Option<String>,
+}
+
+/// Parse, resolve and link a workspace, then run the existing type checker on
+/// the merged module.
+pub fn check_workspace(input: &Path, entry: Option<&str>) -> CheckWorkspace {
+    match link_workspace(input, entry) {
+        Err(mut diagnostics) => {
+            sort_diagnostics(&mut diagnostics);
+            CheckWorkspace {
+                ok: false,
+                diagnostics,
+                module_ids: Vec::new(),
+                entry_id: entry.map(|value| value.to_string()),
+                linked: None,
+            }
+        }
+        Ok(linked) => {
+            let result = themis_typeck::check_module(&linked.merged);
+            let mut diagnostics = result.diagnostics;
+            sort_diagnostics(&mut diagnostics);
+            CheckWorkspace {
+                ok: diagnostics.is_empty(),
+                diagnostics,
+                module_ids: linked.order.clone(),
+                entry_id: Some(linked.entry_id.clone()),
+                linked: Some(linked),
+            }
+        }
+    }
+}
+
+/// Parse, resolve, link, type check and lower a workspace to one merged TIR
+/// document. The document is byte-identical to what `themis-lower` produces
+/// for the merged module and is deterministic for identical inputs.
+pub fn lower_workspace(input: &Path, entry: Option<&str>) -> LowerWorkspace {
+    let check = check_workspace(input, entry);
+    let module_ids = check.module_ids.clone();
+    let entry_id = check.entry_id.clone();
+    if !check.ok {
+        return LowerWorkspace {
+            ok: false,
+            diagnostics: check.diagnostics,
+            internal_error: None,
+            tir: None,
+            tir_json: None,
+            module_ids,
+            entry_id,
+            linked: check.linked,
+            plan_hash: None,
+        };
+    }
+    let Some(linked) = check.linked else {
+        return LowerWorkspace {
+            ok: false,
+            diagnostics: check.diagnostics,
+            internal_error: Some("check succeeded without a linked workspace".to_string()),
+            tir: None,
+            tir_json: None,
+            module_ids,
+            entry_id,
+            linked: None,
+            plan_hash: None,
+        };
+    };
+    let revision = format!(
+        "sha256:{}",
+        themis_tir::sha256_hex(themis_parser::canonical_text(&linked.merged).as_bytes())
+    );
+    let outcome = themis_tir_lower::lower_module_with_revision(&linked.merged, &revision);
+    if !outcome.ok {
+        let internal_error = outcome.internal_error.or_else(|| {
+            outcome
+                .diagnostics
+                .first()
+                .map(|first| format!("{}: {}", first.code, first.actual))
+        });
+        let mut diagnostics = outcome.diagnostics;
+        sort_diagnostics(&mut diagnostics);
+        return LowerWorkspace {
+            ok: false,
+            diagnostics,
+            internal_error,
+            tir: None,
+            tir_json: None,
+            module_ids,
+            entry_id,
+            linked: Some(linked),
+            plan_hash: None,
+        };
+    }
+    let tir_json = outcome.tir_json.clone();
+    let plan_source = canonical_plan(&linked);
+    let plan_hash = Some(format!(
+        "sha256:{}",
+        themis_tir::sha256_hex(plan_source.as_bytes())
+    ));
+    LowerWorkspace {
+        ok: true,
+        diagnostics: Vec::new(),
+        internal_error: None,
+        tir: outcome.tir,
+        tir_json,
+        module_ids,
+        entry_id,
+        linked: Some(linked),
+        plan_hash,
+    }
+}
+
+/// Deterministic textual build-plan projection for the prototype: module IDs
+/// in topological order, each with its source path, direct import IDs sorted,
+/// and the entry ID. (A canonical JSON `themis.build_plan.v1` record is a
+/// later stage; this projection is only a stable summary for provenance.)
+pub fn canonical_plan(linked: &LinkedWorkspace) -> String {
+    let mut out = String::new();
+    out.push_str("themis.build_plan.prototype.v0\n");
+    out.push_str(&format!("entry\t{}\n", linked.entry_id));
+    for id in &linked.order {
+        let module = &linked.modules[id];
+        let mut imports: Vec<String> = module
+            .imports
+            .iter()
+            .map(|import| themis_parser::string_literal_value(&import.module_id.name))
+            .collect();
+        imports.sort();
+        let display = linked
+            .displays
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| id.clone());
+        out.push_str(&format!(
+            "module\t{}\t{}\t{}\n",
+            id,
+            display,
+            if imports.is_empty() {
+                "-".to_string()
+            } else {
+                imports.join(",")
+            }
+        ));
+    }
+    out
+}

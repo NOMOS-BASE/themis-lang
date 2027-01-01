@@ -294,6 +294,11 @@ impl Printer {
         }
         line.tok("do");
         self.emit(0, &line);
+        for import in &module.imports {
+            let mut line = Line::new();
+            line.tok("import").ident(&import.module_id).tok("as").ident(&import.alias);
+            self.emit(1, &line);
+        }
         for item in &module.items {
             self.item(1, item);
         }
@@ -352,6 +357,35 @@ impl Printer {
                         self.emit(depth, &line);
                         self.fn_rest(depth, function);
                         return;
+                    }
+                    Exportable::Record(record) => {
+                        line.tok("record").ident(&record.name);
+                        self.generic_params(&mut line, &record.generic_params);
+                        self.lifetime_params(&mut line, &record.lifetime_params);
+                        self.fields_block(&mut line, &record.fields);
+                    }
+                    Exportable::Enum(enumeration) => {
+                        line.tok("enum").ident(&enumeration.name);
+                        self.generic_params(&mut line, &enumeration.generic_params);
+                        self.lifetime_params(&mut line, &enumeration.lifetime_params);
+                        line.tok("{");
+                        for (index, variant) in enumeration.variants.iter().enumerate() {
+                            if index > 0 {
+                                line.tok(",");
+                            }
+                            line.ident(&variant.name);
+                            if !variant.payload.is_empty() {
+                                line.tok("(");
+                                for (position, ty) in variant.payload.iter().enumerate() {
+                                    if position > 0 {
+                                        line.tok(",");
+                                    }
+                                    self.ty(&mut line, ty);
+                                }
+                                line.tok(")");
+                            }
+                        }
+                        line.tok("}");
                     }
                 }
                 self.emit(depth, &line);

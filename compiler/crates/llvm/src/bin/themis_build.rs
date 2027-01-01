@@ -1,13 +1,13 @@
 #![forbid(unsafe_code)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use themis_llvm::build::{
     build_library_with_opt, build_with_opt, load_source_document, load_tir_document,
     verify_opt_level, BuildRequest,
 };
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-build-plan <txt>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -18,6 +18,196 @@ fn main() {
     std::process::exit(run());
 }
 
+fn report_diagnostics(diagnostics: &[themis_parser::Diagnostic]) {
+    for diagnostic in diagnostics {
+        eprintln!("{}: {}", diagnostic.span.file, diagnostic.rendered);
+    }
+}
+
+fn write_output(path: &Path, contents: &str) -> Result<(), String> {
+    std::fs::write(path, contents).map_err(|error| format!("cannot write {}: {}", path.display(), error))
+}
+
+fn json_escape(value: &str) -> String {
+    let mut out = String::new();
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if (ch as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", ch as u32)),
+            ch => out.push(ch),
+        }
+    }
+    out
+}
+
+fn emit_json_result(
+    ok: bool,
+    entry: &str,
+    modules: &[String],
+    diagnostics: &[themis_parser::Diagnostic],
+) {
+    let module_list = modules
+        .iter()
+        .map(|id| format!("\"{}\"", json_escape(id)))
+        .collect::<Vec<_>>()
+        .join(",");
+    let diagnostics_json = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.to_json())
+        .collect::<Vec<_>>()
+        .join(",");
+    println!(
+        "{{\"ok\":{},\"entry\":\"{}\",\"modules\":[{}],\"diagnostics\":[{}]}}",
+        if ok { "true" } else { "false" },
+        json_escape(entry),
+        module_list,
+        diagnostics_json
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_workspace(
+    workspace: &Path,
+    entry: Option<&str>,
+    check: bool,
+    output: Option<&Path>,
+    lib: bool,
+    level: &str,
+    emit_tir: Option<&Path>,
+    emit_plan: Option<&Path>,
+    host_bindings: Vec<themis_llvm::HostBinding>,
+    diagnostics_json: bool,
+) -> i32 {
+    // `--check` without artifact emission uses the cheaper non-typed check.
+    if check && emit_tir.is_none() && emit_plan.is_none() {
+        let result = themis_modules::check_workspace(workspace, entry);
+        if !result.ok {
+            report_diagnostics(&result.diagnostics);
+            if diagnostics_json {
+                emit_json_result(
+                    false,
+                    result.entry_id.as_deref().unwrap_or(""),
+                    &result.module_ids,
+                    &result.diagnostics,
+                );
+            }
+            eprintln!("error");
+            return 1;
+        }
+        if diagnostics_json {
+            emit_json_result(
+                true,
+                result.entry_id.as_deref().unwrap_or(""),
+                &result.module_ids,
+                &[],
+            );
+        }
+        eprintln!(
+            "themis-build: ok workspace entry={} modules={}",
+            result.entry_id.unwrap_or_default(),
+            result.module_ids.join(",")
+        );
+        return 0;
+    }
+    let result = themis_modules::lower_workspace(workspace, entry);
+    if !result.ok {
+        report_diagnostics(&result.diagnostics);
+        if let Some(error) = &result.internal_error {
+            eprintln!("themis-build: {}", error);
+        }
+        if diagnostics_json && !result.diagnostics.is_empty() {
+            emit_json_result(
+                false,
+                result.entry_id.as_deref().unwrap_or(""),
+                &result.module_ids,
+                &result.diagnostics,
+            );
+        }
+        eprintln!("error");
+        return 1;
+    }
+    if let Some(path) = emit_tir {
+        let mut text = result.tir_json.clone().unwrap_or_default();
+        text.push('\n');
+        if let Err(error) = write_output(path, &text) {
+            eprintln!("themis-build: {}", error);
+            return 1;
+        }
+    }
+    if let Some(path) = emit_plan {
+        if let Some(linked) = &result.linked {
+            let mut text = themis_modules::canonical_plan(linked);
+            text.push('\n');
+            if let Err(error) = write_output(path, &text) {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
+        }
+    }
+    let module_list = result.module_ids.join(",");
+    let entry_id = result.entry_id.clone().unwrap_or_default();
+    if check {
+        if diagnostics_json {
+            emit_json_result(true, &entry_id, &result.module_ids, &[]);
+        }
+        eprintln!(
+            "themis-build: ok workspace entry={} modules={}",
+            entry_id, module_list
+        );
+        return 0;
+    }
+    let Some(output) = output else {
+        eprintln!("themis-build: -o <exe> is required");
+        return 2;
+    };
+    let Some(document) = result.tir else {
+        eprintln!("themis-build: workspace lowering produced no TIR document");
+        return 1;
+    };
+    let request = BuildRequest {
+        document,
+        span_table: None,
+        output: output.to_path_buf(),
+        driver_version: themis_llvm::PASS_VERSION.to_string(),
+        host_bindings,
+    };
+    let built = if lib {
+        build_library_with_opt(request, level)
+    } else {
+        build_with_opt(request, level)
+    };
+    match built {
+        Ok(artifacts) => {
+            if lib {
+                println!(
+                    "themis-build: ok workspace entry={} modules={} object={} provenance={}",
+                    entry_id,
+                    module_list,
+                    artifacts.object_path.display(),
+                    artifacts.provenance_path.display()
+                );
+            } else {
+                println!(
+                    "themis-build: ok workspace entry={} modules={} exe={} provenance={}",
+                    entry_id,
+                    module_list,
+                    artifacts.exe.display(),
+                    artifacts.provenance_path.display()
+                );
+            }
+            0
+        }
+        Err(error) => {
+            eprintln!("themis-build: {}", error);
+            1
+        }
+    }
+}
+
 fn run() -> i32 {
     let mut source: Option<PathBuf> = None;
     let mut tir: Option<PathBuf> = None;
@@ -25,12 +215,19 @@ fn run() -> i32 {
     let mut span_table: Option<PathBuf> = None;
     let mut source_root: Option<PathBuf> = None;
     let mut host_bindings: Option<PathBuf> = None;
+    let mut workspace: Option<PathBuf> = None;
+    let mut entry: Option<String> = None;
+    let mut emit_tir: Option<PathBuf> = None;
+    let mut emit_plan: Option<PathBuf> = None;
+    let mut check = false;
+    let mut diagnostics_json = false;
     let mut lib = false;
     let mut opt = "O0".to_string();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--lib" => lib = true,
+            "--check" => check = true,
             "-o" => match args.next() {
                 Some(value) => output = Some(PathBuf::from(value)),
                 None => return usage(),
@@ -47,6 +244,23 @@ fn run() -> i32 {
                 Some(value) => source_root = Some(PathBuf::from(value)),
                 None => return usage(),
             },
+            "--workspace" => match args.next() {
+                Some(value) => workspace = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--entry" => match args.next() {
+                Some(value) => entry = Some(value),
+                None => return usage(),
+            },
+            "--emit-tir" => match args.next() {
+                Some(value) => emit_tir = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--emit-build-plan" => match args.next() {
+                Some(value) => emit_plan = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--diagnostics-json" => diagnostics_json = true,
             "--opt" => match args.next() {
                 Some(value) => opt = value,
                 None => return usage(),
@@ -73,19 +287,43 @@ fn run() -> i32 {
             }
         }
     }
+    if workspace.is_some() && (source.is_some() || tir.is_some()) {
+        eprintln!("themis-build: --workspace is mutually exclusive with a source path and --tir");
+        return 2;
+    }
+    if workspace.is_some() {
+        if entry.is_some() && !workspace.is_some() {
+            eprintln!("themis-build: --entry requires --workspace");
+            return 2;
+        }
+    } else {
+        if entry.is_some() {
+            eprintln!("themis-build: --entry requires --workspace");
+            return 2;
+        }
+        if check || emit_tir.is_some() || emit_plan.is_some() {
+            eprintln!("themis-build: --check, --emit-tir and --emit-build-plan require --workspace");
+            return 2;
+        }
+    }
     if source.is_some() && tir.is_some() {
         eprintln!("themis-build: source and --tir are mutually exclusive");
         return 2;
     }
-    if source.is_none() && tir.is_none() {
-        eprintln!("themis-build: a source file or --tir is required");
-        eprintln!("{}", USAGE);
+    if workspace.is_none() {
+        if source.is_none() && tir.is_none() {
+            eprintln!("themis-build: a source file or --tir is required");
+            eprintln!("{}", USAGE);
+            return 2;
+        }
+        if output.is_none() {
+            eprintln!("themis-build: -o <exe> is required");
+            return 2;
+        }
+    } else if !check && output.is_none() {
+        eprintln!("themis-build: -o <exe> is required unless --check is given");
         return 2;
     }
-    let Some(output) = output else {
-        eprintln!("themis-build: -o <exe> is required");
-        return 2;
-    };
     let level = opt.trim_start_matches('-').to_string();
     if let Err(error) = verify_opt_level(&level) {
         eprintln!("themis-build: {}", error);
@@ -101,6 +339,21 @@ fn run() -> i32 {
         },
         None => Vec::new(),
     };
+
+    if let Some(workspace) = &workspace {
+        return run_workspace(
+            workspace,
+            entry.as_deref(),
+            check,
+            output.as_deref(),
+            lib,
+            &level,
+            emit_tir.as_deref(),
+            emit_plan.as_deref(),
+            host_bindings,
+            diagnostics_json,
+        );
+    }
 
     let external_table = match &span_table {
         Some(path) => match std::fs::read(path)
@@ -140,6 +393,10 @@ fn run() -> i32 {
         _ => return usage(),
     };
 
+    let Some(output) = output else {
+        eprintln!("themis-build: -o <exe> is required");
+        return 2;
+    };
     let request = BuildRequest {
         document,
         span_table: derived_table,

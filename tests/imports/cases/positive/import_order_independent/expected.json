@@ -1,0 +1,13 @@
+{
+  "kind": "tir-equal",
+  "workspaces": [
+    "a",
+    "b"
+  ],
+  "exit": 7,
+  "modules": [
+    "imports.order.alpha",
+    "imports.order.beta",
+    "imports.order.app"
+  ]
+}

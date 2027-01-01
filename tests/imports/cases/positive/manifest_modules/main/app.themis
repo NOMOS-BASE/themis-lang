@@ -1,0 +1,6 @@
+module app id "imports.manifest.app" generation 1 aliasing tree_borrows do
+  import "imports.manifest.tool" as tool
+  export version 1 fn themis_main () -> Int effects none do
+    ret tool.twice(21)
+  end
+end

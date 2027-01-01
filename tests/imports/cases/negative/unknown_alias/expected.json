@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-UNKNOWN-ALIAS",
+      "file": "src/app.themis",
+      "line": 3,
+      "col": 12,
+      "actual_contains": "`nope`",
+      "constraint_contains": "the module declares no imports",
+      "expected_contains": "an import alias declared by `import \"STABLE.MODULE.ID\" as alias`"
+    }
+  ]
+}

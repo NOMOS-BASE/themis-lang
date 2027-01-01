@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "SYN-UNEXPECTED-TOKEN",
+      "file": "src/app.themis",
+      "line": 5,
+      "col": 3,
+      "actual_contains": "import",
+      "constraint_contains": "import declarations must appear at the top of the module body before any item"
+    }
+  ]
+}

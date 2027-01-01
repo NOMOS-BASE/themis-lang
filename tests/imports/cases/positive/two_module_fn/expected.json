@@ -1,0 +1,9 @@
+{
+  "kind": "run",
+  "exit": 42,
+  "deterministic": true,
+  "modules": [
+    "imports.pos.math",
+    "imports.pos.app"
+  ]
+}

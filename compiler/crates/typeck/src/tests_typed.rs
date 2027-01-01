@@ -1178,6 +1178,8 @@ fn typed_symbol_ids_match_collect_symbols() {
                 Exportable::Fn(f) => ("fn", &f.name.span),
                 Exportable::Capability(c) => ("capability", &c.name.span),
                 Exportable::Const(c) => ("const", &c.name.span),
+                Exportable::Record(r) => ("record", &r.name.span),
+                Exportable::Enum(e) => ("enum", &e.name.span),
             },
         };
         let expected = by_span
