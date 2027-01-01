@@ -79,18 +79,24 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
 - `--entry MODULE_ID`: choose the entry module. Without it, exactly one module
   must export `fn themis_main`.
 - `--check`: parse, resolve imports, link and type check without producing an
-  executable.
+  executable. With `--separate` or `--emit-module-tir` the check runs
+  per module against provider interface records instead of the merged module.
 - `--diagnostics-json`: print `{"ok", "entry", "modules", "diagnostics"}`
   (diagnostics use the standard diagnostic schema 1.2 JSON).
 - `--emit-tir`, `--emit-build-plan`: deterministic artifacts for reproducibility
   checks.
 - `--emit-merged-source <file>`: canonical text of the linked synthetic single
   module (the selfhost bridge; not source-level imports).
-- `--emit-module-tir <dir>`: one canonical TIR 0.0.10 document per reachable
-  module, with `module.imports` and `dispatch_external` external calls. The
-  first increment supports exported functions only; other export surfaces are
-  rejected with `MOD-ERR-UNSUPPORTED`.
-- `--separate`: opt-in per-module object build + link (TIR 0.0.10, link
+- `--emit-module-tir <dir>`: check and lower each module separately against
+  provider interface records and write one canonical TIR 0.0.10 document per
+  reachable module, with `module.imports`, `dispatch_external` external calls
+  and materialized imported records/enums/constants/capabilities. Supported
+  export surface: non-generic functions, records, enums, constants and
+  capabilities; generic exported functions, traits/impls, cross-module
+  function values and third-module types in provider signatures are rejected
+  with `MOD-ERR-UNSUPPORTED`. Cannot be combined with `--emit-tir` or
+  `--emit-merged-source`.
+- `--separate`: opt-in per-module check + object build + link (TIR 0.0.10, link
   verifier, deterministic multi-object link) instead of the merged default.
   `--emit-module-objects <dir>` keeps the per-module objects; the build plan is
   the existing text projection (`--emit-build-plan`) and
@@ -139,16 +145,18 @@ requires exact equality with the pin; a mismatch is
   manifest ID, manifest/header ID mismatch, missing `modules` map.
 - No implicit cross-module globals: unqualified use of another module's
   function or type is `TYP-UNKNOWN-NAME` / `TYP-UNKNOWN-TYPE`.
-- Per-module TIR (TIR 0.0.10): `two_module_fn`, `three_module_chain` and
-  `manifest_modules` also emit one TIR document per module, validate each with
+- Per-module TIR (TIR 0.0.10): all 9 positive workspaces also emit one TIR
+  document per module through the per-module checker, validate each with
   `tir-check --document`, require byte-identical documents across two runs and
-  check that `dispatch_external`/`module.imports` appear where expected.
-- Per-module objects/link (`--separate`): the same three function-only
-  workspaces build per-module objects and link an executable, run to the same
-  exit code as the merged build, and require byte-identical executables,
-  objects and `themis.build_plan.v1` files across two builds.
-  `negative/separate_unsupported` pins `MOD-ERR-UNSUPPORTED` for a workspace
-  that exports a record.
+  across reversed import order, and check that `dispatch_external` /
+  `module.imports` appear where expected.
+- Per-module objects/link (`--separate`): all 9 positive workspaces check,
+  build per-module objects and link an executable, run to the same exit code
+  as the merged build, and require byte-identical executables, objects and
+  `themis.build_plan.v1` files across two builds (and across reversed import
+  order for `import_order_independent`). This covers functions, constants,
+  capabilities, records and enums. `negative/separate_unsupported` pins
+  `MOD-ERR-UNSUPPORTED` for a workspace that exports a generic function.
 - Determinism: identical TIR, build plan and executable across two builds and
   across reversed import declaration order.
 - Legacy compatibility: single-file `themis-build`, legacy multi-file
@@ -157,23 +165,25 @@ requires exact equality with the pin; a mismatch is
 
 ## What is not covered (first slice)
 
-- Full separate compilation: `--separate` is opt-in and supports only the
-  exported-function subset. Per-module type checking still runs on the merged
-  module; a checker that reads only provider interface records, external
-  enum layout definitions, per-module object digests in build plan/provenance,
-  package/store resolution and runtime loading (`load`/unload) are not
-  implemented. The default build remains the merged single-module pipeline.
-- Per-module TIR/object emission rejects exported constants, capabilities,
-  records, enums and traits, traits/impls, conversion relations and
-  cross-module function values with `MOD-ERR-UNSUPPORTED`; `--lib --separate`
-  is not supported; external enum types fail object lowering with a clear
-  `LLVM-E-ABI` error. The TIR schema artifact still publishes 0.0.9 (0.0.10 is
-  an approved additive prototype).
-- Imported-type compatibility is checked only through exact manifest interface
-  pins; the interface record is not yet consumed by a link verifier or runtime
-  loader. Exported refinement types and non-literal exported constant
-  expressions fail extraction with `MOD-ERR-UNSUPPORTED`; imported traits and
-  exported traits are not implemented.
+- Full separate compilation: `--separate` / `--emit-module-tir` are opt-in and
+  the default build (and plain `--check`) still uses the merged module. The
+  per-module checker consumes provider interface records and materializes
+  imported records/enums/constants/capabilities locally; TIR external
+  `module_id` types / external enum layout are not exercised by this path
+  (hand-written external enum TIR still fails lowering with `LLVM-E-ABI`).
+  Per-module object digests in build plan/provenance, package/store resolution
+  and runtime loading (`load`/unload) are not implemented.
+- Per-module TIR/object emission rejects generic exported functions, exported
+  traits/impls, conversion relations, cross-module function values and
+  provider signatures referencing third-module types with
+  `MOD-ERR-UNSUPPORTED`; `--lib --separate` is not supported. The TIR schema
+  artifact still publishes 0.0.9 (0.0.10 is an approved additive prototype).
+- Imported-type compatibility is checked by the link verifier against the
+  provider interface records and TIR (signature, effects, constant type,
+  capability class and record/enum layout); the interface record is not yet
+  consumed by a runtime loader. Exported refinement types and non-literal
+  exported constant expressions fail extraction with `MOD-ERR-UNSUPPORTED`;
+  imported traits and exported traits are not implemented.
 - `import` with a package version clause, selective/glob imports, re-exports,
   importing traits (`export version N trait` is not implemented), importing
   `load`/`unload` semantics, `dispatch` from an imported module (diagnosed

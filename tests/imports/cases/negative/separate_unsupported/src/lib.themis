@@ -1,6 +1,5 @@
 module lib id "imports.sep.lib" generation 1 aliasing tree_borrows do
-  export version 1 record widget { value: Int }
-  export version 1 fn make (n: Int) -> widget effects none do
-    ret { value: n }
+  export version 1 fn identity [t] (x: t) -> t effects none do
+    ret x
   end
 end

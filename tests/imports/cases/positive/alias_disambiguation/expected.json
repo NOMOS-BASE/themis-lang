@@ -6,5 +6,7 @@
     "imports.alias.alpha",
     "imports.alias.beta",
     "imports.alias.app"
-  ]
+  ],
+  "module_tir": true,
+  "separate": true
 }

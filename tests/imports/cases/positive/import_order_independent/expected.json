@@ -9,5 +9,7 @@
     "imports.order.alpha",
     "imports.order.beta",
     "imports.order.app"
-  ]
+  ],
+  "module_tir": true,
+  "separate": true
 }

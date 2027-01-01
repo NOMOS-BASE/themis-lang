@@ -435,7 +435,21 @@ fn validate_imports(
         );
         return table;
     };
-    let empty_records: BTreeMap<String, &Value> = BTreeMap::new();
+    // Contract signatures are validated before the declaration pass. A
+    // materialized per-module build may copy the provider's record
+    // definitions into this module's declarations, so record aliases in an
+    // import contract resolve against the raw declaration list here; the main
+    // declaration pass validates those declarations afterwards.
+    let mut empty_records: BTreeMap<String, &Value> = BTreeMap::new();
+    if let Some(declarations) = module.get("declarations").and_then(Value::as_array) {
+        for declaration in declarations {
+            if declaration.get("kind").and_then(Value::as_str) == Some("record") {
+                if let Some(name) = declaration.get("name").and_then(Value::as_str) {
+                    empty_records.entry(name.to_string()).or_insert(declaration);
+                }
+            }
+        }
+    }
     let mut previous_module: Option<String> = None;
     for (index, entry) in entries.iter().enumerate() {
         let path = format!("document.module.imports[{}]", index);

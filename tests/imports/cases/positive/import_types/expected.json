@@ -5,5 +5,7 @@
   "modules": [
     "imports.types.core",
     "imports.types.app"
-  ]
+  ],
+  "module_tir": true,
+  "separate": true
 }

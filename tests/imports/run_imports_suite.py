@@ -311,6 +311,101 @@ def run_case(category, name, case_dir, expected, bins, work_root):
         evidence.append(f"exit={run_code}")
         evidence.append("tir=" + sha256_file(tirs[0])[:16])
         evidence.append("executable-equal=yes")
+        entry_extra = ["--entry", expected["entry"]] if expected.get("entry") else []
+        if expected.get("module_tir"):
+            module_dirs = []
+            for variant in expected["workspaces"]:
+                variant_dir = os.path.join(workdir, variant + "-mt")
+                os.makedirs(variant_dir, exist_ok=True)
+                module_dir = os.path.join(variant_dir, "modules")
+                code, module_out, module_err = run_command(
+                    [
+                        bins["build"],
+                        "--workspace",
+                        os.path.join(case_dir, variant),
+                        "--check",
+                        "--emit-module-tir",
+                        module_dir,
+                    ]
+                    + entry_extra
+                )
+                if code != 0:
+                    return [
+                        f"per-module TIR emission for {variant} failed exit {code}: "
+                        f"{module_err.strip()[:600]}"
+                    ], evidence
+                module_dirs.append(module_dir)
+            module_files = sorted(os.listdir(module_dirs[0]))
+            want_modules = expected.get("modules", [])
+            expected_files = sorted(module_id + ".tir.json" for module_id in want_modules)
+            if module_files != expected_files:
+                problems.append(f"per-module TIR files {module_files} != {expected_files}")
+            for name in module_files:
+                first = os.path.join(module_dirs[0], name)
+                for module_dir in module_dirs[1:]:
+                    other = os.path.join(module_dir, name)
+                    if not os.path.isfile(other) or sha256_file(first) != sha256_file(other):
+                        problems.append(f"per-module TIR {name} differs across import orders")
+                tir_check = bins.get("tir_check")
+                if tir_check and os.path.isfile(tir_check):
+                    check_code, check_out, check_err = run_command([tir_check, "--document", first])
+                    if check_code != 0:
+                        problems.append(
+                            f"tir-check rejected per-module TIR {name}: "
+                            f"{(check_out + check_err).strip()[:300]}"
+                        )
+            evidence.append("module-tir=" + ",".join(want_modules))
+        if expected.get("separate"):
+            separations = []
+            for variant in expected["workspaces"]:
+                variant_dir = os.path.join(workdir, variant + "-sep")
+                os.makedirs(variant_dir, exist_ok=True)
+                objects_dir = os.path.join(variant_dir, "objects")
+                plan_json = os.path.join(variant_dir, "build-plan.json")
+                sep_exe = os.path.join(variant_dir, "app")
+                code, sep_out, sep_err = run_command(
+                    [
+                        bins["build"],
+                        "--workspace",
+                        os.path.join(case_dir, variant),
+                        "--separate",
+                        "--emit-module-objects",
+                        objects_dir,
+                        "--emit-build-plan-json",
+                        plan_json,
+                        "-o",
+                        sep_exe,
+                    ]
+                    + entry_extra
+                )
+                if code != 0:
+                    return [
+                        f"separate build for {variant} failed exit {code}: "
+                        f"{sep_err.strip()[:700]}"
+                    ], evidence
+                sep_modules = modules_from_stdout(sep_out)
+                if "modules" in expected and sep_modules != expected["modules"]:
+                    problems.append(
+                        f"separate module order for {variant} {sep_modules} != {expected['modules']}"
+                    )
+                separations.append((sep_exe, objects_dir, plan_json))
+            sep_run, _, _ = run_command([separations[0][0]], timeout=120)
+            if sep_run != expected["exit"]:
+                problems.append(f"separate run exit {sep_run} != {expected['exit']}")
+            for label, index in (("executables", 0), ("build plans", 2)):
+                hashes = [sha256_file(item[index]) for item in separations]
+                if len(set(hashes)) != 1:
+                    problems.append(f"separate {label} differ across import orders")
+            object_sets = [sorted(os.listdir(item[1])) for item in separations]
+            if any(items != object_sets[0] for items in object_sets[1:]):
+                problems.append(f"separate object sets differ across import orders: {object_sets}")
+            for name in object_sets[0]:
+                if not name.endswith(".o"):
+                    continue
+                hashes = [sha256_file(os.path.join(item[1], name)) for item in separations]
+                if len(set(hashes)) != 1:
+                    problems.append(f"separate object {name} differs across import orders")
+            evidence.append("separate=yes")
 
     elif kind == "check-error":
         argv = [

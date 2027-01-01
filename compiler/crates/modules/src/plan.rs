@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Build plan record and link verifier for the per-module TIR/object bridge
-//! (stage 2c prototype).
+//! Build plan record and link verifier for per-module builds (stage 3a).
 //!
 //! `themis.build_plan.v1` is a canonical JSON summary of the resolved graph:
 //! entry module, ABI/target/TIR pins, link order and one entry per module with
@@ -10,9 +9,14 @@
 //!
 //! The link verifier re-checks the per-module TIR set against the extracted
 //! provider interfaces: each `module.imports` hash and contract must equal the
-//! provider interface, each export table must equal the module's own exported
-//! functions, the entry module must export `themis_main` and no other module
-//! may. It fails closed before any object is linked.
+//! provider interface (functions, constants, capabilities and record/enum
+//! types), each export table must equal the module's own exported values
+//! (functions, constants, capabilities), the entry module must export
+//! `themis_main` as a function and no other module may, and materialized
+//! imported type declarations must have the same layout as the provider's.
+//! Contract signatures are compared structurally after removing the provider's
+//! deterministic link prefix, because per-module TIR materializes imported
+//! names locally. It fails closed before any object is linked.
 
 use std::collections::BTreeMap;
 
@@ -21,7 +25,7 @@ use themis_tir::Value;
 
 use crate::diag::{diagnostic, file_span, sort_diagnostics};
 use crate::graph::LinkedWorkspace;
-use crate::interface::{InterfaceHash, ABI_PROFILE_VERSION, TARGET_TRIPLE};
+use crate::interface::{InterfaceHash, ModuleInterface, ABI_PROFILE_VERSION, TARGET_TRIPLE};
 use crate::split::ModuleTirSet;
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
@@ -107,17 +111,42 @@ fn mismatch(display: &str, actual: String, constraint: &str) -> Diagnostic {
     )
 }
 
-fn function_signature(module: &Value, export_name: &str) -> Option<Value> {
-    let declarations = module.get("declarations").and_then(Value::as_array)?;
-    let function_id = declarations.iter().find_map(|declaration| {
-        if declaration.get("kind").and_then(Value::as_str) == Some("fn")
-            && declaration.get("name").and_then(Value::as_str) == Some(export_name)
-        {
-            declaration.get("function_id").and_then(Value::as_str)
-        } else {
-            None
+/// Remove any deterministic link prefix from a materialized name. Per-module
+/// TIR materializes imported records/enums/consts/capabilities under
+/// `<prefix><export_name>` while the provider's own TIR/interface uses the
+/// unprefixed name. Every prefix in the linked workspace is a candidate; the
+/// longest match wins.
+fn strip_link_prefixes<'a>(name: &'a str, linked: &LinkedWorkspace) -> &'a str {
+    let mut prefixes: Vec<&str> = linked
+        .prefixes
+        .values()
+        .map(String::as_str)
+        .filter(|prefix| !prefix.is_empty())
+        .collect();
+    prefixes.sort_by_key(|prefix| std::cmp::Reverse(prefix.len()));
+    for prefix in prefixes {
+        if let Some(rest) = name.strip_prefix(prefix) {
+            return rest;
         }
-    })?;
+    }
+    name
+}
+
+fn find_declaration<'a>(module: &'a Value, kind: &str, name: &str) -> Option<&'a Value> {
+    module
+        .get("declarations")
+        .and_then(Value::as_array)
+        .and_then(|declarations| {
+            declarations.iter().find(|declaration| {
+                declaration.get("kind").and_then(Value::as_str) == Some(kind)
+                    && declaration.get("name").and_then(Value::as_str) == Some(name)
+            })
+        })
+}
+
+fn function_signature(module: &Value, export_name: &str) -> Option<Value> {
+    let declaration = find_declaration(module, "fn", export_name)?;
+    let function_id = declaration.get("function_id").and_then(Value::as_str)?;
     let functions = module.get("functions").and_then(Value::as_array)?;
     functions.iter().find_map(|function| {
         if function.get("id").and_then(Value::as_str) == Some(function_id) {
@@ -126,6 +155,1416 @@ fn function_signature(module: &Value, export_name: &str) -> Option<Value> {
             None
         }
     })
+}
+
+fn function_effects(module: &Value, export_name: &str) -> Option<Value> {
+    let declaration = find_declaration(module, "fn", export_name)?;
+    let function_id = declaration.get("function_id").and_then(Value::as_str)?;
+    let functions = module.get("functions").and_then(Value::as_array)?;
+    functions.iter().find_map(|function| {
+        if function.get("id").and_then(Value::as_str) == Some(function_id) {
+            function.get("effects").cloned()
+        } else {
+            None
+        }
+    })
+}
+
+fn provider_prefix(linked: &LinkedWorkspace, provider: &str) -> String {
+    linked.prefixes.get(provider).cloned().unwrap_or_default()
+}
+
+fn interface_type_entry<'a>(interface: &'a ModuleInterface, name: &str) -> Option<&'a Value> {
+    interface
+        .record
+        .get("types")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|entry| {
+            entry.get("name").and_then(Value::as_str) == Some(name)
+                && matches!(
+                    entry.get("kind").and_then(Value::as_str),
+                    Some("record") | Some("enum")
+                )
+        })
+}
+
+fn interface_export<'a>(
+    interface: &'a ModuleInterface,
+    kind: &str,
+    name: &str,
+) -> Option<&'a Value> {
+    interface
+        .record
+        .get("exports")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|entry| {
+            entry.get("kind").and_then(Value::as_str) == Some(kind)
+                && entry.get("name").and_then(Value::as_str) == Some(name)
+        })
+}
+
+fn canonical_interface_record_with(
+    entry: &Value,
+    interface: &ModuleInterface,
+    linked: &LinkedWorkspace,
+    depth: usize,
+) -> Result<Value, String> {
+    let fields = entry
+        .get("fields")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "interface record without fields".to_string())?;
+    let mut out = Vec::new();
+    for field in fields {
+        let name = field
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "interface record field without name".to_string())?;
+        let ty = field
+            .get("type")
+            .ok_or_else(|| "interface record field without type".to_string())?;
+        out.push(object(vec![
+            ("name", string(name)),
+            (
+                "type",
+                canonical_interface_type(ty, interface, linked, depth + 1)?,
+            ),
+        ]));
+    }
+    Ok(object(vec![
+        ("kind", string("record")),
+        ("fields", array(out)),
+    ]))
+}
+
+fn canonical_interface_enum_with(
+    entry: &Value,
+    interface: &ModuleInterface,
+    linked: &LinkedWorkspace,
+    depth: usize,
+) -> Result<Value, String> {
+    let variants = entry
+        .get("variants")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "interface enum without variants".to_string())?;
+    let mut out = Vec::new();
+    for variant in variants {
+        let name = variant
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "interface enum variant without name".to_string())?;
+        let payload = variant
+            .get("payload")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut out_payload = Vec::new();
+        for item in &payload {
+            out_payload.push(canonical_interface_type(item, interface, linked, depth + 1)?);
+        }
+        out.push(object(vec![
+            ("name", string(name)),
+            ("payload", array(out_payload)),
+        ]));
+    }
+    Ok(object(vec![
+        ("kind", string("enum")),
+        ("variants", array(out)),
+    ]))
+}
+
+/// Resolve an interface type value into a structural canonical form that can be
+/// compared with the TIR type of the same declaration. Named local records and
+/// enums are expanded from the interface's own `types` entries; primitives use
+/// the TIR kind names.
+fn canonical_interface_type(
+    value: &Value,
+    interface: &ModuleInterface,
+    linked: &LinkedWorkspace,
+    depth: usize,
+) -> Result<Value, String> {
+    if depth > 32 {
+        return Err("type nesting exceeds 32 levels".to_string());
+    }
+    let kind = value
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "interface type without `kind`".to_string())?;
+    match kind {
+        "prim" => {
+            let name = value
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "interface primitive type without name".to_string())?;
+            let tir = match name {
+                "Int" => "i64",
+                "Float" => "f64",
+                "Bool" => "bool",
+                "Text" => "text",
+                "Bytes" => "bytes",
+                "Unit" => "unit",
+                "Allocator" => "allocator",
+                other => return Err(format!("unknown interface primitive `{}`", other)),
+            };
+            Ok(object(vec![("kind", string(tir))]))
+        }
+        "named" => {
+            let name = value
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "interface named type without name".to_string())?;
+            let args = value
+                .get("args")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let module_id = value.get("module_id").and_then(Value::as_str);
+            if module_id.is_none() {
+                match name {
+                    "Region" if args.is_empty() => {
+                        return Ok(object(vec![("kind", string("region"))]));
+                    }
+                    "Arena" if args.is_empty() => {
+                        return Ok(object(vec![("kind", string("arena"))]));
+                    }
+                    "Result" if args.len() == 2 => {
+                        return Ok(object(vec![
+                            ("kind", string("result")),
+                            ("ok", canonical_interface_type(&args[0], interface, linked, depth + 1)?),
+                            (
+                                "error",
+                                canonical_interface_type(&args[1], interface, linked, depth + 1)?,
+                            ),
+                        ]));
+                    }
+                    "Option" if args.len() == 1 => {
+                        return Ok(object(vec![
+                            ("kind", string("option")),
+                            (
+                                "element",
+                                canonical_interface_type(&args[0], interface, linked, depth + 1)?,
+                            ),
+                        ]));
+                    }
+                    _ => {}
+                }
+                if let Some(entry) = interface_type_entry(interface, name) {
+                    match entry.get("kind").and_then(Value::as_str) {
+                        Some("record") => {
+                            return canonical_interface_record_with(entry, interface, linked, depth);
+                        }
+                        Some("enum") => {
+                            return canonical_interface_enum_with(entry, interface, linked, depth);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if let Some(module_id) = module_id {
+                if let Some(target) = linked.interfaces.get(module_id) {
+                    if let Some(entry) = interface_type_entry(target, name) {
+                        match entry.get("kind").and_then(Value::as_str) {
+                            Some("record") => {
+                                return canonical_interface_record_with(entry, target, linked, depth);
+                            }
+                            Some("enum") => {
+                                return canonical_interface_enum_with(entry, target, linked, depth);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            // External or otherwise unresolved named type: keep a canonical
+            // name reference (the caller reports a mismatch if the TIR side is
+            // structural).
+            let mut out_args = Vec::new();
+            for arg in &args {
+                out_args.push(canonical_interface_type(arg, interface, linked, depth + 1)?);
+            }
+            let mut pairs = vec![("kind", string("named")), ("name", string(name))];
+            if let Some(module_id) = module_id {
+                pairs.push(("module_id", string(module_id)));
+            }
+            if !out_args.is_empty() {
+                pairs.push(("args", array(out_args)));
+            }
+            Ok(object(pairs))
+        }
+        "record" => canonical_interface_record_with(value, interface, linked, depth),
+        "enum" => canonical_interface_enum_with(value, interface, linked, depth),
+        "tuple" => {
+            let elements = value
+                .get("elements")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "interface tuple type without elements".to_string())?;
+            let mut out = Vec::new();
+            for element in elements {
+                out.push(canonical_interface_type(element, interface, linked, depth + 1)?);
+            }
+            Ok(object(vec![
+                ("kind", string("tuple")),
+                ("elements", array(out)),
+            ]))
+        }
+        "array" => {
+            let element = value
+                .get("element")
+                .ok_or_else(|| "interface array type without element".to_string())?;
+            let size = value
+                .get("size")
+                .and_then(Value::as_str)
+                .and_then(|text| text.parse::<i64>().ok())
+                .ok_or_else(|| "interface array type without literal size".to_string())?;
+            Ok(object(vec![
+                ("kind", string("array")),
+                (
+                    "element",
+                    canonical_interface_type(element, interface, linked, depth + 1)?,
+                ),
+                ("size", Value::Int(size)),
+            ]))
+        }
+        "slice" => {
+            let element = value
+                .get("element")
+                .ok_or_else(|| "interface slice type without element".to_string())?;
+            Ok(object(vec![
+                ("kind", string("slice")),
+                (
+                    "element",
+                    canonical_interface_type(element, interface, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "linear" | "atomic" => {
+            let inner = value
+                .get("inner")
+                .or_else(|| value.get("element"))
+                .ok_or_else(|| format!("interface {} type without element", kind))?;
+            Ok(object(vec![
+                ("kind", string(kind)),
+                (
+                    "element",
+                    canonical_interface_type(inner, interface, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "borrow" => {
+            let region_value = value.get("region").cloned().unwrap_or(Value::Null);
+            let region = match region_value.get("kind").and_then(Value::as_str) {
+                Some("region") => region_value
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                Some("region_param") => format!(
+                    "param:{}",
+                    region_value
+                        .get("index")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(-1)
+                ),
+                _ => match region_value.as_str() {
+                    Some(text) => text.to_string(),
+                    None => String::new(),
+                },
+            };
+            let mutable = value
+                .get("mutable")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let target = value
+                .get("target")
+                .ok_or_else(|| "interface borrow type without target".to_string())?;
+            Ok(object(vec![
+                ("kind", string("borrow")),
+                ("region", string(&region)),
+                ("mutable", Value::Bool(mutable)),
+                (
+                    "target",
+                    canonical_interface_type(target, interface, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "fn" => {
+            let params = value
+                .get("params")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "interface fn type without params".to_string())?;
+            let mut out = Vec::new();
+            for param in params {
+                out.push(canonical_interface_type(param, interface, linked, depth + 1)?);
+            }
+            let result = value
+                .get("result")
+                .ok_or_else(|| "interface fn type without result".to_string())?;
+            Ok(object(vec![
+                ("kind", string("fn")),
+                ("params", array(out)),
+                (
+                    "result",
+                    canonical_interface_type(result, interface, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "capability" => {
+            let name = value
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "interface capability type without name".to_string())?;
+            Ok(object(vec![
+                ("kind", string("capability")),
+                ("name", string(name)),
+            ]))
+        }
+        "secret" => {
+            let inner = value
+                .get("inner")
+                .ok_or_else(|| "interface secret type without inner".to_string())?;
+            Ok(object(vec![
+                ("kind", string("secret")),
+                (
+                    "inner",
+                    canonical_interface_type(inner, interface, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "generic" => {
+            let index = value.get("index").and_then(Value::as_i64).unwrap_or(0);
+            Ok(object(vec![
+                ("kind", string("param")),
+                ("name", string(&format!("g{}", index))),
+            ]))
+        }
+        other => Err(format!("unknown interface type kind `{}`", other)),
+    }
+}
+
+fn canonical_interface_signature(
+    interface: &ModuleInterface,
+    linked: &LinkedWorkspace,
+    export: &Value,
+) -> Result<Value, String> {
+    let signature = export
+        .get("signature")
+        .ok_or_else(|| "interface fn export without signature".to_string())?;
+    let params = signature
+        .get("params")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "interface fn signature without params".to_string())?;
+    let mut out = Vec::new();
+    for param in params {
+        let ty = param
+            .get("type")
+            .ok_or_else(|| "interface fn parameter without type".to_string())?;
+        out.push(canonical_interface_type(ty, interface, linked, 0)?);
+    }
+    let result = signature
+        .get("result")
+        .ok_or_else(|| "interface fn signature without result".to_string())?;
+    Ok(object(vec![
+        ("params", array(out)),
+        (
+            "result",
+            canonical_interface_type(result, interface, linked, 0)?,
+        ),
+    ]))
+}
+
+/// Resolve a TIR type value into the same structural canonical form as
+/// `canonical_interface_type`. `link_prefix` is removed from materialized
+/// enum variant and capability names so consumer contracts compare equal to the
+/// provider's own TIR and interface.
+fn canonical_tir_type(
+    value: &Value,
+    module: &Value,
+    linked: &LinkedWorkspace,
+    depth: usize,
+) -> Result<Value, String> {
+    if depth > 32 {
+        return Err("type nesting exceeds 32 levels".to_string());
+    }
+    let kind = value
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "TIR type without `kind`".to_string())?;
+    match kind {
+        "i64" | "f64" | "bool" | "text" | "bytes" | "unit" | "allocator" | "region" | "arena" => {
+            Ok(object(vec![("kind", string(kind))]))
+        }
+        "record" => {
+            let fields = match value.get("fields").and_then(Value::as_array) {
+                Some(fields) => fields.clone(),
+                None => {
+                    let name = value.get("name").and_then(Value::as_str).ok_or_else(|| {
+                        "TIR record type has neither fields nor name".to_string()
+                    })?;
+                    find_declaration(module, "record", name)
+                        .and_then(|declaration| declaration.get("fields"))
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .ok_or_else(|| format!("TIR record declaration `{}` is missing", name))?
+                }
+            };
+            let mut out = Vec::new();
+            for field in &fields {
+                let name = field
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "TIR record field without name".to_string())?;
+                let ty = field
+                    .get("type")
+                    .ok_or_else(|| "TIR record field without type".to_string())?;
+                out.push(object(vec![
+                    ("name", string(name)),
+                    (
+                        "type",
+                        canonical_tir_type(ty, module, linked, depth + 1)?,
+                    ),
+                ]));
+            }
+            Ok(object(vec![
+                ("kind", string("record")),
+                ("fields", array(out)),
+            ]))
+        }
+        "enum" => {
+            let name = value
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "TIR enum type without name".to_string())?;
+            let declaration = find_declaration(module, "enum", name)
+                .ok_or_else(|| format!("TIR enum declaration `{}` is missing", name))?;
+            let variants = declaration
+                .get("variants")
+                .and_then(Value::as_array)
+                .ok_or_else(|| format!("TIR enum declaration `{}` has no variants", name))?;
+            let mut out = Vec::new();
+            for variant in variants {
+                let variant_name = variant
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| format!("TIR enum `{}` variant without name", name))?;
+                let variant_name = strip_link_prefixes(variant_name, linked);
+                let payload = variant
+                    .get("payload")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut out_payload = Vec::new();
+                for item in &payload {
+                    out_payload.push(canonical_tir_type(item, module, linked, depth + 1)?);
+                }
+                out.push(object(vec![
+                    ("name", string(variant_name)),
+                    ("payload", array(out_payload)),
+                ]));
+            }
+            Ok(object(vec![
+                ("kind", string("enum")),
+                ("variants", array(out)),
+            ]))
+        }
+        "capability" => {
+            let name = value
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "TIR capability type without name".to_string())?;
+            let name = strip_link_prefixes(name, linked);
+            Ok(object(vec![
+                ("kind", string("capability")),
+                ("name", string(name)),
+            ]))
+        }
+        "result" => {
+            let ok = value
+                .get("ok")
+                .ok_or_else(|| "TIR result type without ok".to_string())?;
+            let error = value
+                .get("error")
+                .ok_or_else(|| "TIR result type without error".to_string())?;
+            Ok(object(vec![
+                ("kind", string("result")),
+                ("ok", canonical_tir_type(ok, module, linked, depth + 1)?),
+                (
+                    "error",
+                    canonical_tir_type(error, module, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "option" => {
+            let element = value
+                .get("element")
+                .ok_or_else(|| "TIR option type without element".to_string())?;
+            Ok(object(vec![
+                ("kind", string("option")),
+                (
+                    "element",
+                    canonical_tir_type(element, module, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "tuple" => {
+            let elements = value
+                .get("elements")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "TIR tuple type without elements".to_string())?;
+            let mut out = Vec::new();
+            for element in elements {
+                out.push(canonical_tir_type(element, module, linked, depth + 1)?);
+            }
+            Ok(object(vec![
+                ("kind", string("tuple")),
+                ("elements", array(out)),
+            ]))
+        }
+        "array" => {
+            let element = value
+                .get("element")
+                .ok_or_else(|| "TIR array type without element".to_string())?;
+            let size = value
+                .get("size")
+                .cloned()
+                .ok_or_else(|| "TIR array type without size".to_string())?;
+            Ok(object(vec![
+                ("kind", string("array")),
+                (
+                    "element",
+                    canonical_tir_type(element, module, linked, depth + 1)?,
+                ),
+                ("size", size),
+            ]))
+        }
+        "slice" | "linear" | "atomic" => {
+            let element = value
+                .get("element")
+                .or_else(|| value.get("inner"))
+                .ok_or_else(|| format!("TIR {} type without element", kind))?;
+            Ok(object(vec![
+                ("kind", string(kind)),
+                (
+                    "element",
+                    canonical_tir_type(element, module, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "borrow" => {
+            let region = match value.get("region") {
+                Some(Value::String(text)) => text.clone(),
+                Some(other) => {
+                    return Err(format!("TIR borrow region is not a string: {:?}", other))
+                }
+                None => String::new(),
+            };
+            let mutable = value
+                .get("mutable")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let target = value
+                .get("target")
+                .ok_or_else(|| "TIR borrow type without target".to_string())?;
+            Ok(object(vec![
+                ("kind", string("borrow")),
+                ("region", string(&region)),
+                ("mutable", Value::Bool(mutable)),
+                (
+                    "target",
+                    canonical_tir_type(target, module, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "fn" => {
+            let params = value
+                .get("params")
+                .and_then(Value::as_array)
+                .ok_or_else(|| "TIR fn type without params".to_string())?;
+            let mut out = Vec::new();
+            for param in params {
+                out.push(canonical_tir_type(param, module, linked, depth + 1)?);
+            }
+            let result = value
+                .get("result")
+                .ok_or_else(|| "TIR fn type without result".to_string())?;
+            Ok(object(vec![
+                ("kind", string("fn")),
+                ("params", array(out)),
+                (
+                    "result",
+                    canonical_tir_type(result, module, linked, depth + 1)?,
+                ),
+            ]))
+        }
+        "param" => Ok(object(vec![
+            ("kind", string("param")),
+            ("name", value.get("name").cloned().unwrap_or(Value::Null)),
+        ])),
+        other => Err(format!("unknown TIR type kind `{}`", other)),
+    }
+}
+
+fn canonical_tir_signature(
+    module: &Value,
+    signature: &Value,
+    linked: &LinkedWorkspace,
+) -> Result<Value, String> {
+    let params = signature
+        .get("params")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "TIR fn signature without params".to_string())?;
+    let mut out = Vec::new();
+    for param in params {
+        out.push(canonical_tir_type(param, module, linked, 0)?);
+    }
+    let result = signature
+        .get("result")
+        .ok_or_else(|| "TIR fn signature without result".to_string())?;
+    Ok(object(vec![
+        ("params", array(out)),
+        (
+            "result",
+            canonical_tir_type(result, module, linked, 0)?,
+        ),
+    ]))
+}
+
+/// Effects are compared as sorted sets of names; the provider link prefix is
+/// removed from materialized names in consumer contracts.
+fn normalized_effects(value: Option<&Value>, link_prefix: &str) -> Result<Vec<String>, String> {
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    let items = value
+        .as_array()
+        .ok_or_else(|| "effects is not an array".to_string())?;
+    let mut out = Vec::new();
+    for item in items {
+        let text = item
+            .as_str()
+            .ok_or_else(|| "effect name is not a string".to_string())?;
+        out.push(text.strip_prefix(link_prefix).unwrap_or(text).to_string());
+    }
+    out.sort();
+    out.dedup();
+    Ok(out)
+}
+
+/// Verify that the provider TIR's exported functions (signature + effects),
+/// constants (type), capabilities (class) and records/enums (layout) match the
+/// pinned provider interface record. Without this check a mutated provider TIR
+/// could pass link verification while its interface hash is unchanged.
+fn verify_provider_surface(
+    diags: &mut Vec<Diagnostic>,
+    display: &str,
+    module_id: &str,
+    module: &Value,
+    linked: &LinkedWorkspace,
+    interface: &ModuleInterface,
+) {
+    for export in interface.value_exports() {
+        let Some(interface_entry) = interface_export(interface, export.kind.as_str(), &export.name)
+        else {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "interface of `{}` lacks exported {} `{}`",
+                    module_id,
+                    export.kind.as_str(),
+                    export.name
+                ),
+                "interface value exports are complete",
+            ));
+            continue;
+        };
+        match export.kind {
+            crate::interface::ExportKind::Fn => {
+                let Some(tir_signature) = function_signature(module, &export.name) else {
+                    diags.push(mismatch(
+                        display,
+                        format!(
+                            "provider TIR for `{}` has no function signature for exported `{}`",
+                            module_id, export.name
+                        ),
+                        "every exported function resolves to a TIR function",
+                    ));
+                    continue;
+                };
+                match (
+                    canonical_interface_signature(interface, linked, interface_entry),
+                    canonical_tir_signature(module, &tir_signature, linked),
+                ) {
+                    (Ok(interface_signature), Ok(tir_signature))
+                        if interface_signature == tir_signature => {}
+                    (Ok(_), Ok(_)) => diags.push(mismatch(
+                        display,
+                        format!(
+                            "provider TIR signature for `{}` in `{}` differs from its interface record",
+                            export.name, module_id
+                        ),
+                        "provider TIR function signatures must match the pinned interface signature",
+                    )),
+                    (Err(error), _) | (_, Err(error)) => diags.push(mismatch(
+                        display,
+                        format!(
+                            "cannot compare provider TIR signature for `{}` in `{}`: {}",
+                            export.name, module_id, error
+                        ),
+                        "provider TIR function signatures must match the pinned interface signature",
+                    )),
+                }
+                let interface_effects = normalized_effects(
+                    interface_entry
+                        .get("signature")
+                        .and_then(|signature| signature.get("effects")),
+                    "",
+                );
+                let tir_effects = normalized_effects(
+                    function_effects(module, &export.name).as_ref(),
+                    "",
+                );
+                if interface_effects != tir_effects {
+                    diags.push(mismatch(
+                        display,
+                        format!(
+                            "provider TIR effects for `{}` in `{}` differ from its interface record",
+                            export.name, module_id
+                        ),
+                        "provider TIR function effects must match the pinned interface effects",
+                    ));
+                }
+            }
+            crate::interface::ExportKind::Const => {
+                let interface_type = interface_entry.get("type");
+                let tir_type = find_declaration(module, "const", &export.name)
+                    .and_then(|declaration| declaration.get("type"));
+                match (
+                    interface_type
+                        .map(|ty| canonical_interface_type(ty, interface, linked, 0))
+                        .transpose(),
+                    tir_type
+                        .map(|ty| canonical_tir_type(ty, module, linked, 0))
+                        .transpose(),
+                ) {
+                    (Ok(Some(interface_type)), Ok(Some(tir_type)))
+                        if interface_type == tir_type => {}
+                    (Ok(_), Ok(_)) => diags.push(mismatch(
+                        display,
+                        format!(
+                            "provider TIR const `{}` in `{}` has a different type than its interface record",
+                            export.name, module_id
+                        ),
+                        "provider TIR constant types must match the pinned interface type",
+                    )),
+                    (Err(error), _) | (_, Err(error)) => diags.push(mismatch(
+                        display,
+                        format!(
+                            "cannot compare provider TIR const `{}` in `{}`: {}",
+                            export.name, module_id, error
+                        ),
+                        "provider TIR constant types must match the pinned interface type",
+                    )),
+                }
+            }
+            crate::interface::ExportKind::Capability => {
+                let interface_class = interface_entry.get("class").and_then(Value::as_str);
+                let tir_class = find_declaration(module, "capability", &export.name)
+                    .and_then(|declaration| declaration.get("class"))
+                    .and_then(Value::as_str);
+                if interface_class != tir_class {
+                    diags.push(mismatch(
+                        display,
+                        format!(
+                            "provider TIR capability `{}` in `{}` has a different class than its interface record",
+                            export.name, module_id
+                        ),
+                        "provider TIR capability classes must match the pinned interface record",
+                    ));
+                }
+            }
+        }
+    }
+    for export in interface.type_exports() {
+        let Some(interface_entry) = interface_type_entry(interface, &export.name) else {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "interface of `{}` lacks exported type `{}`",
+                    module_id, export.name
+                ),
+                "interface type exports are complete",
+            ));
+            continue;
+        };
+        let Some(declaration) = find_declaration(module, export.kind, &export.name) else {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "provider TIR for `{}` lacks exported {} `{}`",
+                    module_id, export.kind, export.name
+                ),
+                "provider TIR declares every exported record/enum",
+            ));
+            continue;
+        };
+        let interface_layout = match export.kind {
+            "record" => canonical_interface_record_with(interface_entry, interface, linked, 0),
+            _ => canonical_interface_enum_with(interface_entry, interface, linked, 0),
+        };
+        let tir_layout = if export.kind == "record" {
+            canonical_tir_type(
+                &object(vec![
+                    ("kind", string("record")),
+                    ("fields", declaration.get("fields").cloned().unwrap_or(Value::Null)),
+                ]),
+                module,
+                linked,
+                0,
+            )
+        } else {
+            canonical_tir_type(
+                &object(vec![
+                    ("kind", string("enum")),
+                    ("name", string(&export.name)),
+                    ("args", array(Vec::new())),
+                ]),
+                module,
+                linked,
+                0,
+            )
+        };
+        match (interface_layout, tir_layout) {
+            (Ok(interface_layout), Ok(tir_layout)) if interface_layout == tir_layout => {}
+            (Ok(_), Ok(_)) => diags.push(mismatch(
+                display,
+                format!(
+                    "provider TIR {} `{}` in `{}` has a different layout than its interface record",
+                    export.kind, export.name, module_id
+                ),
+                "provider TIR record/enum layouts must match the pinned interface record",
+            )),
+            (Err(error), _) | (_, Err(error)) => diags.push(mismatch(
+                display,
+                format!(
+                    "cannot compare provider TIR {} `{}` in `{}`: {}",
+                    export.kind, export.name, module_id, error
+                ),
+                "provider TIR record/enum layouts must match the pinned interface record",
+            )),
+        }
+    }
+}
+
+/// Verify one module's export table against its own interface's value exports.
+fn verify_exports(
+    diags: &mut Vec<Diagnostic>,
+    display: &str,
+    module_id: &str,
+    module: &Value,
+    linked: &LinkedWorkspace,
+    interface: &ModuleInterface,
+) {
+    let exports = module
+        .get("export_table")
+        .and_then(|table| table.get("exports"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    // name -> (kind, version, symbol)
+    let mut actual: BTreeMap<String, (String, i64, String)> = BTreeMap::new();
+    for export in &exports {
+        let name = export
+            .get("export_name")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let kind = export.get("kind").and_then(Value::as_str).unwrap_or("");
+        let version = export.get("version").and_then(Value::as_i64).unwrap_or(0);
+        let symbol = export
+            .get("symbol_id")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !matches!(kind, "fn" | "const" | "capability") {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "per-module TIR for `{}` has an unsupported export table kind `{}`",
+                    module_id, kind
+                ),
+                "value exports are functions, constants and capabilities",
+            ));
+            continue;
+        }
+        let declared = module
+            .get("declarations")
+            .and_then(Value::as_array)
+            .map(|declarations| {
+                declarations.iter().any(|declaration| {
+                    declaration.get("kind").and_then(Value::as_str) == Some(kind)
+                        && declaration.get("name").and_then(Value::as_str) == Some(name)
+                        && declaration.get("symbol_id").and_then(Value::as_str) == Some(symbol)
+                })
+            })
+            .unwrap_or(false);
+        if !declared {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "export `{}` in `{}` does not resolve to a matching {} declaration",
+                    name, module_id, kind
+                ),
+                "export_table symbol_id must resolve to the exported declaration",
+            ));
+        }
+        if actual.contains_key(name) {
+            diags.push(mismatch(
+                display,
+                format!("export `{}` in `{}` appears twice", name, module_id),
+                "each exported value name appears once in the export table",
+            ));
+            continue;
+        }
+        actual.insert(
+            name.to_string(),
+            (kind.to_string(), version, symbol.to_string()),
+        );
+    }
+    let mut expected: BTreeMap<String, (String, i64)> = BTreeMap::new();
+    for export in interface.value_exports() {
+        expected.insert(
+            export.name.clone(),
+            (export.kind.as_str().to_string(), export.version),
+        );
+    }
+    if actual.len() != expected.len()
+        || expected.iter().any(|(name, (kind, version))| {
+            actual
+                .get(name)
+                .map(|(got_kind, got_version, _)| got_kind == kind && got_version == version)
+                != Some(true)
+        })
+    {
+        diags.push(mismatch(
+            display,
+            format!(
+                "value export table of `{}` does not equal its extracted interface exports",
+                module_id
+            ),
+            "the per-module export table is rebuilt from the module interface",
+        ));
+    }
+    let is_entry = module_id == linked.entry_id;
+    let has_main = actual.contains_key("themis_main");
+    let main_is_fn = actual
+        .get("themis_main")
+        .map(|(kind, _, _)| kind == "fn")
+        .unwrap_or(false);
+    if is_entry != has_main || (has_main && !main_is_fn) {
+        diags.push(mismatch(
+            display,
+            format!(
+                "module `{}` {} export themis_main as a function",
+                module_id,
+                if has_main { "must not" } else { "must" }
+            ),
+            "exactly the entry module exports the program entry themis_main as a function",
+        ));
+    }
+}
+
+/// Verify one module's `module.imports` contracts against its direct providers'
+/// interface records and TIR documents. Signatures and effects are compared
+/// structurally after removing the provider's deterministic link prefix from
+/// materialized names.
+fn verify_import_contracts(
+    diags: &mut Vec<Diagnostic>,
+    display: &str,
+    module_id: &str,
+    module: &Value,
+    linked: &LinkedWorkspace,
+    set: &ModuleTirSet,
+    interface: &ModuleInterface,
+) {
+    let doc_imports = module
+        .get("imports")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut doc_import_hashes: BTreeMap<String, String> = BTreeMap::new();
+    for import in &doc_imports {
+        let Some(provider_id) = import.get("module_id").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(provider_interface) = linked.interfaces.get(provider_id) else {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "per-module TIR for `{}` imports undeclared module `{}`",
+                    module_id, provider_id
+                ),
+                "every TIR import must be a direct import of the module interface",
+            ));
+            continue;
+        };
+        let recorded = import
+            .get("interface_hash")
+            .cloned()
+            .and_then(|value| InterfaceHash::from_value(&value).ok());
+        match &recorded {
+            Some(hash) if hash == &provider_interface.hash => {}
+            _ => {
+                diags.push(mismatch(
+                    display,
+                    format!(
+                        "TIR import contract for `{}` in `{}` does not carry the provider interface hash {}",
+                        provider_id, module_id, provider_interface.hash.digest
+                    ),
+                    "module.imports binds every direct import to the provider interface hash",
+                ));
+            }
+        }
+        if let Some(hash) = &recorded {
+            doc_import_hashes.insert(provider_id.to_string(), hash.digest.clone());
+        }
+
+        let prefix = provider_prefix(linked, provider_id);
+        let provider_module = set
+            .documents
+            .get(provider_id)
+            .and_then(|document| document.get("module"));
+
+        // Expected contract entries: every value export and type export of the
+        // provider interface, keyed by (kind, export name).
+        let mut expected: BTreeMap<(String, String), i64> = BTreeMap::new();
+        for export in provider_interface.value_exports() {
+            expected.insert(
+                (export.kind.as_str().to_string(), export.name.clone()),
+                export.version,
+            );
+        }
+        for export in provider_interface.type_exports() {
+            expected.insert((export.kind.to_string(), export.name.clone()), export.version);
+        }
+
+        let mut contract: BTreeMap<(String, String), i64> = BTreeMap::new();
+        for export in import
+            .get("exports")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+        {
+            let kind = export.get("kind").and_then(Value::as_str).unwrap_or("");
+            let name = export
+                .get("export_name")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let version = export
+                .get("export_version")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let key = (kind.to_string(), name.to_string());
+            if contract.insert(key.clone(), version).is_some() {
+                diags.push(mismatch(
+                    display,
+                    format!(
+                        "TIR import contract for `{}` in `{}` carries duplicate {} export `{}`",
+                        provider_id, module_id, kind, name
+                    ),
+                    "each contract export appears once",
+                ));
+                continue;
+            }
+            match kind {
+                "fn" => {
+                    let provider_export =
+                        interface_export(provider_interface, "fn", name);
+                    let provider_signature = provider_module
+                        .and_then(|provider| function_signature(provider, name));
+                    let contract_signature = export
+                        .get("signature")
+                        .map(|signature| {
+                            canonical_tir_signature(module, signature, linked)
+                        })
+                        .transpose();
+                    let interface_signature = provider_export
+                        .map(|entry| canonical_interface_signature(provider_interface, linked, entry))
+                        .transpose();
+                    let tir_signature = provider_signature
+                        .as_ref()
+                        .map(|signature| canonical_tir_signature(provider_module.unwrap_or(&Value::Null), signature, linked))
+                        .transpose();
+                    match (
+                        contract_signature,
+                        interface_signature,
+                        tir_signature,
+                    ) {
+                        (Ok(Some(contract_signature)), Ok(Some(interface_signature)), Ok(Some(tir_signature)))
+                            if contract_signature == interface_signature
+                                && contract_signature == tir_signature => {}
+                        (Ok(Some(_)), Ok(Some(_)), Ok(Some(_))) => diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract signature for `{}.{}` does not match the pinned provider interface and provider TIR",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider function signature (modulo materialized link prefixes)",
+                        )),
+                        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                            diags.push(mismatch(
+                                display,
+                                format!(
+                                    "cannot compare contract signature for `{}.{}`: {}",
+                                    provider_id, name, error
+                                ),
+                                "import contracts copy the provider function signature (modulo materialized link prefixes)",
+                            ));
+                        }
+                        _ => diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract signature for `{}.{}` is missing from the consumer, provider TIR or provider interface",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider function signature (modulo materialized link prefixes)",
+                        )),
+                    }
+
+                    let contract_effects = normalized_effects(export.get("effects"), &prefix);
+                    let interface_effects = normalized_effects(
+                        provider_export
+                            .and_then(|entry| entry.get("signature"))
+                            .and_then(|signature| signature.get("effects")),
+                        "",
+                    );
+                    let tir_effects = normalized_effects(
+                        provider_module
+                            .and_then(|provider| function_effects(provider, name))
+                            .as_ref(),
+                        "",
+                    );
+                    match (contract_effects, interface_effects, tir_effects) {
+                        (Ok(contract_effects), Ok(interface_effects), Ok(tir_effects))
+                            if contract_effects == interface_effects
+                                && contract_effects == tir_effects => {}
+                        (Ok(_), Ok(_), Ok(_)) => diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract effects for `{}.{}` do not match the pinned provider interface and provider TIR",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider function effects",
+                        )),
+                        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                            diags.push(mismatch(
+                                display,
+                                format!(
+                                    "cannot compare contract effects for `{}.{}`: {}",
+                                    provider_id, name, error
+                                ),
+                                "import contracts copy the provider function effects",
+                            ));
+                        }
+                    }
+                }
+                "const" => {
+                    let provider_export =
+                        interface_export(provider_interface, "const", name);
+                    let interface_type = provider_export
+                        .and_then(|entry| entry.get("type"))
+                        .map(|ty| canonical_interface_type(ty, provider_interface, linked, 0))
+                        .transpose();
+                    let tir_type = provider_module
+                        .and_then(|provider| find_declaration(provider, "const", name))
+                        .and_then(|declaration| declaration.get("type"))
+                        .map(|ty| canonical_tir_type(ty, provider_module.unwrap_or(&Value::Null), linked, 0))
+                        .transpose();
+                    let contract_type = export
+                        .get("type")
+                        .map(|ty| canonical_tir_type(ty, module, linked, 0))
+                        .transpose();
+                    match (contract_type, interface_type, tir_type) {
+                        (Ok(Some(contract_type)), Ok(Some(interface_type)), Ok(Some(tir_type)))
+                            if contract_type == interface_type
+                                && contract_type == tir_type => {}
+                        (Ok(Some(_)), Ok(Some(_)), Ok(Some(_))) => diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract type for `{}.{}` does not match the pinned provider interface and provider TIR constant type",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider constant type",
+                        )),
+                        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                            diags.push(mismatch(
+                                display,
+                                format!(
+                                    "cannot compare contract type for `{}.{}`: {}",
+                                    provider_id, name, error
+                                ),
+                                "import contracts copy the provider constant type",
+                            ));
+                        }
+                        _ => diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract type for `{}.{}` is missing from the consumer, provider TIR or provider interface",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider constant type",
+                        )),
+                    }
+                }
+                "capability" => {
+                    let provider_export =
+                        interface_export(provider_interface, "capability", name);
+                    let interface_class =
+                        provider_export.and_then(|entry| entry.get("class")).and_then(Value::as_str);
+                    let provider_tir_class = provider_module
+                        .and_then(|provider| find_declaration(provider, "capability", name))
+                        .and_then(|declaration| declaration.get("class"))
+                        .and_then(Value::as_str);
+                    let contract_class = export.get("class").and_then(Value::as_str);
+                    if contract_class != interface_class || contract_class != provider_tir_class {
+                        diags.push(mismatch(
+                            display,
+                            format!(
+                                "contract class for `{}.{}` does not match the pinned provider interface and provider TIR capability declaration",
+                                provider_id, name
+                            ),
+                            "import contracts copy the provider capability class",
+                        ));
+                    }
+                }
+                "record" | "enum" => {
+                    let interface_entry = interface_type_entry(provider_interface, name);
+                    let interface_layout = match interface_entry {
+                        Some(entry) if kind == "record" => {
+                            canonical_interface_record_with(entry, provider_interface, linked, 0)
+                        }
+                        Some(entry) => canonical_interface_enum_with(entry, provider_interface, linked, 0),
+                        None => Err(format!(
+                            "provider interface `{}` has no {} export `{}`",
+                            provider_id, kind, name
+                        )),
+                    };
+                    let provider_decl = provider_module
+                        .and_then(|provider| find_declaration(provider, kind, name));
+                    let provider_layout = match provider_decl {
+                        Some(declaration) if kind == "record" => canonical_tir_type(
+                            &object(vec![
+                                ("kind", string("record")),
+                                (
+                                    "fields",
+                                    declaration.get("fields").cloned().unwrap_or(Value::Null),
+                                ),
+                            ]),
+                            provider_module.unwrap_or(&Value::Null),
+                            linked,
+                            0,
+                        ),
+                        Some(_) => canonical_tir_type(
+                            &object(vec![
+                                ("kind", string("enum")),
+                                ("name", string(name)),
+                                ("args", array(Vec::new())),
+                            ]),
+                            provider_module.unwrap_or(&Value::Null),
+                            linked,
+                            0,
+                        ),
+                        None => Err(format!(
+                            "provider TIR `{}` has no {} declaration `{}`",
+                            provider_id, kind, name
+                        )),
+                    };
+                    let materialized_name = format!("{}{}", prefix, name);
+                    let consumer_decl = find_declaration(module, kind, &materialized_name);
+                    let consumer_layout = match consumer_decl {
+                        Some(declaration) if kind == "record" => canonical_tir_type(
+                            &object(vec![
+                                ("kind", string("record")),
+                                (
+                                    "fields",
+                                    declaration.get("fields").cloned().unwrap_or(Value::Null),
+                                ),
+                            ]),
+                            module,
+                            linked,
+                            0,
+                        ),
+                        Some(_) => canonical_tir_type(
+                            &object(vec![
+                                ("kind", string("enum")),
+                                ("name", string(&materialized_name)),
+                                ("args", array(Vec::new())),
+                            ]),
+                            module,
+                            linked,
+                            0,
+                        ),
+                        None => Err(format!(
+                            "per-module TIR `{}` has no materialized {} declaration `{}` for provider `{}`",
+                            module_id, kind, materialized_name, provider_id
+                        )),
+                    };
+                    match (consumer_layout, interface_layout, provider_layout) {
+                        (Ok(consumer_layout), Ok(interface_layout), Ok(provider_layout))
+                            if consumer_layout == interface_layout
+                                && consumer_layout == provider_layout => {}
+                        (Ok(_), Ok(_), Ok(_)) => diags.push(mismatch(
+                            display,
+                            format!(
+                                "materialized {} `{}` in `{}` has a different layout than provider `{}` interface and TIR",
+                                kind, materialized_name, module_id, provider_id
+                            ),
+                            "imported record/enum materializations match the provider interface and TIR layout",
+                        )),
+                        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                            diags.push(mismatch(
+                                display,
+                                format!(
+                                    "cannot compare materialized {} `{}` in `{}`: {}",
+                                    kind, materialized_name, module_id, error
+                                ),
+                                "imported record/enum materializations match the provider interface and TIR layout",
+                            ));
+                        }
+                    }
+                }
+                other => diags.push(mismatch(
+                    display,
+                    format!(
+                        "TIR import contract for `{}` in `{}` has unsupported export kind `{}`",
+                        provider_id, module_id, other
+                    ),
+                    "contracts carry fn, const, capability, record and enum exports",
+                )),
+            }
+        }
+        if contract != expected {
+            diags.push(mismatch(
+                display,
+                format!(
+                    "TIR import contract for `{}` in `{}` does not equal the provider interface exports",
+                    provider_id, module_id
+                ),
+                "module.imports exports are copied from the provider interface",
+            ));
+        }
+    }
+    let mut expected_imports: BTreeMap<String, String> = BTreeMap::new();
+    for (provider, hash) in &interface.imports {
+        expected_imports.insert(provider.clone(), hash.digest.clone());
+    }
+    if doc_import_hashes != expected_imports {
+        diags.push(mismatch(
+            display,
+            format!(
+                "TIR import table of `{}` differs from its interface imports",
+                module_id
+            ),
+            "module.imports records exactly the direct imports of the module interface",
+        ));
+    }
 }
 
 /// Verify a per-module TIR set against the linked graph's interfaces. Returns
@@ -143,7 +1582,7 @@ pub fn verify_module_tir_set(
                 "per-module TIR entry `{}` differs from linked entry `{}`",
                 set.entry_id, linked.entry_id
             ),
-            "the per-module TIR set must be split from the same linked graph",
+            "the per-module TIR set must be built from the same linked graph",
         ));
     }
     if set.order != linked.order {
@@ -190,215 +1629,13 @@ pub fn verify_module_tir_set(
             ));
         }
         let interface = &linked.interfaces[module_id];
-
-        // -- export table equals the module's own exported functions ---------
-        let exports = module
-            .get("export_table")
-            .and_then(|table| table.get("exports"))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let mut export_map: BTreeMap<String, (i64, String)> = BTreeMap::new();
-        for export in &exports {
-            if export.get("kind").and_then(Value::as_str) != Some("fn") {
-                diags.push(mismatch(
-                    display,
-                    format!(
-                        "per-module TIR for `{}` has a non-fn export table entry",
-                        module_id
-                    ),
-                    "the first per-module increment exports functions only",
-                ));
-                continue;
-            }
-            let name = export.get("export_name").and_then(Value::as_str).unwrap_or("");
-            let version = export.get("version").and_then(Value::as_i64).unwrap_or(0);
-            let symbol = export.get("symbol_id").and_then(Value::as_str).unwrap_or("");
-            let declared = module
-                .get("declarations")
-                .and_then(Value::as_array)
-                .map(|decls| {
-                    decls.iter().any(|decl| {
-                        decl.get("kind").and_then(Value::as_str) == Some("fn")
-                            && decl.get("name").and_then(Value::as_str) == Some(name)
-                            && decl.get("symbol_id").and_then(Value::as_str) == Some(symbol)
-                    })
-                })
-                .unwrap_or(false);
-            if !declared {
-                diags.push(mismatch(
-                    display,
-                    format!(
-                        "export `{}` in `{}` does not resolve to a matching fn declaration",
-                        name, module_id
-                    ),
-                    "export_table symbol_id must resolve to the exported function declaration",
-                ));
-            }
-            export_map.insert(name.to_string(), (version, symbol.to_string()));
-        }
-        let mut expected_exports: BTreeMap<String, i64> = BTreeMap::new();
-        for export in interface.value_exports() {
-            expected_exports.insert(export.name.clone(), export.version);
-        }
-        if export_map.len() != expected_exports.len()
-            || expected_exports.iter().any(|(name, version)| {
-                export_map.get(name).map(|(got, _)| got) != Some(version)
-            })
-        {
-            diags.push(mismatch(
-                display,
-                format!(
-                    "export table of `{}` does not equal its extracted interface exports",
-                    module_id
-                ),
-                "the per-module export table is rebuilt from the module interface",
-            ));
-        }
-        let is_entry = module_id == &linked.entry_id;
-        let has_main = export_map.contains_key("themis_main");
-        if is_entry != has_main {
-            diags.push(mismatch(
-                display,
-                format!(
-                    "module `{}` {} export themis_main",
-                    module_id,
-                    if has_main { "must not" } else { "must" }
-                ),
-                "exactly the entry module exports the program entry themis_main",
-            ));
-        }
-
-        // -- imports equal the module's interface imports ---------------------
-        let doc_imports = module
-            .get("imports")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let mut doc_import_hashes: BTreeMap<String, String> = BTreeMap::new();
-        for import in &doc_imports {
-            let Some(provider_id) = import.get("module_id").and_then(Value::as_str) else {
-                continue;
-            };
-            let Some(provider_interface) = linked.interfaces.get(provider_id) else {
-                diags.push(mismatch(
-                    display,
-                    format!(
-                        "per-module TIR for `{}` imports undeclared module `{}`",
-                        module_id, provider_id
-                    ),
-                    "every TIR import must be a direct import of the module interface",
-                ));
-                continue;
-            };
-            let recorded = import
-                .get("interface_hash")
-                .cloned()
-                .and_then(|value| InterfaceHash::from_value(&value).ok());
-            match &recorded {
-                Some(hash) if hash == &provider_interface.hash => {}
-                _ => {
-                    diags.push(mismatch(
-                        display,
-                        format!(
-                            "TIR import contract for `{}` in `{}` does not carry the provider interface hash {}",
-                            provider_id, module_id, provider_interface.hash.digest
-                        ),
-                        "module.imports binds every direct import to the provider interface hash",
-                    ));
-                }
-            }
-            if let Some(hash) = &recorded {
-                doc_import_hashes.insert(provider_id.to_string(), hash.digest.clone());
-            }
-            // Contract exports equal the provider interface exports.
-            let mut contract: BTreeMap<String, i64> = BTreeMap::new();
-            for export in import
-                .get("exports")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-            {
-                if export.get("kind").and_then(Value::as_str) != Some("fn") {
-                    diags.push(mismatch(
-                        display,
-                        format!(
-                            "TIR import contract for `{}` in `{}` carries a non-fn export",
-                            provider_id, module_id
-                        ),
-                        "the first per-module increment imports functions only",
-                    ));
-                    continue;
-                }
-                let name = export.get("export_name").and_then(Value::as_str).unwrap_or("");
-                let version = export.get("export_version").and_then(Value::as_i64).unwrap_or(0);
-                contract.insert(name.to_string(), version);
-                let provider_document = set.documents.get(provider_id);
-                let provider_signature = provider_document
-                    .and_then(|document| document.get("module"))
-                    .and_then(|provider| function_signature(provider, name));
-                again_if_different(
-                    &mut diags,
-                    display,
-                    &format!(
-                        "contract signature for `{}.{}` differs from the provider TIR function signature",
-                        provider_id, name
-                    ),
-                    export.get("signature"),
-                    provider_signature.as_ref(),
-                );
-            }
-            let mut expected: BTreeMap<String, i64> = BTreeMap::new();
-            for export in provider_interface.value_exports() {
-                expected.insert(export.name.clone(), export.version);
-            }
-            if contract != expected {
-                diags.push(mismatch(
-                    display,
-                    format!(
-                        "TIR import contract for `{}` in `{}` does not equal the provider interface exports",
-                        provider_id, module_id
-                    ),
-                    "module.imports exports are copied from the provider interface",
-                ));
-            }
-        }
-        let mut expected_imports: BTreeMap<String, String> = BTreeMap::new();
-        for (provider, hash) in &interface.imports {
-            expected_imports.insert(provider.clone(), hash.digest.clone());
-        }
-        if doc_import_hashes != expected_imports {
-            diags.push(mismatch(
-                display,
-                format!(
-                    "TIR import table of `{}` differs from its interface imports",
-                    module_id
-                ),
-                "module.imports records exactly the direct imports of the module interface",
-            ));
-        }
+        verify_exports(&mut diags, display, module_id, module, linked, interface);
+        verify_provider_surface(&mut diags, display, module_id, module, linked, interface);
+        verify_import_contracts(&mut diags, display, module_id, module, linked, set, interface);
     }
     if !diags.is_empty() {
         sort_diagnostics(&mut diags);
         return Err(diags);
     }
     Ok(())
-}
-
-fn again_if_different(
-    diags: &mut Vec<Diagnostic>,
-    display: &str,
-    actual: &str,
-    contract: Option<&Value>,
-    provider: Option<&Value>,
-) {
-    if let (Some(contract), Some(provider)) = (contract, provider) {
-        if contract != provider {
-            diags.push(mismatch(
-                display,
-                actual.to_string(),
-                "import contracts copy the provider function signature exactly",
-            ));
-        }
-    }
 }

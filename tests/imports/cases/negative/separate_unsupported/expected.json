@@ -6,12 +6,12 @@
   "diagnostics": [
     {
       "code": "MOD-ERR-UNSUPPORTED",
-      "file": "src/lib.themis",
+      "file": "src/app.themis",
       "line": 1,
       "col": 1,
-      "actual_contains": "exports a record or enum type",
-      "constraint_contains": "per-module TIR emission currently supports exported functions only",
-      "expected_contains": "a module graph representable in per-module TIR 0.0.10"
+      "actual_contains": "exports generic function `identity`",
+      "constraint_contains": "generic exported functions, traits, cross-module function values",
+      "expected_contains": "a module graph representable by per-module interface checking"
     }
   ]
 }

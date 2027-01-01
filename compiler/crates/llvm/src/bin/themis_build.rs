@@ -1,13 +1,17 @@
 #![forbid(unsafe_code)]
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use themis_llvm::build::{
     build_library_with_opt, build_with_opt, load_source_document, load_tir_document,
     verify_opt_level, BuildRequest,
 };
+use themis_runner::compiler_resource;
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -86,6 +90,7 @@ fn run_workspace(
     emit_plan: Option<&Path>,
     host_bindings: Vec<themis_llvm::HostBinding>,
     diagnostics_json: bool,
+    jobs: u32,
 ) -> i32 {
     // `--check` without artifact emission uses the cheaper non-typed check.
     if check
@@ -126,6 +131,112 @@ fn run_workspace(
         );
         return 0;
     }
+    // Stage 3a: `--separate` and per-module TIR emission check and lower every
+    // module independently against its direct providers' interface records.
+    // Merged whole-program type checking is not used for these modes.
+    if separate || emit_module_tir.is_some() || emit_module_objects.is_some() {
+        if emit_tir.is_some() || emit_merged_source.is_some() {
+            eprintln!(
+                "themis-build: --separate/--emit-module-tir cannot be combined with --emit-tir or --emit-merged-source"
+            );
+            return 2;
+        }
+        if lib && (separate || !check) {
+            eprintln!("themis-build: --separate does not support --lib yet");
+            return 2;
+        }
+        let linked = match themis_modules::link_workspace(workspace, entry) {
+            Ok(linked) => linked,
+            Err(diags) => {
+                report_diagnostics(&diags);
+                if diagnostics_json {
+                    emit_json_result(false, "", &[], &diags);
+                }
+                eprintln!("error");
+                return 1;
+            }
+        };
+        let entry_id = linked.entry_id.clone();
+        let module_ids = linked.order.clone();
+        let module_list = module_ids.join(",");
+        let set = match themis_modules::build_per_module_tir(&linked) {
+            Ok(set) => set,
+            Err(diags) => {
+                report_diagnostics(&diags);
+                if diagnostics_json {
+                    emit_json_result(false, &entry_id, &module_ids, &diags);
+                }
+                eprintln!("error");
+                return 1;
+            }
+        };
+        if let Some(dir) = emit_module_tir {
+            if let Err(error) = std::fs::create_dir_all(dir) {
+                eprintln!("themis-build: cannot create {}: {}", dir.display(), error);
+                return 1;
+            }
+            for module_id in &set.order {
+                if let Some(json) = set.json.get(module_id) {
+                    let path = dir.join(format!("{}.tir.json", module_id));
+                    // Per-module TIR files are canonical JCS bytes without a
+                    // trailing newline so `tir-check --document` accepts them.
+                    if let Err(error) = write_output(&path, json) {
+                        eprintln!("themis-build: {}", error);
+                        return 1;
+                    }
+                }
+            }
+        }
+        if let Some(path) = emit_build_plan_json {
+            let mut text = themis_modules::build_plan_json(&linked);
+            text.push('\n');
+            if let Err(error) = write_output(path, &text) {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
+        }
+        if let Some(path) = emit_plan {
+            let mut text = themis_modules::canonical_plan(&linked);
+            text.push('\n');
+            if let Err(error) = write_output(path, &text) {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
+        }
+        if let Err(diags) = themis_modules::verify_module_tir_set(&linked, &set) {
+            report_diagnostics(&diags);
+            if diagnostics_json {
+                emit_json_result(false, &entry_id, &module_ids, &diags);
+            }
+            eprintln!("error");
+            return 1;
+        }
+        if !separate && check {
+            if diagnostics_json {
+                emit_json_result(true, &entry_id, &module_ids, &[]);
+            }
+            eprintln!(
+                "themis-build: ok workspace entry={} modules={} separate=check",
+                entry_id, module_list
+            );
+            return 0;
+        }
+        let Some(output) = output else {
+            eprintln!("themis-build: -o <exe> is required");
+            return 2;
+        };
+        return build_separate_link(
+            &linked,
+            &set,
+            &entry_id,
+            &module_list,
+            output,
+            emit_module_objects,
+            level,
+            host_bindings,
+            jobs,
+        );
+    }
     let result = themis_modules::lower_workspace(workspace, entry);
     if !result.ok {
         report_diagnostics(&result.diagnostics);
@@ -149,49 +260,6 @@ fn run_workspace(
         if let Err(error) = write_output(path, &text) {
             eprintln!("themis-build: {}", error);
             return 1;
-        }
-    }
-    if let Some(dir) = emit_module_tir {
-        let Some(linked) = &result.linked else {
-            eprintln!("themis-build: workspace lowering has no linked module graph");
-            return 1;
-        };
-        let Some(merged) = &result.tir else {
-            eprintln!("themis-build: workspace lowering has no merged TIR document");
-            return 1;
-        };
-        match themis_modules::split_per_module_tir(linked, merged) {
-            Ok(set) => {
-                if let Err(error) = std::fs::create_dir_all(dir) {
-                    eprintln!("themis-build: cannot create {}: {}", dir.display(), error);
-                    return 1;
-                }
-                for module_id in &set.order {
-                    if let Some(json) = set.json.get(module_id) {
-                        let path = dir.join(format!("{}.tir.json", module_id));
-                        // Per-module TIR files are canonical JCS bytes without
-                        // a trailing newline so `tir-check --document` accepts
-                        // them directly.
-                        if let Err(error) = write_output(&path, json) {
-                            eprintln!("themis-build: {}", error);
-                            return 1;
-                        }
-                    }
-                }
-            }
-            Err(diags) => {
-                report_diagnostics(&diags);
-                if diagnostics_json {
-                    emit_json_result(
-                        false,
-                        result.entry_id.as_deref().unwrap_or(""),
-                        &result.module_ids,
-                        &diags,
-                    );
-                }
-                eprintln!("error");
-                return 1;
-            }
         }
     }
     if let Some(path) = emit_merged_source {
@@ -226,123 +294,7 @@ fn run_workspace(
     }
     let module_list = result.module_ids.join(",");
     let entry_id = result.entry_id.clone().unwrap_or_default();
-    if separate {
-        if lib {
-            eprintln!("themis-build: --separate does not support --lib yet");
-            return 2;
-        }
-        let Some(linked) = &result.linked else {
-            eprintln!("themis-build: workspace lowering has no linked module graph");
-            return 1;
-        };
-        let Some(merged) = &result.tir else {
-            eprintln!("themis-build: workspace lowering has no merged TIR document");
-            return 1;
-        };
-        let set = match themis_modules::split_per_module_tir(linked, merged) {
-            Ok(set) => set,
-            Err(diags) => {
-                report_diagnostics(&diags);
-                if diagnostics_json {
-                    emit_json_result(false, &entry_id, &result.module_ids, &diags);
-                }
-                eprintln!("error");
-                return 1;
-            }
-        };
-        if let Err(diags) = themis_modules::verify_module_tir_set(linked, &set) {
-            report_diagnostics(&diags);
-            if diagnostics_json {
-                emit_json_result(false, &entry_id, &result.module_ids, &diags);
-            }
-            eprintln!("error");
-            return 1;
-        }
-        if check {
-            if diagnostics_json {
-                emit_json_result(true, &entry_id, &result.module_ids, &[]);
-            }
-            eprintln!(
-                "themis-build: ok workspace entry={} modules={} separate=check",
-                entry_id, module_list
-            );
-            return 0;
-        }
-        let Some(output) = output else {
-            eprintln!("themis-build: -o <exe> is required");
-            return 2;
-        };
-        let temp_owned = emit_module_objects.is_none();
-        let object_dir = match emit_module_objects {
-            Some(dir) => dir.to_path_buf(),
-            None => std::env::temp_dir().join(format!(
-                "themis-separate-{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos())
-                    .unwrap_or(0)
-            )),
-        };
-        if let Err(error) = std::fs::create_dir_all(&object_dir) {
-            eprintln!(
-                "themis-build: cannot create {}: {}",
-                object_dir.display(),
-                error
-            );
-            return 1;
-        }
-        let mut objects: Vec<PathBuf> = Vec::new();
-        let mut entry_meta: Option<String> = None;
-        for module_id in &set.order {
-            let Some(document) = set.documents.get(module_id).cloned() else {
-                eprintln!("themis-build: missing per-module TIR for {}", module_id);
-                return 1;
-            };
-            let object_path = object_dir.join(format!("{}.o", module_id));
-            let request = BuildRequest {
-                document,
-                span_table: None,
-                output: object_path,
-                driver_version: themis_llvm::PASS_VERSION.to_string(),
-                host_bindings: host_bindings.clone(),
-            };
-            match themis_llvm::build::build_module_object_with_opt(request, &level) {
-                Ok(artifacts) => {
-                    if module_id == &entry_id {
-                        entry_meta = Some(artifacts.lowered.module_meta.clone());
-                    }
-                    objects.push(artifacts.object_path);
-                }
-                Err(error) => {
-                    eprintln!("themis-build: module {}: {}", module_id, error);
-                    return 1;
-                }
-            }
-        }
-        let Some(entry_meta) = entry_meta else {
-            eprintln!("themis-build: entry module `{}` produced no object metadata", entry_id);
-            return 1;
-        };
-        return match themis_llvm::build::link_module_objects(&entry_meta, &objects, output, &level) {
-            Ok(()) => {
-                if temp_owned {
-                    let _ = std::fs::remove_dir_all(&object_dir);
-                }
-                println!(
-                    "themis-build: ok workspace entry={} modules={} separate=yes exe={}",
-                    entry_id,
-                    module_list,
-                    output.display()
-                );
-                0
-            }
-            Err(error) => {
-                eprintln!("themis-build: {}", error);
-                1
-            }
-        };
-    } else if check {
+    if check {
         if diagnostics_json {
             emit_json_result(true, &entry_id, &result.module_ids, &[]);
         }
@@ -400,7 +352,204 @@ fn run_workspace(
     }
 }
 
+
+/// Build per-module objects from an already verified per-module TIR set and
+/// link them deterministically with the host startup/runtime archive.
+#[allow(clippy::too_many_arguments)]
+fn build_separate_link(
+    linked: &themis_modules::LinkedWorkspace,
+    set: &themis_modules::ModuleTirSet,
+    entry_id: &str,
+    module_list: &str,
+    output: &Path,
+    emit_module_objects: Option<&Path>,
+    level: &str,
+    host_bindings: Vec<themis_llvm::HostBinding>,
+    jobs: u32,
+) -> i32 {
+    let _ = linked;
+    let temp_owned = emit_module_objects.is_none();
+    let object_dir = match emit_module_objects {
+        Some(dir) => dir.to_path_buf(),
+        None => std::env::temp_dir().join(format!(
+            "themis-separate-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        )),
+    };
+    if let Err(error) = std::fs::create_dir_all(&object_dir) {
+        eprintln!(
+            "themis-build: cannot create {}: {}",
+            object_dir.display(),
+            error
+        );
+        return 1;
+    }
+    let mut objects: Vec<PathBuf> = Vec::new();
+    let mut entry_meta: Option<String> = None;
+    let module_total = set.order.len();
+    let workers = (jobs as usize).max(1).min(module_total.max(1));
+    if workers <= 1 {
+        for module_id in &set.order {
+            let Some(document) = set.documents.get(module_id).cloned() else {
+                eprintln!("themis-build: missing per-module TIR for {}", module_id);
+                return 1;
+            };
+            let object_path = object_dir.join(format!("{}.o", module_id));
+            let request = BuildRequest {
+                document,
+                span_table: None,
+                output: object_path,
+                driver_version: themis_llvm::PASS_VERSION.to_string(),
+                host_bindings: host_bindings.clone(),
+            };
+            match themis_llvm::build::build_module_object_with_opt(request, level) {
+                Ok(artifacts) => {
+                    if module_id == entry_id {
+                        entry_meta = Some(artifacts.lowered.module_meta.clone());
+                    }
+                    objects.push(artifacts.object_path);
+                }
+                Err(error) => {
+                    eprintln!("themis-build: module {}: {}", module_id, error);
+                    return 1;
+                }
+            }
+        }
+    } else {
+        // Per-module objects are independent: each object is compiled from its
+        // own TIR document into its own path with a unique temporary directory,
+        // and the link order below is the deterministic `set.order`. A bounded
+        // worker pool therefore runs up to `jobs` clang invocations without
+        // changing object or link bytes; diagnostics are reported in module
+        // order after all workers finish. There is no per-unit memory admission
+        // yet (the driver reserve/memory cap is reported policy, not an
+        // enforced allocator; R2), so `--jobs` should be lowered when modules
+        // are large.
+        let next = AtomicUsize::new(0);
+        let results: Mutex<Vec<Option<Result<(PathBuf, Option<String>), String>>>> =
+            Mutex::new((0..module_total).map(|_| None).collect());
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| loop {
+                    let index = next.fetch_add(1, Ordering::SeqCst);
+                    if index >= module_total {
+                        break;
+                    }
+                    let module_id = &set.order[index];
+                    let outcome = match set.documents.get(module_id).cloned() {
+                        None => Err(format!("missing per-module TIR for {}", module_id)),
+                        Some(document) => {
+                            let object_path = object_dir.join(format!("{}.o", module_id));
+                            let request = BuildRequest {
+                                document,
+                                span_table: None,
+                                output: object_path,
+                                driver_version: themis_llvm::PASS_VERSION.to_string(),
+                                host_bindings: host_bindings.clone(),
+                            };
+                            match themis_llvm::build::build_module_object_with_opt(
+                                request, level,
+                            ) {
+                                Ok(artifacts) => Ok((
+                                    artifacts.object_path,
+                                    if module_id == entry_id {
+                                        Some(artifacts.lowered.module_meta.clone())
+                                    } else {
+                                        None
+                                    },
+                                )),
+                                Err(error) => Err(error.to_string()),
+                            }
+                        }
+                    };
+                    let mut guard = results
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    guard[index] = Some(outcome);
+                });
+            }
+        });
+        let collected = results
+            .into_inner()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        for (index, outcome) in collected.into_iter().enumerate() {
+            let module_id = &set.order[index];
+            match outcome {
+                Some(Ok((object_path, meta))) => {
+                    if module_id == entry_id {
+                        entry_meta = meta;
+                    }
+                    objects.push(object_path);
+                }
+                Some(Err(error)) => {
+                    eprintln!("themis-build: module {}: {}", module_id, error);
+                    return 1;
+                }
+                None => {
+                    eprintln!("themis-build: module {}: no build result", module_id);
+                    return 1;
+                }
+            }
+        }
+    }
+    let Some(entry_meta) = entry_meta else {
+        eprintln!(
+            "themis-build: entry module `{}` produced no object metadata",
+            entry_id
+        );
+        return 1;
+    };
+    match themis_llvm::build::link_module_objects(&entry_meta, &objects, output, level) {
+        Ok(()) => {
+            if temp_owned {
+                let _ = std::fs::remove_dir_all(&object_dir);
+            }
+            println!(
+                "themis-build: ok workspace entry={} modules={} separate=yes exe={}",
+                entry_id,
+                module_list,
+                output.display()
+            );
+            0
+        }
+        Err(error) => {
+            eprintln!("themis-build: {}", error);
+            1
+        }
+    }
+}
+
 fn run() -> i32 {
+    let raw_args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let cli = match compiler_resource::parse_args(&raw_args) {
+        Ok(cli) => cli,
+        Err(error) => {
+            eprintln!("themis-build: {}", error.rendered());
+            eprintln!("{}", USAGE);
+            return error.exit_code;
+        }
+    };
+    let computed = match compiler_resource::detect_and_resolve(&cli.requested) {
+        Ok(computed) => computed,
+        Err(error) => {
+            eprintln!("themis-build: {}", error.rendered());
+            if error.exit_code == 2 {
+                eprintln!("{}", USAGE);
+            }
+            return error.exit_code;
+        }
+    };
+    let effective = &computed.effective;
+    if compiler_resource::reporting_requested(&cli.requested, cli.report.as_deref()) {
+        for warning in &computed.warnings {
+            eprintln!("themis-build: {}: {}", warning.code, warning.message);
+        }
+        eprintln!("{}", compiler_resource::summary_line("themis-build", effective));
+    }
     let mut source: Option<PathBuf> = None;
     let mut tir: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
@@ -420,7 +569,10 @@ fn run() -> i32 {
     let mut diagnostics_json = false;
     let mut lib = false;
     let mut opt = "O0".to_string();
-    let mut args = std::env::args().skip(1);
+    let mut args = cli
+        .rest
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned());
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--lib" => lib = true,
@@ -567,7 +719,10 @@ fn run() -> i32 {
     };
 
     if let Some(workspace) = &workspace {
-        return run_workspace(
+        let report_unit = entry
+            .clone()
+            .unwrap_or_else(|| workspace.to_string_lossy().into_owned());
+        let status = run_workspace(
             workspace,
             entry.as_deref(),
             check,
@@ -583,7 +738,24 @@ fn run() -> i32 {
             emit_plan.as_deref(),
             host_bindings,
             diagnostics_json,
+            effective.jobs,
         );
+        let primary_code = if status == 0 { None } else { Some("BUILD-E-FAILED") };
+        if let Err(error) = compiler_resource::write_report_if_requested(
+            cli.report.as_deref(),
+            "themis-build",
+            env!("CARGO_PKG_VERSION"),
+            &cli.requested,
+            effective,
+            &computed.warnings,
+            &report_unit,
+            status,
+            primary_code,
+        ) {
+            eprintln!("themis-build: {}", error.rendered());
+            return error.exit_code;
+        }
+        return status;
     }
 
     let external_table = match &span_table {
@@ -628,6 +800,11 @@ fn run() -> i32 {
         eprintln!("themis-build: -o <exe> is required");
         return 2;
     };
+    let report_unit = source
+        .as_ref()
+        .map(|path| path.to_string_lossy().into_owned())
+        .or_else(|| tir.as_ref().map(|path| path.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "module".to_string());
     let request = BuildRequest {
         document,
         span_table: derived_table,
@@ -642,6 +819,20 @@ fn run() -> i32 {
     };
     match result {
         Ok(artifacts) => {
+            if let Err(error) = compiler_resource::write_report_if_requested(
+                cli.report.as_deref(),
+                "themis-build",
+                env!("CARGO_PKG_VERSION"),
+                &cli.requested,
+                effective,
+                &computed.warnings,
+                &report_unit,
+                0,
+                None,
+            ) {
+                eprintln!("themis-build: {}", error.rendered());
+                return error.exit_code;
+            }
             if lib {
                 println!(
                     "themis-build: ok object={} provenance={} source_map={} span_table={}",
@@ -663,6 +854,21 @@ fn run() -> i32 {
         }
         Err(error) => {
             eprintln!("themis-build: {}", error);
+            let primary_code = Some(error.code.as_str());
+            if let Err(report_error) = compiler_resource::write_report_if_requested(
+                cli.report.as_deref(),
+                "themis-build",
+                env!("CARGO_PKG_VERSION"),
+                &cli.requested,
+                effective,
+                &computed.warnings,
+                &report_unit,
+                1,
+                primary_code,
+            ) {
+                eprintln!("themis-build: {}", report_error.rendered());
+                return report_error.exit_code;
+            }
             1
         }
     }

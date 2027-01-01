@@ -5,5 +5,7 @@
   "deterministic": true,
   "modules": [
     "imports.entry.b"
-  ]
+  ],
+  "module_tir": true,
+  "separate": true
 }

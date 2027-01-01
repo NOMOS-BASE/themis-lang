@@ -5,5 +5,7 @@
   "modules": [
     "imports.pins.lib",
     "imports.pins.app"
-  ]
+  ],
+  "module_tir": true,
+  "separate": true
 }

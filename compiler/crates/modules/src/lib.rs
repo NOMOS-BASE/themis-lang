@@ -29,6 +29,7 @@ pub mod graph;
 pub mod interface;
 mod diag;
 mod merge;
+mod permodule;
 mod plan;
 mod split;
 
@@ -42,6 +43,7 @@ pub use interface::{
     VerifiedInterface, ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION,
     INTERFACE_HASH_ALGORITHM, MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
 };
+pub use permodule::{build_per_module_tir, per_module_tir_for};
 pub use plan::{build_plan_json, build_plan_value, verify_module_tir_set};
 pub use split::{split_per_module_tir, ModuleTirSet};
 use themis_parser::Diagnostic;

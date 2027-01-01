@@ -2,19 +2,19 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `8a61160`
+- Base commit: `15749ae`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T16:06:09Z
+- Recorded (UTC): 2027-01-01T16:25:37Z
 - Cases: 43/43 passed
 
 | Case | Kind | Result | Evidence |
 |---|---|---|---|
-| `positive/alias_disambiguation` | run | PASS | modules=imports.alias.alpha,imports.alias.beta,imports.alias.app; exit=37; tir=2ce5aa6fd1ed42e5; deterministic=yes |
-| `positive/entry_flag` | run | PASS | modules=imports.entry.b; exit=11; tir=a3ee759bd4a68292; deterministic=yes |
-| `positive/import_order_independent` | tir-equal | PASS | modules=imports.order.alpha,imports.order.beta,imports.order.app; exit=7; tir=a6b67c4b4db2163f; executable-equal=yes |
-| `positive/import_types` | run | PASS | modules=imports.types.core,imports.types.app; exit=32; tir=07414d0cb0dad511; deterministic=yes |
-| `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; deterministic=yes |
-| `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; deterministic=yes |
+| `positive/alias_disambiguation` | run | PASS | modules=imports.alias.alpha,imports.alias.beta,imports.alias.app; exit=37; tir=2ce5aa6fd1ed42e5; module-tir=imports.alias.alpha,imports.alias.beta,imports.alias.app; separate=yes; deterministic=yes |
+| `positive/entry_flag` | run | PASS | modules=imports.entry.b; exit=11; tir=a3ee759bd4a68292; module-tir=imports.entry.b; separate=yes; deterministic=yes |
+| `positive/import_order_independent` | tir-equal | PASS | modules=imports.order.alpha,imports.order.beta,imports.order.app; exit=7; tir=a6b67c4b4db2163f; executable-equal=yes; module-tir=imports.order.alpha,imports.order.beta,imports.order.app; separate=yes |
+| `positive/import_types` | run | PASS | modules=imports.types.core,imports.types.app; exit=32; tir=07414d0cb0dad511; module-tir=imports.types.core,imports.types.app; separate=yes; deterministic=yes |
+| `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; module-tir=imports.values.limits,imports.values.app; separate=yes; deterministic=yes |
+| `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; module-tir=imports.pins.lib,imports.pins.app; separate=yes; deterministic=yes |
 | `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; module-tir=imports.manifest.tool,imports.manifest.app; separate=yes; deterministic=yes |
 | `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; module-tir=imports.chain.base,imports.chain.middle,imports.chain.app; separate=yes; deterministic=yes |
 | `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; module-tir=imports.pos.math,imports.pos.app; separate=yes; deterministic=yes |
