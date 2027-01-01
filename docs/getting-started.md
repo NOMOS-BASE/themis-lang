@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1/R2 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1/R2/R3 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -603,7 +603,7 @@ python3 tests/ifc/run_ifc_suite.py
 python3 tests/refinement/run_refinement_suite.py
 python3 tests/specialization/run_specialization_suite.py
 
-# Bounded self-hosted bootstrap (262 checks: 105 SB-0.1 + 156 R1/R2 + 1 gate; stage1/stage2 TIR fixed point)
+# Bounded self-hosted bootstrap (335 checks: 105 SB-0.1 + 229 R1/R2/R3 + 1 gate; stage1/stage2 TIR fixed point)
 python3 tests/selfhost/run_selfhost_suite.py
 ```
 
@@ -617,12 +617,17 @@ before connect and bound connect and the response read, with each request
 write phase bounded by a write timeout derived from the remaining budget.
 User-defined effect handlers
 execute in the post-V1 AST runtime and are not lowered to TIR. The self-hosted
-bootstrap covers the declared SB-0.1 subset plus the R1/R2 full-language
+bootstrap covers the declared SB-0.1 subset plus the R1/R2/R3 full-language
 extension (R1: Result, enums, general patterns, Float, general Option and
 Bytes; R2: const, field assignment, panic, effect lists, arena/alloc, let
-inference, tuple/array), with 262 of 262 checks (105 SB-0.1 + 156 R1/R2 corpus +
-1 gate) and the full-language corpus at 156 of 156 (14 positive, 8 negative); it
-is not full V1 self-hosting. See the
+inference, tuple/array; R3: capabilities/grants, conversion relations,
+move/borrow/linear/atomic/slice/Region types and operations, fn values, simple
+scope regions and termination), with 335 of 335 checks (105 SB-0.1 + 229
+R1/R2/R3 corpus + 1 gate) and the full-language corpus at 229 of 229 (21
+positive, 19 native and 2 libraries, and 13 negative). The R3 working record is
+at revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` with
+`working_tree_dirty: true` (clean-tree refresh pending at freeze); it is not
+full V1 self-hosting. See the
 [feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
 GATE-16 record for the full list of bounded slices and retained limits.
 
@@ -695,8 +700,11 @@ State your expectations against these recorded limits.
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and
-  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1/R2
-  full-language-extension self-hosting (not full V1 self-hosting).
+  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1/R2/R3
+  full-language-extension self-hosting (not full V1 self-hosting; R3 declared
+  partials remain for scope tasks/cancel/join/checkpoint, non-identity
+  conversion execution, general traits/impls, capability entry_grants/audit,
+  capability/borrow/linearity checking, export const and R4-R6 items).
 
 ## 7. Where to read next
 
