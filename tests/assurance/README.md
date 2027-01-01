@@ -77,16 +77,16 @@ tests/assurance/README.md                     this file
 - A29-A35: tracked E14 V1 full-rule-coverage campaign report validates and
   its declared operator set, equivalent-mutant policy, counts, score formula,
   three-class scope and duration match DR-ASR-D15 revision 3 Annex A (pinned
-  report hash `be235170...` and measured revision `0d3607c1...`); real campaign
+  report hash `a6679521...` and measured revision `a90e368d...`); real campaign
   class payloads of all three V1 classes validate as E0a mutation evidence
-  records and aggregate to 118/129 (57 verifier, 42 TCTL, 30 mapping mutants);
+  records and aggregate to 129/129 (57 verifier, 42 TCTL, 30 mapping mutants);
   score formula numerator or denominator mismatch rejected; equivalent
   exclusion with empty or null justification rejected; campaign report naming
   `application_code` as a target class rejected for the V1 gate; campaign
   report class or root `scope_targets` naming `application_code`
   (case-insensitive) rejected by the report validator and by the E0a mutation
   payload validator (`EVP-VR-13`); A35 checks the full declared rule
-  coverage (125 rules: 55 verifier, 40 TCTL, 30 mapping, 114 fully killed,
+  coverage (125 rules: 55 verifier, 40 TCTL, 30 mapping, 125 fully killed,
   0 uncovered) and the recorded DECIDED application-code scope decision with
   its measured cost basis.
 

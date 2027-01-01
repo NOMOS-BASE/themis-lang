@@ -651,14 +651,14 @@ Output: one summary block per target class (`generated`, `killed`, `survived`, `
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=161889
-  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=157546
-  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=105601
+  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=154523
+  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=123565
+  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=84644
 totals: generated=129 killed=129 survived=0 equivalent=0
 report written to mutation-report.json
 ```
 
-The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; all 11 survivors of the 0.2.1 campaign are closed by strengthened tests, so the run reports no surviving or equivalent mutant. Duration values are measured and vary per run; the tracked report and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; a surviving mutant is reported with its file, line, operator and description. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
+The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; all 11 survivors of the 0.2.1 campaign are closed by strengthened tests, so the run reports no surviving or equivalent mutant. Duration values are measured and vary per run; the tracked report at measured revision `a90e368d345a9c755f71f9451a709a7983ae4895` (SHA-256 `a6679521f2db63cf901d1403adf7483f77a12049135aecd056dab0616c5f734b`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
 
 ### 3.10 Runtime and supervisor
 
@@ -1011,25 +1011,14 @@ exit=0
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=57 killed=56 survived=1 equivalent=0 score=56/57 duration_ms=125484
-    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:997) weaken-boundary OWN live linear definition order
-  tctl_validator_rules: generated=42 killed=37 survived=5 equivalent=0 score=37/42 duration_ms=118780
-    mut_tctl_09 survived (compiler/crates/translator/src/validate.rs:1448) invert-condition TRP-VR-14 reviewed requires satisfied reviews
-    mut_tctl_20 survived (compiler/crates/translator/src/validate.rs:893) invert-condition TRP-VR-09 complete coverage requires both inputs complete and matching scope_hash
-    mut_tctl_31 survived (compiler/crates/translator/src/tctl.rs:478) invert-condition TCTL-DEPRECATED-TERM deprecated term used in statement
-    mut_tctl_35 survived (compiler/crates/translator/src/tctl.rs:743) invert-condition TCTL-COMPLETENESS-UNSUPPORTED complete coverage requires both inputs complete and matching scope_hash
-    mut_tctl_41 survived (compiler/crates/translator/src/tctl.rs:255) invert-condition TCTL-REG-DEPRECATED-SINCE deprecated term carries deprecated_since
-  claim_mapping_rules: generated=30 killed=25 survived=5 equivalent=0 score=25/30 duration_ms=91212
-    mut_map_11 survived (compiler/crates/translator/src/generate.rs:694) swap-mapping-key claim source_ref kind mapping
-    mut_map_15 survived (compiler/crates/translator/src/generate.rs:692) swap-mapping-key status_basis assurance_claim_id mapping
-    mut_map_17 survived (compiler/crates/translator/src/generate.rs:681) swap-mapping-key claim semantic fact id mapping
-    mut_map_24 survived (compiler/crates/translator/src/generate.rs:1344) swap-mapping-key queue item subject_id mapped from the evidence claim subject
-    mut_map_25 survived (compiler/crates/translator/src/generate.rs:326) swap-mapping-key item coverage included list carries the subject
-totals: generated=129 killed=118 survived=11 equivalent=0
+  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=154523
+  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=123565
+  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=84644
+totals: generated=129 killed=129 survived=0 equivalent=0
 report written to mutation-report.json
 ```
 
-The survivors printed between the class lines are omitted above for length; the recorded run is the same as §3.9 and takes about 5 minutes. The campaign uses the three V1 target classes and the 52 declared mutation sites; it restores every mutated file.
+All 11 survivors of the 0.2.1 run are now killed, so the report lists no surviving or equivalent mutant; the recorded run is the same as §3.9. Durations are measured and vary per run; the tracked report at measured revision `a90e368d345a9c755f71f9451a709a7983ae4895` (SHA-256 `a6679521f2db63cf901d1403adf7483f77a12049135aecd056dab0616c5f734b`) and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The campaign uses the three V1 target classes and restores every mutated file.
 
 ### 4.8 Runtime evolution fixtures and the supervisor
 

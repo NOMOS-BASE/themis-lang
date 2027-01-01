@@ -36,7 +36,7 @@ D-15, and the Stage E QA acceptance criteria.
 | Mutation score record with inconsistent counts rejected (EVP-VR-13) | A27 |
 | Evidence digest binding rejects substituted output_digest (EVP-VR-07, EVP-07) | A28 |
 | Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, three-class scope and duration match DR-ASR-D15 revision 3 A.1 and report hash/metrics are pinned (MUT-01, MUT-02, MUT-03, MUT-16) | A29 |
-| Real campaign class payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 118/129 (EVP-VR-13, MUT-01, MUT-03, MUT-06) | A30 |
+| Real campaign class payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 129/129 (EVP-VR-13, MUT-01, MUT-03, MUT-06) | A30 |
 | Score formula numerator or denominator mismatch rejected (EVP-VR-13, MUT-06) | A31 |
 | Equivalent mutant exclusion without non-empty justification rejected (EVP-VR-13, MUT-03, MUT-04) | A32 |
 | Campaign report naming application_code as a target class rejected for the V1 gate (MUT-11) | A33 |
