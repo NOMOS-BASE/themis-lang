@@ -26,26 +26,30 @@ runner checks that every check name below appears in this file.
 | Allocator bindings in the stdlib: all five `rt_alloc_raw` bindings rebound to `_themis_rt_alloc_checked` (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random); negative statuses never used/freed, existing Result codes kept (STD-E-COR-02, STD-E-FS-04, STD-E-CRY-03) | 4.3, 5.2, 9.1 | `res_native_collections_alloc_error`, `res_native_fs_read_alloc_error`, `res_native_random_alloc_error`; `res_native_explicit_allocate_error` and `res_native_region_codes` cover `std.mem.allocator`/`std.mem.region` | implemented in R1 (lead option A) |
 | ABI 0.6.0 closed set is 69 published symbols (61 + 4 direct-into + alloc_checked + 3 output-sink); binding layer `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0 and count 69 | 5.2, 9.1 | native fixtures compile with `--host-bindings std/host-bindings.json` at artifact 0.6.0; binding layer verified by `cargo test -p themis-llvm` and the stdlib harness | implemented in R1 (A landed 69/0.6.0; five bindings rebound here) |
 | Implicit allocations fail fast with clean diagnostic and exit 70/71, no abort/segfault, output before failure preserved | 5.3, 6.4 | `res_native_implicit_text_fail_fast` (both wrapper 16MiB and direct-env launch; prior stdout preserved; no signal status); wrapper `res_runtime_fail_fast_statuses` exercises status pass-through with the probe | R1 text_concat fail-fast implemented; invalid-argument implicit fail-fast and CPU budget fail-fast remain R2 |
-| Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | R2 native cases: `res_native_task_admission`; scheduler suite `tests/runtime-tasks` | R2; scheduler-dev owns worker/queue/task admission |
+| Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | scheduler suite `tests/runtime-tasks` and `docs/design/runtime-task-scheduler.md`; this suite does not duplicate native task-admission cases | scheduler slot `d30d838` wired worker/queue limits to `resources::config()` |
 | Safe no-crash and no-swap layers; declared residual unaccounted allocations | 6, 6.4 | wrapper status checks plus R1/R2 stress cases `res_native_low_cap_stress`, `res_native_swap_excluded` | wrapper now; runtime planned |
 | Native/VM/post/dist integration with the same environment contract | 9 | wrapper checks above; R2/R3 cases `res_vm_quota`, `res_post_quota`, `res_dist_invocation_quota` | planned |
 | Help and version | 3.1 | `res_help_and_version` | wrapper implemented |
 
 ## Not covered by this suite at this record
 
-- CPU budget/rate enforcement at runtime checkpoints, task/thread admission,
-  low-cap stress, swap exclusion and the scheduler worker/queue integration are
-  R2 and remain scheduled after the scheduler slot; the wrapper CPU backstop is
-  covered by `res_cpu_backstop`.
+- CPU budget/rate enforcement at runtime checkpoints, low-cap stress and swap
+  exclusion remain R2; the wrapper CPU backstop is covered by
+  `res_cpu_backstop`. Scheduler slot `d30d838` wired the worker pool/queue to
+  `resources::config()`; task/thread admission evidence is in
+  `tests/runtime-tasks` and is not duplicated here.
 - VM, `themis-post-run` and distributed evaluator quota enforcement are R2/R3.
-- The stdlib read error mappings of `-11` to `STD-E-MEM-01` are owned by the
-  zero-copy workstream and land in its rebase; the R1 checks here prove the
-  runtime producer status and the allocator bindings/error codes.
+- The stdlib read error mappings of `-11` to `STD-E-MEM-01` and the four
+  direct-into reads landed in zero-copy slot `ccd4054` (preserving R1's five
+  allocator rebindings and producer `-11`); the R1 checks here prove the
+  runtime producer status and allocator bindings/error codes, while the read
+  mappings and direct-into behavior are evidenced in `tests/stdlib` and
+  `tests/zero-copy`.
 - The wrapper watchdog samples only the direct child; descendants are not
   covered.
 - The declared residuals of design section 6.4 (unaccounted Rust allocation
   abort, OS OOM SIGKILL, stack overflow, non-preemptive CPU budget) are not
   clean-exit claims and have no pass/fail assertion here.
-- `host_runtime_archive_exports_exact_abi_names` still reports the four
-  not-yet-implemented direct-into zero-copy symbols until the zero-copy slot
-  adds them; it is an expected remaining failure, not an R1 regression.
+- `host_runtime_archive_exports_exact_abi_names` now passes 13/13: zero-copy
+  `ccd4054` exports all 69 ABI 0.6.0 symbols (the R1 `410394b` split and
+  allocator rebindings are preserved).

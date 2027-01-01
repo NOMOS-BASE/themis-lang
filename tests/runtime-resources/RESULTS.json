@@ -6,7 +6,7 @@
     {
       "expected": "policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB",
       "name": "res_default_policy_auto",
-      "observed": "jobs=8 tasks=72 threads=10 memory=6569672704 rate=85 policy=auto",
+      "observed": "jobs=8 tasks=72 threads=10 memory=5584240640 rate=85 policy=auto",
       "pass": true,
       "problems": []
     },
@@ -83,7 +83,7 @@
     {
       "expected": "busy loop under 100ms CPU budget is stopped with exit 71 and RES-E-CPU-BUDGET",
       "name": "res_cpu_backstop",
-      "observed": "exit 71 in 1.04s",
+      "observed": "exit 71 in 1.06s",
       "pass": true,
       "problems": []
     },
@@ -111,7 +111,7 @@
     {
       "expected": "1024GiB request is clamped with RES-W-MEMORY-CLAMPED and effective memory below the request",
       "name": "res_memory_clamp_warning",
-      "observed": "memory=6470041600 warning present",
+      "observed": "memory=5431050240 warning present",
       "pass": true,
       "problems": []
     },

@@ -74,7 +74,10 @@ This note defines:
   published with 69 symbols; the five stdlib `rt_alloc_raw` bindings are
   rebound to `_themis_rt_alloc_checked` and negative statuses are never
   used/freed. The four direct-into zero-copy read symbols and the stdlib
-  direct-into read path remain zero-copy-dev's rebase.
+  direct-into read path landed in `ccd4054` (after R1 `410394b`, preserving
+  the five allocator rebindings); `std/host-bindings.json` now carries 149
+  bindings (140 + 9 read bindings), the stdlib read mappings map `-11` to
+  `STD-E-MEM-01`, and the archive exports all 69 symbols.
 - `themis-vm`, `themis-post-run` and the distributed evaluator have their own
   in-process Rust memory and no resource quota; `themis-post` has its own
   task/step limits, not this policy.
@@ -1026,14 +1029,14 @@ The native path is the primary target. R1 implements items 1, 2, 5 and 7 below
    `HOST-E-RESOURCE = -11` on refusal. An output sink charges its 64 KiB
    capacity before creating/truncating the file and credits it on close or
    `finish_runtime`.
-3. **Task/thread limits (R2, not in R1):** `task_spawn` consults
-   `THEMIS_RESOURCE_MAX_TASKS` and `THEMIS_RESOURCE_MAX_THREADS` (combined with
-   the scheduler's worker and queue limits when the task scheduler lands; see
-   section 9.5), returning 0 on refusal as today. The scheduler design's worker
-   pool is the intended home of `jobs` and queue accounting. R1 parses and
+3. **Task/thread limits (scheduler slot, after R1):** `task_spawn` consults
+   the scheduler's worker and queue limits derived from `THEMIS_RESOURCE_JOBS`
+   and `THEMIS_RESOURCE_MAX_TASKS` (`THEMIS_RESOURCE_MAX_THREADS` caps runtime
+   threads; see section 9.5), returning 0 on refusal as today. R1 parses and
    exposes `jobs`, `max_tasks`, `max_threads`, `total_cores` and `usable_cores`
-   through `resources::config()` for the scheduler slot; it does not enforce
-   admission yet.
+   through `resources::config()`; scheduler slot `d30d838` consumes that
+   config for the worker pool/queue and records its admission evidence in
+   `tests/runtime-tasks` and `docs/design/runtime-task-scheduler.md`.
 4. **CPU budget/rate (R2, not in R1):** read `THEMIS_RESOURCE_CPU_BUDGET_US`,
    `THEMIS_RESOURCE_CPU_RATE_PERCENT`, `THEMIS_RESOURCE_TOTAL_CORES`; add CPU
    checks to `task_checkpoint` and the task/blocking host paths; add a small
@@ -1059,8 +1062,10 @@ The native path is the primary target. R1 implements items 1, 2, 5 and 7 below
    (`HOST-E-RESOURCE`) and the read error mappings to `STD-E-MEM-01` are owned
    by the zero-copy workstream and applied to the existing host-buffer
    producers and fallback path; R1 makes the allocation-backed producers
-   return `-11` on resource failure, and zero-copy's rebase adds the stdlib
-   read mappings and direct-into read bindings.
+   return `-11` on resource failure. Zero-copy slot `ccd4054` added the stdlib
+   read mappings (`-11` to `STD-E-MEM-01`) and the direct-into read
+   bindings/functions; `cargo test -p themis-llvm --test host_bindings` is now
+   13/13 with the archive exporting all 69 symbols.
 6. **Emitter:** no change is required for the implicit path if
    `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
    calling it. A defensive null check could be added later, but the contract
@@ -1160,7 +1165,9 @@ The registry is not an application runtime and has no part in this design.
   allocation for host-buffer producers, credit on release or finish) are
   unchanged, and this runtime change leaves the zero-copy producer/accessor
   logic to its owner (only the allocation-backed producer failure return
-  becomes `-11`).
+  becomes `-11`). The zero-copy rebase landed as `ccd4054` on top of R1
+  `410394b`, preserving the five allocator rebindings and producer `-11`
+  logic; its 9 read bindings bring `std/host-bindings.json` to 149.
 - **Compiler resource manager** shares the formulas, parsers and code family;
   the compiler's flags are not runtime flags and vice versa. R1 keeps the host
   runtime **std-only and self-contained**: `themis-build`'s build script and the
@@ -1313,17 +1320,17 @@ host-runtime slot after GO).**
   `gt 0`/`le 0` pointer and free-guard edits, keeping STD-E-COR-02/FS-04/CRY-03;
   allocation-backed host-buffer producers return `-11` (`HOST-E-RESOURCE`);
   the stdlib read mappings of `-11` to `STD-E-MEM-01` and the four direct-into
-  reads are owned by the zero-copy rebase;
+  reads landed in the zero-copy slot `ccd4054` (archive exports 69/69,
+  host_bindings tests 13/13);
 - native tests in `tests/runtime-resources`: explicit
   STD-E-MEM-01/02/03/04 paths, arena and host-buffer credits, producer `-11`
   refusal, implicit `text_concat` fail-fast exit 70 with diagnostic and
   preserved stdout, and the default policy; 26 checks pass. Host-runtime crate
   tests for budget/ledger/env/checked statuses pass;
-- remaining for R2 (moved out of R1 with lead agreement): task/thread
-  admission, CPU budget/rate enforcement, low-cap stress, swap-exclusion
-  stress; zero-copy's direct-into functions/bindings remain an expected
-  `host_runtime_archive_exports_exact_abi_names` gap (65 of 69 symbols until
-  that slot) and are not an R1 regression.
+- after R1: scheduler slot `d30d838` wired the worker pool/queue to
+  `resources::config()` (evidence in `tests/runtime-tasks`); remaining for R2:
+  CPU budget/rate enforcement, low-cap stress and swap-exclusion stress. No
+  archive-name gap remains: zero-copy `ccd4054` exports all 69 symbols.
 
 **R2 (CPU budget/rate, VM and post, coverage hardening).**
 - CPU checkpoint and monitor enforcement, `cpu_rate_percent` throttling,
@@ -1349,9 +1356,11 @@ host-runtime slot after GO).**
 
 - Host-runtime memory accounting, explicit-allocator status mapping, implicit
   memory fail-fast and the five stdlib allocator rebindings are implemented in
-  R1. CPU budget/rate enforcement, task/thread admission, VM/post/dist
-  enforcement and the four direct-into zero-copy functions are **not**
-  implemented in this slice.
+  R1. Direct-into zero-copy reads and the stdlib `-11` mappings landed in
+  `ccd4054`; task/thread scheduling and admission were wired to
+  `resources::config()` by scheduler slot `d30d838` (evidence in
+  `tests/runtime-tasks`). CPU budget/rate enforcement and VM/post/dist
+  enforcement are **not** implemented in this slice.
 - The default budget and worker cap are policy upper bounds and starting
   points, not a guarantee of 85 percent utilisation, and not a guarantee
   against every swap or OOM event. Swap is excluded from detection, not
@@ -1394,7 +1403,7 @@ host-runtime slot after GO).**
 |---|---|---|
 | ABI row/count in the published 0.6.0 batch | **resolved (final)**: 69 published symbols (61 -> 69): four direct-into + `_themis_rt_alloc_checked` + three output-sink symbols; published in `spec/abi` by selfhost/lead, `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0/count 69; contract of section 5.2 matches | selfhost/zero-copy/lead (done); R1 verified the 69-entry binding layer |
 | Allocator bindings in the stdlib | **resolved (option A, implemented in R1)**: all five `rt_alloc_raw` bindings (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random) rebound to `_themis_rt_alloc_checked`; minimal `gt 0`/`le 0` pointer and free-guard edits in the three non-`std.mem` modules, keeping STD-E-COR-02/FS-04/CRY-03; zero-copy-dev leaves those bindings/checks to the host-runtime slot | lead (authorized); R1 done |
-| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved and partly implemented**: `HOST-E-RESOURCE = -11` confirmed non-colliding; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; R1 returns `-11` from the allocation-backed host-buffer producers; the stdlib read mappings and direct-into reads land in zero-copy's rebase | zero-copy/stdlib (confirmed); R1 sets `-11` in producers |
+| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved and implemented**: `HOST-E-RESOURCE = -11`; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; R1 returns `-11` from the allocation-backed host-buffer producers, and zero-copy slot `ccd4054` added the stdlib read mappings and direct-into reads while preserving the five allocator rebindings | zero-copy/stdlib + R1 (done) |
 | Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | **resolved for R1**: kept `host-runtime` std-only/self-contained with a local probe/policy in `resources.rs`, because `themis-build` and the host-binding archive test compile `lib.rs` directly with `rustc` and no dependencies; sharing a helper crate remains a later refactor | host-runtime owner (R1 decision); lead informed |
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
 | Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | **implemented in R1**: fail fast with `RES-E-ALLOCATION-FAILED` and exit 70 for generated-code misuse; checked callers get negative statuses (-1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator), never exit | host-runtime and ABI owners (done) |

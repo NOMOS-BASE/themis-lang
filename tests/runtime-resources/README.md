@@ -31,20 +31,26 @@ allocator, implicit fail-fast and the five stdlib allocator bindings).
   (`python3 tests/runtime-resources/run_runtime_resources_suite.py --write-results`).
 
 The Rust unit and black-box tests of the wrapper are run separately:
-`cargo test -p themis-runner`. The host-runtime crate tests are run with:
+`cargo test -p themis-runner`. The full host-runtime crate test suite is:
 
 ```
-cargo test -p themis-host-runtime --lib --test resources --test host_runtime --test network --test network_closure
+cargo test -p themis-host-runtime
 ```
 
-That command intentionally excludes the scheduler test targets
-(`scheduler_env`, `scheduler_flags`, `scheduler_global`), which belong to the
-scheduler slot and are expected to compile once that slot wires the scheduler
-module into `lib.rs`.
+At the post-zero-copy record this is 120/120 passing (22 lib unit + 53
+host_runtime + 16 network + 14 network_closure + 1 resources + 1 scheduler_env
++ 1 scheduler_flags + 3 scheduler_global + 9 zero_copy). `cargo test -p
+themis-llvm --test host_bindings` is 13/13, including
+`host_runtime_archive_exports_exact_abi_names` with all 69 ABI 0.6.0 symbols.
+
+Scheduler slot `d30d838` wired the worker pool/queue to `resources::config()`;
+its task/thread admission evidence lives in `tests/runtime-tasks` and is not
+duplicated here. Zero-copy slot `ccd4054` landed the four direct-into reads,
+the stdlib read mappings of `-11` to `STD-E-MEM-01` and 9 read bindings
+(`std/host-bindings.json` now 149 bindings), preserving the five R1 allocator
+rebindings and producer `-11` behavior; its evidence lives in
+`tests/stdlib`/`tests/zero-copy`.
 
 R2/R3 items not claimed by this record: CPU budget/rate enforcement at runtime
-checkpoints, task/thread admission, low-cap and swap-exclusion stress, VM/post/
-dist quota, the stdlib read mappings of `-11` to `STD-E-MEM-01` and the four
-direct-into zero-copy functions (zero-copy rebase). The expected
-`host_runtime_archive_exports_exact_abi_names` failure (65 of 69 symbols until
-those four functions land) is not an R1 regression.
+checkpoints, low-cap and swap-exclusion stress, VM/post/dist quota, and the
+unaccounted-allocation residual.
