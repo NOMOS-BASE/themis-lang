@@ -41,7 +41,7 @@ The gate records, the revision identity and the evidence for each gate live in t
 ## What is in the repository
 
 ```
-spec/        normative specification set (6 documents at 0.3.0) and companion artifacts: grammar v1.3 (0.0.40), TIR schema 0.0.9, diagnostics registry 0.0.6, ABI 0.5.0 (61 host runtime symbols), bytecode 0.0.2, preservation 0.0.5, standard library 0.0.8, runtime evolution 0.1.0, benchmark 0.0.5, promotion policy 0.0.6, LSP 0.1.0, registry 0.1.1, distributed runtime 0.1.1, post-V1 language extensions 0.1.0, self-hosted bootstrap 0.1.0 (R1/R2 working addendum)
+spec/        normative specification set (6 documents at 0.3.0) and companion artifacts: grammar v1.3 (0.0.40), TIR schema 0.0.9, diagnostics registry 0.0.6, ABI 0.5.0 (61 host runtime symbols), bytecode 0.0.2, preservation 0.0.5, standard library 0.0.8, runtime evolution 0.1.0, benchmark 0.0.5, promotion policy 0.0.6, LSP 0.1.0, registry 0.1.1, distributed runtime 0.1.1, post-V1 language extensions 0.1.0, self-hosted bootstrap 0.2.0
 compiler/    cargo workspace: 27 crates, 21 of them building 25 release binaries; 6 are libraries only (lexer, tir, bytecode, vm, host-runtime, diag)
 std/         27 standard-library modules
 tests/       conformance suites under tests/, each with its RESULTS.md record (including tests/verify, tests/stdlib, tests/lsp, tests/registry, tests/distributed, tests/post-v1 and the post-V1 language suites)
