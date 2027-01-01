@@ -36,28 +36,28 @@ evidence at the measured revision, not proof of universal correctness.
 
 - Release set: 0.3.0 (post-V1 expansion release set on the 0.2.x V1.1/V1.2
   closure line).
-- Measured revision: `cf29734b683d7de0989e35f903b06ab6cb3d43a5` as recorded by
+- Measured revision: `2109ea5d2650d2d7aa164aa0920888daf4cf00aa` as recorded by
   `measured_head` in `tests/post-v1/RESULTS.json`. The same file records the
   tracked working-tree modification count and status digest at the run
   (`measured_worktree`) and the digest over the evidence files read by the
-  checks (`evidence`); a re-run records the state it measures. The recorded run
-  measured the R2 commit with 19 tracked documentation and result-file updates
-  pending in the tree; the closure items themselves were measured by the
+  checks (`evidence`); a re-run records the state it measures. This run
+  measured the R2 release-evidence commit on a clean tree (0 tracked changes)
+  with 52 evidence files hashed; the closure items were measured by the
   targeted cargo runs and by the two live conformance suites.
 - ABI artifact: [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) version
   0.5.0, 61 closed host runtime symbols in section 3.4; the host bindings
   table [std/host-bindings.json](../../std/host-bindings.json) records schema
   `themis.host_bindings` 0.0.2, ABI 0.5.0 and 137 bindings.
 - Standard-library artifact: [THEMIS-STDLIB-001](../../spec/stdlib/themis-stdlib.md)
-  version 0.0.8; the tracked run records 358 of 358 fixtures passing, 27
+  version 0.0.8; the tracked run records 363 of 363 fixtures passing, 27
   modules, 53 conformance IDs and 61 ABI symbols.
 - TIR artifact: [THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md)
   version 0.0.9, 53 instruction kinds.
 - Runtime-evolution artifact:
   [THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md) version
   0.1.0; the tracked run records 58 of 58 cases passing.
-- Targeted cargo runs: 14 runs, 156 tests passed, 0 failed.
-- Conformance suites re-run by the audit: standard library 358 of 358
+- Targeted cargo runs: 15 runs, 164 tests passed, 0 failed.
+- Conformance suites re-run by the audit: standard library 363 of 363
   fixtures passing (JSON mode, tracked result files unchanged); runtime
   evolution 58 of 58 cases passing (tracked result files unchanged).
 - Audit checks: 99 checks passed, 0 failed, 0 skipped; 6 baseline checks, 11
@@ -128,7 +128,7 @@ Test evidence:
 - Standard-library fixtures `std.net.tls/positive/verify_by_default_handshake`,
   `std.net.tls/positive/opt_in_disable`,
   `std.net.tls/negative/untrusted_chain` and
-  `std.net.tls/negative/hostname_mismatch` pass in the tracked 358 of 358 run.
+  `std.net.tls/negative/hostname_mismatch` pass in the tracked 363 of 363 run.
   The harness call mode builds the fixture object with `themis-build --lib`,
   links a launcher against the host-runtime archive and executes it, so these
   are native executions rather than source-only checks.
@@ -184,7 +184,7 @@ SHA-1 and base64 evidence:
   client frame bytes, unmasked server frames, frame decoding, the 16-bit
   extended length form and the negative parameter cases.
 - `accept_and_frame_codec` and `upgrade_frame_loopback` pass in the tracked
-  358 of 358 standard-library run, and the fresh suite re-run in the audit
+  363 of 363 standard-library run, and the fresh suite re-run in the audit
   records the same result.
 
 Codec encode evidence:
@@ -202,7 +202,7 @@ Codec encode evidence:
   `out_limit` and unsupported-selector failures (`STD-E-PRO-08` and
   `STD-E-PRO-03`), and LEB128 encodings for 0, 128, 300 and 2^63-1 with
   decode round trips. `encode_roundtrip`, `must_bounds` and
-  `decode_roundtrip` pass in the 358 of 358 run.
+  `decode_roundtrip` pass in the 363 of 363 run.
 
 Result: pass within the stated scope. The `byte_text` TIR boundary is
 recorded in section 10.2.
@@ -265,7 +265,7 @@ Test evidence:
   `std.proto.http/positive/loopback_exchange`,
   `std.fs.dir/positive/dir_lifecycle`,
   `std.fs.file/positive/file_lifecycle` and
-  `std.net.dns/positive/address_formatting` pass in the 358 of 358 run. The
+  `std.net.dns/positive/address_formatting` pass in the 363 of 363 run. The
   directory and file fixtures use `dir_entry_name_into` and
   `file_read_into`; the HTTP, TLS and WebSocket fixtures observe received
   bytes through the host-buffer APIs.
@@ -321,7 +321,7 @@ Test evidence:
   (deadline registered with the host setter; child runs on a host thread and
   joins), `std.sync.task/negative/scope_timeout` (deadline-expired
   checkpoint), `std.sync.task/negative/child_failed` and
-  `std.sync.task/negative/checkpoint_cancelled` pass in the 358 of 358 run.
+  `std.sync.task/negative/checkpoint_cancelled` pass in the 363 of 363 run.
 
 Result: pass within the stated scope. Residual limits are in section 10.4.
 
@@ -362,7 +362,7 @@ Test evidence:
   `std.agent.policy/negative/policy_check_denied`,
   `std.agent.policy/positive/policy_eval_allow`,
   `std.agent.tool/negative/class_mismatch_denied` and
-  `std.agent.tool/negative/policy_denied` pass in the 358 of 358 run.
+  `std.agent.tool/negative/policy_denied` pass in the 363 of 363 run.
 
 Result: pass within the stated scope. Residual limits are in section 10.5.
 
@@ -442,7 +442,7 @@ Test evidence:
   `std.agent.tool/positive/attenuated_rights_allowed`,
   `std.agent.tool/negative/attenuated_rights_denied`,
   `std.fs.file/capability/attenuated_read_only_write` and
-  `std.fs.file/negative/attenuated_write_denied` pass in the 358 of 358 run.
+  `std.fs.file/negative/attenuated_write_denied` pass in the 363 of 363 run.
 
 Result: pass within the stated scope. The source-level `attenuate` lowering and
 runtime revocation remain as verified. Release set 0.3.0 also implements
@@ -529,10 +529,10 @@ result and detail:
 
 | Layer | What it checks | Recorded by |
 |---|---|---|
-| Baseline | ABI 0.5.0 61 symbols, host bindings 137 at 0.5.0, stdlib 358 of 358, runtime-evolution 58 of 58, fresh suite runs | `tests/post-v1/RESULTS.json` `baseline_checks` |
+| Baseline | ABI 0.5.0 61 symbols, host bindings 137 at 0.5.0, stdlib 363 of 363, runtime-evolution 58 of 58, fresh suite runs | `tests/post-v1/RESULTS.json` `baseline_checks` |
 | Source | required tokens in the implementation, specification, module and fixture files | item checks of kind `source` and `absence` |
 | Artifact | closed JSON facts, fixture outcomes, host-binding pairs, TIR-42 contents, C58 checks | item checks of kind `artifact` |
-| Test | 14 targeted cargo runs (156 tests), 2 conformance suite re-runs | `cargo_runs` and `suite_runs` |
+| Test | 15 targeted cargo runs (164 tests), 2 conformance suite re-runs | `cargo_runs` and `suite_runs` |
 
 Replay commands:
 
