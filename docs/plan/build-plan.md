@@ -54,7 +54,7 @@ A V1 release is reached only when the acceptance gates GATE-09, GATE-10, GATE-11
 
 The V1.1 track adds GATE-14 (editor integration and standard-library closure) over WP-26 to WP-30. A V1.1 release is reached when GATE-01 to GATE-14 are `Passed`; the V1 release condition above and every V1 gate condition are unchanged. GATE-09 and GATE-10 are re-recorded at the V1.1 revision with 15 and 11 criteria under decision D-32; the 14-criteria and 10-criteria records remain the 0.1.0 history. GATE-14 is recorded in §Gate records at the revision that carries its evidence; it is not recorded until WP-27 to WP-30 complete.
 
-The V1.2 track (GATE-15, execution and verification closure) is defined by the owner-approved closure plan of 1 January 2027; its work packages and gate record are added to this plan when that phase starts. A V1.2 release is reached when GATE-01 to GATE-15 are `Passed`. The two tracks are additive; no 1.0.0 version is set and the project owner approval gate of [THEMIS-VERSION-001 §9](../../spec/compatibility/versioning-policy.md) is unchanged.
+The V1.2 track adds GATE-15 (execution and verification closure) over WP-31 to WP-35. A V1.2 release is reached when GATE-01 to GATE-15 are `Passed`. The two tracks are additive; no 1.0.0 version is set and the project owner approval gate of [THEMIS-VERSION-001 §9](../../spec/compatibility/versioning-policy.md) is unchanged.
 
 ### Non-goals
 
@@ -126,7 +126,7 @@ Companion normative artifacts required by the specifications ([THEMIS-INDEX-001 
 
 ## Work packages
 
-The plan has 26 work packages, WP-01 to WP-26, across Stage 0 to Stage F, the V1 standard-library work and the V1.1 editor-integration work. Each work package is one unit of work with a single goal, named deliverables, declared dependencies, measurable exit criteria and named evidence. A work package is complete when its exit criteria pass with evidence attached; a work package is not complete because time passed or because code was merged. Stage gates are in Stage gates; open decisions that block an exit criterion are listed per work package and mapped in Decision gates.
+The plan has 35 work packages, WP-01 to WP-35, across Stage 0 to Stage F, the V1 standard-library work, the V1.1 closure work and the V1.2 closure work. Each work package is one unit of work with a single goal, named deliverables, declared dependencies, measurable exit criteria and named evidence. A work package is complete when its exit criteria pass with evidence attached; a work package is not complete because time passed or because code was merged. Stage gates are in Stage gates; open decisions that block an exit criterion are listed per work package and mapped in Decision gates.
 
 | WP | Stage | Deliverable in one line | Depends on | Gate |
 |---|---|---|---|---|
@@ -156,6 +156,15 @@ The plan has 26 work packages, WP-01 to WP-26, across Stage 0 to Stage F, the V1
 | WP-24 | V1 standard library | Network layer cluster module sets (Network transport, Network protocols, HTTP framework) carrying the network API MUST set of [THEMIS-LANG-LDS-001 §11], each module a reloadable unit | WP-22, WP-23, WP-19 | GATE-13 |
 | WP-25 | V1 standard library | Agent SDK cluster (structured tools, typed inputs and capability policies) with its normative section written in THEMIS-STDLIB-001 first, each module a reloadable unit | WP-24 | GATE-13 |
 | WP-26 | V1.1 editor integration | Editor language server `themis-lsp` (LSP 3.17 diagnostics over stdio) as a public work package | WP-04, WP-06 | GATE-14 |
+| WP-27 | V1.1 closure | Language and runtime prerequisites: `requires`/static capability rights, Bytes primitives, `call_indirect`, host task runtime | WP-04, WP-05, WP-06 | GATE-14 |
+| WP-28 | V1.1 closure | Network closure: host-buffer ABI, TLS provider, DNS address list, receive bytes, WebSocket, codec encode, HTTP drain | WP-24, WP-27 | GATE-14 |
+| WP-29 | V1.1 closure | System and Agent SDK closure: filesystem read bytes, process signals, crypto Bytes, Bytes equality, Agent SDK capability/timeout/tool fixtures | WP-23, WP-25, WP-27 | GATE-14 |
+| WP-30 | V1.1 closure | Documentation, contributor process and V1.1 release closure | WP-21 | GATE-14 |
+| WP-31 | V1.2 closure | Native execution closure: DB-1.0, `-O1`/`-O2`, byte-reproducible linked executable | WP-11, WP-27 | GATE-15 |
+| WP-32 | V1.2 closure | Independent verifier coverage closure: obligations v3 and coverage matrix | WP-10, WP-27 | GATE-15 |
+| WP-33 | V1.2 closure | Model-backed benchmark arm and expanded mutation campaign | WP-15, WP-16 | GATE-15 |
+| WP-34 | V1.2 closure | Runtime evolution closure: native L0-L3 generations, LOAD-02..04 execution, LOAD-05 field layout | WP-19, WP-27 | GATE-15 |
+| WP-35 | V1.2 closure | Grammar-selection measurement scope closure under decision D-33 | WP-01 | GATE-15 |
 
 ### WP-01 — Grammar selection experiment
 
@@ -444,6 +453,10 @@ The plan has 26 work packages, WP-01 to WP-26, across Stage 0 to Stage F, the V1
 - **Open decisions that block exit:** none.
 - **Gate:** GATE-14.
 
+### WP-27 to WP-35 — V1.1 and V1.2 closure work packages
+
+WP-27 (language and runtime prerequisites), WP-28 (network closure), WP-29 (system and Agent SDK closure) and WP-30 (documentation, contributor process and V1.1 release closure) belong to GATE-14. WP-31 (native execution closure), WP-32 (verifier coverage closure), WP-33 (benchmark and mutation closure), WP-34 (runtime evolution closure) and WP-35 (grammar-selection measurement scope closure under decision D-33) belong to GATE-15. Their detailed deliverables, exit criteria and evidence are the closure plan approved by the owner on 1 January 2027; each work package is complete only when its exit criteria pass with tracked evidence and the owning gate record cites that evidence. The V1.1 closure work packages close the recorded QA gaps of GATE-13 and the V1.1 acceptance-criteria additions; the V1.2 work packages close the remaining declared limitations of GATE-02, GATE-04, GATE-05, GATE-06, GATE-08 and the execution/verification surface.
+
 ## Stage gates
 
 Each gate has a measurable pass condition and a fail condition. A gate fails closed: missing, stale, invalid or unresolved evidence fails the gate. A gate passes only when its pass condition is demonstrated and a conformance record with the evidence artifact, the revision identity and the check output is attached. A partial pass is a fail. The verification gates `VGATE-01` to `VGATE-10` and the acceptance traceability matrix are defined in `docs/plan/verification-and-test-plan.md`; the stage labels `GATE-00`, `GATE-A` to `GATE-F` and `GATE-DOC` proposed in `docs/plan/open-decisions.md` map to GATE-02 to GATE-08 and to GATE-01 as recorded in the Stage column.
@@ -464,6 +477,7 @@ Each gate has a measurable pass condition and a fail condition. A gate fails clo
 | GATE-12 | V1 acceptance | all | All 12 items of [THEMIS-TRANSLATION-SPEC-001 §14] are demonstrated. | Any item missing; any report that fails validation presented as a trusted review artifact. | `VGATE-07`; [THEMIS-TRANSLATION-SPEC-001 §14] |
 | GATE-13 | V1 standard library (proposed at plan level) | WP-22, WP-23, WP-24, WP-25 | Every exit criterion of WP-22, WP-23, WP-24 and WP-25 passes with tracked evidence: all 13 standard-library clusters of [THEMIS-ARCH-LANG-001 §14] have at least one module; every module has at least one positive fixture and at least one negative fixture that pass; every module is a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; THEMIS-STDLIB-001 is published under `spec/stdlib/` before implementation; the network layer demonstrates each network API MUST of [THEMIS-LANG-LDS-001 §11]. | Any cluster without a module or fixture; any module that is not a reloadable unit; any network API MUST without a fixture; THEMIS-STDLIB-001 unpublished when implementation starts. | new plan-level gate; see BP-Q-09; [THEMIS-ARCH-LANG-001 §14, §18]; [THEMIS-LANG-LDS-001 §11]; DR-ARCH-D13 |
 | GATE-14 | V1.1 editor integration and standard-library closure (plan-level V1.1 gate) | WP-26, WP-27, WP-28, WP-29, WP-30 | All exit criteria of WP-26 to WP-30 pass with tracked evidence: the LSP suite passes 24 of 24; GATE-13 passes with every recorded QA gap closed (no partial conformance row and no recorded gap in `tests/stdlib/README.md`); the language prerequisite `requires`/capability rights, host-buffer, TLS, DNS, WebSocket, HTTP, task-runtime and system/agent gap-closure fixtures pass; the CONTRIBUTING/GOVERNANCE/SECURITY open items are decided; the new criteria AC-15 and architecture criterion 11 are re-recorded. | Any LSP case failure; any remaining `partial` or recorded stdlib gap; any open CONTRIBUTING/GOVERNANCE/SECURITY item listed for WP-30; any missing gate record. | V1.1 gate; GATE-09, GATE-10 and GATE-13 re-records; [THEMIS-LANG-LDS-001 §20 AC-15]; [THEMIS-ARCH-LANG-001 §20 criterion 11] |
+| GATE-15 | V1.2 execution and verification closure (plan-level V1.2 gate) | WP-31, WP-32, WP-33, WP-34, WP-35 | All exit criteria of WP-31 to WP-35 pass with tracked evidence: DB-1.0 native/VM/reference agreement; `-O1`/`-O2`; byte-reproducible linked executable; verifier obligations v3 with a published coverage matrix and no unknown on the V1 supported subset; model-backed benchmark arm and expanded mutation campaign with thresholds; native L0-L3 runtime evolution and LOAD-02 to LOAD-05 execution; D-33 GATE-02 re-record; no declared limitation remains as an open gap. | Any failed WP exit criterion; any remaining open limitation; any missing gate record. | V1.2 gate; D-33; [THEMIS-PRESERVATION-AND-TCB-001]; [THEMIS-REVEVO-001] |
 
 Gate rules:
 
@@ -1617,7 +1631,7 @@ The following items need an owner decision before the affected part of this plan
 
 | BP-Q-11 | **Closed 2027-01-01.** The V1 language prerequisites for the standard-library modules are implemented and tracked: the TIR validator rules and fixtures are in `compiler/crates/tir/tests/primitive_instructions.rs` (card `STD-LANG-PRIM-TIR`, commit `c2e852d`), the prelude, type checker and lowering for the fourteen predeclared Text/Bytes/Int bitwise functions and the recursion budget are in `compiler/crates/typeck`, `compiler/crates/tir-lower` and `compiler/crates/llvm` (card `STD-LANG-PRIM-COMP`, commit `ed649a3`), and `scripts/tir_ref.py` mirrors TIR 0.0.8 (commit `b1e07fc`); `std.fs.path` and `std.crypto.digest` use the primitives and pass `tests/stdlib`. The earlier 0.0.54 and 0.0.19 plan rows are kept in the revision history. | Closed; the language prerequisite cards landed. | WP-23 (`std.fs.path`, `std.crypto.digest`); GATE-13; grammar artifact, TIR schema artifact and the language prerequisite cards |
 
-BP-Q-09 and BP-Q-11 are closed and retained in the table for traceability; the remaining rows are the historical owner-decision items of the plan. WP-26 is the first V1.1 closure work package; the remaining V1.1 and V1.2 work packages defined by the owner-approved closure plan are added to this plan with their gates and evidence as each phase starts.
+BP-Q-09 and BP-Q-11 are closed and retained in the table for traceability; the remaining rows are the historical owner-decision items of the plan. WP-26 to WP-35 are the V1.1 and V1.2 closure work packages defined by the owner-approved closure plan; their gate records are added with their evidence.
 
 ## Revision history
 
