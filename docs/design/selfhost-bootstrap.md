@@ -237,7 +237,7 @@ python3 tests/selfhost/run_selfhost_suite.py
 ```
 
 Result: **pass, 105 of 105 checks, 0 failed**, at repository revision
-`b363053e8f367dd9fef5c0c03f2a838203be0663` on a clean working tree. Recorded artifacts:
+`e4e4882fb94f03b4a34de38bf8432ce48c7b6c78` on a clean working tree. Recorded artifacts:
 [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
 [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md). Every corpus program was compiled
 by stage0, stage1 and stage2, each TIR checked with `tir-check --document`, each native executable
