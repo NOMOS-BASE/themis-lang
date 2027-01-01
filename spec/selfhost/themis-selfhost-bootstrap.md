@@ -1061,6 +1061,8 @@ builds pass `--host-bindings std/host-bindings.json`; the gates were run with
 `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes);
 stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`.
 
+Current-tree re-measure (with the allocator-indexed resource ledger, `--memory-limit 3072 --jobs 2`, TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d`): stage1 **2,034,991,104 bytes peak RSS / 12.778 s**; stage2 **2,035,040,256 bytes / 12.602 s**. The Option A aggregate is regenerated from `selfhost/src/`; real modules and a self-contained backend plan are tracked in [the self-contained backend plan](../../docs/design/selfhost-self-contained-backend-plan.md).
+
 **Workspace bridge (stage-5 preparation):** `tests/selfhost/run_workspace_suite.py`
 uses stage0 `themis-build --workspace tests/selfhost/workspace --check --emit-merged-source`
 to resolve the import graph and emit one canonical linked single module, then compiles

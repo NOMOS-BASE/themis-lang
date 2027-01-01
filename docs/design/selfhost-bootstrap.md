@@ -683,6 +683,8 @@ Option A: `selfhost/compiler.themis` is generated from `selfhost/src/_template.t
 six fragments listed in `selfhost/src/ORDER.txt` by `scripts/build_selfhost.py`; both
 runners run `--check` (aggregate sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes).
 
+Current-tree re-measure (with the allocator-indexed resource ledger, `--memory-limit 3072 --jobs 2`, TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d`): stage1 **2,034,991,104 bytes peak RSS / 12.778 s**; stage2 **2,035,040,256 bytes / 12.602 s**. The Option A aggregate is regenerated from `selfhost/src/`; real modules and a self-contained backend plan are tracked in [the self-contained backend plan](selfhost-self-contained-backend-plan.md).
+
 **Workspace bridge (stage-5 preparation):** `tests/selfhost/run_workspace_suite.py`
 runs stage0 `themis-build --workspace tests/selfhost/workspace --check
 --emit-merged-source`, then stage1/stage2 compile the canonical linked single module.
