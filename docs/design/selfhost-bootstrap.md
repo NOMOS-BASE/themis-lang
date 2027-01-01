@@ -543,8 +543,9 @@ source spans/source maps**; those are required (R6) before any full V1 self-host
 
 ## 11. R3 full-language extension (landed 1 January 2027; THEMIS-SELFHOST-001 0.3.0 working record)
 
-**Status:** R3 landed and tested as the next MINOR additive extension. It remains an
-incremental extension of the declared bootstrap subset, not full V1 self-hosting.
+**Status:** R3 landed and tested as the next MINOR additive extension (landing commit
+`27610f6`). It remains an incremental extension of the declared bootstrap subset, not full
+V1 self-hosting.
 Construct-by-construct status and declared gaps:
 [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 

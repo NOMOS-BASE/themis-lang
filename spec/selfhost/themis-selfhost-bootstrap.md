@@ -886,7 +886,7 @@ and source maps. Full V1 language self-hosting is not claimed.
 ### 8.2 R3 full-language extension (published in version 0.3.0)
 
 **Status:** Published in version 0.3.0 as the MINOR additive R3 extension (landing commit
-`the R3 landing commit`; R3 working record at repository revisions
+`27610f6`; R3 working record at repository revisions
 `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` canonical and `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` full-language corpus).
 Construct-by-construct status and declared gaps:
 [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).

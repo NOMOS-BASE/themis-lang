@@ -369,7 +369,11 @@ maps**; those are required (R6) before any full V1 self-hosting claim.
 **Status:** R3 landed and tested as the next MINOR additive extension. It remains an
 incremental extension of the declared bootstrap subset, not full V1 self-hosting. The
 construct-by-construct status and declared gaps are in the tables above and in section 11.3
-of the design note.
+of the design note. **Commits:** R3 landing commit `27610f6` adds the R3 compiler, corpus,
+runners, coverage matrix and THEMIS-SELFHOST-001 0.3.0 docs; the follow-up results commit
+records the tracked RESULTS at revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3`
+(working tree dirty because other tasks' work remained; a clean-tree re-anchor is required
+at release freeze).
 
 **R3 scope landed:**
 

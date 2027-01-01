@@ -1,30 +1,30 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37",
-      "size": 6882429
+      "sha256": "8399d3b2c6db0c3897c837370d5eb8659c41656f216ddc2da8dbd810d5e91903",
+      "size": 11326508
     },
     "stage1_object": {
-      "sha256": "35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be"
+      "sha256": "c9866bc657260647cb5083bdd93de2ba88474b0f4edea7654a0f4aad189ba31e"
     },
     "stage1_self_tir": {
-      "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
-      "size": 7162329
+      "sha256": "d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69",
+      "size": 11715822
     },
     "stage2_object": {
-      "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
+      "sha256": "cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634"
     },
     "stage2_self_tir": {
-      "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
-      "size": 7162329
+      "sha256": "d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69",
+      "size": 11715822
     },
     "stage3_object": {
-      "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
+      "sha256": "cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634"
     }
   },
   "bootstrap_recursion_budget": 4000000,
-  "bootstrap_tier": "SB-0.1 + R1/R2 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
-  "check_count": 262,
+  "bootstrap_tier": "SB-0.1 + R1/R2/R3 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+  "check_count": 335,
   "checks": [
     {
       "detail": "themis-lower, themis-build, tir-check",
@@ -57,7 +57,7 @@
       "ok": true
     },
     {
-      "detail": "bytes=7162329",
+      "detail": "bytes=11715822",
       "name": "stage1_self_compile_produces_tir",
       "ok": true
     },
@@ -92,7 +92,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"641deb6efc2be90ae407230e5c10cf83604a746e93996b26b08b008da3e8e71a\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"3e432116e4ab70e2642ae2dcdc24276216595c70c4c4be0559f061e3cd9a4881\"",
       "name": "examples/hello.themis :: stage1_tir_check",
       "ok": true
     },
@@ -142,7 +142,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"e44ebcd9bd6fe7ebfd4570f7a446222c7f5b623cccafe757bcd2152f8e746626\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4dabbaccb6662d39aa935f6d174796ddaca01e97e86cf1b936e187257b793e4e\"",
       "name": "examples/add2.themis :: stage1_tir_check",
       "ok": true
     },
@@ -192,7 +192,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b647b6d5b385466898853ed5cae240cb481ed0034d05fe11f3aa712b1456a18e\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"2cf296f5d68f85a56031c9457ed4ecde5c33deb46e33aaa17ba9de289be61924\"",
       "name": "examples/counter.themis :: stage1_tir_check",
       "ok": true
     },
@@ -242,7 +242,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c40fe466e5f96cedf322c405a91025c410d5398b29e8fa949606dc0459657e7c\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"ae591110760f4d022ac8735641f09779e70d0d91ce5f9e1367f6e7aaa5c1355d\"",
       "name": "tests/selfhost/programs/cond_bool.themis :: stage1_tir_check",
       "ok": true
     },
@@ -292,7 +292,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b641eb815b27e0c860086f43c4aca40948228aacb104558645863ed94896d0fa\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c72721b58b0c0595f87b866434deccf1b8a6cf7f264e052b0239bf4bc568c41f\"",
       "name": "tests/selfhost/programs/text_match.themis :: stage1_tir_check",
       "ok": true
     },
@@ -342,7 +342,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b035856d03d353fc635cea2edab0e1392945c72a0c3163df446b7e2087be472\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"8445a9e18d066762695f429104770e1348f7818db13cd3945cf9577fc26df13f\"",
       "name": "tests/selfhost/programs/text_ops.themis :: stage1_tir_check",
       "ok": true
     },
@@ -392,7 +392,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7857279997ab2fa4938423bad1727074635e55052509a92870ac423b14434c7a\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b8f07b69e479f9e60e289ec2b497f61545628a26e2c52b670e008dd7da261122\"",
       "name": "tests/selfhost/programs/record_update.themis :: stage1_tir_check",
       "ok": true
     },
@@ -442,7 +442,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"063250779442508fa78c413c49fc040f53b04959fa368777581073f56520d529\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"6111ed213baf53d9d89e87ba5b3ac30736cb7e222c1a8c400a8234278e147829\"",
       "name": "tests/selfhost/programs/recursion.themis :: stage1_tir_check",
       "ok": true
     },
@@ -492,7 +492,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"442001add99b23603b3a409951937c12c76918c8b80050b10e029fdb86da8d4b\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"95eb8265d5754994088c733e6becbcbcf9e479c35446832b55baa80bbaf67248\"",
       "name": "tests/selfhost/programs/mut_assign.themis :: stage1_tir_check",
       "ok": true
     },
@@ -522,7 +522,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"ced651ac70639730e198ef8b5753c2c3abb7e4069f12cac757b2cf2b5623f4ab\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"2fa10e8644b83ec3f5d55b8e71da0e674b253344b4a86845b5ed2c94a1b21b71\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage1_self_tir_tir_check",
       "ok": true
     },
@@ -537,12 +537,12 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"ced651ac70639730e198ef8b5753c2c3abb7e4069f12cac757b2cf2b5623f4ab\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"2fa10e8644b83ec3f5d55b8e71da0e674b253344b4a86845b5ed2c94a1b21b71\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage2_self_tir_check",
       "ok": true
     },
     {
-      "detail": "stage2=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd stage3=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd",
+      "detail": "stage2=cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634 stage3=cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -552,7 +552,7 @@
       "ok": true
     },
     {
-      "detail": "checks=156/156",
+      "detail": "checks=229/229",
       "name": "full_language_corpus_suite",
       "ok": true
     },
@@ -1228,6 +1228,321 @@
     },
     {
       "detail": "",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/capability_grant.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/conversion_identity.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/move_borrow_linear.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/atomic_ops.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/fn_values.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/scope_region.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "full::tests/selfhost/corpus/termination_clause.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
       "name": "full::stage1_self_compile",
       "ok": true
     },
@@ -1252,7 +1567,7 @@
       "ok": true
     },
     {
-      "detail": "stage2=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd stage3=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd",
+      "detail": "stage2=cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634 stage3=cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634",
       "name": "full::stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -1267,6 +1582,36 @@
       "ok": true
     },
     {
+      "detail": "exit=1 output_exists=False stderr=ERROR: SYN: expected identifier at 141",
+      "name": "full::negative :: tests/selfhost/corpus/negative/bad_atomic_place.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_atomic_place.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: attenuate requires a bound capability",
+      "name": "full::negative :: tests/selfhost/corpus/negative/bad_attenuate_unbound.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_attenuate_unbound.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: invalid capability right",
+      "name": "full::negative :: tests/selfhost/corpus/negative/bad_capability_right.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_capability_right.themis",
+      "ok": true
+    },
+    {
       "detail": "exit=1 output_exists=False stderr=ERROR: TYP: const value type mismatch for x at 109",
       "name": "full::negative :: tests/selfhost/corpus/negative/bad_const_type.themis",
       "ok": true
@@ -1274,6 +1619,16 @@
     {
       "detail": "stage0 check exit=1",
       "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_const_type.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: missing conversion relation",
+      "name": "full::negative :: tests/selfhost/corpus/negative/bad_conversion_missing.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_conversion_missing.themis",
       "ok": true
     },
     {
@@ -1324,6 +1679,16 @@
     {
       "detail": "stage0 check exit=1",
       "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unknown type CancelToken at 116",
+      "name": "full::negative :: tests/selfhost/corpus/negative/bad_task_scope.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "full::negative_stage0 :: tests/selfhost/corpus/negative/bad_task_scope.themis",
       "ok": true
     },
     {
@@ -1402,7 +1767,7 @@
     "stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json",
     "stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .",
     "stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json",
-    "Full-language corpus suite (R1 + R2): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json"
+    "Full-language corpus suite (R1 + R2 + R3): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json"
   ],
   "corpus": [
     {
@@ -1428,7 +1793,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"641deb6efc2be90ae407230e5c10cf83604a746e93996b26b08b008da3e8e71a\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"3e432116e4ab70e2642ae2dcdc24276216595c70c4c4be0559f061e3cd9a4881\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1462,8 +1827,8 @@
       "program": "examples/hello.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 2092,
-      "stage1_tir_sha256": "62123fce79b8eda4d6f85fcf462a1e68d93fa7995121d89f889118e9d5f008c1",
+      "stage1_tir_bytes": 2113,
+      "stage1_tir_sha256": "c4a23c027add3b517a52134c1f3df7ae43b1472526ad2ef553cb70b9ac98d80e",
       "stage2_exit": 42
     },
     {
@@ -1489,7 +1854,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"e44ebcd9bd6fe7ebfd4570f7a446222c7f5b623cccafe757bcd2152f8e746626\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4dabbaccb6662d39aa935f6d174796ddaca01e97e86cf1b936e187257b793e4e\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1523,8 +1888,8 @@
       "program": "examples/add2.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 3908,
-      "stage1_tir_sha256": "057308da9cfecd3ec9f57528b1435b053fe8db67cf1bbbb48c62612cf8e2fdc2",
+      "stage1_tir_bytes": 3950,
+      "stage1_tir_sha256": "25b0db6875a539f54c34c9d541be50481a09f33d30578779d8398976a37f63d2",
       "stage2_exit": 42
     },
     {
@@ -1550,7 +1915,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b647b6d5b385466898853ed5cae240cb481ed0034d05fe11f3aa712b1456a18e\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"2cf296f5d68f85a56031c9457ed4ecde5c33deb46e33aaa17ba9de289be61924\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1584,8 +1949,8 @@
       "program": "examples/counter.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 4292,
-      "stage1_tir_sha256": "c6fe2ca0aa9b821455e67cc7c6f5114cc6add7dfa0675476dc4af65d07f69e94",
+      "stage1_tir_bytes": 4313,
+      "stage1_tir_sha256": "810aaa4853228bb50171f3a9c8c8ca50d4a63e96998aebef8bc80242afd30566",
       "stage2_exit": 42
     },
     {
@@ -1611,7 +1976,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c40fe466e5f96cedf322c405a91025c410d5398b29e8fa949606dc0459657e7c\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"ae591110760f4d022ac8735641f09779e70d0d91ce5f9e1367f6e7aaa5c1355d\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1645,8 +2010,8 @@
       "program": "tests/selfhost/programs/cond_bool.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 3429,
-      "stage1_tir_sha256": "dec9557eed920a94c936fffe381f1adbafd7f57fde302e007b97dff67070f43e",
+      "stage1_tir_bytes": 3450,
+      "stage1_tir_sha256": "429d2000420881f5ab5542541bd9bed49edba60aff1ba61ad242a50cd76c7b32",
       "stage2_exit": 42
     },
     {
@@ -1672,7 +2037,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b641eb815b27e0c860086f43c4aca40948228aacb104558645863ed94896d0fa\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c72721b58b0c0595f87b866434deccf1b8a6cf7f264e052b0239bf4bc568c41f\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1706,8 +2071,8 @@
       "program": "tests/selfhost/programs/text_match.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 5203,
-      "stage1_tir_sha256": "f3fe63a21a575ca13a8a78b81ad5aa27d0fe0a19c4646d7548ec771bbbeb7345",
+      "stage1_tir_bytes": 5245,
+      "stage1_tir_sha256": "b71077e27ec7822834848963caa995593547198c10d2740115bc5c9f165697c4",
       "stage2_exit": 42
     },
     {
@@ -1733,7 +2098,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b035856d03d353fc635cea2edab0e1392945c72a0c3163df446b7e2087be472\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"8445a9e18d066762695f429104770e1348f7818db13cd3945cf9577fc26df13f\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1767,8 +2132,8 @@
       "program": "tests/selfhost/programs/text_ops.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 6036,
-      "stage1_tir_sha256": "000d426709261d048b96f675be3543ce608082ca762323a683ac1d18e234ed81",
+      "stage1_tir_bytes": 6057,
+      "stage1_tir_sha256": "f477de8133ab1d8b2df0b9e98b8a4d35b6c6d08be5a61d8632f07bcae1e882b2",
       "stage2_exit": 42
     },
     {
@@ -1794,7 +2159,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7857279997ab2fa4938423bad1727074635e55052509a92870ac423b14434c7a\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b8f07b69e479f9e60e289ec2b497f61545628a26e2c52b670e008dd7da261122\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1828,8 +2193,8 @@
       "program": "tests/selfhost/programs/record_update.themis",
       "stage0_exit": 40,
       "stage1_exit": 40,
-      "stage1_tir_bytes": 7569,
-      "stage1_tir_sha256": "32e2eee3a61565581df8e6b92c475d950ad658caeda85b5fde5b96e760784027",
+      "stage1_tir_bytes": 7611,
+      "stage1_tir_sha256": "07f1387dae639fd2260c07efb5675e89f5ee583c66f0cb461381054fa045128f",
       "stage2_exit": 40
     },
     {
@@ -1855,7 +2220,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"063250779442508fa78c413c49fc040f53b04959fa368777581073f56520d529\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"6111ed213baf53d9d89e87ba5b3ac30736cb7e222c1a8c400a8234278e147829\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1889,8 +2254,8 @@
       "program": "tests/selfhost/programs/recursion.themis",
       "stage0_exit": 120,
       "stage1_exit": 120,
-      "stage1_tir_bytes": 5662,
-      "stage1_tir_sha256": "9c86126e298ce10f6bca02bbe842fecd3999b6d958858529990b7183c959d48d",
+      "stage1_tir_bytes": 5704,
+      "stage1_tir_sha256": "bc0b582b3e94b86f7c03793d0ca75fb70b07a5983ed66f3ff469fca82ffa83e5",
       "stage2_exit": 120
     },
     {
@@ -1916,7 +2281,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"442001add99b23603b3a409951937c12c76918c8b80050b10e029fdb86da8d4b\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"95eb8265d5754994088c733e6becbcbcf9e479c35446832b55baa80bbaf67248\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -1950,8 +2315,8 @@
       "program": "tests/selfhost/programs/mut_assign.themis",
       "stage0_exit": 42,
       "stage1_exit": 42,
-      "stage1_tir_bytes": 2849,
-      "stage1_tir_sha256": "dc29c62fe44f2c788f0b9fae57b2898a157e51f074e719ea049cdc5235b9d701",
+      "stage1_tir_bytes": 2870,
+      "stage1_tir_sha256": "3e55782f0383f8b8456c98f8a4d0c9275c46d02fe07f969dba26ecd499216076",
       "stage2_exit": 42
     }
   ],
@@ -1959,28 +2324,28 @@
   "full_language_corpus": {
     "artifacts": {
       "stage1_lowered_tir": {
-        "sha256": "dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37",
-        "size": 6882429
+        "sha256": "8399d3b2c6db0c3897c837370d5eb8659c41656f216ddc2da8dbd810d5e91903",
+        "size": 11326508
       },
       "stage1_object": {
-        "sha256": "35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be"
+        "sha256": "c9866bc657260647cb5083bdd93de2ba88474b0f4edea7654a0f4aad189ba31e"
       },
       "stage1_self_tir": {
-        "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
-        "size": 7162329
+        "sha256": "d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69",
+        "size": 11715822
       },
       "stage2_object": {
-        "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
+        "sha256": "cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634"
       },
       "stage2_self_tir": {
-        "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
-        "size": 7162329
+        "sha256": "d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69",
+        "size": 11715822
       },
       "stage3_object": {
-        "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
+        "sha256": "cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634"
       }
     },
-    "check_count": 156,
+    "check_count": 229,
     "corpus": [
       {
         "expected_exit": 43,
@@ -2004,12 +2369,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 9220,
+        "stage1_tir_bytes": 9283,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "3ea54c51414c38e4e0444bf42f309d1af0e52d47ad1577d50f80381b3b298d16",
+        "stage1_tir_sha256": "2d4b53a521714b38e8ecf9f89f1f1a9915e6bab9a09b59638d9ecad9308f3dff",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2038,12 +2403,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 8030,
+        "stage1_tir_bytes": 8072,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "79fac8a4c2e081871571c8c985bfedbaf52a4c02c25003b214106b976a1d680c",
+        "stage1_tir_sha256": "89da0685f5142af3d4b8242a797c833aadc8545f41b87ce26a36ed0703cfeffe",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2072,12 +2437,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 9241,
+        "stage1_tir_bytes": 9283,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "b9692d1bd46d4cdf408570176c2c82057580537aa5c6374986cac316932aac79",
+        "stage1_tir_sha256": "ddad0193c424b832ec27eb9a802c83ece96cb4a58f93cf10e812fd5d809c2974",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2106,12 +2471,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 4429,
+        "stage1_tir_bytes": 4471,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "01652fd79c35b2bcc15faae8fac68c743fb1eb14b1727c76e24129edeaa90e6d",
+        "stage1_tir_sha256": "23ddf8f659752de17db1310039ecb9dc455d92521eff538448b0167c03607353",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2140,12 +2505,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 4625,
+        "stage1_tir_bytes": 4667,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "1ded73700f76ec02b6ecf91436c646477b9af1d03f585599a4aa1d9d2b67197f",
+        "stage1_tir_sha256": "0edce88a81a9d9f3cf0ce81ab4ff9d4d2da3945d1d780602a91f1a420e513398",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2174,12 +2539,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 7827,
+        "stage1_tir_bytes": 7890,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "de799d876599f34fd4b316cdab44366c4281e28f9e0259e7f32130f36334af5c",
+        "stage1_tir_sha256": "90668e157384cf940f9356eeefc361305ece5ee78b23050f688354aa029b8dd3",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2208,12 +2573,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 8027,
+        "stage1_tir_bytes": 8048,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "2a839784864e79d77d0b21bcd3eac3f960d680145df341d1442ea1975d3f6bf4",
+        "stage1_tir_sha256": "02eeb8c41863266d1c35663d67deed3988aef184b3fe3dd960e5627e454b5890",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2242,12 +2607,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 10089,
+        "stage1_tir_bytes": 10152,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "2450aaf21c12f8ab7777dc7fbaf843a270d4ff16c0ee8db4d93586f43527249a",
+        "stage1_tir_sha256": "887c866089db032aa93767e962259f49b95c40e723b7341abaa63953e5ecb227",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2276,12 +2641,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 3712,
+        "stage1_tir_bytes": 3733,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "6c0ef410c61aec4c59388064fbd4fd6b5321c9cb26259e9de8963e7c3847a38d",
+        "stage1_tir_sha256": "af2ffec8de8cf02b181851f5237e8d63a0427131a64e8b287b5a41f132e29e6f",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2310,12 +2675,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 4452,
+        "stage1_tir_bytes": 4494,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "8e0af22890edc19e6b315b6da03ba92598e3cc2307c9b93c20f4fc57e361496f",
+        "stage1_tir_sha256": "05d7c2b5cf9313d1d9897b154a351cbdbb9476f5678197ad7a7dd3e04a0f3684",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2344,12 +2709,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 3865,
+        "stage1_tir_bytes": 3907,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "0e3350a23c36ea6029f6ad2bf9e9b9afae6c418d1e812a6ef8066992d59d1b50",
+        "stage1_tir_sha256": "517acaad0538a651a2fb59fdad324faad9869f4d109dc2b574ed0fc4b33c549a",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2378,12 +2743,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 2858,
+        "stage1_tir_bytes": 2879,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "7c23f2c206d2f940be6a34cc7f954485158308821e0873b686eedf6c7b593fae",
+        "stage1_tir_sha256": "5c5e7f6a6f7d87d2fda42d996fe5017195455760c834706c52a0fc5e823ac547",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2412,12 +2777,12 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 4733,
+        "stage1_tir_bytes": 4775,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "98df5544d35b0871096f4bd4b884eeed6e9df7a1ac59c5c78e04c97b26f5a04c",
+        "stage1_tir_sha256": "edc56a9738ee7bc29718020d32a16832c089b11ad5e75d6fd0bfef791a3fdd84",
         "stage2_compile": {
           "detail": "",
           "ok": true
@@ -2446,17 +2811,255 @@
           "detail": "",
           "ok": true
         },
-        "stage1_tir_bytes": 6988,
+        "stage1_tir_bytes": 7051,
         "stage1_tir_check": {
           "detail": "ok",
           "ok": true
         },
-        "stage1_tir_sha256": "d55c4f9ed85a426b139fa146ea5f084a23921165e8aba2b1f8cbf1bcc295434e",
+        "stage1_tir_sha256": "0bd6fb627ddcb9ae67a895255cc97110358047c33984a521f0d9671baa80c08a",
         "stage2_compile": {
           "detail": "",
           "ok": true
         },
         "stage2_exit": 40
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/capability_grant.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 8652,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "a0e5d341b6d4060702a4f53c995566a14177302dd08f5716fd09c4b920bba40f",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/conversion_identity.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 9787,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "1a1583042897d71f26699630382b7edcee2f8f66d3b63d3d77a0801f2d865537",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/move_borrow_linear.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 7436,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "85937638fef7fe02228f2a3f603a501cd7c2231d00234393bb7c0bec69198c12",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/atomic_ops.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 4572,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "267aab96758e1b2853373838b61e995fb4f8bf26cb41ac461ee0ef80979c6a6b",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/fn_values.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 10028,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "643036a1a17ab1fdc905fcb55cdeba5cb1beafd941bc853b09b42a6e959c2d08",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/scope_region.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 3876,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "a15e9bacd1754cc38a75fa252075eb1a8b8bf386fee7bed868b97cc794a7ae41",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/termination_clause.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 2200,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "5c54c4bd5bbf74e47faedcc949825680435bc3120024ea1b7c89e039b7f884bc",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
       }
     ],
     "negative": [
@@ -2469,10 +3072,38 @@
       },
       {
         "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_atomic_place.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: SYN: expected identifier at 141"
+      },
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_attenuate_unbound.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: TYP: attenuate requires a bound capability"
+      },
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_capability_right.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: TYP: invalid capability right"
+      },
+      {
+        "output_exists": false,
         "program": "tests/selfhost/corpus/negative/bad_const_type.themis",
         "stage0_check_exit": 1,
         "stage1_exit": 1,
         "stderr": "ERROR: TYP: const value type mismatch for x at 109"
+      },
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_conversion_missing.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: TYP: missing conversion relation"
       },
       {
         "output_exists": false,
@@ -2511,13 +3142,20 @@
       },
       {
         "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_task_scope.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: TYP: unknown type CancelToken at 116"
+      },
+      {
+        "output_exists": false,
         "program": "tests/selfhost/corpus/negative/unknown_type.themis",
         "stage0_check_exit": 1,
         "stage1_exit": 1,
         "stderr": "ERROR: TYP: unknown type Missing at 103"
       }
     ],
-    "passed_count": 156,
+    "passed_count": 229,
     "runner": "tests/selfhost/corpus/run_full_corpus.py",
     "status": "pass"
   },
@@ -2528,11 +3166,11 @@
     "program": "examples/invalid.themis",
     "stderr": "ERROR: SYN: expected punctuation at 146"
   },
-  "passed_count": 262,
+  "passed_count": 335,
   "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
-  "repository_revision": "8814a865ee31b8a0a07d3dc1ab6c4f975ac78588",
+  "repository_revision": "a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3",
   "schema": "themis.selfhost_bootstrap_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_selfhost_suite.py",
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }
