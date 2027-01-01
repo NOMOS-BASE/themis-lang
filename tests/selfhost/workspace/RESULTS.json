@@ -1,11 +1,11 @@
 {
   "artifacts": {
     "stage1_self_tir": {
-      "sha256": "af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de",
-      "size": 24810615
+      "sha256": "4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f",
+      "size": 25480539
     },
     "stage2_object": {
-      "sha256": "dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8"
+      "sha256": "d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f"
     },
     "workspace_stage1_tir": {
       "sha256": "1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796",
@@ -116,7 +116,7 @@
   "failed_count": 0,
   "note": "stage0 workspace resolution + merged source bridge; not selfhost import syntax support",
   "passed_count": 16,
-  "repository_revision": "0ae29f0fdccd65ddac9710a2f91439831c91322a",
+  "repository_revision": "8c9c5846deee7bdcaa150274448385dbf29dbee4",
   "schema": "themis.selfhost.workspace_bridge.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_workspace_suite.py",
