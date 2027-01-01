@@ -2770,6 +2770,19 @@ impl<'a> Lowerer<'a> {
                 step.field
             ));
         }
+        // Rebuilding a record is a composite construction; any tracked
+        // capability handle flowing into it becomes opaque like any other
+        // composite component.
+        let value_ids: Vec<String> = out_fields
+            .iter()
+            .filter_map(|field| {
+                field
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+            .collect();
+        self.mark_composite_handles(&value_ids);
         Ok(self.emit_instr(
             "record_literal",
             vec![("fields", Value::Array(out_fields))],
