@@ -58,6 +58,7 @@ nav:
           - Self-hosted full-language coverage: docs/design/selfhost-full-language-coverage.md
           - Post-V1 closure evidence audit: docs/design/post-v1-closure.md
           - Independent post-V1 audit: docs/design/post-v1-audit.md
+          - Module imports and package resolution: docs/design/module-import-resolution.md
       - Decision records:
           - Decision register: docs/decisions/README.md
           - DR-ARCH-D01: docs/decisions/DR-ARCH-D01.md
