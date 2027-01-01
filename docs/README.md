@@ -168,7 +168,7 @@ The recorded results of the conformance suites under `tests/` are the evidence b
 | Trait specialization | 10 cases pass | [`tests/specialization/run_specialization_suite.py`](../tests/specialization/run_specialization_suite.py) |
 | User-defined effect handlers | 42 cases pass (20 positive, 22 negative) | [`tests/effect-handlers/RESULTS.md`](../tests/effect-handlers/RESULTS.md) |
 | Detached tasks | 28 cases pass (14 positive, 14 negative; `themis-post` 13 tests) | [`tests/detached-tasks/RESULTS.md`](../tests/detached-tasks/RESULTS.md) |
-| Self-hosted bootstrap | 262 of 262 checks pass (105 SB-0.1 + 156 R1/R2 full-language corpus checks + 1 gate; 9-program SB-0.1 corpus plus 13-positive/8-negative R1/R2 corpus; stage1/stage2 TIR byte-identical; stage2/stage3 object byte-identical); SB-0.1 + R1/R2 full-language extension, not full V1 self-hosting; coverage matrix: [`docs/design/selfhost-full-language-coverage.md`](design/selfhost-full-language-coverage.md) | [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md) |
+| Self-hosted bootstrap | 262 of 262 checks pass (105 SB-0.1 + 156 R1/R2 full-language corpus checks + 1 gate; 9-program SB-0.1 corpus plus 14-positive/8-negative R1/R2 corpus; stage1/stage2 TIR byte-identical; stage2/stage3 object byte-identical); SB-0.1 + R1/R2 full-language extension, not full V1 self-hosting; coverage matrix: [`docs/design/selfhost-full-language-coverage.md`](design/selfhost-full-language-coverage.md) | [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md) |
 | Standard library | 363 of 363 fixtures pass (27 of 27 modules, 53 of 53 conformance IDs; THEMIS-STDLIB-001 0.0.8) | [`tests/stdlib/RESULTS.md`](../tests/stdlib/RESULTS.md) |
 
 ## Related entry points

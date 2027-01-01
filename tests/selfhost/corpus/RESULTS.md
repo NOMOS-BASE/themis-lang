@@ -225,7 +225,7 @@ binders, record fields, ok/err, some/none), Float, general Option, Bytes (librar
 driver), field assignment (record rebuild), const declarations with bounded evaluation,
 panic with its runtime-check record, general expression statements, multi-effect lists
 and coverage, arena allocation and `alloc`, let/if inference, tuple and array
-construction (11 native executables + 2 library programs with generated C drivers; 8
+construction (12 native executables + 2 library programs with generated C drivers; 8
 negatives). It is not the full V1 language; remaining constructs are tracked in the
 published coverage matrix `docs/design/selfhost-full-language-coverage.md`. The
 self-hosted compiler still lacks a type checker, registered diagnostics,

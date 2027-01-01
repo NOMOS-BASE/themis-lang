@@ -445,7 +445,7 @@ def write_results(suite, ok, out_dir):
     lines.append("driver), field assignment (record rebuild), const declarations with bounded evaluation,")
     lines.append("panic with its runtime-check record, general expression statements, multi-effect lists")
     lines.append("and coverage, arena allocation and `alloc`, let/if inference, tuple and array")
-    lines.append("construction (11 native executables + 2 library programs with generated C drivers; 8")
+    lines.append("construction (12 native executables + 2 library programs with generated C drivers; 8")
     lines.append("negatives). It is not the full V1 language; remaining constructs are tracked in the")
     lines.append("published coverage matrix `docs/design/selfhost-full-language-coverage.md`. The")
     lines.append("self-hosted compiler still lacks a type checker, registered diagnostics,")

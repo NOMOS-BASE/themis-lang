@@ -808,7 +808,7 @@ so stage1 can compile the larger R2 compiler source without exhausting the nativ
 **R2 evidence and recorded run (working tree, 1 January 2027):**
 
 - Full-language gate: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass,
-  **156 checks**; 13 positive programs (11 native executables: R1's
+  **156 checks**; 14 positive programs (12 native executables: R1's
   `result_ok_err` 43, `enums` 44, `patterns_themis` 35, `patterns_catchall` 42,
   `float_arith` 42, `option_general` 42 and R2's `field_assign` 13, `const_eval` 42,
   `panic_expr` 42, `effects_clock` 42, `let_infer` 42, `tuple_array` 40; two library

@@ -196,7 +196,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 |---|---|---|---|
 | **R0** (baseline) | SB-0.1 compiler; 9-program corpus; stage1==stage2 TIR; stage2==stage3 object; 105/105 runner checks | complete | `tests/selfhost/RESULTS.*` baseline |
 | **R1** | General type encoding; enums with payloads; Result/Option constructors; Float; Bytes; general patterns; match block ordering | complete; see §9 | 7 positive + 3 negative corpus; `run_full_corpus.py` 83/83 at R1; canonical suite 189/189 at R1 |
-| **R2** | `const` bounded evaluation; `let`/`if` inference; multi-effect lists + coverage; `arena`/`alloc`; field assignment (single-level); panic + runtime-check record; general expression statements; tuple/array constructors; negatives | complete; see §10 | 13 positive (11 native executables + 2 library programs with C drivers) + 8 negatives; self-compile fixed point; see R2 record |
+| **R2** | `const` bounded evaluation; `let`/`if` inference; multi-effect lists + coverage; `arena`/`alloc`; field assignment (single-level); panic + runtime-check record; general expression statements; tuple/array constructors; negatives | complete; see §10 | 14 positive (12 native executables + 2 library programs with C drivers) + 8 negatives; self-compile fixed point; see R2 record |
 | **R3** | Capabilities/grants (`capability`, `grant`, grant params, `entry_grants`, `attenuate`, `capability_grant`/`derive`/`revoke`); `propagate`/`convert_to` with conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`; `scope`/`task`/`cancel`/`checkpoint`; `fn` values/`call_indirect`; termination; `move`/`borrow` parse | planned | corpus with stdlib-shaped modules; stage0 builds/runs where native supports |
 | **R4** | Generics + traits/impls + monomorphization (bounded: explicit generic params, impl method selection for local types, no specialization); `low_level`; `dispatch`/`load`/`unload`; `fn` types; const forward refs; forward type declarations; nested record patterns; full match forms | planned | corpus; matrix updated; gaps stated |
 | **R5** | Post-V1 syntax surface (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, `detached task`, `impl special`) to the extent stage0 typeck/TIR/backend supports; else parse-only with honest rejection; full stdlib compile attempt and gap report | planned | separate post-V1 rows; no full-language claim until complete |
@@ -340,7 +340,7 @@ object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.
 - **Corpus**: R2 adds six native executables (`field_assign` 13, `const_eval` 42, `panic_expr` 42,
   `effects_clock` 42, `let_infer` 42, `tuple_array` 40), one arena library (`arena_alloc_lib` 42,
   C driver) and five negatives (`bad_array_size`, `bad_const_type`, `bad_effect`,
-  `bad_field_assign`, `bad_panic_class`). Totals: 13 positive (11 native executables + 2 library
+  `bad_field_assign`, `bad_panic_class`). Totals: 14 positive (12 native executables + 2 library
   programs with generated C drivers: `bytes_lib`, `arena_alloc_lib`) and 8 negatives; the
   full-language corpus runner invokes all of them, including the R1 programs.
 

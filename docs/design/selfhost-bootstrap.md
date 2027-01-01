@@ -332,7 +332,7 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 | [`selfhost/launcher.c`](../../selfhost/launcher.c) | C I/O shim: source file -> exported `Text` call -> TIR file. |
 | [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py) | Bootstrap gate and corpus runner; writes `RESULTS.json`/`RESULTS.md`. |
 | [`tests/selfhost/programs/`](../../tests/selfhost/programs) | SB-0.1 corpus programs (nine-program baseline with `examples/`). |
-| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2 full-language corpus (13 positive, 8 negative) and deterministic full-language runner/results. |
+| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2 full-language corpus (14 positive, 8 negative) and deterministic full-language runner/results. |
 | [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md) | Published construct-by-construct coverage matrix, staged plan and R1/R2 landing records. |
 | [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json), [`RESULTS.md`](../../tests/selfhost/RESULTS.md) | Recorded baseline and exact commands. |
 | [`tests/selfhost/README.md`](../../tests/selfhost/README.md) | Suite usage and check list. |

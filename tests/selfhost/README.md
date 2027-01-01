@@ -72,7 +72,7 @@ that is removed at the end; no tracked file other than `RESULTS.json` /
 - the **full-language corpus (R1 + R2)** is invoked from this suite via
   `tests/selfhost/corpus/run_full_corpus.py --no-write --json` and its checks are
   merged with a `full::` prefix (plus one `full_language_corpus_suite` gate
-  check). The corpus has 13 positive programs (11 native executables and two
+  check). The corpus has 14 positive programs (12 native executables and two
   library programs linked with generated C drivers: `bytes_lib` and
   `arena_alloc_lib`) and 8 negative programs; the gate and its tracked record
   live under `tests/selfhost/corpus/`.
@@ -88,7 +88,7 @@ programs emitted by the compiler keep the default budget.
 |---|---|
 | `run_selfhost_suite.py` | Suite runner and gate (exit 0 only when all checks pass). |
 | `programs/*.themis` | Corpus programs in the SB-0.1 subset (nine-program baseline with `examples/`). |
-| `corpus/*.themis`, `corpus/negative/*.themis` | R1 + R2 full-language corpus: 11 native programs, two library programs (`bytes_lib`, `arena_alloc_lib`), eight negatives. |
+| `corpus/*.themis`, `corpus/negative/*.themis` | R1 + R2 full-language corpus: 12 native programs, two library programs (`bytes_lib`, `arena_alloc_lib`), eight negatives. |
 | `corpus/run_full_corpus.py` | Deterministic full-language gate; builds its own stage0 -> stage1 -> stage2 -> stage3 and checks canonical TIR, exits, byte-identical stage1/stage2 TIR and stage2/stage3 object identity. |
 | `corpus/RESULTS.json`, `corpus/RESULTS.md` | Recorded R1 + R2 baseline (see the file for the current check count). |
 | `RESULTS.json`, `RESULTS.md` | Deterministic canonical record from the last default run: 105 SB-0.1 checks + full-language corpus checks + one gate check (see the file for the current count); no timestamp or elapsed time in tracked bytes. |
