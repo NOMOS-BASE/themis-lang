@@ -752,9 +752,11 @@ SB-0.1 structural projection, which remains the nine-program SB-0.1 differential
 - Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` invokes the R1 gate with
   `--no-write --json` and merges its checks (`r1::` prefix and one `r1_full_corpus_suite`
   check): pass, **189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 R1 gate check.
-  Recorded at revision `697d9453d4...` with a working tree that also carries other tasks'
-  uncommitted changes (`working_tree_dirty: true`); the release owner must re-anchor this
-  record on a clean tree. Results: `tests/selfhost/RESULTS.json` and `RESULTS.md`.
+  Generated at revision `22e55cbcec079bb6d6bd910e8238a091a8652ee4` (189/189) and the R1
+  gate record at `e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (83/83), both with
+  `working_tree_dirty: true` because other tasks still carry uncommitted changes; the
+  release owner must re-anchor these records on a clean tree. Results:
+  `tests/selfhost/RESULTS.json` and `RESULTS.md`.
 - Fixed-point artifacts at the R1 working record: stage0-lowered selfhost TIR 5,370,744 bytes
   sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`; stage1 object
   `7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba`; stage1 self TIR == stage2

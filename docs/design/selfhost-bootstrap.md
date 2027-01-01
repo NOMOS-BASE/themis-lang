@@ -345,10 +345,12 @@ Related: [DR-ARCH-D11](../decisions/DR-ARCH-D11.md) (V1 host language and staged
 
 **Status:** R1 landed and tested; this is an incremental extension of the declared bootstrap
 subset, not full V1 self-hosting. Commits `58f0db8` (compiler, corpus, R1 runner, coverage
-matrix) and `697d945` (R1 runner JSON fix); canonical suite integration is recorded at
-revision `697d9453d4...` with a working tree that also carries other tasks' uncommitted work
-(dirty=true), so the lead/release process must re-anchor on a clean tree. The full construct
-inventory and every remaining gap are tracked in the selfhost full-language coverage matrix
+matrix), `697d945` (R1 runner JSON fix) and `12cd5c0` (R1 design/spec/README and canonical R1
+integration). The tracked records were generated at revision
+`22e55cbcec079bb6d6bd910e8238a091a8652ee4` (canonical suite, 189/189) and
+`e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (R1 gate, 83/83), both with `working_tree_dirty:
+true` because other tasks still carry uncommitted work; the lead/release process must
+re-anchor on a clean tree. The full construct inventory and every remaining gap are tracked in the selfhost full-language coverage matrix
 (a working tracking record outside the published docs; its content is summarised in this
 section and in section 9.4).
 

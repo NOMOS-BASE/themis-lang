@@ -1,30 +1,30 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "5767690e5e1fbe9a7452dfc9fee5a5f662697dbabf5253840924e0a9e8878ff6",
-      "size": 3604596
+      "sha256": "4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861",
+      "size": 5370744
     },
     "stage1_object": {
-      "sha256": "a0061d7e4db711b6720ed5b101e65046fbf4d976108eb8e41fb749561345e403"
+      "sha256": "7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba"
     },
     "stage1_self_tir": {
-      "sha256": "2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776",
-      "size": 3754809
+      "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
+      "size": 5596306
     },
     "stage2_object": {
-      "sha256": "ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a"
+      "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
     },
     "stage2_self_tir": {
-      "sha256": "2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776",
-      "size": 3754809
+      "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
+      "size": 5596306
     },
     "stage3_object": {
-      "sha256": "ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a"
+      "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
     }
   },
   "bootstrap_recursion_budget": 4000000,
-  "bootstrap_tier": "SB-0.1 full self-compile fixed point: stage1 and stage2 TIR byte-identical",
-  "check_count": 105,
+  "bootstrap_tier": "SB-0.1 + R1 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+  "check_count": 189,
   "checks": [
     {
       "detail": "themis-lower, themis-build, tir-check",
@@ -57,7 +57,7 @@
       "ok": true
     },
     {
-      "detail": "bytes=3754809",
+      "detail": "bytes=5596306",
       "name": "stage1_self_compile_produces_tir",
       "ok": true
     },
@@ -342,7 +342,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"1e83978cab66e10721c16595e8c83a67c96ea03d84ce4a11a3c6ddabb4afbf08\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b035856d03d353fc635cea2edab0e1392945c72a0c3163df446b7e2087be472\"",
       "name": "tests/selfhost/programs/text_ops.themis :: stage1_tir_check",
       "ok": true
     },
@@ -522,7 +522,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"9094e17678c4c1e6a02bb6fe45c665b72e66e2cdf3e1ffd1f3209b12d4772c20\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage1_self_tir_tir_check",
       "ok": true
     },
@@ -537,18 +537,438 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"9094e17678c4c1e6a02bb6fe45c665b72e66e2cdf3e1ffd1f3209b12d4772c20\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage2_self_tir_check",
       "ok": true
     },
     {
-      "detail": "stage2=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a stage3=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a",
+      "detail": "stage2=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c stage3=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
     {
       "detail": "exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146",
       "name": "negative_program_rejected",
+      "ok": true
+    },
+    {
+      "detail": "checks=83/83",
+      "name": "r1_full_corpus_suite",
+      "ok": true
+    },
+    {
+      "detail": "themis-lower, themis-build, tir-check, themis-check",
+      "name": "r1::toolchain_binaries_present",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::host_runtime_archive_built",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage1_lowered_by_stage0",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage1_object_built",
+      "ok": true
+    },
+    {
+      "detail": "$WORK/stage1",
+      "name": "r1::stage1_linked",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage1_self_compile_for_stage2",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage2_object_built",
+      "ok": true
+    },
+    {
+      "detail": "$WORK/stage2",
+      "name": "r1::stage2_linked",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=43 expected=43 ",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=43 expected=43 ",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=43 expected=43 ",
+      "name": "r1::tests/selfhost/corpus/result_ok_err.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=44 expected=44 ",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=44 expected=44 ",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=44 expected=44 ",
+      "name": "r1::tests/selfhost/corpus/enums.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=35 expected=35 ",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=35 expected=35 ",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=35 expected=35 ",
+      "name": "r1::tests/selfhost/corpus/patterns_themis.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/patterns_catchall.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/float_arith.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/option_general.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "r1::tests/selfhost/corpus/bytes_lib.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage1_self_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::stage1_self_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage2_self_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "r1::stage1_stage2_self_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "r1::stage2_self_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage2=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c stage3=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c",
+      "name": "r1::stage2_stage3_object_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: SYN: expected identifier at 111",
+      "name": "r1::negative :: tests/selfhost/corpus/negative/bad_enum_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "r1::negative_stage0 :: tests/selfhost/corpus/negative/bad_enum_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: SYN: expected pattern at 189",
+      "name": "r1::negative :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "r1::negative_stage0 :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unknown type Missing at 103",
+      "name": "r1::negative :: tests/selfhost/corpus/negative/unknown_type.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "r1::negative_stage0 :: tests/selfhost/corpus/negative/unknown_type.themis",
       "ok": true
     }
   ],
@@ -616,7 +1036,8 @@
     "stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .",
     "stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json",
     "stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .",
-    "stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json"
+    "stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json",
+    "R1 full corpus suite: python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json"
   ],
   "corpus": [
     {
@@ -947,7 +1368,7 @@
           "ok": true
         },
         {
-          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"1e83978cab66e10721c16595e8c83a67c96ea03d84ce4a11a3c6ddabb4afbf08\"",
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b035856d03d353fc635cea2edab0e1392945c72a0c3163df446b7e2087be472\"",
           "name": "stage1_tir_check",
           "ok": true
         },
@@ -982,7 +1403,7 @@
       "stage0_exit": 42,
       "stage1_exit": 42,
       "stage1_tir_bytes": 6036,
-      "stage1_tir_sha256": "eb04a6cb9a16e0656bda27b014c0d82cc3d1bbb2f3d75ea6817c04155de7fde7",
+      "stage1_tir_sha256": "000d426709261d048b96f675be3543ce608082ca762323a683ac1d18e234ed81",
       "stage2_exit": 42
     },
     {
@@ -1177,11 +1598,303 @@
     "program": "examples/invalid.themis",
     "stderr": "ERROR: SYN: expected punctuation at 146"
   },
-  "passed_count": 105,
+  "passed_count": 189,
   "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
-  "repository_revision": "e4e4882fb94f03b4a34de38bf8432ce48c7b6c78",
+  "r1_full_corpus": {
+    "artifacts": {
+      "stage1_lowered_tir": {
+        "sha256": "4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861",
+        "size": 5370744
+      },
+      "stage1_object": {
+        "sha256": "7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba"
+      },
+      "stage1_self_tir": {
+        "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
+        "size": 5596306
+      },
+      "stage2_object": {
+        "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
+      },
+      "stage2_self_tir": {
+        "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
+        "size": 5596306
+      },
+      "stage3_object": {
+        "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
+      }
+    },
+    "check_count": 83,
+    "corpus": [
+      {
+        "expected_exit": 43,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/result_ok_err.themis",
+        "stage0_exit": 43,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 43,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 9220,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "3ea54c51414c38e4e0444bf42f309d1af0e52d47ad1577d50f80381b3b298d16",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 43
+      },
+      {
+        "expected_exit": 44,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/enums.themis",
+        "stage0_exit": 44,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 44,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 8030,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "79fac8a4c2e081871571c8c985bfedbaf52a4c02c25003b214106b976a1d680c",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 44
+      },
+      {
+        "expected_exit": 35,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/patterns_themis.themis",
+        "stage0_exit": 35,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 35,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 9241,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "b9692d1bd46d4cdf408570176c2c82057580537aa5c6374986cac316932aac79",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 35
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/patterns_catchall.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 4429,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "01652fd79c35b2bcc15faae8fac68c743fb1eb14b1727c76e24129edeaa90e6d",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/float_arith.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 4625,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "1ded73700f76ec02b6ecf91436c646477b9af1d03f585599a4aa1d9d2b67197f",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "exe",
+        "program": "tests/selfhost/corpus/option_general.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 7827,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "de799d876599f34fd4b316cdab44366c4281e28f9e0259e7f32130f36334af5c",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      },
+      {
+        "expected_exit": 42,
+        "kind": "lib",
+        "program": "tests/selfhost/corpus/bytes_lib.themis",
+        "stage0_exit": 42,
+        "stage0_lower": {
+          "detail": "",
+          "ok": true
+        },
+        "stage0_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_exit": 42,
+        "stage1_stage2_tir_byte_identical": {
+          "detail": "",
+          "ok": true
+        },
+        "stage1_tir_bytes": 8027,
+        "stage1_tir_check": {
+          "detail": "ok",
+          "ok": true
+        },
+        "stage1_tir_sha256": "2a839784864e79d77d0b21bcd3eac3f960d680145df341d1442ea1975d3f6bf4",
+        "stage2_compile": {
+          "detail": "",
+          "ok": true
+        },
+        "stage2_exit": 42
+      }
+    ],
+    "negative": [
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_enum_syntax.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: SYN: expected identifier at 111"
+      },
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/bad_pattern_syntax.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: SYN: expected pattern at 189"
+      },
+      {
+        "output_exists": false,
+        "program": "tests/selfhost/corpus/negative/unknown_type.themis",
+        "stage0_check_exit": 1,
+        "stage1_exit": 1,
+        "stderr": "ERROR: TYP: unknown type Missing at 103"
+      }
+    ],
+    "passed_count": 83,
+    "runner": "tests/selfhost/corpus/run_full_corpus.py",
+    "status": "pass"
+  },
+  "repository_revision": "22e55cbcec079bb6d6bd910e8238a091a8652ee4",
   "schema": "themis.selfhost_bootstrap_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_selfhost_suite.py",
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

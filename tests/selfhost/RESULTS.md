@@ -6,9 +6,9 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `e4e4882fb94f03b4a34de38bf8432ce48c7b6c78` (working tree dirty: False)
-- Suite status: **pass** -- 105 of 105 checks passed, 0 failed
-- Bootstrap tier: SB-0.1 full self-compile fixed point: stage1 and stage2 TIR byte-identical
+- Repository revision: `22e55cbcec079bb6d6bd910e8238a091a8652ee4` (working tree dirty: True)
+- Suite status: **pass** -- 189 of 189 checks passed, 0 failed
+- Bootstrap tier: SB-0.1 + R1 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
 - Negative program: `examples/invalid.themis` -> exit 1, output file exists: False
 
@@ -21,7 +21,7 @@ files. Elapsed wall-clock time is printed to standard output only.
 | `examples/counter.themis` | 42 | 42 | 42 | 42 | 4292 | `c6fe2ca0aa9b8214` |
 | `tests/selfhost/programs/cond_bool.themis` | 42 | 42 | 42 | 42 | 3429 | `dec9557eed920a94` |
 | `tests/selfhost/programs/text_match.themis` | 42 | 42 | 42 | 42 | 5203 | `f3fe63a21a575ca1` |
-| `tests/selfhost/programs/text_ops.themis` | 42 | 42 | 42 | 42 | 6036 | `eb04a6cb9a16e065` |
+| `tests/selfhost/programs/text_ops.themis` | 42 | 42 | 42 | 42 | 6036 | `000d426709261d04` |
 | `tests/selfhost/programs/record_update.themis` | 40 | 40 | 40 | 40 | 7569 | `32e2eee3a6156558` |
 | `tests/selfhost/programs/recursion.themis` | 120 | 120 | 120 | 120 | 5662 | `9c86126e298ce10f` |
 | `tests/selfhost/programs/mut_assign.themis` | 42 | 42 | 42 | 42 | 2849 | `dc29c62fe44f2c78` |
@@ -30,12 +30,12 @@ files. Elapsed wall-clock time is printed to standard output only.
 
 | Artifact | Bytes | sha256 |
 |---|---:|---|
-| stage1_object |  | `a0061d7e4db711b6720ed5b101e65046fbf4d976108eb8e41fb749561345e403` |
-| stage1_lowered_tir | 3604596 | `5767690e5e1fbe9a7452dfc9fee5a5f662697dbabf5253840924e0a9e8878ff6` |
-| stage2_object |  | `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a` |
-| stage3_object |  | `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a` |
-| stage1_self_tir | 3754809 | `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776` |
-| stage2_self_tir | 3754809 | `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776` |
+| stage1_object |  | `7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba` |
+| stage1_lowered_tir | 5370744 | `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861` |
+| stage2_object |  | `c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c` |
+| stage3_object |  | `c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c` |
+| stage1_self_tir | 5596306 | `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b` |
+| stage2_self_tir | 5596306 | `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b` |
 
 `stage1_self_tir` and `stage2_self_tir` are the TIR emitted by stage1 and stage2 for
 `selfhost/compiler.themis`; they are byte-identical. The stage2 object is built from
@@ -53,6 +53,30 @@ end of their block, and excludes value/symbol ids, runtime-check ids, conversion
 ids, path ids, `lifetime_params`, `source_revision` and module metadata as non-semantic
 or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-for-byte.
 
+## R1 full-language extension corpus
+
+Invoked through `tests/selfhost/corpus/run_full_corpus.py --no-write --json`; its
+checks are appended below with an `r1::` prefix. Its own tracked record is
+`tests/selfhost/corpus/RESULTS.json` / `RESULTS.md`.
+
+- R1 suite status: **pass** -- 83 of 83 checks passed
+
+| R1 corpus program | Kind | Expected exit | stage0 exit | stage1 exit | stage2 exit | stage1 TIR bytes |
+|---|---|---:|---:|---:|---:|---:|
+| `tests/selfhost/corpus/result_ok_err.themis` | exe | 43 | 43 | 43 | 43 | 9220 |
+| `tests/selfhost/corpus/enums.themis` | exe | 44 | 44 | 44 | 44 | 8030 |
+| `tests/selfhost/corpus/patterns_themis.themis` | exe | 35 | 35 | 35 | 35 | 9241 |
+| `tests/selfhost/corpus/patterns_catchall.themis` | exe | 42 | 42 | 42 | 42 | 4429 |
+| `tests/selfhost/corpus/float_arith.themis` | exe | 42 | 42 | 42 | 42 | 4625 |
+| `tests/selfhost/corpus/option_general.themis` | exe | 42 | 42 | 42 | 42 | 7827 |
+| `tests/selfhost/corpus/bytes_lib.themis` | lib | 42 | 42 | 42 | 42 | 8027 |
+
+| R1 negative program | stage1 exit | output exists | stage1 stderr | stage0 checker exit |
+|---|---:|---|---|---:|
+| `tests/selfhost/corpus/negative/bad_enum_syntax.themis` | 1 | False | `ERROR: SYN: expected identifier at 111` | 1 |
+| `tests/selfhost/corpus/negative/bad_pattern_syntax.themis` | 1 | False | `ERROR: SYN: expected pattern at 189` | 1 |
+| `tests/selfhost/corpus/negative/unknown_type.themis` | 1 | False | `ERROR: TYP: unknown type Missing at 103` | 1 |
+
 ## Checks
 
 | Check | Result | Detail |
@@ -63,7 +87,7 @@ or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-
 | stage1_object_built | pass |  |
 | stage1_linked | pass | $WORK/stage1 |
 | stage1_self_compile | pass |  |
-| stage1_self_compile_produces_tir | pass | bytes=3754809 |
+| stage1_self_compile_produces_tir | pass | bytes=5596306 |
 | stage2_object_built | pass |  |
 | stage2_linked | pass | $WORK/stage2 |
 | examples/hello.themis :: stage0_lower | pass |  |
@@ -120,7 +144,7 @@ or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-
 | tests/selfhost/programs/text_ops.themis :: stage0_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"65842048ebd1bc34b9ba7df8b2487fbda0d93af87985d0daaafc21e6f785f194" |
 | tests/selfhost/programs/text_ops.themis :: stage0_exit | pass | stage0 exit=42 expected=42 |
 | tests/selfhost/programs/text_ops.themis :: stage1_compile | pass |  |
-| tests/selfhost/programs/text_ops.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"1e83978cab66e10721c16595e8c83a67c96ea03d84ce4a11a3c6ddabb4afbf08" |
+| tests/selfhost/programs/text_ops.themis :: stage1_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"4b035856d03d353fc635cea2edab0e1392945c72a0c3163df446b7e2087be472" |
 | tests/selfhost/programs/text_ops.themis :: stage1_exit | pass | stage1 exit=42 expected=42 |
 | tests/selfhost/programs/text_ops.themis :: stage0_stage1_projection_equal | pass |  |
 | tests/selfhost/programs/text_ops.themis :: stage2_compile | pass |  |
@@ -156,12 +180,96 @@ or producer-chosen. stage1 and stage2 TIR for the same program is compared byte-
 | tests/selfhost/programs/mut_assign.themis :: stage2_compile | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_exit | pass | stage2 exit=42 expected=42 |
-| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951" |
+| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"9094e17678c4c1e6a02bb6fe45c665b72e66e2cdf3e1ffd1f3209b12d4772c20" |
 | stage2_self_compile | pass |  |
 | stage1_stage2_self_tir_byte_identical | pass |  |
-| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951" |
-| stage2_stage3_object_byte_identical | pass | stage2=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a stage3=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a |
+| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"9094e17678c4c1e6a02bb6fe45c665b72e66e2cdf3e1ffd1f3209b12d4772c20" |
+| stage2_stage3_object_byte_identical | pass | stage2=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c stage3=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c |
 | negative_program_rejected | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146 |
+| r1_full_corpus_suite | pass | checks=83/83 |
+| r1::toolchain_binaries_present | pass | themis-lower, themis-build, tir-check, themis-check |
+| r1::host_runtime_archive_built | pass |  |
+| r1::stage1_lowered_by_stage0 | pass |  |
+| r1::stage1_object_built | pass |  |
+| r1::stage1_linked | pass | $WORK/stage1 |
+| r1::stage1_self_compile_for_stage2 | pass |  |
+| r1::stage2_object_built | pass |  |
+| r1::stage2_linked | pass | $WORK/stage2 |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage0_exit | pass | exit=43 expected=43  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_exit | pass | exit=43 expected=43  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/result_ok_err.themis :: stage2_exit | pass | exit=43 expected=43  |
+| r1::tests/selfhost/corpus/enums.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/enums.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/enums.themis :: stage0_exit | pass | exit=44 expected=44  |
+| r1::tests/selfhost/corpus/enums.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/enums.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/enums.themis :: stage1_exit | pass | exit=44 expected=44  |
+| r1::tests/selfhost/corpus/enums.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/enums.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/enums.themis :: stage2_exit | pass | exit=44 expected=44  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage0_exit | pass | exit=35 expected=35  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_exit | pass | exit=35 expected=35  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/patterns_themis.themis :: stage2_exit | pass | exit=35 expected=35  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage0_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/patterns_catchall.themis :: stage2_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage0_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage1_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/float_arith.themis :: stage2_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/option_general.themis :: stage0_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/option_general.themis :: stage1_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/option_general.themis :: stage2_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_lower | pass |  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage0_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_compile | pass |  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_tir_check | pass | ok |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_exit | pass | exit=42 expected=42  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage2_compile | pass |  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage1_stage2_tir_byte_identical | pass |  |
+| r1::tests/selfhost/corpus/bytes_lib.themis :: stage2_exit | pass | exit=42 expected=42  |
+| r1::stage1_self_compile | pass |  |
+| r1::stage1_self_tir_check | pass | ok |
+| r1::stage2_self_compile | pass |  |
+| r1::stage1_stage2_self_tir_byte_identical | pass |  |
+| r1::stage2_self_tir_check | pass | ok |
+| r1::stage2_stage3_object_byte_identical | pass | stage2=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c stage3=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c |
+| r1::negative :: tests/selfhost/corpus/negative/bad_enum_syntax.themis | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected identifier at 111 |
+| r1::negative_stage0 :: tests/selfhost/corpus/negative/bad_enum_syntax.themis | pass | stage0 check exit=1 |
+| r1::negative :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected pattern at 189 |
+| r1::negative_stage0 :: tests/selfhost/corpus/negative/bad_pattern_syntax.themis | pass | stage0 check exit=1 |
+| r1::negative :: tests/selfhost/corpus/negative/unknown_type.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown type Missing at 103 |
+| r1::negative_stage0 :: tests/selfhost/corpus/negative/unknown_type.themis | pass | stage0 check exit=1 |
 
 ## Exact commands
 
@@ -236,12 +344,16 @@ stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/re
 stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json
 stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .
 stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json
+R1 full corpus suite: python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json
 ```
 
 ## Scope limits
 
-The self-hosted compiler implements the declared bootstrap subset SB-0.1 only; see
-`docs/design/selfhost-bootstrap.md`. It is not a full self-hosted Themis compiler.
+The self-hosted compiler implements the declared SB-0.1 bootstrap subset plus the R1
+full-language extension (Result, enums with payloads, general patterns, Float, general
+Option, Bytes, and the R1 negative cases checked by the R1 full-corpus runner); see
+`docs/design/selfhost-bootstrap.md` and the selfhost full-language coverage matrix (working tracking record). It is not
+a full self-hosted Themis compiler; R2-R5 rows remain open.
 The C launcher (`selfhost/launcher.c`) performs only file I/O around the exported
 `compile_program(Text, Allocator) -> Text` function; parsing, checks and TIR emission
 are Themis source. The bootstrap build raises the declared recursion budget in the TIR
