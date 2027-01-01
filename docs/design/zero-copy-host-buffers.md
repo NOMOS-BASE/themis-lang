@@ -1,7 +1,13 @@
 # Zero-copy host-buffer reads for file, socket, TLS and DNS
 
-Status: design proposal for the owner zero-copy requirement; implementation is
-pending lead GO after the selfhost-dev output-sink change lands.
+Status: design approved by the lead (ABI 0.6.0 additive bump with the four
+direct-into symbols, 1 MiB network/file direct-read cap, DNS/directory any
+positive capacity, direct-into caller-buffer convention accepted as
+transitional); implementation is pending lead GO after the selfhost-dev
+output-sink change lands. The specification edits (`spec/abi/themis-abi-arm64.md`
+0.6.0, `spec/stdlib/themis-stdlib.md` 0.0.9), this design and the
+`tests/zero-copy` scaffolding are committed ahead of the GO; host-runtime,
+bindings and standard-library implementation edits are not.
 Date: 1 January 2027.
 Scope: `std.fs.file`, `std.fs.dir`, `std.net.socket`, `std.net.tls`,
 `std.net.dns`, `std.http.server`, `std.proto.http`, `std.proto.websocket`,
@@ -254,7 +260,7 @@ existing host argument convention already expands a `text` parameter to
 `(ptr, len)` in any parameter position, and a host result stays one `i64`.
 The new bindings in `std/host-bindings.json` are:
 
-| Module | Function (private intrinsic) | Host symbol | Binding params |
+| Module | Function (exported raw intrinsic; internal binding only) | Host symbol | Binding params |
 |---|---|---|---|
 | `std.fs.file` | `rt_fs_read_into_raw` | `themis_rt_fs_read` | `["i64", "i64", "text"]` |
 | `std.fs.dir` | `rt_fs_dir_name_into_raw` | `themis_rt_fs_dir_name_into` | `["i64", "i64", "text"]` |
@@ -263,6 +269,13 @@ The new bindings in `std/host-bindings.json` are:
 | `std.net.tls` | `rt_net_recv_into_raw` | `themis_rt_net_recv_into` | `["i64", "i64", "text", "i64", "i64"]` |
 | `std.net.dns` | `rt_net_resolve_addr_into_raw` | `themis_rt_net_resolve_addr_into` | `["i64", "text", "i64", "i64", "i64", "i64", "text"]` |
 | `std.proto.http`, `std.proto.websocket`, `std.http.server` | receive helper intrinsic | `themis_rt_net_recv_into` | `["i64", "i64", "text", "i64", "i64"]` |
+
+Each new raw intrinsic carries a `grant` capability parameter, so it is
+declared `export` like the existing `rt_*_raw` intrinsics (the grant
+parameter model admits a grant parameter only on an entry function); it is an
+internal host-binding entry point, not a public standard-library operation.
+The existing `rt_*_raw`/`rt_*_bytes_raw` intrinsics, host-buffer producers and
+count-only operations stay as the compatibility fallback.
 
 `compiler/crates/llvm/src/host_bindings.rs` adds the four symbols to
 `HOST_SYMBOLS` (keeping the bootstrap three separate) and updates
@@ -438,12 +451,13 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
 - `std.fs.file/positive/large_zero_copy_read`: 1 MiB file written and read
   back through `file_read_into` with a 1 MiB buffer (content pattern split
   across writes; `expected_result: 0`).
-- `std.net.socket/positive/large_zero_copy_recv`: loopback TCP send of a
-  payload larger than 65536 bytes; loop `net_recv_bytes` into a large buffer
-  until total; assert total and content.
-- `std.net.tls/positive/large_zero_copy_recv`: same over the TLS loopback
-  (`tls_loopback` with the checked-in test certificate/anchors), verifying
-  `tls_recv_bytes` on TLS handles.
+- `std.net.socket/positive/large_zero_copy_recv`: loopback TCP send of
+  262144 bytes in 32 KiB chunks (each chunk sent before its receive loop, so
+  the single-threaded loopback does not block on the socket buffer); loop
+  `net_recv_bytes` into a 1 MiB buffer; assert total and sampled content.
+- `std.net.tls/positive/large_zero_copy_recv`: same 262144-byte/32 KiB-chunk
+  pattern over the TLS loopback (`tls_loopback` with the checked-in test
+  certificate/anchors), verifying `tls_recv_bytes` on TLS handles.
 - `std.net.dns/negative/resolve_addr_buffer_too_small`: `dns_resolve_addr`
   into a too-small buffer returns `STD-E-NET-10` and leaves the buffer
   untouched (direct path, no host buffer).
@@ -488,13 +502,33 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
 
 ## 9. Open decisions and risks
 
-1. **ABI bump 0.6.0 and pin updates.** Adding four published symbols changes
-   the ABI section 3.4 row count from 61 to 65 and the
-   `BINDINGS_ABI_ARTIFACT_VERSION`; `tests/post-v1/run_post_v1_suite.py`
-   currently asserts 61 ABI symbols and the 0.5.0 artifact version, and the
-   stdlib `RESULTS` records the parsed count. Lead must authorize the 0.6.0
-   bump (or choose to keep the symbol addition unpublished, which would not
-   support direct socket/TLS/DNS zero-copy). This is the main GO decision.
+1. **ABI bump 0.6.0 and pin updates (AUTHORIZED by lead).** Adding the four
+   published symbols changes the ABI section 3.4 row count from 61 to 65 and
+   `BINDINGS_ABI_ARTIFACT_VERSION` to 0.6.0. The lead authorized the additive
+   bump and will update the release-doc, post-v1 and ABI-count pins at
+   freeze. Exact pins known at design time:
+   - `compiler/crates/llvm/src/host_bindings.rs`: `BINDINGS_ABI_ARTIFACT_VERSION`
+     `0.5.0` -> `0.6.0`; `HOST_SYMBOLS` adds the four symbols (the bootstrap
+     three stay separate).
+   - `std/host-bindings.json`: header `abi_artifact_version` `0.5.0` -> `0.6.0`;
+     new binding entries.
+   - `tests/stdlib/harness/tests/harness_integration.rs`: ABI symbol count
+     assertion already moved to 65; synthetic host-bindings manifest version
+     string moves to `0.6.0` with the implementation.
+   - `tests/post-v1/run_post_v1_suite.py`: `EXPECTED_ABI_SYMBOLS = 61` and the
+     `**Version:** 0.5.0` / `abi_artifact_version == "0.5.0"` checks; owned by
+     the lead at freeze.
+   - `tests/post-v1/RESULTS.json`, `tests/post-v1/RESULTS.md`: recorded ABI
+     0.5.0 / 61-symbol evidence; re-recorded by the lead at freeze.
+   - `tests/stdlib/RESULTS.json`, `tests/stdlib/RESULTS.md`: parsed ABI symbol
+     count and stdlib artifact version (0.0.9 after the implementation suite
+     run); regenerated by the stdlib suite.
+   - `spec/abi/themis-abi-arm64.md` (0.6.0, 65 rows), `spec/stdlib/themis-stdlib.md`
+     (0.0.9) and documentation-index/release docs that cite these versions;
+     the release-doc pins are owned by the lead at freeze.
+   The four symbols are confirmed as the exact additive count (61 + 4 = 65);
+   the bootstrap-private output sink symbols are not part of the published
+   count.
 2. **File-only scope alternative.** Reusing `_themis_rt_fs_read` gives file
    zero-copy with no new symbol and no ABI bump. It does not cover socket,
    TLS or DNS; the design includes them as the owner requested.
@@ -518,11 +552,18 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
    implementation waits for its commit and GO. The four published symbols
    must be added to `HOST_SYMBOLS` without disturbing the three
    bootstrap-private symbols.
-7. **Existing stdlib TIR documents.** Modules whose bindings/implementation
-   change still pass LOAD-01 (export table unchanged) and LOAD-05 (tracked
-   TIR pairs are independent verifier fixtures). No LOAD-01 expectation
-   changes because no public export is added or renamed. Internal private
-   intrinsics are not in the export table.
+7. **Existing stdlib TIR documents and LOAD-01.** The eight modified modules
+   (`std.fs.file`, `std.fs.dir`, `std.net.socket`, `std.net.tls`, `std.net.dns`,
+   `std.proto.http`, `std.proto.websocket`, `std.http.server`) gain one or two
+   exported `rt_*_into_raw` host-binding intrinsics in their export tables;
+   their `reloadable/load_01/expected.json` export lists are regenerated from
+   the built object metadata (precedent: WP-29 regenerated LOAD-01 lists when
+   adding exported raw intrinsics). No existing public operation is renamed or
+   removed, and no existing fixture expectation changes beyond the regenerated
+   LOAD-01 export lists. The tracked LOAD-05 TIR pairs are independent
+   verifier fixtures over frozen documents; they are not regenerated by this
+   change (the verifier change-class check does not read the live module), and
+   the fixture IDs/results stay unchanged.
 8. **Host stats line.** `THEMIS_RT_STATS=1` adds a stderr line only when set;
    it is not part of the ABI and existing stderr checks ignore non
    `themis-runtime-check:` lines. If a reviewer objects to any

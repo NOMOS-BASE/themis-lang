@@ -1,20 +1,44 @@
 # tests/zero-copy -- direct host-read (zero-copy) evidence
 
-Design-only placeholder for task-23; the implementation and this runner land
-after the lead GO (and after the selfhost-dev output-sink commit). The
-authoritative design, ABI rows, lifetime rules and test matrix are in
+Task-23 evidence harness. `run_zero_copy_suite.py` is in place as the
+scaffolding for the lead-GO implementation; the host-runtime counters and the
+direct-into symbols it parses land with the implementation after the
+selfhost-dev output-sink commit. The authoritative design, ABI rows, lifetime
+rules and test matrix are in
 [`docs/design/zero-copy-host-buffers.md`](../../docs/design/zero-copy-host-buffers.md).
 
-Planned contents:
+Contents:
 
-- `run_zero_copy_suite.py` -- builds/uses the release `themis-build`, runs the
-  host-runtime zero-copy tests, runs the selected stdlib large/zero-copy
-  fixtures with `THEMIS_RT_STATS=1`, parses the `themis-rt-stats:` stderr line
-  from the harness JSON report and asserts zero host-buffer allocations and
-  zero `buf_copy` calls/bytes with nonzero direct-read calls/bytes. Writes
-  deterministic `RESULTS.json` and `RESULTS.md`.
+- `run_zero_copy_suite.py` -- builds the stdlib QA harness, runs
+  `cargo test -p themis-host-runtime --test zero_copy -- --test-threads=1`,
+  runs the selected stdlib fixtures through the harness with
+  `THEMIS_RT_STATS=1`, parses the `themis-rt-stats:` line from the harness JSON
+  `stderr` field and asserts `host_buf_allocations == 0`,
+  `buf_copy_calls == 0`, `buf_copy_bytes == 0`, at least one direct read call
+  and the case's expected direct-read bytes. It writes deterministic
+  `RESULTS.json` and `RESULTS.md` (revision and counters, no timestamps or
+  elapsed times). `--no-write` and `--json` are supported.
 - `RESULTS.json`, `RESULTS.md` -- recorded counters and pass/fail per case
   after implementation.
+
+Pin list for the ABI 0.6.0 / stdlib 0.0.9 update (lead updates the release,
+post-v1 and documentation-index pins at freeze): `spec/abi/themis-abi-arm64.md`
+(0.6.0, 65 rows) and `spec/stdlib/themis-stdlib.md` (0.0.9) are updated here;
+`compiler/crates/llvm/src/host_bindings.rs` (`BINDINGS_ABI_ARTIFACT_VERSION`,
+`HOST_SYMBOLS`), `std/host-bindings.json` (`abi_artifact_version`, new
+bindings), `tests/stdlib/harness/tests/harness_integration.rs` (ABI count 65
+updated, synthetic manifest version 0.6.0 with the implementation),
+`tests/post-v1/run_post_v1_suite.py` and `tests/post-v1/RESULTS.*`,
+`tests/stdlib/RESULTS.*`, `docs/README.md`, `docs/technical-roadmap.md`,
+`docs/plan/build-plan.md`, `docs/feature-roadmap.md`, `spec/documentation-index.md`
+and release docs are the remaining pins.
+
+Required host-runtime evidence (in `compiler/crates/host-runtime/tests/zero_copy.rs`):
+direct-into file/socket/TLS/UDP/DNS/dir tests with payload and counter
+assertions, negative/refusal cases, and `host_buffer_fallback_counters`
+proving the old `*_bytes` + `buf_copy` path increments
+`host_buf_allocations`/`buf_copy_bytes` while the direct path leaves them at
+zero.
 
 Planned proof matrix (once implemented):
 
@@ -30,4 +54,6 @@ Planned proof matrix (once implemented):
 | fallback (old path) | `_themis_rt_*_bytes` + `_themis_rt_buf_copy` | host-runtime fallback counter test | host buffers > 0, buf_copy bytes > 0 |
 
 The full stdlib suite (`python3 tests/stdlib/run_stdlib_suite.py`) remains the
-regression gate for all existing fixtures and APIs.
+regression gate for all existing fixtures and APIs. The spec pins this change
+touches are ABI 0.6.0 (65 published symbols; `tests/post-v1` and release docs
+are updated by the lead at freeze) and THEMIS-STDLIB-001 0.0.9.
