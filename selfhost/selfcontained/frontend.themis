@@ -1,0 +1,859 @@
+  // ---- self-contained Themis subset source front end (stage0-built seed C0) ----
+  // Line-oriented front end for the documented subset in
+  // selfhost/selfcontained/README.md. It generates TIR JSON consumed by
+  // emit_tir_program; all strings are kept short to respect the seed parser's
+  // literal-token limits.
+  record sf_st { line: Text, pos: Int, nval: Int, nblk: Int, cur: Text, blocks: Text, cur_blk: Int, cur_params: Text, env: Text, ftable: Text, rv: Int, ok: Bool, done: Bool }
+  record sf_line { text: Text, next: Int, eof: Bool }
+  record sf_tok { text: Text, next: Int, ok: Bool }
+  record sf_fnhead { name: Text, args_json: Text, env: Text, nparams: Int, ok: Bool }
+  record sf_pinfo { args: Text, env: Text, count: Int, ok: Bool }
+  record sf_body { blocks: Text, next: Int, ok: Bool }
+  record sf_ftab { table: Text, count: Int }
+  record sf_strres { text: Text, next: Int, ok: Bool }
+  record sf_ap { st: sf_st, args: Text, count: Int, ok: Bool }
+  fn sf_bt (b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret match byte_text(int_and(b, 255), heap) { some(x) -> x, none -> "" }
+    end
+  end
+  fn sf_slice (t: Text, a: Int, b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret match text_slice(t, a, b, heap) { some(x) -> x, none -> "" }
+    end
+  end
+  fn sf_c2 (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(a, b, heap)
+    end
+  end
+  fn sf_c3 (a: Text, b: Text, c: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(a, b, heap), c, heap)
+    end
+  end
+  fn sf_c4 (a: Text, b: Text, c: Text, d: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(a, b, heap), text_concat(c, d, heap), heap)
+    end
+  end
+  fn sf_c5 (a: Text, b: Text, c: Text, d: Text, e: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(a, b, heap), text_concat(c, text_concat(d, e, heap), heap), heap)
+    end
+  end
+  fn sf_byte (t: Text, i: Int) -> Int effects none do
+    ret match text_byte_at(t, i) { some(b) -> b, none -> 0 sub 1 }
+  end
+  fn sf_len (t: Text) -> Int effects none do
+    ret text_len(t)
+  end
+  fn sf_is_digit (b: Int) -> Bool effects none do
+    ret (b ge 48) and (b le 57)
+  end
+  fn sf_is_alpha (b: Int) -> Bool effects none do
+    ret ((b ge 65) and (b le 90)) or ((b ge 97) and (b le 122)) or (b eq 95)
+  end
+  fn sf_is_ident (b: Int) -> Bool effects none do
+    ret sf_is_alpha(b) or sf_is_digit(b)
+  end
+  fn sf_is_space (b: Int) -> Bool effects none do
+    ret (b eq 32) or (b eq 9) or (b eq 13)
+  end
+  fn sf_intstr (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if n lt 0 then sf_c2("-", sf_intstr(0 sub n, heap), heap) else if n lt 10 then sf_bt(48 add n, heap) else sf_c2(sf_intstr(n div 10, heap), sf_bt(48 add (n rem 10), heap), heap)
+    end
+  end
+  fn sf_hexchar (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let d: Text = "0123456789ABCDEF"
+      ret sf_slice(d, int_and(n, 15), int_and(n, 15) add 1, heap)
+    end
+  end
+  fn sf_escape (t: Text, i: Int, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if i ge n then "" else sf_escape_step(t, i, n, heap)
+    end
+  end
+  fn sf_escape_step (t: Text, i: Int, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let b: Int = sf_byte(t, i)
+      let part: Text = if b eq 34 then "u{92}u{22}" else if b eq 92 then "u{92}u{92}" else if b eq 10 then "u{92}n" else if b eq 9 then "u{92}t" else if b eq 13 then "u{92}r" else if (b lt 32) or (b gt 126) then sf_c3("u{92}u{117}00", sf_hexchar(b div 16, heap), sf_hexchar(b rem 16, heap), heap) else sf_bt(b, heap)
+      ret sf_c2(part, sf_escape(t, i add 1, n, heap), heap)
+    end
+  end
+  fn sf_quote (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c4("u{22}", sf_escape(t, 0, sf_len(t), heap), "u{22}", "", heap)
+    end
+  end
+  fn sf_find_text (t: Text, needle: Text, i: Int) -> Int effects none do
+    let n: Int = sf_len(t)
+    let m: Int = sf_len(needle)
+    ret if i add m gt n then 0 sub 1 else if sf_eq_range(t, i, needle, 0, m) then i else sf_find_text(t, needle, i add 1)
+  end
+  fn sf_eq_range (t: Text, i: Int, lit: Text, k: Int, m: Int) -> Bool effects none do
+    ret if k ge m then true else if sf_byte(t, i add k) eq sf_byte(lit, k) then sf_eq_range(t, i, lit, k add 1, m) else false
+  end
+  fn sf_ident_end (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then i else if sf_is_ident(sf_byte(t, i)) then sf_ident_end(t, i add 1, n) else i
+  end
+  fn sf_digits_end (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then i else if sf_is_digit(sf_byte(t, i)) then sf_digits_end(t, i add 1, n) else i
+  end
+  fn sf_int (t: Text, i: Int, n: Int, acc: Int) -> Int effects none do
+    let b: Int = sf_byte(t, i)
+    ret if i ge n then acc else if sf_is_digit(b) then sf_int(t, i add 1, n, acc mul 10 add (b sub 48)) else acc
+  end
+  fn sf_skip_pos (t: Text, i: Int) -> Int effects none do
+    ret if i ge sf_len(t) then i else if (sf_byte(t, i) eq 32) or (sf_byte(t, i) eq 9) then sf_skip_pos(t, i add 1) else i
+  end
+  fn sf_trim_left (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then i else if sf_is_space(sf_byte(t, i)) then sf_trim_left(t, i add 1, n) else i
+  end
+  fn sf_trim_right (t: Text, i: Int, j: Int) -> Int effects none do
+    ret if j le i then i else if sf_is_space(sf_byte(t, j sub 1)) then sf_trim_right(t, i, j sub 1) else j
+  end
+  fn sf_trim (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(t)
+      let a: Int = sf_trim_left(t, 0, n)
+      let b: Int = sf_trim_right(t, a, n)
+      ret if b le a then "" else sf_slice(t, a, b, heap)
+    end
+  end
+  fn sf_line_end (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if sf_byte(t, i) eq 10 then i else sf_line_end(t, i add 1, n)
+  end
+  fn sf_next_line (src: Text, pos: Int, allocator heap: Allocator) -> sf_line effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(src)
+      let e: Int = sf_line_end(src, pos, n)
+      let txt: Text = if e le pos then "" else sf_slice(src, pos, e, heap)
+      ret { text: txt, next: (if e lt n then e add 1 else n), eof: e ge n }
+    end
+  end
+  fn sf_kw_at (t: Text, pos: Int, kw: Text) -> Int effects none do
+    let p: Int = sf_skip_pos(t, pos)
+    let m: Int = sf_len(kw)
+    ret if sf_eq_range(t, p, kw, 0, m) and ((p add m ge sf_len(t)) or (sf_is_ident(sf_byte(t, p add m)) eq false)) then p add m else 0 sub 1
+  end
+  fn sf_setpos (s: sf_st, p: Int) -> sf_st effects none do
+    let mut x: sf_st = s
+    x.pos = p
+    ret x
+  end
+  fn sf_fail (s: sf_st) -> sf_st effects none do
+    let mut x: sf_st = s
+    x.ok = false
+    ret x
+  end
+  fn sf_expect_kw (s: sf_st, kw: Text) -> sf_st effects none do
+    let p: Int = sf_kw_at(s.line, s.pos, kw)
+    ret if p lt 0 then sf_fail(s) else sf_setpos(s, p)
+  end
+  fn sf_env_lookup (table: Text, name: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let pat: Text = sf_c3(";", name, "=", heap)
+      let p: Int = sf_find_text(table, pat, 0)
+      let st: Int = p add sf_len(pat)
+      ret if p lt 0 then 0 sub 1 else sf_int(table, st, sf_len(table), 0)
+    end
+  end
+  fn sf_table_add (table: Text, name: Text, v: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c5(table, ";", name, "=", sf_c2(sf_intstr(v, heap), ";", heap), heap)
+    end
+  end
+  fn sf_id (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c2("v", sf_intstr(n, heap), heap)
+    end
+  end
+  fn sf_bid (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c2("b", sf_intstr(n, heap), heap)
+    end
+  end
+  fn sf_add_instr (s: sf_st, instr: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      x.cur = if sf_len(x.cur) eq 0 then instr else sf_c3(x.cur, ",", instr, heap)
+      ret x
+    end
+  end
+  fn sf_add_block (blocks: Text, blk: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if sf_len(blocks) eq 0 then blk else sf_c3(blocks, ",", blk, heap)
+    end
+  end
+  fn sf_block_json (bid: Int, instrs: Text, params: Text, term: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c4("{u{22}idu{22}:u{22}", sf_bid(bid, heap), "u{22},u{22}instructionsu{22}:[", instrs, heap)
+      let b: Text = sf_c4("],u{22}paramsu{22}:", params, ",u{22}terminatoru{22}:", term, heap)
+      ret sf_c2(a, sf_c2(b, "}", heap), heap)
+    end
+  end
+  fn sf_term_br (target: Int, arg: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let args: Text = if arg lt 0 then "[]" else sf_c4("[u{22}", sf_id(arg, heap), "u{22}]", "", heap)
+      ret sf_c4("{u{22}argsu{22}:", args, ",u{22}kindu{22}:u{22}bru{22},u{22}targetu{22}:u{22}", sf_c2(sf_bid(target, heap), "u{22}}", heap), heap)
+    end
+  end
+  fn sf_term_ret (val: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c4("{u{22}kindu{22}:u{22}returnu{22},u{22}valueu{22}:u{22}", sf_id(val, heap), "u{22}}", "", heap)
+    end
+  end
+  fn sf_instr_const_i (vid: Int, val: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c3("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}constu{22},", heap)
+      let b: Text = "u{22}typeu{22}:{u{22}kindu{22}:u{22}i64u{22}},u{22}valueu{22}:"
+      ret sf_c4(a, b, sf_intstr(val, heap), "}", heap)
+    end
+  end
+  fn sf_instr_const_b (vid: Int, val: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c3("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}constu{22},u{22}typeu{22}:", heap)
+      let b: Text = sf_c4("{u{22}kindu{22}:u{22}boolu{22}},u{22}valueu{22}:", (if val then "true" else "false"), "}", "", heap)
+      ret sf_c2(a, b, heap)
+    end
+  end
+  fn sf_instr_const_t (vid: Int, val: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c3("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}constu{22},u{22}typeu{22}:", heap)
+      let b: Text = sf_c4("{u{22}kindu{22}:u{22}textu{22}},u{22}valueu{22}:", sf_quote(val, heap), "}", "", heap)
+      ret sf_c2(a, b, heap)
+    end
+  end
+  fn sf_instr_binop (vid: Int, op: Text, a: Int, b: Int, ty: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c5("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}binopu{22},u{22}opu{22}:u{22}", op, "u{22},u{22}operandsu{22}:[", heap)
+      let q: Text = sf_c4(sf_quote(sf_id(a, heap), heap), ",", sf_quote(sf_id(b, heap), heap), "],", heap)
+      let r: Text = sf_c3("u{22}typeu{22}:{u{22}kindu{22}:u{22}", ty, "u{22}}}", heap)
+      ret sf_c2(p, sf_c2(q, r, heap), heap)
+    end
+  end
+  fn sf_instr_unary (vid: Int, op: Text, a: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c5("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}unaryu{22},u{22}opu{22}:u{22}", op, "u{22},u{22}operandu{22}:u{22}", heap)
+      ret sf_c4(p, sf_id(a, heap), "u{22},u{22}typeu{22}:{u{22}kindu{22}:u{22}boolu{22}}}", "", heap)
+    end
+  end
+  fn sf_instr_text_len (vid: Int, a: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c3("{u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}text_lenu{22},u{22}textu{22}:u{22}", heap)
+      ret sf_c4(p, sf_id(a, heap), "u{22},u{22}typeu{22}:{u{22}kindu{22}:u{22}i64u{22}}}", "", heap)
+    end
+  end
+  fn sf_instr_text_concat (vid: Int, a: Int, b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c4("{u{22}allocatoru{22}:u{22}heapu{22},u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}text_concat", "u{22},u{22}leftu{22}:u{22}", heap)
+      let q: Text = sf_c4(sf_id(a, heap), "u{22},u{22}regionu{22}:u{22}rbu{22},u{22}rightu{22}:u{22}", sf_id(b, heap), "u{22},", heap)
+      let r: Text = "u{22}typeu{22}:{u{22}kindu{22}:u{22}textu{22}}}"
+      ret sf_c2(p, sf_c2(q, r, heap), heap)
+    end
+  end
+  fn sf_instr_alloc (vid: Int, ty: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c3("{u{22}allocatoru{22}:u{22}heapu{22},u{22}idu{22}:u{22}", sf_id(vid, heap), "u{22},u{22}kindu{22}:u{22}allocu{22},u{22}regionu{22}:u{22}rbu{22},u{22}typeu{22}:", heap)
+      let q: Text = sf_c3("{u{22}kindu{22}:u{22}", ty, "u{22}}", heap)
+      ret sf_c2(p, sf_c2(q, "}", heap), heap)
+    end
+  end
+  fn sf_instr_call (vid: Int, callee: Int, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let p: Text = sf_c3("{u{22}argumentsu{22}:", args, ",u{22}calleeu{22}:u{22}", heap)
+      let q: Text = sf_c4("f", sf_intstr(callee, heap), "u{22},u{22}idu{22}:u{22}", sf_id(vid, heap), heap)
+      ret sf_c4(p, q, "u{22},u{22}kindu{22}:u{22}callu{22},u{22}typeu{22}:{u{22}kindu{22}:u{22}i64u{22}}}", "", heap)
+    end
+  end
+  fn sf_cond_term (cond: Int, then_b: Int, else_b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c4("{u{22}condu{22}:u{22}", sf_id(cond, heap), "u{22},u{22}elseu{22}:{u{22}argsu{22}:[],u{22}targetu{22}:u{22}", sf_bid(else_b, heap), heap)
+      let b: Text = "u{22}},u{22}kindu{22}:u{22}cond_bru{22},u{22}thenu{22}:{u{22}argsu{22}:[],u{22}targetu{22}:u{22}"
+      let c: Text = sf_c2(sf_bid(then_b, heap), "u{22}}}", heap)
+      ret sf_c2(a, sf_c2(b, c, heap), heap)
+    end
+  end
+  fn sf_join_param (v: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c4("[{u{22}idu{22}:u{22}", sf_id(v, heap), "u{22},u{22}typeu{22}:{u{22}kindu{22}:u{22}i64u{22}}}]", "", heap)
+    end
+  end
+  fn sf_emit_binop (s: sf_st, op: Text, a: Int, b: Int, ty: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_binop(vid, op, a, b, ty, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_unary (s: sf_st, op: Text, a: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_unary(vid, op, a, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_const_i (s: sf_st, val: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_const_i(vid, val, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_const_b (s: sf_st, val: Bool, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_const_b(vid, val, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_const_t (s: sf_st, val: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_const_t(vid, val, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_text_len (s: sf_st, a: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_text_len(vid, a, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_text_concat (s: sf_st, a: Int, b: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_text_concat(vid, a, b, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_alloc (s: sf_st, ty: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_alloc(vid, ty, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_emit_call (s: sf_st, callee: Int, args: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: sf_st = s
+      let vid: Int = x.nval
+      let instr: Text = sf_instr_call(vid, callee, args, heap)
+      x = sf_add_instr(x, instr, heap)
+      x.nval = vid add 1
+      x.rv = vid
+      ret x
+    end
+  end
+  fn sf_find_char (t: Text, ch: Int, i: Int) -> Int effects none do
+    ret if i ge sf_len(t) then 0 sub 1 else if sf_byte(t, i) eq ch then i else sf_find_char(t, ch, i add 1)
+  end
+  fn sf_hexval (b: Int) -> Int effects none do
+    ret if sf_is_digit(b) then b sub 48 else if (b ge 65) and (b le 70) then b sub 55 else if (b ge 97) and (b le 102) then b sub 87 else 0
+  end
+  fn sf_hex_parse (t: Text, i: Int, e: Int, acc: Int) -> Int effects none do
+    ret if i ge e then acc else if sf_byte(t, i) eq 125 then acc else sf_hex_parse(t, i add 1, e, acc mul 16 add sf_hexval(sf_byte(t, i)))
+  end
+  fn sf_u_brace_end (t: Text, i: Int, e: Int) -> Int effects none do
+    ret if i ge e then e else if sf_byte(t, i) eq 125 then i add 1 else sf_u_brace_end(t, i add 1, e)
+  end
+  fn sf_src_unescape (t: Text, i: Int, e: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if i ge e then "" else sf_src_unescape_step(t, i, e, heap)
+    end
+  end
+  fn sf_src_unescape_step (t: Text, i: Int, e: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let b: Int = sf_byte(t, i)
+      let is_u: Bool = (b eq 117) and (i add 1 lt e) and (sf_byte(t, i add 1) eq 123)
+      let j: Int = if is_u then sf_u_brace_end(t, i add 2, e) else i add 1
+      let code: Int = if is_u then sf_hex_parse(t, i add 2, j, 0) else b
+      ret sf_c2(sf_bt(code, heap), sf_src_unescape(t, j, e, heap), heap)
+    end
+  end
+  fn sf_src_string (s: sf_st, allocator heap: Allocator) -> sf_strres effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = s.pos
+      let n: Int = sf_len(s.line)
+      let e: Int = sf_find_char(s.line, 34, p add 1)
+      let txt: Text = if e lt 0 then "" else sf_src_unescape(s.line, p add 1, e, heap)
+      ret { text: txt, next: (if e lt 0 then p else e add 1), ok: (p lt n) and (e ge 0) }
+    end
+  end
+  fn sf_string_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let r: sf_strres = sf_src_string(s, heap)
+      let out: sf_st = sf_emit_const_t(sf_setpos(s, r.next), r.text, heap)
+      ret if r.ok then out else sf_fail(sf_setpos(s, r.next))
+    end
+  end
+  fn sf_int_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = s.pos
+      let n: Int = sf_len(s.line)
+      let neg: Bool = sf_byte(s.line, p) eq 45
+      let st: Int = if neg then p add 1 else p
+      let e: Int = sf_digits_end(s.line, st, n)
+      let v: Int = sf_int(s.line, st, e, 0)
+      let out: sf_st = sf_emit_const_i(sf_setpos(s, e), (if neg then 0 sub v else v), heap)
+      ret out
+    end
+  end
+  fn sf_bool_expr (s: sf_st, val: Bool, endl: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      ret sf_emit_const_b(sf_setpos(s, endl), val, heap)
+    end
+  end
+  fn sf_paren_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_expr(sf_setpos(s, s.pos add 1), heap)
+      let b: sf_st = sf_expect_kw(a, ")")
+      ret b
+    end
+  end
+  fn sf_alloc_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p0: Int = sf_kw_at(s.line, s.pos, "alloc")
+      let a1: Int = sf_skip_pos(s.line, p0)
+      let e1: Int = sf_ident_end(s.line, a1, sf_len(s.line))
+      let a2: Int = sf_skip_pos(s.line, e1)
+      let e2: Int = sf_ident_end(s.line, a2, sf_len(s.line))
+      let ty: Text = if e2 gt a2 then sf_slice(s.line, a2, e2, heap) else ""
+      let tyk: Text = if ty eq "Text" then "text" else "i64"
+      let out: sf_st = sf_emit_alloc(sf_setpos(s, e2), tyk, heap)
+      ret if (p0 ge 0) and (e1 gt a1) and (e2 gt a2) then out else sf_fail(s)
+    end
+  end
+  fn sf_call_arg1 (s: sf_st, q: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_expr(sf_setpos(s, q add 1), heap)
+      ret sf_expect_kw(a, ")")
+    end
+  end
+  fn sf_call_text_concat (s: sf_st, q: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_expr(sf_setpos(s, q add 1), heap)
+      let b0: sf_st = sf_expect_kw(a, ",")
+      let b: sf_st = sf_parse_expr(b0, heap)
+      let p: Int = sf_skip_pos(b.line, b.pos)
+      let third: Bool = (p lt sf_len(b.line)) and (sf_byte(b.line, p) eq 44)
+      let c: sf_st = if third then sf_parse_expr(sf_setpos(b, p add 1), heap) else b
+      let d: sf_st = sf_expect_kw(c, ")")
+      let out: sf_st = sf_emit_text_concat(d, a.rv, b.rv, heap)
+      ret if a.ok and b.ok and c.ok and d.ok then out else sf_fail(d)
+    end
+  end
+  fn sf_parse_args (s: sf_st, allocator heap: Allocator) -> sf_ap effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_skip_pos(s.line, s.pos)
+      let n: Int = sf_len(s.line)
+      ret if (p lt n) and (sf_byte(s.line, p) eq 41) then { st: sf_setpos(s, p add 1), args: "[]", count: 0, ok: s.ok } else sf_parse_args_loop(sf_setpos(s, p), "[", 0, heap)
+    end
+  end
+  fn sf_parse_args_loop (s: sf_st, args: Text, count: Int, allocator heap: Allocator) -> sf_ap effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_expr(s, heap)
+      let item: Text = sf_c2(sf_quote(sf_id(a.rv, heap), heap), "", heap)
+      let na: Text = if count eq 0 then sf_c2(args, item, heap) else sf_c3(args, ",", item, heap)
+      let p: Int = sf_skip_pos(a.line, a.pos)
+      let n: Int = sf_len(a.line)
+      let c: Int = if p lt n then sf_byte(a.line, p) else 0 sub 1
+      ret if (not a.ok) or (p ge n) then { st: sf_fail(a), args: "", count: count, ok: false } else if c eq 44 then sf_parse_args_loop(sf_setpos(a, p add 1), na, count add 1, heap) else if c eq 41 then { st: sf_setpos(a, p add 1), args: sf_c2(na, "]", heap), count: count add 1, ok: true } else { st: sf_fail(a), args: "", count: count, ok: false }
+    end
+  end
+  fn sf_call_generic (s: sf_st, name: Text, q: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: sf_ap = sf_parse_args(sf_setpos(s, q add 1), heap)
+      let fid: Int = sf_env_lookup(s.ftable, name, heap)
+      let out: sf_st = sf_emit_call(ap.st, fid, ap.args, heap)
+      ret if ap.ok and (fid ge 0) then out else sf_fail(ap.st)
+    end
+  end
+  fn sf_ident_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_skip_pos(s.line, s.pos)
+      let n: Int = sf_len(s.line)
+      let e: Int = sf_ident_end(s.line, p, n)
+      let name: Text = sf_slice(s.line, p, e, heap)
+      let q: Int = sf_skip_pos(s.line, e)
+      let is_call: Bool = (q lt n) and (sf_byte(s.line, q) eq 40)
+      ret if is_call then sf_ident_call(sf_setpos(s, q), name, q, heap) else sf_ident_value(sf_setpos(s, e), name, heap)
+    end
+  end
+  fn sf_ident_call (s: sf_st, name: Text, q: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      ret if name eq "text_len" then sf_call_text_len(s, q, heap) else if name eq "text_concat" then sf_call_text_concat(s, q, heap) else sf_call_generic(s, name, q, heap)
+    end
+  end
+  fn sf_call_text_len (s: sf_st, q: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_expr(sf_setpos(s, q add 1), heap)
+      let b: sf_st = sf_expect_kw(a, ")")
+      let out: sf_st = sf_emit_text_len(b, a.rv, heap)
+      ret if a.ok and b.ok then out else sf_fail(b)
+    end
+  end
+  fn sf_ident_value (s: sf_st, name: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let v: Int = sf_env_lookup(s.env, name, heap)
+      let mut x: sf_st = s
+      x.rv = v
+      ret if v ge 0 then x else sf_fail(x)
+    end
+  end
+  fn sf_parse_primary (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_skip_pos(s.line, s.pos)
+      let n: Int = sf_len(s.line)
+      let x: sf_st = sf_setpos(s, p)
+      let c: Int = if p lt n then sf_byte(s.line, p) else 0 sub 1
+      ret if p ge n then sf_fail(x) else if c eq 40 then sf_paren_expr(x, heap) else if c eq 34 then sf_string_expr(x, heap) else if sf_is_digit(c) or ((c eq 45) and (p add 1 lt n) and sf_is_digit(sf_byte(s.line, p add 1))) then sf_int_expr(x, heap) else if sf_kw_at(s.line, p, "true") ge 0 then sf_bool_expr(x, true, sf_kw_at(s.line, p, "true"), heap) else if sf_kw_at(s.line, p, "false") ge 0 then sf_bool_expr(x, false, sf_kw_at(s.line, p, "false"), heap) else if sf_kw_at(s.line, p, "if") ge 0 then sf_parse_if(x, heap) else if sf_kw_at(s.line, p, "alloc") ge 0 then sf_alloc_expr(x, heap) else if sf_is_alpha(c) then sf_ident_expr(x, heap) else sf_fail(x)
+    end
+  end
+  fn sf_parse_unary (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_kw_at(s.line, s.pos, "not")
+      ret if p lt 0 then sf_parse_primary(s, heap) else sf_unary_not(sf_setpos(s, p), heap)
+    end
+  end
+  fn sf_unary_not (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_unary(s, heap)
+      let out: sf_st = sf_emit_unary(a, "not", a.rv, heap)
+      ret if a.ok then out else a
+    end
+  end
+  fn sf_parse_mul (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      ret sf_mul_tail(sf_parse_unary(s, heap), heap)
+    end
+  end
+  fn sf_mul_tail (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_kw_at(s.line, s.pos, "mul")
+      ret if p lt 0 then s else sf_mul_step(s, p, heap)
+    end
+  end
+  fn sf_mul_step (s: sf_st, p: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let lhs: Int = s.rv
+      let r: sf_st = sf_parse_unary(sf_setpos(s, p), heap)
+      let out: sf_st = sf_emit_binop(r, "mul", lhs, r.rv, "i64", heap)
+      ret if r.ok then sf_mul_tail(out, heap) else r
+    end
+  end
+  fn sf_parse_add (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      ret sf_add_tail(sf_parse_mul(s, heap), heap)
+    end
+  end
+  fn sf_add_tail (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = sf_kw_at(s.line, s.pos, "add")
+      let q: Int = sf_kw_at(s.line, s.pos, "sub")
+      ret if p ge 0 then sf_add_step(s, p, "add", heap) else if q ge 0 then sf_add_step(s, q, "sub", heap) else s
+    end
+  end
+  fn sf_add_step (s: sf_st, p: Int, op: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let lhs: Int = s.rv
+      let r: sf_st = sf_parse_mul(sf_setpos(s, p), heap)
+      let out: sf_st = sf_emit_binop(r, op, lhs, r.rv, "i64", heap)
+      ret if r.ok then sf_add_tail(out, heap) else r
+    end
+  end
+  fn sf_cmp_at (t: Text, pos: Int) -> Text effects none do
+    ret if sf_kw_at(t, pos, "eq") ge 0 then "eq" else if sf_kw_at(t, pos, "ne") ge 0 then "ne" else if sf_kw_at(t, pos, "lt") ge 0 then "lt" else if sf_kw_at(t, pos, "le") ge 0 then "le" else if sf_kw_at(t, pos, "gt") ge 0 then "gt" else if sf_kw_at(t, pos, "ge") ge 0 then "ge" else ""
+  end
+  fn sf_parse_cmp (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let a: sf_st = sf_parse_add(s, heap)
+      let op: Text = sf_cmp_at(a.line, a.pos)
+      ret if op eq "" then a else sf_cmp_step(a, op, heap)
+    end
+  end
+  fn sf_cmp_step (s: sf_st, op: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let endp: Int = sf_kw_at(s.line, s.pos, op)
+      let lhs: Int = s.rv
+      let r: sf_st = sf_parse_add(sf_setpos(s, endp), heap)
+      let out: sf_st = sf_emit_binop(r, op, lhs, r.rv, "bool", heap)
+      ret if r.ok then out else r
+    end
+  end
+  fn sf_parse_expr (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      ret sf_parse_cmp(s, heap)
+    end
+  end
+  fn sf_parse_if (s: sf_st, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let s0: sf_st = sf_expect_kw(s, "if")
+      let s1: sf_st = sf_parse_expr(s0, heap)
+      let condv: Int = s1.rv
+      let s2: sf_st = sf_expect_kw(s1, "then")
+      let join_b: Int = s2.nblk
+      let then_b: Int = join_b add 1
+      let else_b: Int = join_b add 2
+      let join_p: Int = s2.nval
+      let next_nval: Int = join_p add 1
+      let next_nblk: Int = join_b add 3
+      let outer_cur: Text = s2.cur
+      let outer_blocks: Text = s2.blocks
+      let outer_blk: Int = s2.cur_blk
+      let outer_params: Text = s2.cur_params
+      let env0: Text = s2.env
+      let mut ts: sf_st = sf_setpos(s2, s2.pos)
+      ts.cur = ""
+      ts.blocks = ""
+      ts.cur_blk = then_b
+      ts.cur_params = "[]"
+      ts.nval = next_nval
+      ts.nblk = next_nblk
+      let te: sf_st = sf_parse_expr(ts, heap)
+      let then_blk: Text = sf_block_json(then_b, te.cur, "[]", sf_term_br(join_b, te.rv, heap), heap)
+      let s_else: sf_st = sf_expect_kw(sf_setpos(te, te.pos), "else")
+      let mut es: sf_st = s_else
+      es.cur = ""
+      es.blocks = ""
+      es.cur_blk = else_b
+      es.cur_params = "[]"
+      es.nval = te.nval
+      es.nblk = next_nblk
+      es.env = env0
+      let ee: sf_st = sf_parse_expr(es, heap)
+      let else_blk: Text = sf_block_json(else_b, ee.cur, "[]", sf_term_br(join_b, ee.rv, heap), heap)
+      let cond_term: Text = sf_cond_term(condv, then_b, else_b, heap)
+      let outer_blk_json: Text = sf_block_json(outer_blk, outer_cur, outer_params, cond_term, heap)
+      let mut out: sf_st = ee
+      out.pos = ee.pos
+      out.nval = ee.nval
+      out.nblk = next_nblk
+      out.cur = ""
+      out.cur_blk = join_b
+      out.cur_params = sf_join_param(join_p, heap)
+      out.blocks = sf_add_block(sf_add_block(sf_add_block(outer_blocks, outer_blk_json, heap), then_blk, heap), else_blk, heap)
+      out.env = env0
+      out.rv = join_p
+      out.ok = s0.ok and s1.ok and s2.ok and te.ok and s_else.ok and es.ok and ee.ok
+      ret out
+    end
+  end
+  record sf_mres { fns: Text, ok: Bool, next: Int }
+  fn sf_header_name (line: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let t: Text = sf_trim(line, heap)
+      let n: Int = sf_len(t)
+      let is_comment: Bool = (n ge 2) and (sf_byte(t, 0) eq 47) and (sf_byte(t, 1) eq 47)
+      let p: Int = if is_comment then 0 sub 1 else sf_find_text(t, "fn ", 0)
+      let st: Int = sf_skip_pos(t, p add 3)
+      let e: Int = sf_ident_end(t, st, n)
+      ret if (p lt 0) or (e le st) then "" else sf_slice(t, st, e, heap)
+    end
+  end
+  fn sf_arg_obj (v: Int, name: Text, kind: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c4("{u{22}idu{22}:u{22}", sf_id(v, heap), "u{22},u{22}nameu{22}:u{22}", name, heap)
+      let b: Text = sf_c4("u{22},u{22}typeu{22}:{u{22}kindu{22}:u{22}", kind, "u{22}}}", "", heap)
+      ret sf_c2(a, b, heap)
+    end
+  end
+  fn sf_parse_params (params: Text, allocator heap: Allocator) -> sf_pinfo effects memory_mutate do
+    region rb alloc heap do
+      ret sf_params_loop(params, 0, "[", ";", 0, true, heap)
+    end
+  end
+  fn sf_params_loop (t: Text, pos: Int, args: Text, env: Text, count: Int, ok: Bool, allocator heap: Allocator) -> sf_pinfo effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(t)
+      ret if (pos ge n) or (not ok) then { args: sf_c2(args, "]", heap), env: env, count: count, ok: ok } else sf_params_take(t, pos, args, env, count, ok, heap)
+    end
+  end
+  fn sf_params_take (t: Text, pos: Int, args: Text, env: Text, count: Int, ok: Bool, allocator heap: Allocator) -> sf_pinfo effects memory_mutate do
+    region rb alloc heap do
+      let c: Int = sf_find_char(t, 44, pos)
+      let e: Int = if c lt 0 then sf_len(t) else c
+      let piece: Text = sf_trim(sf_slice(t, pos, e, heap), heap)
+      let np: Int = if c lt 0 then sf_len(t) else c add 1
+      let p: Int = sf_find_char(piece, 58, 0)
+      let nm0: Text = if p lt 0 then "" else sf_trim(sf_slice(piece, 0, p, heap), heap)
+      let tp: Text = if p lt 0 then "" else sf_trim(sf_slice(piece, p add 1, sf_len(piece), heap), heap)
+      let is_grant: Bool = (sf_len(piece) gt 0) and (sf_find_text(piece, "grant ", 0) eq 0)
+      let is_alloc: Bool = (sf_len(piece) gt 0) and (sf_find_text(piece, "allocator ", 0) eq 0)
+      let nm: Text = if is_alloc and (p gt 10) then sf_trim(sf_slice(piece, 10, p, heap), heap) else nm0
+      let kind: Text = if tp eq "Text" then "text" else "i64"
+      let goodtype: Bool = (tp eq "Int") or (tp eq "Bool") or (tp eq "Text") or (tp eq "Allocator")
+      let valid: Bool = (sf_len(piece) gt 0) and ok and goodtype and (p gt 0) and (not is_grant) and (sf_len(nm) gt 0)
+      let obj: Text = sf_arg_obj(count, nm, kind, heap)
+      let na: Text = if valid then sf_c3(args, (if count eq 0 then "" else ","), obj, heap) else args
+      let nenv: Text = if valid then sf_c3(env, nm, sf_c2("=", sf_c2(sf_intstr(count, heap), ";", heap), heap), heap) else env
+      let nc: Int = if valid then count add 1 else count
+      let nok: Bool = if (sf_len(piece) eq 0) or valid then ok else false
+      ret sf_params_loop(t, np, na, nenv, nc, nok, heap)
+    end
+  end
+  fn sf_parse_fnhead (line: Text, name: Text, allocator heap: Allocator) -> sf_fnhead effects memory_mutate do
+    region rb alloc heap do
+      let t: Text = sf_trim(line, heap)
+      let p: Int = sf_find_text(t, "fn ", 0)
+      let lp: Int = sf_find_char(t, 40, p add 3)
+      let rp: Int = if lp lt 0 then 0 sub 1 else sf_find_char(t, 41, lp add 1)
+      let ps: Text = if (lp lt 0) or (rp lt 0) then "" else sf_slice(t, lp add 1, rp, heap)
+      let pi: sf_pinfo = sf_parse_params(ps, heap)
+      ret { name: name, args_json: pi.args, env: pi.env, nparams: pi.count, ok: pi.ok and (sf_len(name) gt 0) and (rp gt lp) }
+    end
+  end
+  fn sf_init_state (env: Text, ftable: Text, nval: Int) -> sf_st effects none do
+    ret { line: "", pos: 0, nval: nval, nblk: 1, cur: "", blocks: "", cur_blk: 0, cur_params: "[]", env: env, ftable: ftable, rv: 0, ok: true, done: false }
+  end
+  fn sf_finish_ret (s: sf_st, val: Int, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let term: Text = sf_term_ret(val, heap)
+      let blk: Text = sf_block_json(s.cur_blk, s.cur, s.cur_params, term, heap)
+      let mut x: sf_st = s
+      x.blocks = sf_add_block(x.blocks, blk, heap)
+      x.cur = ""
+      x.done = true
+      ret x
+    end
+  end
+  fn sf_do_let (s: sf_st, t: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let body: Text = sf_trim(sf_slice(t, 4, sf_len(t), heap), heap)
+      let is_mut: Bool = (sf_len(body) ge 4) and (sf_find_text(body, "mut ", 0) eq 0)
+      let rest: Text = if is_mut then sf_trim(sf_slice(body, 4, sf_len(body), heap), heap) else body
+      let colon: Int = sf_find_char(rest, 58, 0)
+      let eqp: Int = sf_find_char(rest, 61, 0)
+      let nm: Text = if colon lt 0 then "" else sf_trim(sf_slice(rest, 0, colon, heap), heap)
+      let ex: Text = if eqp lt 0 then "" else sf_trim(sf_slice(rest, eqp add 1, sf_len(rest), heap), heap)
+      let mut es: sf_st = sf_setpos(s, 0)
+      es.line = ex
+      let er: sf_st = sf_parse_expr(es, heap)
+      let mut out: sf_st = er
+      out.line = s.line
+      out.pos = 0
+      out.env = sf_env_add(er.env, nm, er.rv, heap)
+      out.ok = s.ok and er.ok and (colon gt 0) and (eqp gt colon) and (sf_len(nm) gt 0)
+      ret out
+    end
+  end
+  fn sf_env_add (env: Text, name: Text, v: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret sf_c5(env, ";", name, "=", sf_c2(sf_intstr(v, heap), ";", heap), heap)
+    end
+  end
+  fn sf_do_ret (s: sf_st, t: Text, allocator heap: Allocator) -> sf_st effects memory_mutate do
+    region rb alloc heap do
+      let ex: Text = sf_trim(sf_slice(t, 4, sf_len(t), heap), heap)
+      let mut es: sf_st = sf_setpos(s, 0)
+      es.line = ex
+      let er: sf_st = sf_parse_expr(es, heap)
+      let out: sf_st = sf_finish_ret(er, er.rv, heap)
+      ret if er.ok then out else sf_fail(er)
+    end
+  end
+  fn sf_compile_body_loop (src: Text, pos: Int, s: sf_st, depth: Int, allocator heap: Allocator) -> sf_body effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(src)
+      ret if pos ge n then { blocks: s.blocks, next: pos, ok: s.ok and s.done } else sf_body_line(src, pos, s, depth, heap)
+    end
+  end
+  fn sf_body_line (src: Text, pos: Int, s: sf_st, depth: Int, allocator heap: Allocator) -> sf_body effects memory_mutate do
+    region rb alloc heap do
+      let l: sf_line = sf_next_line(src, pos, heap)
+      let t: Text = sf_trim(l.text, heap)
+      let n: Int = sf_len(t)
+      let is_comment: Bool = (n ge 2) and (sf_byte(t, 0) eq 47) and (sf_byte(t, 1) eq 47)
+      ret if n eq 0 then sf_compile_body_loop(src, l.next, s, depth, heap) else if is_comment then sf_compile_body_loop(src, l.next, s, depth, heap) else if (sf_find_text(t, "region ", 0) eq 0) or (sf_find_text(t, "arena ", 0) eq 0) then sf_compile_body_loop(src, l.next, s, depth add 1, heap) else if t eq "end" then (if depth gt 0 then sf_compile_body_loop(src, l.next, s, depth sub 1, heap) else { blocks: s.blocks, next: l.next, ok: s.ok and s.done }) else if s.done then sf_compile_body_loop(src, l.next, s, depth, heap) else if sf_find_text(t, "let ", 0) eq 0 then sf_compile_body_loop(src, l.next, sf_do_let(s, t, heap), depth, heap) else if sf_find_text(t, "ret ", 0) eq 0 then sf_compile_body_loop(src, l.next, sf_do_ret(s, t, heap), depth, heap) else sf_compile_body_loop(src, l.next, sf_fail(s), depth, heap)
+    end
+  end
+  fn sf_fn_json (head: sf_fnhead, fid: Int, blocks: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = sf_c4("{u{22}argumentsu{22}:", head.args_json, ",u{22}display_nameu{22}:u{22}", head.name, heap)
+      let b: Text = sf_c4("u{22},u{22}entry_blocku{22}:u{22}b0u{22},u{22}idu{22}:u{22}f", sf_intstr(fid, heap), "u{22},u{22}regionsu{22}:[{u{22}blocksu{22}:[", blocks, heap)
+      let c: Text = sf_c4("],u{22}idu{22}:u{22}r0u{22},u{22}kindu{22}:u{22}function_bodyu{22}}],u{22}signatureu{22}:{u{22}paramsu{22}:[],u{22}resultu{22}:{u{22}kindu{22}:u{22}i64u{22}}},u{22}symbol_idu{22}:u{22}m/fn#", sf_intstr(fid, heap), "u{22}}", "", heap)
+      ret sf_c3(a, b, c, heap)
+    end
+  end
+  fn sf_build_ftable (src: Text, pos: Int, table: Text, count: Int, allocator heap: Allocator) -> sf_ftab effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(src)
+      ret if pos ge n then { table: table, count: count } else sf_ftable_line(src, pos, table, count, heap)
+    end
+  end
+  fn sf_ftable_line (src: Text, pos: Int, table: Text, count: Int, allocator heap: Allocator) -> sf_ftab effects memory_mutate do
+    region rb alloc heap do
+      let l: sf_line = sf_next_line(src, pos, heap)
+      let nm: Text = sf_header_name(l.text, heap)
+      let nt: Text = if nm eq "" then table else sf_table_add(table, nm, count, heap)
+      let nc: Int = if nm eq "" then count else count add 1
+      ret if l.next le pos then { table: nt, count: nc } else sf_build_ftable(src, l.next, nt, nc, heap)
+    end
+  end
+  fn sf_compile_functions (src: Text, pos: Int, ftable: Text, fns: Text, allocator heap: Allocator) -> sf_mres effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = sf_len(src)
+      ret if pos ge n then { fns: fns, ok: true, next: pos } else sf_cf_line(src, pos, ftable, fns, heap)
+    end
+  end
+  fn sf_cf_line (src: Text, pos: Int, ftable: Text, fns: Text, allocator heap: Allocator) -> sf_mres effects memory_mutate do
+    region rb alloc heap do
+      let l: sf_line = sf_next_line(src, pos, heap)
+      let nm: Text = sf_header_name(l.text, heap)
+      ret if nm eq "" then (if l.next le pos then { fns: fns, ok: true, next: l.next } else sf_compile_functions(src, l.next, ftable, fns, heap)) else sf_cf_fn(src, l, nm, ftable, fns, heap)
+    end
+  end
+  fn sf_cf_fn (src: Text, l: sf_line, name: Text, ftable: Text, fns: Text, allocator heap: Allocator) -> sf_mres effects memory_mutate do
+    region rb alloc heap do
+      let head: sf_fnhead = sf_parse_fnhead(l.text, name, heap)
+      let fid: Int = sf_env_lookup(ftable, name, heap)
+      let s0: sf_st = sf_init_state(head.env, ftable, head.nparams)
+      let bd: sf_body = sf_compile_body_loop(src, l.next, s0, 0, heap)
+      let fj: Text = if head.ok and (fid ge 0) and bd.ok then sf_fn_json(head, fid, bd.blocks, heap) else ""
+      let nf: Text = if sf_len(fj) eq 0 then fns else if sf_len(fns) eq 0 then fj else sf_c3(fns, ",", fj, heap)
+      ret if (not head.ok) or (fid lt 0) or (not bd.ok) then { fns: nf, ok: false, next: bd.next } else sf_compile_functions(src, bd.next, ftable, nf, heap)
+    end
+  end
+  export version 1 fn compile_source_program (src: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let ft: sf_ftab = sf_build_ftable(src, 0, ";", 0, heap)
+      let res: sf_mres = sf_compile_functions(src, 0, ft.table, "", heap)
+      ret if res.ok and (sf_len(res.fns) gt 0) then sf_c3("{u{22}functionsu{22}:[", res.fns, "]}", heap) else ""
+    end
+  end

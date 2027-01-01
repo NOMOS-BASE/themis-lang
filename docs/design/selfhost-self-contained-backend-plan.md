@@ -1,7 +1,7 @@
 # Self-hosted compiler self-contained backend plan
 
-**Status:** Prototype implemented (S2/S3 spike) with a syscall-only target runtime and a Themis-owned bootstrap driver; S1/S4/S5 remain a plan. **Date:** 2 January 2027.
-Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`). Targets now carry direct Darwin syscall helpers (write/exit/mmap + startup/argv + Text allocator/output) and the TIR subset grew to text string pools, `text_len`, `text_concat`, `alloc`/`region_alloc`, `unreachable`, multi-region blocks, and runtime `rt_write`/`rt_alloc`/`rt_text_concat`/`rt_argc`/`rt_argv`/`rt_exit` calls. `scripts/build_backend_driver.py` builds a Themis-owned bootstrap driver (`emit_tir_program` + argv/file loop) linked against the syscall-only runtime assembly; driver outputs are byte-identical to the C-harness path. Stage0 themis-lower/themis-build + clang still build the driver/emitter bootstrap objects and ld64 links libSystem into the bootstrap driver tool; targets remain clean. There is no `C1 -> C2 -> C3` fixed point and no clean-environment compile path; R9.1-R9.3 are not complete.
+**Status:** Prototype implemented (S2/S3 spike) with a syscall-only target runtime, a Themis-owned bootstrap driver and a Themis source front end for a documented subset (C0 seed milestone); S1/S4/S5 and C1/C2/C3 remain open. **Date:** 2 January 2027.
+Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`). Targets carry direct Darwin syscall helpers (write/exit/mmap + startup/argv + Text allocator/output) and the TIR subset includes text string pools, `text_len`, `text_concat`, `alloc`/`region_alloc`, `unreachable`, multi-region blocks, and runtime `rt_write`/`rt_alloc`/`rt_text_concat`/`rt_argc`/`rt_argv`/`rt_exit` calls. `scripts/build_backend_driver.py` builds a Themis-owned bootstrap driver linked against syscall-only runtime assembly; `selfhost/selfcontained/frontend.themis` adds a Themis source front end so the driver CLI `compile <source.themis> -o <output.macho>` compiles real `.themis` source in stripped environments to audited 66,560-byte targets. Clean-env chain progress: C0 -> C1 compiles and C1 passes the gating audit, but C1 -> C2 fails (`COMPILE-FAIL`) because the compiler source itself is not yet within the backend-compilable subset. Stage0 themis-lower/themis-build + clang still build the driver/emitter bootstrap objects and ld64 links libSystem into the bootstrap driver tool; targets remain clean. There is no `C1 -> C2 -> C3` fixed point; R9.1-R9.3 are not complete.
 **Related:** [selfhost bootstrap](selfhost-bootstrap.md),
 [module import resolution](module-import-resolution.md),
 [selfhost typecheck plan](selfhost-typecheck-plan.md),
@@ -174,6 +174,48 @@ functions accept integer args only (Text flows through runtime calls/values).
 Next: port remaining emitter features to the self-contained runtime, build C1
 from the stage0 seed, then C2/C3 and clean-environment audit. See
 `selfhost/backend/README.md`.
+
+### C0 source-compiler milestone (2 January 2027)
+
+`selfhost/selfcontained/frontend.themis` is a Themis, line-oriented source
+front end for the subset documented in `selfhost/selfcontained/README.md`
+(module/fn, Int/Bool/Text, let/ret, arithmetic/comparisons/`not`, expression
+`if`, local/runtime calls, `text_len`, `text_concat`, `alloc`, structural
+`region`/`arena` lines). `scripts/build_backend_driver.py` now combines
+emitter + front end + driver fragment and builds `themis-driver` with the
+stage0 seed; driver CLI: `compile <source.themis> -o <out.macho>`,
+`compile-tir` diagnostic, and legacy TIR mode. Source targets are 66,560-byte
+Tier A0 artifacts with no `LC_LOAD_DYLIB`/undefined symbols, valid ad-hoc
+signature and tamper kill.
+
+Recorded by `tests/selfcontained/run_source_test.py`: driver 751,328 B sha256
+`1f45392f024da798144571ab58bbf1205b893ac2ce151881b0d48a683be869bd`, front end
+sha256 `af1ffc5cd8ea84cab6175e97dfdd273c1cfaa7db8a70d76ccb76397187ba0e22`,
+emitter sha256 `c0bd2452…`; 15 cases (14 audited targets + fail-closed record)
+compile twice in stripped environments, run in stripped environments with
+expected exits/stdout, and pass independent audit with 0 source findings
+(`SOURCE-RESULTS.json`). Examples: `examples/hello.themis` -> 42 sha256
+`647353c1…`; `examples/add2.themis` -> 42 `a9fb8375…`; `hello_write` -> 12
+stdout `hello themis` `eafa4744…`; `text_concat`/`alloc_arena` -> 4 stdout
+`abcd`; `argv` -> 2 stdout `hello-arg`; `unsupported_record` fails closed.
+
+**Clean-env chain progress:** `run_selfcontained_chain.py` with the C0 driver
+and `examples/hello.themis` compiles C0 -> C1 in a stripped environment and C1
+passes the gating audit (66,560 B sha256 `647353c1…`); C1 -> C2 fails
+`COMPILE-FAIL` because C1 is the hello application, not a compiler. C0's own
+audit is non-gating and fails as expected for the libSystem-linked bootstrap
+tool (`nm -u` empty). **No C1/C2/C3 fixed point is claimed.**
+
+**C1 blockers:** the compiler source (front end + emitter + driver) is stage0
+language code using records, `match`, `text_slice`/`text_byte_at`, recursive
+Text construction and arbitrary Text; the target backend's compiled subset does
+not cover those, and mutable variables/loops are not in the source front end.
+The next C1 step is to make the compiler source self-compilable by the C0
+compiler (port/restrict it to the target subset or grow the backend/TIR subset
+with records/match/text slicing/loops/bytes and loops in the front end), then
+compile C1 -> C2 -> C3 and run the clean-env chain with byte-identical outputs.
+Driver limits: 1 MiB source/TIR buffer, 48,128 B code, 16 KiB string pool,
+500 value slots, 16 blocks/function; no allocator free/reuse.
 
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:

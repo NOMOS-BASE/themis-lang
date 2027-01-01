@@ -36,6 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "selfhost" / "backend"
 EMITTER = BACKEND / "macho_emit.themis"
+FRONTEND = ROOT / "selfhost" / "selfcontained" / "frontend.themis"
 FRAGMENT = BACKEND / "driver_fragment.themis"
 BINDINGS = BACKEND / "driver_bindings.json"
 ENTRY_ASM = BACKEND / "driver_entry.s"
@@ -96,7 +97,8 @@ def main() -> int:
     if not source.rstrip().endswith("end"):
         print("FAIL emitter source does not end with end", file=sys.stderr)
         return 1
-    combined = source.rstrip()[:-3].rstrip() + "\n" + FRAGMENT.read_text(encoding="utf-8") + "end\n"
+    frontend_text = FRONTEND.read_text(encoding="utf-8") if FRONTEND.is_file() else ""
+    combined = source.rstrip()[:-3].rstrip() + "\n" + frontend_text + FRAGMENT.read_text(encoding="utf-8") + "end\n"
     combined_path = out_dir / "driver_combined.themis"
     combined_path.write_text(combined, encoding="utf-8")
 
@@ -138,6 +140,7 @@ def main() -> int:
         "driver_symbol": DRIVER_SYMBOL,
         "emitter_sha256": sha256_file(EMITTER),
         "driver_fragment_sha256": sha256_file(FRAGMENT),
+        "source_frontend_sha256": sha256_file(FRONTEND) if FRONTEND.is_file() else None,
         "driver_bindings_sha256": sha256_file(BINDINGS),
         "driver_entry_sha256": sha256_file(ENTRY_ASM),
         "driver_runtime_sha256": sha256_file(RUNTIME_ASM),

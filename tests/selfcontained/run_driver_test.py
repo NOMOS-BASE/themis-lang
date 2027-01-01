@@ -170,8 +170,8 @@ def main() -> int:
         "schema": "themis.selfcontained_driver_results.v1",
         "manifest": "tests/selfcontained/manifest.json",
         "driver_build": {k: build_doc.get(k) for k in (
-            "driver_sha256", "driver_bytes", "emitter_sha256", "driver_fragment_sha256",
-            "driver_bindings_sha256", "driver_entry_sha256", "driver_runtime_sha256",
+            "driver_sha256", "driver_bytes", "emitter_sha256", "source_frontend_sha256",
+            "driver_fragment_sha256", "driver_bindings_sha256", "driver_entry_sha256", "driver_runtime_sha256",
             "bootstrap_recursion_budget", "generator_dependencies", "target_dependencies", "limits")},
         "reference": (str(Path(args.reference).resolve().relative_to(HERE.parent.parent)) if reference else None),
         "ok": ok,

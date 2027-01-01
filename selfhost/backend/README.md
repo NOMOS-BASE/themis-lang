@@ -8,11 +8,15 @@ program uses only raw Darwin syscalls and the unavoidable OS loader
 `/usr/lib/dyld`.
 
 **Status:** prototype implemented with honest limits. The target runtime core
-(write/exit/mmap, startup/argv, Text/allocator/output) and a Themis-owned
-bootstrap driver now exist. This is still **not** a self-contained compiler:
-there is no `C1 -> C2 -> C3` fixed point and no clean-environment compile path
-(stage0 still builds the bootstrap driver/emitter objects and clang links the
-bootstrap driver tool). R9.1-R9.3 are in progress, not complete.
+(write/exit/mmap, startup/argv, Text/allocator/output), a Themis-owned
+bootstrap driver and a source front end for a documented subset now exist; the
+driver CLI `compile <source.themis> -o <output.macho>` compiles real `.themis`
+source in a stripped environment to audited standalone Mach-O targets (see
+`../selfcontained/README.md`). This is still **not** a self-contained compiler:
+there is no `C1 -> C2 -> C3` fixed point and no clean-environment compiler
+self-compile path (stage0 still builds the bootstrap driver/emitter objects and
+clang links the bootstrap driver tool; the chain stops at `C1 -> C2`). R9.1-R9.3
+are in progress, not complete.
 
 ## Files
 
@@ -21,9 +25,12 @@ bootstrap driver tool). R9.1-R9.3 are in progress, not complete.
   `emit_tir_program(tir, heap)` (TIR subset mode, current image). It builds the
   Mach-O header/segments, ARM64 code, string pool, in-process SHA-256
   CodeDirectory/SuperBlob signature, and the syscall runtime helpers.
-- `driver_fragment.themis` — Themis source for the bootstrap driver CLI (argv,
-  file read/write, calls `emit_tir_program`). Appended to the emitter module by
-  the driver build script.
+- `driver_fragment.themis` — Themis source for the bootstrap driver CLI
+  (`compile`, diagnostic `compile-tir`, legacy TIR mode, argv/file read/write).
+  Appended to the emitter module by the driver build script.
+- `../selfcontained/frontend.themis` — Themis line-oriented source front end
+  for the documented subset (`../selfcontained/README.md`); generates TIR JSON
+  consumed by `emit_tir_program`.
 - `driver_bindings.json` — bootstrap host-bindings manifest mapping the
   driver's four `drv_*` functions to syscall-runtime symbols (module id
   `std.os.process` is used only to satisfy the closed ABI's seed-build
@@ -41,8 +48,10 @@ bootstrap driver tool). R9.1-R9.3 are in progress, not complete.
   driver executable (`themis-driver`) from the Themis sources and runtime
   assembly, then prints/records hashes.
 - `../../tests/selfcontained/` — fixtures, manifest, `run_backend_subset.py`
-  (C-harness path), `run_driver_test.py` (Themis-driver path), and recorded
-  `RESULTS.json` / `DRIVER-RESULTS.json`.
+  (C-harness path), `run_driver_test.py` (TIR-mode driver path),
+  `run_source_test.py` (source `compile` CLI, clean-env compile/run, chain
+  progress), and recorded `RESULTS.json` / `DRIVER-RESULTS.json` /
+  `SOURCE-RESULTS.json`.
 
 Generated binaries and build directories are not committed.
 
@@ -141,22 +150,26 @@ python3 scripts/run_macho_backend.py --tir <tir.json> --exit-code 42 \
 
 # Themis-owned bootstrap driver (builds the driver executable + runs tests)
 python3 scripts/build_backend_driver.py --out-dir /tmp/themis-backend-driver
-/tmp/themis-backend-driver/themis-driver <tir.json> <out.macho>
+/tmp/themis-backend-driver/themis-driver compile <source.themis> -o <out.macho>
+/tmp/themis-backend-driver/themis-driver <tir.json> <out.macho>   # legacy TIR mode
 
 # Acceptance suites
 python3 tests/selfcontained/run_backend_subset.py \
   --work-dir /tmp/themis-backend-subset --write-results
 python3 tests/selfcontained/run_driver_test.py \
   --work-dir /tmp/themis-driver-test --write-results
+python3 tests/selfcontained/run_source_test.py \
+  --work-dir /tmp/themis-source-test --write-results
 ```
 
 The driver build records `driver_sha256`, emitter/fragment/bindings/entry/runtime
-hashes in `build.json`. Current recorded run (working tree, 1 January 2027):
-driver `themis-driver` 477,088 bytes sha256
-`8ad11e3c7f3d8c2fca676ba9ea6acde7d8de85e3695dd64478833a9bded256ca`
-(build inputs: emitter
-`c0bd2452e2690714d35ebdfc9ccff6cd7a8741ef5c0c7c16350f27ad915b1779`; the
-build is generated, not committed).
+hashes in `build.json`. Current recorded run (working tree, 2 January 2027): driver `themis-driver`
+751,328 bytes sha256
+`1f45392f024da798144571ab58bbf1205b893ac2ce151881b0d48a683be869bd`, built
+from emitter `c0bd2452…` and front end `af1ffc5c…`; 15 source cases (14 target
+artifacts + one fail-closed record) pass clean-env compile/run, hash
+determinism and independent audit (`SOURCE-RESULTS.json`). The driver build is
+generated, not committed.
 
 ## Generator dependencies (honest boundary)
 
@@ -211,6 +224,23 @@ forbidden exec/spawn/system strings, and independent audit
 `python3 scripts/audit-selfcontained.py audit --artifact <out> --scan-source selfhost/backend --tamper-exec --json`
 (0 source findings). Template mode is still 16,640 bytes with the earlier
 4-page signature; TIR mode uses 16-page signature (1024-byte blob).
+
+## Source subset compiler and chain progress (2 January 2027)
+
+`selfhost/selfcontained/README.md` documents the supported source subset and
+limits. The driver compiles `examples/hello.themis`, `examples/add2.themis` and
+the 12 subset fixtures to 66,560-byte audited targets (hashes in
+`tests/selfcontained/SOURCE-RESULTS.json`). Clean-env chain progress with
+`scripts/run_selfcontained_chain.py`:
+
+- C0 -> C1 compile succeeds in a stripped environment; C1 is the hello target
+  (sha256 `647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278`)
+  and passes the gating independent audit;
+- C1 -> C2 fails with `COMPILE-FAIL` because C1 is an application, not a
+  source compiler. No C1/C2/C3 fixed point is claimed. The front end/emitter
+  themselves are stage0-language code (records/`match`/text slicing/recursive
+  Text) outside the target backend's compiled subset, so self-compilation is
+  the remaining C1 blocker.
 
 ## Next milestones (C1/C2/C3 path; not yet done)
 

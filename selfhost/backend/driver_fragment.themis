@@ -32,16 +32,24 @@
     region rb alloc heap do
       let argc: Int = drv_argc(0)
       let abuf: Text = drv_pow2_text(12, heap)
-      let inlen: Int = drv_argv_into(1, abuf)
-      let inpath: Text = drv_text_from(abuf, inlen, heap)
-      let obuf: Text = drv_pow2_text(12, heap)
-      let outlen: Int = drv_argv_into(2, obuf)
-      let outpath: Text = drv_text_from(obuf, outlen, heap)
+      let a1: Text = drv_text_from(abuf, drv_argv_into(1, abuf), heap)
+      let bbuf: Text = drv_pow2_text(12, heap)
+      let a2: Text = drv_text_from(bbuf, drv_argv_into(2, bbuf), heap)
+      let cbuf: Text = drv_pow2_text(12, heap)
+      let a3: Text = drv_text_from(cbuf, drv_argv_into(3, cbuf), heap)
+      let dbuf: Text = drv_pow2_text(12, heap)
+      let a4: Text = drv_text_from(dbuf, drv_argv_into(4, dbuf), heap)
+      let is_source: Bool = (argc eq 5) and (a1 eq "compile") and (a3 eq "-o")
+      let is_tirout: Bool = (argc eq 5) and (a1 eq "compile-tir") and (a3 eq "-o")
+      let inpath: Text = if is_source or is_tirout then a2 else a1
+      let outpath: Text = if is_source or is_tirout then a4 else a2
+      let args_ok: Bool = if is_source or is_tirout then ((argc eq 5) and (a3 eq "-o")) else ((argc eq 3) and (text_len(a2) gt 0))
       let ibuf: Text = drv_pow2_text(20, heap)
-      let tirlen: Int = drv_read_into(inpath, ibuf)
-      let tir: Text = drv_text_from(ibuf, tirlen, heap)
-      let img: Text = emit_tir_program(tir, heap)
-      let n: Int = if (tirlen gt 0) and (text_len(img) gt 0) then drv_write_file(outpath, img) else 0
-      ret if (argc ge 3) and (tirlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
+      let inlen: Int = drv_read_into(inpath, ibuf)
+      let input: Text = drv_text_from(ibuf, inlen, heap)
+      let tir: Text = if is_source or is_tirout then compile_source_program(input, heap) else input
+      let img: Text = if is_tirout then tir else emit_tir_program(tir, heap)
+      let n: Int = if (inlen gt 0) and (text_len(img) gt 0) then drv_write_file(outpath, img) else 0
+      ret if args_ok and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
     end
   end
