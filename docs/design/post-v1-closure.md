@@ -661,19 +661,31 @@ closed by this audit.
   makes no claim about releases or revisions other than the measured one.
 
 
-## 11. Post-0.3.0 unreleased status at HEAD
+## 11. Post-0.3.0 release-set 0.4.0 status
 
 Sections 1 to 10 above remain the measured release-set 0.3.0 closure audit
 (measured revision `2109ea5d...`; the PV-4 claim wording is updated to the
-current pool execution model as noted in section 5). This section records
-unreleased working increments at current HEAD after the `v0.3.0` tag; no new
-release set, version or tag is set, and none of these is a new gate re-record.
+current pool execution model as noted in section 5). This section records the
+additive post-0.3.0 increments included in release set 0.4.0; release set 0.4.0
+is finalized (2 January 2027) and none of these is a new gate re-record.
 
 - **ABI and host bindings.** THEMIS-ABI-001 0.6.0 with 69 closed host runtime
   symbols and 149 bindings in `std/host-bindings.json` schema 0.0.2, replacing
-  the 0.5.0 / 61-symbol / 137-binding figures in section 1. The additive
+  the 0.5.0 / 61-symbol / 137-binding figures in section 1. The current
+  consumed TIR pin is the V1 no-import emission 0.0.9 within the accepted
+  0.0.7-0.0.10 window; the additive 0.0.10 external-reference constructs
+  (`module.imports`, external `module_id` named types, `dispatch_external`)
+  are outside the ABI record literals, and the published surface is 22 type
+  kinds / 54 instruction kinds (53 in the consumed 0.0.9 tuple). The additive
   symbols are four direct-into reads, `_themis_rt_alloc_checked` and three
   output-sink symbols bound only to `selfhost.compiler`.
+- **Preservation contract.** THEMIS-PRES-001 is published as PATCH 0.0.6
+  (2 January 2027): `DB-1.0`, TIR consumed 0.0.9 and bytecode consumed 0.0.2;
+  the consumed TIR tuple must be in the accepted 0.0.7-0.0.10 window and equal
+  the current V1 no-import emission tuple 0.0.9, and the additive 0.0.10
+  external-reference constructs are outside `DB-1.0`. The three seed manifests
+  and their hashes are unchanged. This corrects the THEMIS-PRES-001 §8.1
+  version-field table and §8.2 consumed-version rule.
 - **Runtime resources and task scheduler.** The `themis-run` wrapper (R0) and
   native R1 memory quota (budget/ledger, checked allocator, implicit
   fail-fast exit 70, `THEMIS_RESOURCE_*`, five stdlib allocator rebindings)
@@ -703,8 +715,8 @@ release set, version or tag is set, and none of these is a new gate re-record.
   gate), full-language corpus 340 of 340, R6 checker acceptance 40 of 40 (6
   positive, 34 negative) on stage1 and stage2; Option A fragment generation
   with a `--check` gate in both runners; `--jobs`/`--memory-limit` resource
-  flags. Records are dirty working records at `c2818d63...` (canonical) and
-  `86cbf8cf...` (corpus), clean-tree refresh pending at freeze. R6.6
+  flags. Records remain dirty-tree working records at `c2818d63...` (canonical)
+  and `86cbf8cf...` (corpus); no clean-tree refresh was performed. R6.6
   traits/impls/generics/coherence, full registered-diagnostics parity and TIR
   spans/source maps remain open; no full V1 self-hosting claim.
 - **Self-contained compiler.** The strict Tier A0/A1 target and R9.0-R9.7 plan
@@ -745,13 +757,30 @@ release set, version or tag is set, and none of these is a new gate re-record.
   artifact and check-count statements in sections 1 to 10 remain the 0.3.0
   measured audit (ABI 0.5.0 / 61 symbols / 137 bindings, stdlib 0.0.8 / 363
   fixtures, TIR 0.0.9 and the 0.3.0 measured revision).
-- **Deferred pins.** GATE-16 remains at revision
-  `5e0b7e6370dbee59295868286e095ae80abc1324`; `cargo test` totals (1995
-  passing across 143 test binaries), the E14 mutation report SHA-256
-  `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`), the
-  selfhost clean-tree refresh, the final clean mutation campaign record and
-  the next release version remain deferred to the freeze. TIR 0.0.10 is
-  published (54 instruction kinds; 96 fixture files; V1 no-import emission
-  remains 0.0.9), the refreshed post-V1 closure suite is recorded in
-  `tests/post-v1/RESULTS.*`, and the verifier suite is 39 cases / 352 checks;
-  the recorded performance baseline is non-normative.
+- **Release set 0.4.0 status.** Release set 0.4.0 is finalized
+  (2 January 2027); the annotated tag `v0.4.0` and GitHub release are created
+  by the maintainer from this release commit. GATE-16 remains the 0.3.0 record
+  at revision `5e0b7e6370dbee59295868286e095ae80abc1324`. Final release-engine
+  evidence at source revision `a354fa3`: conformance 36 of 36 suites passed,
+  0 failed, 1017.2 s total; `cargo test --workspace --no-fail-fast` 2203
+  passed, 0 failed, 0 ignored across 170 test binaries. E14 mutation campaign
+  clean at `e2039a1`: 129 generated / 129 killed / 0 survived / 0 equivalent,
+  125/125 declared rules, 298859 ms (verifier 150578, TCTL 87883, claim mapping
+  60380), report SHA-256
+  `cc5e49a897bdfe28f3cdfbbad3dd94474954ef62b352dad237a76f68466a6282`.
+  `cargo fmt --all --check` is not clean on several new files (formatting
+  residual declared; no formatting-clean claim). TIR 0.0.10 is published
+  (54 instruction kinds; 96 fixture files; V1 no-import emission remains
+  0.0.9); the verifier suite is 39 cases / 352 checks; the refreshed post-V1
+  closure suite is recorded in `tests/post-v1/RESULTS.*`; the recorded
+  performance baseline is non-normative. THEMIS-ABI-001 0.6.0 records the
+  current consumed TIR pin 0.0.9 within the accepted 0.0.7-0.0.10 window
+  (54 published kinds, 53 consumed; 0.0.10 external constructs outside the ABI
+  record literals); THEMIS-PRES-001 0.0.6 is a PATCH (DB-1.0, TIR consumed
+  0.0.9, bytecode 0.0.2, seeds unchanged). The 0.3.0 `cargo test` total (1995
+  passing across 143 test binaries) and E14 mutation report SHA-256
+  `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa` remain
+  historical. The independent 0.4.0 audit addendum is handled separately per
+  the build-plan lead-update item and is not claimed recorded at this commit.
+  No new release version beyond 0.4.0 is set; the next release version remains
+  undecided.
