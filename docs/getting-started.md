@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.2.0.** This guide describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The pipeline, benchmark and verifier outputs below were refreshed at the release revision `4632291` with TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.2.1.** This guide describes release set 0.2.1 (1 January 2027), the PATCH WP-32 pass-3 verifier closure on top of the 0.2.0 V1.1/V1.2 closure release. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the 0.1.0 and 0.2.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -14,9 +14,9 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.2.0; all fifteen gates GATE-01 to GATE-15 are `Passed` at the 0.2.0 release
-(GATE-15 with declared limitations) and the closure work packages WP-26 to
-WP-35 are complete. The project claims no production readiness and sets no
+0.2.1; all fifteen gates GATE-01 to GATE-15 are `Passed` (GATE-15 re-recorded
+for release set 0.2.1 with the WP-32 pass-3 verifier evidence and declared
+limitations) and the closure work packages WP-26 to WP-35 are complete. The project claims no production readiness and sets no
 1.0.0 version. The native path covers one target (macOS Apple Silicon ARM64)
 and the defined-behaviour subset `DB-1.0` of TIR, described in [6. Scope and
 limitations](#6-scope-and-limitations).
@@ -63,7 +63,7 @@ You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
 each level's pass set is declared in the build record and in the TCB manifests
 (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
-Release set 0.2.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
+Release set 0.2.1 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
 
 ## 2. Build the compiler
 
@@ -448,10 +448,11 @@ verifier `themis-verify` 0.1.0, the ruleset `themis-verify.obligations.v3`
 0.2.0, TIR schema `0.0.9`, canonical form `0.0.9` and one claim per obligation.
 Eleven claims are reported (`VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`,
 `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`, `VR-EXH`, `VR-ABI`) and all
-are `proven_static` for the hello program. Coverage is bounded: an `unknown`
-claim never counts as `absent` or as a proven obligation, and the residual
-unknown triggers are documented in
-[`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
+are `proven_static` for the hello program. The V1-in-scope verifier unknown count
+is 0; the remaining unknown conditions are out-of-subset or out-of-fragment
+classifications, and an `unknown` claim never counts as `absent` or as a proven
+obligation. The classification and accepted verification-depth limits are
+documented in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 
 ### Step 6: print canonical source from the TIR document
 
@@ -583,7 +584,7 @@ State your expectations against these recorded limits.
   narrower subset and is kept as history in
   [THEMIS-PRES-001 §5.1](../spec/preservation/themis-preservation-and-tcb.md).
 - **One target.** Native execution targets macOS Apple Silicon ARM64 with
-  `/usr/bin/clang` Apple clang 21.0.0. Release set 0.2.0 supports `-O0`
+  `/usr/bin/clang` Apple clang 21.0.0. Release set 0.2.1 supports `-O0`
   (default), `-O1` and `-O2` with the pass sets declared in the build record and
   TCB manifests; the 0.1.0 release recorded `-O0` only. `DB-1.0` is reached: the
   native, reference-evaluator and VM paths agree on the WP-27 constructs in the
@@ -602,19 +603,25 @@ State your expectations against these recorded limits.
 - **Varargs are outside the profile.** A variadic declaration is rejected at
   parse time with `SYN-EXPECTED-IDENT` (case `ABI-25` in
   [`tests/native/FEATURE-MAP.md`](../tests/native/FEATURE-MAP.md)).
-- **Executable bytes.** At release set 0.2.0 the linked executable is
+- **Executable bytes.** At release set 0.2.1 the linked executable is
   byte-reproducible (`provenance.reproducible` and
   `build.json.reproducible_binary` are `true`); the recorded run is in
   [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was
   not byte-reproducible because the linked Mach-O executable differed in its
   UUID (`reproducible_binary=false`).
-- **Verifier coverage is bounded.** `tir-verify` ruleset
+- **Verifier scope limits (not V1-in-scope unknowns).** `tir-verify` ruleset
   `themis-verify.obligations.v3` 0.2.0 reports all 11 obligation ids and
-  `proven_static` for the hello program, but it reports `unknown` for its
-  residual triggers by design: non-`tree_borrows` aliasing, low-level or
-  unsupported constructs, unresolved dispatch or indirect-call targets,
-  unavailable capability provenance and rejected proofs. `VR-SCP`, `VR-EXH` and
-  `VR-ABI` have no unknown triggers. Unknown claims never count as proven; see
+  `proven_static` for the hello program, and the **V1-in-scope unknown count is
+  0**. The remaining conditions that produce `unknown` are explicitly
+  out-of-subset or out-of-fragment: non-`tree_borrows` aliasing;
+  `unsupported_construct` (the `load`/`unload` low-level boundary); an
+  uninhabited `call_indirect` `fn` type matching zero module functions; and
+  capability components carried through composite arguments or call results.
+  `proof_rejected:<code>` is internal proof-checker consistency. `low_level`
+  functions are analyzed and an unresolved `call`/`dispatch` is a structural
+  TIR-22 failure. Accepted verification-depth and fragment limitations are RC11
+  model-checking depth and the ABI `LOAD-01` object-file contract. `VR-SCP`,
+  `VR-EXH` and `VR-ABI` have no unknown triggers; see
   [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 - **Agent interface limits.** `run_compiler` supports the `tir` and `tir-opt`
   targets and answers `AGENT-ERR-UNSUPPORTED` for the `bytecode` and
@@ -627,7 +634,7 @@ State your expectations against these recorded limits.
   [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 358 of 358 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the release revision. The examples
   in this guide use only the core subset and none of the standard library.
-- **Design stage.** The specification set is at version 0.2.0; the project is
+- **Design stage.** The specification set is at version 0.2.1; the project is
   an early design with all fifteen gate records and sets no 1.0.0 version. Do not treat
   the compiler as production-ready.
 

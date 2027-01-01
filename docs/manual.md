@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
 
-> **Release set 0.2.0.** The reference describes release set 0.2.0 (1 January 2027), which consolidates the V1.1 and V1.2 closure. The command and output blocks below were refreshed at the release revision `4632291` (TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, report schema 2.0 model-runner protocol); the 0.1.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.2.1.** The reference describes release set 0.2.1 (1 January 2027), the PATCH WP-32 pass-3 verifier closure on top of the 0.2.0 V1.1/V1.2 closure release. The command and output blocks below were refreshed with TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, the schema 2.0 model-runner protocol and the pass-3 mutation campaign (129 generated / 118 killed / 11 survived); the 0.1.0 and 0.2.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -373,10 +373,10 @@ themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--spa
 | `--tir <tir.json>` | Skip parse, type check and lowering and build from a canonical TIR document. |
 | `--span-table <json>` | Read a span table. |
 | `--source-root <dir>` | Root against which source coordinates are made relative. A source file outside the root fails with `BUILD-E-SOURCE-PATH`. |
-| `--opt O0\|O1\|O2` | Optimisation level: `O0` (default), `O1` or `O2`; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. The build record carries `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`, and the pass set is declared in the TCB manifests (`TCB-LLVM-PASSES`). Release set 0.2.0 supports all three levels; the 0.1.0 release recorded `-O0` only. |
+| `--opt O0\|O1\|O2` | Optimisation level: `O0` (default), `O1` or `O2`; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. The build record carries `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`, and the pass set is declared in the TCB manifests (`TCB-LLVM-PASSES`). Release set 0.2.1 supports all three levels; the 0.1.0 release recorded `-O0` only. |
 | `--host-bindings <FILE>` | Read the host bindings file. |
 
-Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors. At release set 0.2.0 the linked executable is byte-reproducible (`provenance.reproducible` and `build.json.reproducible_binary` are `true`); the 0.1.0 release recorded `reproducible_binary=false` because the Mach-O UUID differed between builds.
+Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors. At release set 0.2.1 the linked executable is byte-reproducible (`provenance.reproducible` and `build.json.reproducible_binary` are `true`); the 0.1.0 release recorded `reproducible_binary=false` because the Mach-O UUID differed between builds.
 
 ```
 $ $B/themis-build examples/hello.themis -o out/hello --source-root .; echo "exit=$?"
@@ -648,12 +648,21 @@ Output: one summary block per target class (`generated`, `killed`, `survived`, `
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=13 killed=11 survived=2 equivalent=0 score=11/13 duration_ms=20128
-    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:822) weaken-boundary OWN live linear definition order
-    mut_ver_04 survived (compiler/crates/verify/src/obligations.rs:899) drop-guard LIFE borrow type undeclared region
-  tctl_validator_rules: generated=17 killed=13 survived=4 equivalent=0 score=13/17 duration_ms=115590
-  claim_mapping_rules: generated=22 killed=13 survived=9 equivalent=0 score=13/22 duration_ms=163384
-totals: generated=52 killed=37 survived=15 equivalent=0
+  verifier_rules: generated=57 killed=56 survived=1 equivalent=0 score=56/57 duration_ms=125484
+    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:997) weaken-boundary OWN live linear definition order
+  tctl_validator_rules: generated=42 killed=37 survived=5 equivalent=0 score=37/42 duration_ms=118780
+    mut_tctl_09 survived (compiler/crates/translator/src/validate.rs:1448) invert-condition TRP-VR-14 reviewed requires satisfied reviews
+    mut_tctl_20 survived (compiler/crates/translator/src/validate.rs:893) invert-condition TRP-VR-09 complete coverage requires both inputs complete and matching scope_hash
+    mut_tctl_31 survived (compiler/crates/translator/src/tctl.rs:478) invert-condition TCTL-DEPRECATED-TERM deprecated term used in statement
+    mut_tctl_35 survived (compiler/crates/translator/src/tctl.rs:743) invert-condition TCTL-COMPLETENESS-UNSUPPORTED complete coverage requires both inputs complete and matching scope_hash
+    mut_tctl_41 survived (compiler/crates/translator/src/tctl.rs:255) invert-condition TCTL-REG-DEPRECATED-SINCE deprecated term carries deprecated_since
+  claim_mapping_rules: generated=30 killed=25 survived=5 equivalent=0 score=25/30 duration_ms=91212
+    mut_map_11 survived (compiler/crates/translator/src/generate.rs:694) swap-mapping-key claim source_ref kind mapping
+    mut_map_15 survived (compiler/crates/translator/src/generate.rs:692) swap-mapping-key status_basis assurance_claim_id mapping
+    mut_map_17 survived (compiler/crates/translator/src/generate.rs:681) swap-mapping-key claim semantic fact id mapping
+    mut_map_24 survived (compiler/crates/translator/src/generate.rs:1344) swap-mapping-key queue item subject_id mapped from the evidence claim subject
+    mut_map_25 survived (compiler/crates/translator/src/generate.rs:326) swap-mapping-key item coverage included list carries the subject
+totals: generated=129 killed=118 survived=11 equivalent=0
 report written to mutation-report.json
 ```
 
@@ -799,7 +808,7 @@ $ $B/tir-verify --json hello.tir.json | python3 -c 'import sys,json; d=json.load
 pass themis-verify 0.1.0 themis-verify.obligations.v3 0.0.9 11
 ```
 
-`tir-verify` reports `pass` when no claim is `fail`; claims whose coverage is incomplete are `unknown` with a rule such as `CAP-ANALYSIS-INCOMPLETE`. An `unknown` claim does not count as `proven_static`. The hello program reports all 11 obligation ids as `proven_static` under ruleset v3; the residual unknown triggers are documented in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
+`tir-verify` reports `pass` when no claim is `fail`; a claim whose analysis is outside the declared fragment is `unknown` with a rule such as `CAP-ANALYSIS-INCOMPLETE`, and an `unknown` claim does not count as `proven_static`. The hello program reports all 11 obligation ids as `proven_static` under ruleset v3. Under the WP-32 pass-3 closure the V1-in-scope unknown count is 0; the remaining conditions that produce `unknown` are out-of-subset or out-of-fragment classifications (with `proof_rejected` internal proof-checker consistency), and the accepted verification-depth limits are RC11 model-checking depth and the ABI `LOAD-01` object-file contract; see [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 
 ### 4.2 Build and run a native executable
 
@@ -938,10 +947,21 @@ exit=0
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=13 killed=11 survived=2 equivalent=0 score=11/13 duration_ms=20128
-  tctl_validator_rules: generated=17 killed=13 survived=4 equivalent=0 score=13/17 duration_ms=115590
-  claim_mapping_rules: generated=22 killed=13 survived=9 equivalent=0 score=13/22 duration_ms=163384
-totals: generated=52 killed=37 survived=15 equivalent=0
+  verifier_rules: generated=57 killed=56 survived=1 equivalent=0 score=56/57 duration_ms=125484
+    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:997) weaken-boundary OWN live linear definition order
+  tctl_validator_rules: generated=42 killed=37 survived=5 equivalent=0 score=37/42 duration_ms=118780
+    mut_tctl_09 survived (compiler/crates/translator/src/validate.rs:1448) invert-condition TRP-VR-14 reviewed requires satisfied reviews
+    mut_tctl_20 survived (compiler/crates/translator/src/validate.rs:893) invert-condition TRP-VR-09 complete coverage requires both inputs complete and matching scope_hash
+    mut_tctl_31 survived (compiler/crates/translator/src/tctl.rs:478) invert-condition TCTL-DEPRECATED-TERM deprecated term used in statement
+    mut_tctl_35 survived (compiler/crates/translator/src/tctl.rs:743) invert-condition TCTL-COMPLETENESS-UNSUPPORTED complete coverage requires both inputs complete and matching scope_hash
+    mut_tctl_41 survived (compiler/crates/translator/src/tctl.rs:255) invert-condition TCTL-REG-DEPRECATED-SINCE deprecated term carries deprecated_since
+  claim_mapping_rules: generated=30 killed=25 survived=5 equivalent=0 score=25/30 duration_ms=91212
+    mut_map_11 survived (compiler/crates/translator/src/generate.rs:694) swap-mapping-key claim source_ref kind mapping
+    mut_map_15 survived (compiler/crates/translator/src/generate.rs:692) swap-mapping-key status_basis assurance_claim_id mapping
+    mut_map_17 survived (compiler/crates/translator/src/generate.rs:681) swap-mapping-key claim semantic fact id mapping
+    mut_map_24 survived (compiler/crates/translator/src/generate.rs:1344) swap-mapping-key queue item subject_id mapped from the evidence claim subject
+    mut_map_25 survived (compiler/crates/translator/src/generate.rs:326) swap-mapping-key item coverage included list carries the subject
+totals: generated=129 killed=118 survived=11 equivalent=0
 report written to mutation-report.json
 ```
 
@@ -1047,16 +1067,16 @@ The suite is `python3 tests/diagnostics/run_diagnostics_suite.py` (132 cases).
 
 State expectations against the recorded limits:
 
-- **Early design, no production claim.** The specification set is at version 0.2.0; all fifteen gates GATE-01 to GATE-15 are `Passed` at the 0.2.0 release (GATE-15 with declared limitations), and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
+- **Early design, no production claim.** The specification set is at version 0.2.1; all fifteen gates GATE-01 to GATE-15 are `Passed` (GATE-15 re-recorded for release set 0.2.1 with the WP-32 pass-3 verifier evidence and declared limitations), and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
 - **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. THEMIS-REVEVO-001 0.1.0 adds the L0 to L3 native path through a process-isolated native executable bridge, with the DECIDED limit of §9.3 item 8 (no in-process Mach-O loading, nullary `i64` entry points only); the 0.1.0 release record rejected L0 to L3 `aot_native` units with `REVO-ERR-TIER`. The tracked runtime-evolution suite and the crate integration test `compiler/crates/runtime/tests/native_exec.rs` exercise the native bridge; the demo itself remains the six-fixture L4 demo.
 - **The supervisor is exercised with a stub worker.** `themis-supervisor` is driven with `themis-supervisor-stub` in the tracked suite because the runtime host adapter is not integrated yet (`tests/runtime-evolution/README.md`). Behaviour of the `themis-runtime` and `themis-supervisor` libraries that the demo does not show is defined in [THEMIS-REVEVO-001](../spec/runtime/themis-runtime-evolution.md) and covered by the suite.
 - **No standalone VM command.** `themis-bytecode` and `themis-vm` are libraries. The conformance runner `tests/native/run_native_suite.py` drives the reference TIR evaluator and the validated VM.
-- **One native target.** The native path targets macOS Apple Silicon ARM64 with `/usr/bin/clang` Apple clang 21.0.0. Release set 0.2.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only. The shared native, reference-evaluator and VM paths cover the defined-behaviour subset `DB-1.0`, including the WP-27 bytes and function-value constructs.
+- **One native target.** The native path targets macOS Apple Silicon ARM64 with `/usr/bin/clang` Apple clang 21.0.0. Release set 0.2.1 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only. The shared native, reference-evaluator and VM paths cover the defined-behaviour subset `DB-1.0`, including the WP-27 bytes and function-value constructs.
 - **The benchmark makes no model call by default.** The two default arms are deterministic transcript arms that measure the arm strategies, not a language model. Report schema 2.0 adds the `model_runner_arm` external runner protocol; the recorded model-arm baseline is the built-in deterministic stub, **not a real language-model baseline**. A real-model baseline is not measured (no model credentials); the evidence gap is declared and not closed by the stub (see [THEMIS-BENCH-001](../spec/benchmark/themis-benchmark.md)).
-- **Verifier coverage is bounded.** `tir-verify` reports all 11 obligation ids and `proven_static` for the hello program under ruleset `themis-verify.obligations.v3` 0.2.0, but it reports `unknown` for its residual triggers by design: non-`tree_borrows` aliasing, low-level or unsupported constructs, unresolved dispatch or indirect-call targets, unavailable capability provenance and rejected proofs; `VR-SCP`, `VR-EXH` and `VR-ABI` have no unknown triggers. An `unknown` claim never counts as proven. The trigger table is in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
+- **Verifier scope limits (not V1-in-scope unknowns).** `tir-verify` reports all 11 obligation ids and `proven_static` for the hello program under ruleset `themis-verify.obligations.v3` 0.2.0, and the **V1-in-scope unknown count is 0**. The remaining conditions that produce `unknown` are explicitly out-of-subset or out-of-fragment: non-`tree_borrows` aliasing; `unsupported_construct` (the `load`/`unload` low-level boundary); an uninhabited `call_indirect` `fn` type matching zero module functions; and capability components carried through composite arguments or call results. `proof_rejected:<code>` is internal proof-checker consistency, never a semantic unknown. `low_level` functions are analyzed and an unresolved `call`/`dispatch` is a structural TIR-22 failure. Accepted verification-depth and fragment limitations are RC11 model-checking depth and the ABI `LOAD-01` object-file contract; `VR-SCP`, `VR-EXH` and `VR-ABI` have no unknown triggers. An `unknown` claim never counts as proven. The classification table is in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 - **Agent limits.** `run_compiler` supports the `tir` and `tir-opt` targets, and the bridge operations `translator_report` and `runtime_state_trace` answer `result.supported` `false` ([Build plan](plan/build-plan.md), Declared limitations).
 - **Success is not the exit status of every tool.** `themis-parse` without `--check` exits `0` on a diagnostic, and `themis-policy evaluate` exits `0` for a `block` decision. Read the printed record.
-- **Executable bytes.** At release set 0.2.0 two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID).
+- **Executable bytes.** At release set 0.2.1 two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID).
 - **No `--help` on some tools.** `themis-diag`, `themis-translate`, `themis-supervisor`, `themis-policy`, `themis-assurance`, `themis-agent`, `themis-llc`, `themis-runtime-demo`, `tir-opt` and `tir-verify` print a usage block on a bad argument instead of implementing `--help`. `themis-diag`, `themis-translate`, `tir-verify` and `themis-supervisor` print an error for `--help` itself and exit `2`.
 
 ## 6. Where to read next
