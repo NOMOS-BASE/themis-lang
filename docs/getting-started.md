@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1/R2/R3 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1/R2 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md). Post-0.3.0 unreleased increments at current HEAD are covered in the second quick tour and in [CHANGELOG Unreleased](../CHANGELOG.md#unreleased); they set no new release set, version or tag.
 
 ## 0. Purpose and scope
 
@@ -603,7 +603,7 @@ python3 tests/ifc/run_ifc_suite.py
 python3 tests/refinement/run_refinement_suite.py
 python3 tests/specialization/run_specialization_suite.py
 
-# Bounded self-hosted bootstrap (335 checks: 105 SB-0.1 + 229 R1/R2/R3 + 1 gate; stage1/stage2 TIR fixed point)
+# Bounded self-hosted bootstrap (262 checks: 105 SB-0.1 + 156 R1/R2 + 1 gate; stage1/stage2 TIR fixed point)
 python3 tests/selfhost/run_selfhost_suite.py
 ```
 
@@ -617,19 +617,38 @@ before connect and bound connect and the response read, with each request
 write phase bounded by a write timeout derived from the remaining budget.
 User-defined effect handlers
 execute in the post-V1 AST runtime and are not lowered to TIR. The self-hosted
-bootstrap covers the declared SB-0.1 subset plus the R1/R2/R3 full-language
+bootstrap covers the declared SB-0.1 subset plus the R1/R2 full-language
 extension (R1: Result, enums, general patterns, Float, general Option and
 Bytes; R2: const, field assignment, panic, effect lists, arena/alloc, let
-inference, tuple/array; R3: capabilities/grants, conversion relations,
-move/borrow/linear/atomic/slice/Region types and operations, fn values, simple
-scope regions and termination), with 335 of 335 checks (105 SB-0.1 + 229
-R1/R2/R3 corpus + 1 gate) and the full-language corpus at 229 of 229 (21
-positive, 19 native and 2 libraries, and 13 negative). The R3 working record is
-at revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` with
-`working_tree_dirty: true` (clean-tree refresh pending at freeze); it is not
-full V1 self-hosting. See the
+inference, tuple/array), with 262 of 262 checks (105 SB-0.1 + 156 R1/R2 corpus +
+1 gate) and the full-language corpus at 156 of 156 (14 positive, 8 negative); it
+is not full V1 self-hosting. See the
 [feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
 GATE-16 record for the full list of bounded slices and retained limits.
+
+### Post-0.3.0 unreleased increments quick tour (current HEAD)
+
+These working increments landed after the `v0.3.0` tag; they are not part of release set 0.3.0 and set no new version or tag.
+
+```
+# Module imports prototype: 43 cases (9 positive, 34 negative)
+python3 tests/imports/run_imports_suite.py
+
+# Zero-copy direct-into reads: 12 fixtures, zero host-buffer allocations/copies on the declared paths
+python3 tests/zero-copy/run_zero_copy_suite.py
+
+# Runtime resource wrapper and R1 memory quota: ALL 26 CHECKS PASS
+python3 tests/runtime-resources/run_runtime_resources_suite.py
+
+# Bounded task scheduler and R2 CPU/task/thread limits (host-runtime 136 tests)
+cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime
+
+# Self-hosted bootstrap (447 checks: 105 SB-0.1 + 340 full-language corpus + 1 generator + 1 gate)
+python3 scripts/build_selfhost.py --check
+python3 tests/selfhost/run_selfhost_suite.py
+```
+
+Module imports stage 2c is an opt-in prototype with merged lowering still the default (`--separate` enables per-module objects, deterministic link, link verifier and build plan); no per-module checker, full separate compilation, runtime loader or package integration is claimed. TIR 0.0.10 is accepted additively by the implementation (compatibility window 0.0.7 to 0.0.9; V1 no-import modules keep 0.0.9), while the published TIR schema artifact remains 0.0.9. Diagnostics registry 0.0.8 carries 140 codes (150 diagnostics cases); ABI 0.6.0 has 69 host runtime symbols and 149 bindings; the standard library 0.0.9 records 367 of 367 fixtures; the registry and distributed suites record 55 of 55 and 49 of 49 cases at 0.1.2 with `--max-connections` (default 128, range 1 to 4096) and accept-path 503 overload. Runtime R1/R2 are native-only (R1 memory quota with exit 70 and checked allocator; R2 CPU budget/rate, exit 71, and task/thread caps), and VM/post/dist enforcement plus low-cap stress remain R3. Zero-copy is limited to the declared direct-into paths with host-buffer fallback. The selfhost bootstrap at 0.5.0 covers R1-R4, the R5 post-V1 IFC/refinement subset and R6.0-R6.5 checker acceptance (R6 40/40), with Option A fragments and `--jobs`/`--memory-limit` flags; R6.6, full registered-diagnostics parity and spans remain open. The self-contained compiler is a design plus S2/S3 native Mach-O spike (template and TIR constant-return modes; independent audit toolkit self-tests 45/45 and both targets PASS, seed generator boundary FAIL with 32 errors) only; R9.0-R9.7 are not implemented and no self-contained compiler claim is made, and no performance baseline is tracked.
 
 ## 6. Scope and limitations
 
@@ -690,9 +709,9 @@ State your expectations against these recorded limits.
   (`docs/plan/build-plan.md`, Declared limitations).
 - **Standard library.** The 27 delivered standard-library modules under `std/`
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
-  (THEMIS-STDLIB-001 0.0.8) with fixtures under
-  [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 363 of 363 fixtures pass, 27 of
-  27 modules and 53 of 53 conformance IDs at the release revision. The examples
+  (THEMIS-STDLIB-001 0.0.9 at current HEAD; release set 0.3.0 recorded 0.0.8) with fixtures under
+  [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 367 of 367 fixtures pass, 27 of
+  27 modules and 53 of 53 conformance IDs at the current tracked run. The examples
   in this guide use only the core subset and none of the standard library.
 - **Design stage.** The specification set is at version 0.3.0; the project is
   an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate
@@ -700,11 +719,13 @@ State your expectations against these recorded limits.
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and
-  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1/R2/R3
-  full-language-extension self-hosting (not full V1 self-hosting; R3 declared
-  partials remain for scope tasks/cancel/join/checkpoint, non-identity
-  conversion execution, general traits/impls, capability entry_grants/audit,
-  capability/borrow/linearity checking, export const and R4-R6 items).
+  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1-R4/R5/R6
+  working-record self-hosting (not full V1 self-hosting). Post-0.3.0 unreleased
+  increments are bounded: imports remain a prototype with merged lowering
+  default; runtime R1/R2 are native-only; zero-copy is path-limited; selfhost
+  R6.6 diagnostics/span/checker items remain open; the self-contained compiler
+  is a design and S2/S3 spike with R9.0-R9.7 unimplemented; no performance
+  baseline is tracked.
 
 ## 7. Where to read next
 

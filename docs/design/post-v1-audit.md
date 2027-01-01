@@ -5,6 +5,11 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
+Post-0.3.0 note: this document is the historical independent audit of release
+set 0.3.0 at the frozen release tree. Post-0.3.0 unreleased working increments
+at current HEAD are recorded in [CHANGELOG Unreleased](../../CHANGELOG.md#unreleased)
+and the build plan; they are not covered by this 0.3.0 audit.
+
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic
 `capability_revoke` residual limit where stated. Final sign-off: section 9

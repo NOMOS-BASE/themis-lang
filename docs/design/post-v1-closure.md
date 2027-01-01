@@ -274,23 +274,28 @@ Result: pass within the stated scope. Residual limits are in section 10.3.
 
 ## 5. Item PV-4: thread and deadline task runtime
 
-Claim: `themis_rt_task_spawn` runs the child body on its own host thread,
-`themis_rt_task_join` waits and propagates the child status, and the
+Claim: `themis_rt_task_spawn` submits the child body to the bounded
+application task scheduler and the child runs on a pool worker or a helping
+joiner, `themis_rt_task_join` waits and propagates the child status, and the
 `themis_rt_task_set_deadline` setter with `themis_rt_task_checkpoint` exposes
 deadline expiry to `std.sync.task`.
 
 Implementation evidence:
 
 - [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs)
-  implements `task_spawn` with `std::thread::Builder::new()`,
-  `.name(format!("themis-task-{handle}"))` and `.spawn(...)`; the child body
-  runs under `std::panic::catch_unwind` so a panic becomes status `-2`.
-  `task_join` joins the OS thread and waits on the shared completion cell, so
-  concurrent and repeated joins return the same status. `task_cancel` sets
-  the cooperative token; `task_set_deadline` stores an absolute monotonic
-  nanosecond deadline and replaces an earlier one; `task_checkpoint` returns
-  `1` for a cancelled scope, else `2` when the clock reaches the deadline,
-  else `0`.
+  implements `task_spawn` by submitting the child to the bounded worker-pool
+  scheduler (`scheduler::submit`); the child runs on a pool worker or on a
+  helping joiner that executes queued jobs while waiting. At the 0.3.0
+  measurement the runtime spawned one OS thread per task; the bounded
+  work-stealing pool landed after 0.3.0 (commits `035f87c` and `d30d838`),
+  and automatic parallelization is not implemented. The child body runs
+  under `std::panic::catch_unwind` so a panic becomes status `-2`.
+  `task_join` waits on the shared completion cell (and may help execute queued
+  jobs), so concurrent and repeated joins return the same status.
+  `task_cancel` sets the cooperative token; `task_set_deadline` stores an
+  absolute monotonic nanosecond deadline and replaces an earlier one;
+  `task_checkpoint` returns `1` for a cancelled scope, else `2` when the clock
+  reaches the deadline, else `0`.
 - The C ABI wrappers are `themis_rt_task_spawn`, `themis_rt_task_join`,
   `themis_rt_task_cancel`, `themis_rt_task_checkpoint` and
   `themis_rt_task_set_deadline`. The ABI 0.5.0 rows `_themis_rt_task_spawn`,
@@ -654,3 +659,69 @@ closed by this audit.
   `RESULTS.md` and gate records.
 - The audit verifies the seven closure claims at the measured revision. It
   makes no claim about releases or revisions other than the measured one.
+
+
+## 11. Post-0.3.0 unreleased status at HEAD
+
+Sections 1 to 10 above remain the measured release-set 0.3.0 closure audit
+(measured revision `2109ea5d...`; the PV-4 claim wording is updated to the
+current pool execution model as noted in section 5). This section records
+unreleased working increments at current HEAD after the `v0.3.0` tag; no new
+release set, version or tag is set, and none of these is a new gate re-record.
+
+- **ABI and host bindings.** THEMIS-ABI-001 0.6.0 with 69 closed host runtime
+  symbols and 149 bindings in `std/host-bindings.json` schema 0.0.2, replacing
+  the 0.5.0 / 61-symbol / 137-binding figures in section 1. The additive
+  symbols are four direct-into reads, `_themis_rt_alloc_checked` and three
+  output-sink symbols bound only to `selfhost.compiler`.
+- **Runtime resources and task scheduler.** The `themis-run` wrapper (R0) and
+  native R1 memory quota (budget/ledger, checked allocator, implicit
+  fail-fast exit 70, `THEMIS_RESOURCE_*`, five stdlib allocator rebindings)
+  are recorded by `tests/runtime-resources` (`ALL 26 CHECKS PASS`). R2 adds
+  native CPU budget/rate and task/thread admission (exit 71 with
+  `RES-E-CPU-BUDGET`, 50 ms monitor, cooperative rate throttle, live-task and
+  thread caps) and landed at `363eb07`; `cargo test -p themis-host-runtime`
+  records 136 passing tests including 12 `resource_limits` tests. Tasks run on
+  a bounded worker pool or helping joiner with work stealing; automatic
+  parallelization is not implemented, and the post-V1 detached-task runtime
+  remains real-OS-thread-per-task. VM/post/dist enforcement, runtime-side
+  memory-pressure/swap checks and low-cap stress remain R3.
+- **Module imports.** Stage 2a interface hashes/pins, stage 2b additive TIR
+  0.0.10 and per-module TIR, and stage 2c per-module objects, deterministic
+  link, link verifier and `themis.build_plan.v1` are landed (stage 2c at
+  `e75659d`); `tests/imports` records 43 of 43 cases. Merged lowering remains
+  the default and `--separate` is an opt-in prototype; type checking still
+  uses the merged module, and per-module checking, full separate compilation,
+  a runtime loader and package integration are not claimed. ABI 0.6.0 direct-into
+  reads and the zero-copy suite (12 of 12 fixtures, no host-buffer allocation
+  or copy on the declared paths) are recorded separately; this is not a
+  general zero-copy claim.
+- **Self-hosted compiler.** THEMIS-SELFHOST-001 0.5.0; canonical suite 447 of
+  447 checks (105 SB-0.1 + 340 full-language corpus + 1 generator check + 1
+  gate), full-language corpus 340 of 340, R6 checker acceptance 40 of 40 (6
+  positive, 34 negative) on stage1 and stage2; Option A fragment generation
+  with a `--check` gate in both runners; `--jobs`/`--memory-limit` resource
+  flags. Records are dirty working records at `c2818d63...` (canonical) and
+  `86cbf8cf...` (corpus), clean-tree refresh pending at freeze. R6.6
+  traits/impls/generics/coherence, full registered-diagnostics parity and TIR
+  spans/source maps remain open; no full V1 self-hosting claim.
+- **Self-contained compiler.** The strict Tier A0/A1 target and R9.0-R9.7 plan
+  are design records, not an implemented compiler. The S2/S3 spike at
+  `38c032b` and `377bae8` emits a 16,640-byte signed arm64 Mach-O directly from
+  Themis in template mode (sha256 `54b6982b...`) and TIR constant-return mode
+  (`emit_tir_program`; sha256 `833e293d...`); the independent R9 audit toolkit
+  at `d7942eb` (`scripts/audit-selfcontained.py`, `tests/selfcontained-audit/`)
+  records self-tests 45/45, both targets PASS and the seed emitter/generator
+  boundary FAIL with 32 errors because the generator still uses the C driver,
+  Rust host runtime, stage0 `themis-build` and clang. The emitter is not a
+  general source compiler (stage0 still produces the TIR input); `C1`/`C2`/`C3`
+  fixed-point evidence does not exist; R9.0-R9.7 are not implemented and the
+  released compiler still depends on stage0, LLVM/clang, the C launcher and the
+  Rust host runtime. No self-contained compiler or self-hosting claim is made.
+- **Deferred pins.** GATE-16 remains at revision
+  `5e0b7e6370dbee59295868286e095ae80abc1324`; `cargo test` totals (1995
+  passing across 143 test binaries), the E14 mutation report SHA-256
+  `06b0ae4d05659bd0f90dcf2e0810bd5936a74e820016df77e50d1fa76eea4eaa`, the TIR
+  0.0.10 schema republish, the selfhost clean-tree refresh and the next release
+  version remain deferred to the freeze. No performance baseline is tracked at
+  HEAD.
