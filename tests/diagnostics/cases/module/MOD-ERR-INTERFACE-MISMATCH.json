@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/interface_mismatch",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-INTERFACE-MISMATCH",
+  "files": [
+    "tests/imports/cases/negative/interface_mismatch/expected.json",
+    "tests/imports/cases/negative/interface_mismatch/src/app.themis",
+    "tests/imports/cases/negative/interface_mismatch/src/lib.themis",
+    "tests/imports/cases/negative/interface_mismatch/themis.manifest.json"
+  ],
+  "note": "Manifest interface pin differs from the computed provider interface (record field changed).",
+  "tool": "themis-build"
+}

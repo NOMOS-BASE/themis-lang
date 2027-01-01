@@ -1,0 +1,26 @@
+{
+  "actual": "unsupported canonicalization_version `jcs-rfc8785-0` (expected `jcs-rfc8785-1`)",
+  "category": "module",
+  "code": "MOD-ERR-INTERFACE-VERSION",
+  "constraints": [
+    "a manifest `interface_hash` pin is {canonicalization_version, hash_algorithm, digest} with jcs-rfc8785-1 and sha-256"
+  ],
+  "expected": [
+    "a supported interface hash digest record"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: MOD-ERR-INTERFACE-VERSION: expected a supported interface hash digest record, found unsupported canonicalization_version `jcs-rfc8785-0` (expected `jcs-rfc8785-1`)",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 0,
+    "end_col": 1,
+    "end_line": 1,
+    "file": "themis.manifest.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

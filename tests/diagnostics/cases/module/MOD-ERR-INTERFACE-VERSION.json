@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/interface_pin_version",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-INTERFACE-VERSION",
+  "files": [
+    "tests/imports/cases/negative/interface_pin_version/expected.json",
+    "tests/imports/cases/negative/interface_pin_version/src/app.themis",
+    "tests/imports/cases/negative/interface_pin_version/src/lib.themis",
+    "tests/imports/cases/negative/interface_pin_version/themis.manifest.json"
+  ],
+  "note": "Manifest interface pin uses an unsupported canonicalization version.",
+  "tool": "themis-build"
+}

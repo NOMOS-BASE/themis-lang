@@ -7,7 +7,7 @@ use themis_diag_adapt::diagnostic::APPLICABILITY_GRADES;
 use themis_tir::{parse_json_strict, Value};
 
 pub const REGISTRY_JSON: &str = include_str!("../../../../spec/diagnostics/registry.json");
-pub const EXPECTED_REGISTRY_VERSION: &str = "0.0.7";
+pub const EXPECTED_REGISTRY_VERSION: &str = "0.0.8";
 
 pub struct RegistryInfo {
     pub version: String,

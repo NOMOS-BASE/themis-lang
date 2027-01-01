@@ -1,0 +1,6 @@
+module lib id "imports.priv.lib" generation 1 aliasing tree_borrows do
+  record hidden { value: Int }
+  export version 1 fn make () -> hidden effects none do
+    ret { value: 1 }
+  end
+end

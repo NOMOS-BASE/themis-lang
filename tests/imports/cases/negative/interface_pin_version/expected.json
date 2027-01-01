@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-INTERFACE-VERSION",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "unsupported canonicalization_version `jcs-rfc8785-0` (expected `jcs-rfc8785-1`)",
+      "constraint_contains": "a manifest `interface_hash` pin is {canonicalization_version, hash_algorithm, digest}"
+    }
+  ]
+}

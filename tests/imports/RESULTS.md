@@ -2,10 +2,10 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `035f87c`
+- Base commit: `de8638a`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T15:04:19Z
-- Cases: 36/36 passed
+- Recorded (UTC): 2027-01-01T15:29:42Z
+- Cases: 42/42 passed
 
 | Case | Kind | Result | Evidence |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `positive/import_order_independent` | tir-equal | PASS | modules=imports.order.alpha,imports.order.beta,imports.order.app; exit=7; tir=a6b67c4b4db2163f; executable-equal=yes |
 | `positive/import_types` | run | PASS | modules=imports.types.core,imports.types.app; exit=32; tir=07414d0cb0dad511; deterministic=yes |
 | `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; deterministic=yes |
+| `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; deterministic=yes |
 | `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; deterministic=yes |
 | `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; deterministic=yes |
 | `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; deterministic=yes |
@@ -27,6 +28,9 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `negative/entry_missing` | check-error | PASS | diagnostics=MOD-ERR-ENTRY |
 | `negative/entry_no_main` | check-error | PASS | diagnostics=MOD-ERR-ENTRY |
 | `negative/import_after_item` | check-error | PASS | diagnostics=SYN-UNEXPECTED-TOKEN |
+| `negative/interface_export_version` | check-error | PASS | diagnostics=MOD-ERR-INTERFACE-MISMATCH |
+| `negative/interface_mismatch` | check-error | PASS | diagnostics=MOD-ERR-INTERFACE-MISMATCH |
+| `negative/interface_pin_version` | check-error | PASS | diagnostics=MOD-ERR-INTERFACE-VERSION |
 | `negative/legacy_import_rejected` | legacy-check-error | PASS | diagnostics=MOD-ERR-WORKSPACE-REQUIRED |
 | `negative/manifest_duplicate_id` | check-error | PASS | diagnostics=MOD-ERR-DUPLICATE-ID |
 | `negative/manifest_id_mismatch` | check-error | PASS | diagnostics=MOD-ERR-ID-MISMATCH |
@@ -35,6 +39,8 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `negative/missing_as` | check-error | PASS | diagnostics=SYN-EXPECTED-KEYWORD |
 | `negative/missing_module` | check-error | PASS | diagnostics=MOD-ERR-MISSING |
 | `negative/private_fn` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
+| `negative/private_public_record` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
+| `negative/private_public_type` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
 | `negative/private_type` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
 | `negative/private_variant` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
 | `negative/self_import` | check-error | PASS | diagnostics=MOD-ERR-SELF-IMPORT |

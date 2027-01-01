@@ -1,0 +1,26 @@
+{
+  "actual": "computed interface hash 049ed32b246e9e2da3a503d3b79f0d9485cfb69f8516d88c9b5a66fa1c525812",
+  "category": "module",
+  "code": "MOD-ERR-INTERFACE-MISMATCH",
+  "constraints": [
+    "the manifest pins the provider interface of `imports.iface.lib`; a changed export, signature, exported type, effect, capability or import contract is an interface mismatch and fails closed"
+  ],
+  "expected": [
+    "interface hash f3df2cae08e1df5717ee50c5d4fcbd65d136e2dec6c20644e1806232979cae68 for module `imports.iface.lib`"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: MOD-ERR-INTERFACE-MISMATCH: expected interface hash f3df2cae08e1df5717ee50c5d4fcbd65d136e2dec6c20644e1806232979cae68 for module `imports.iface.lib`, found computed interface hash 049ed32b246e9e2da3a503d3b79f0d9485cfb69f8516d88c9b5a66fa1c525812",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 0,
+    "end_col": 1,
+    "end_line": 1,
+    "file": "themis.manifest.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

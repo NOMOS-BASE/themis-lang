@@ -1,0 +1,13 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-PRIVATE",
+      "file": "src/lib.themis",
+      "line": 3,
+      "col": 44,
+      "actual_contains": "private type `hidden` in the exported signature of record `visible`",
+      "constraint_contains": "the public-type rule requires every named type"
+    }
+  ]
+}

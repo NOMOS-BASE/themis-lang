@@ -1,0 +1,25 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "imports_pins",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "imports.pins.lib",
+      "path": "src/lib.themis",
+      "interface_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "630da9e8b5a499a7d3c562ba57e08c50e7c8fd3d4cced35ea26b1e6e9795b26b",
+        "hash_algorithm": "sha-256"
+      }
+    },
+    {
+      "id": "imports.pins.app",
+      "path": "src/app.themis",
+      "interface_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "511d15454b8498183bf28ad0d5dd04b59ef07768ee459d769a1454d60b21fc53",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ]
+}

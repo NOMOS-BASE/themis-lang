@@ -1,7 +1,7 @@
 # Themis Diagnostics Schema and Code Registry
 
 **Document ID:** THEMIS-DIAG-REG-001  
-**Version:** 0.0.7  
+**Version:** 0.0.8  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §13  
 **Date:** 1 January 2027  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §13](../language/themis-language-design-spec.md))  
@@ -23,8 +23,8 @@ registry for all categories, the runtime-check diagnostic record shape, the
 golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping,
 and the conformance-ID to code map.
 
-This registry version publishes schema_version `1.2` and registry_version `0.0.7`:
-138 codes across 14 categories (syntax 41, type 20, module 16, coherence 3,
+This registry version publishes schema_version `1.2` and registry_version `0.0.8`:
+140 codes across 14 categories (syntax 41, type 20, module 18, coherence 3,
 budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4,
 effect 3, capability 7, error 12). Two fixtures under `spec/diagnostics/fixtures/`
 carry schema_version `1.2` as well; the third fixture is the runtime-check record
@@ -243,10 +243,23 @@ lowerer and backend; it is not separate compilation. The public description is
 [module imports prototype](../../docs/module-imports.md); conformance coverage is
 in §3.10.
 
+### 1.8 Registry version 0.0.8 (interface codes under schema 1.2)
+
+Registry version `0.0.8` adds two `module` codes, `MOD-ERR-INTERFACE-MISMATCH`
+and `MOD-ERR-INTERFACE-VERSION`, for the stage 2a module interface record
+(`themis.module_interface.v1`): a manifest `interface_hash` pin that differs
+from the provider interface hash computed by the workspace driver fails closed
+as an interface mismatch, and an unsupported interface record schema, hash
+algorithm, canonicalization version or digest shape fails as an interface
+version error. The category enumerations, envelope fields, severity, span shape,
+remediation and rendered formula are unchanged from `0.0.7`; `schema_version`
+stays `1.2`, no existing code changes meaning and the `module` category grows
+from 16 to 18 codes.
+
 ## 2. Diagnostic code registry
 
-The table below is the full registry for this version: 138 codes across 14
-categories (syntax 41, type 20, module 16, coherence 3, budget 5,
+The table below is the full registry for this version: 140 codes across 14
+categories (syntax 41, type 20, module 18, coherence 3, budget 5,
 monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3,
 capability 7, error 12). Every code has severity `error`. The syntax rows
 summarize the 41 templates owned by
@@ -256,11 +269,13 @@ name codes used by the later stages. Registry version `0.0.6` added one
 `grant ... requires RIGHT, ...` annotation names a right the caller's live
 capability value does not hold; emitted by the authority checker for WP-27 static
 capability rights); no existing row changed and no category member was added.
-Registry version `0.0.7` is additive over `0.0.6`: it adds the `module` category
-member and 16 `MOD-ERR-*` codes for module/import resolution (§1.7, §3.10); no
-existing row changed. The machine-readable copy [`registry.json`](registry.json)
-carries `registry_version` `0.0.7` and `schema_version` `1.2` and lists the same
-138 codes sorted by code.
+Registry version `0.0.7` added the `module` category member and 16 `MOD-ERR-*`
+codes for module/import resolution (§1.7, §3.10); registry version `0.0.8` is
+additive over `0.0.7` and adds two `module` codes, `MOD-ERR-INTERFACE-MISMATCH`
+and `MOD-ERR-INTERFACE-VERSION`, for module interface pins and interface record
+versions (§1.8, §3.10); no existing row changed. The machine-readable copy
+[`registry.json`](registry.json) carries `registry_version` `0.0.8` and
+`schema_version` `1.2` and lists the same 140 codes sorted by code.
 
 | Code | Category | Severity | Title | Emitted by |
 |---|---|---|---|---|
@@ -305,6 +320,8 @@ carries `registry_version` `0.0.7` and `schema_version` `1.2` and lists the same
 | `MOD-ERR-ENTRY` | module | error | Program entry module is missing, ambiguous or does not export themis_main | workspace driver (entry selection) |
 | `MOD-ERR-ID-MISMATCH` | module | error | Manifest module ID differs from the source header id | workspace driver (manifest loading) |
 | `MOD-ERR-IMPORT-ID` | module | error | Module ID does not match the stable ASCII module ID pattern | workspace driver (module table or import validation) |
+| `MOD-ERR-INTERFACE-MISMATCH` | module | error | Computed provider interface hash differs from the manifest-pinned interface hash | workspace driver (interface pin verification) |
+| `MOD-ERR-INTERFACE-VERSION` | module | error | Interface record schema, hash algorithm, canonicalization version or digest shape is unsupported | interface tool or workspace driver (manifest pin) |
 | `MOD-ERR-IO` | module | error | Workspace source or manifest cannot be read or decoded | workspace driver (file loading) |
 | `MOD-ERR-MANIFEST` | module | error | Prototype workspace manifest is invalid, incomplete or escapes the manifest directory | workspace driver (manifest loading) |
 | `MOD-ERR-MISSING` | module | error | Imported module ID is not in the workspace module table | module graph driver (import validation) |
@@ -589,16 +606,20 @@ the closed enumeration of §1.1.
 
 ### 3.10 Module resolution and import codes
 
-The `module` category covers the prototype workspace module/import driver. The
-driver builds a module table from a prototype `themis.manifest.json` `modules`
-map or a deterministic directory scan, checks duplicate IDs, missing imports,
-self imports, duplicate imports, alias collisions, cycles and entry selection,
-and checks that every alias-qualified reference names an exported declaration.
-It then links the reachable modules into one merged module for the existing
-checker and lowerer; separate compilation, per-module interfaces and runtime
-loading are not part of this registry version. The codes are emitted by
-`themis-modules` through `themis-build --workspace <dir> --check
---diagnostics-json`; `MOD-ERR-WORKSPACE-REQUIRED` is emitted by the legacy
+The `module` category covers the prototype workspace module/import driver and
+its stage 2a interface extraction. The driver builds a module table from a
+prototype `themis.manifest.json` `modules` map or a deterministic directory
+scan, checks duplicate IDs, missing imports, self imports, duplicate imports,
+alias collisions, cycles and entry selection, extracts one canonical
+`themis.module_interface.v1` record and hash per reachable module (independent
+of private bodies), checks that every alias-qualified reference names a
+declaration exported by the target interface, and verifies optional manifest
+`interface_hash` pins by exact hash equality. It then links the reachable
+modules into one merged module for the existing checker and lowerer; separate
+compilation, TIR imports/external references and runtime loading are not part
+of this registry version. The codes are emitted by `themis-modules` through
+`themis-build --workspace <dir> --check --diagnostics-json` and the
+`themis-interface` tool; `MOD-ERR-WORKSPACE-REQUIRED` is emitted by the legacy
 `themis-check` path. The positive and negative fixtures are
 `tests/imports/cases/**`, and each code has a golden snapshot under
 `tests/diagnostics/snapshots/module/`.
@@ -612,6 +633,8 @@ loading are not part of this registry version. The codes are emitted by
 | `MOD-ERR-ENTRY` | No entry, several `themis_main` modules without `--entry`, missing `--entry`, or entry without `themis_main` | `tests/imports/cases/negative/entry_*` |
 | `MOD-ERR-ID-MISMATCH` | Manifest `modules` entry ID differs from the file header `id` | `tests/imports/cases/negative/manifest_id_mismatch` |
 | `MOD-ERR-IMPORT-ID` | Module ID fails `[A-Za-z0-9][A-Za-z0-9._-]*` in a header, import or manifest entry | `tests/diagnostics/fixtures/mod_import_id` |
+| `MOD-ERR-INTERFACE-MISMATCH` | Manifest-pinned interface hash differs from the provider interface computed from the current source (including an export-version change), or a stored interface record is tampered | `tests/imports/cases/negative/interface_mismatch`, `interface_export_version` |
+| `MOD-ERR-INTERFACE-VERSION` | Interface record schema, hash algorithm, canonicalization version or digest shape is unsupported in a record or manifest pin | `tests/imports/cases/negative/interface_pin_version` |
 | `MOD-ERR-IO` | Source or manifest is unreadable or not valid UTF-8 | `tests/diagnostics/fixtures/mod_io` |
 | `MOD-ERR-MANIFEST` | Invalid manifest JSON or shape, missing `modules`, or an invalid module path | `tests/imports/cases/negative/manifest_path_escape`, `manifest_missing_modules` |
 | `MOD-ERR-MISSING` | Imported module ID is absent from the module table | `tests/imports/cases/negative/missing_module` |
@@ -628,7 +651,7 @@ Every diagnostics document MUST carry `schema_version` `1.2` in its JSON: a
 diagnostic envelope, a runtime-check record (§5) and a golden snapshot (§6.1). A
 document without `schema_version` or with another value is rejected
 (`DIAG-SCHEMA-01`). The registry file [`registry.json`](registry.json) carries
-`registry_version` `0.0.7` and `schema_version` `1.2`.
+`registry_version` `0.0.8` and `schema_version` `1.2`.
 
 The fixtures under `spec/diagnostics/fixtures/` are normative examples. Each file
 parses as JSON and validates by hand against the section named below; the files
@@ -1027,7 +1050,7 @@ internal field that the target can express
 | Conformance test ID | Fixed by this artifact |
 |---|---|
 | `DIAG-SCHEMA-01` | `schema_version` `1.2` required in every diagnostics document (fields table, §1.5, §1.6, §4) |
-| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 138 codes (§2) |
+| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 140 codes (§2) |
 | `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (14 categories) |
 | `DIAG-REMED-01` | Remediation shape and four grades of §1.2; only `MachineApplicable` auto-applied |
 | `DIAG-TEXT-01` | Rendered formula of §1.4 |
@@ -1044,5 +1067,6 @@ internal field that the target can express
 | 0.0.3 | 31 December 2026 | Additive registry change for grammar v1.1 part 1 (release set 0.0.37): adds 13 `syntax` codes (SYN-AMBIGUOUS-LIFETIME, SYN-CANCEL-TOKEN-UNDECLARED, SYN-CHILD-HANDLE-ESCAPE, SYN-LIFETIME-UNDECLARED, SYN-LOW-LEVEL-MISPLACED, SYN-MISSING-ALLOCATOR, SYN-MISSING-LIFETIME-PARAM, SYN-MISSING-SCOPE-JOIN, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-SCOPE-TIMEOUT-INVALID, SYN-TASK-OUTSIDE-SCOPE), 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code; adds §3.7 conformance-ID map; schema_version stays `1.1`, no existing code changed. | THEMIS-DIAG-REG-001 |
 | 0.0.4 | 31 December 2026 | Schema version 1.2 (MINOR additive from 1.1): the closed `category` enumeration gains `ownership`, `borrow`, `region`, `scope`, `effect`, `capability` and `error` (six to 13 members; option A recorded in §1.6, option B mapping to `type` rejected). Registry version 0.0.4 adds 47 codes: 9 `syntax` codes for grammar v1.1 part 2 (SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT, SYN-INVALID-CAPABILITY-CLASS, SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT, SYN-DUPLICATE-RIGHT, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED, SYN-UNWIND-MISPLACED) and 38 semantic Stage B codes (ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), 120 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.8 Stage B code map with VGATE-03 and VGATE-04; fixtures moved to schema 1.2 (`diagnostic-1.2.json`, `remediation-grades.json`, `runtime-check-record.json`); no existing code changed. | THEMIS-DIAG-REG-001 |
 | 0.0.5 | 31 December 2026 | Additive registry change for the `LOAD-05` change-class rule of DR-ARCH-D13 (release set 0.0.50): adds one `tir` code, `TIR-CHANGE-CLASS-01` (two TIR documents of the same `module_id` differ in a layout, export or signature change class; a body-only change is allowed; emitted by the verifier module load-time change-class check; remediation never `MachineApplicable`), 121 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.9 code map; schema_version stays `1.2` and the 13-member `category` enumeration is unchanged; no existing code changed. Naming choice: category `tir` rather than a new `VER-` family or a new category member because the verifier already emits `tir` registry codes (`TIR-18`, `TIR-21`, `TIR-22`) and no `VER-` prefix exists in the registry. | THEMIS-DIAG-REG-001 |
+| 0.0.8 | 1 January 2027 | Additive registry change for stage 2a module interfaces: adds two `module` codes, `MOD-ERR-INTERFACE-MISMATCH` (manifest-pinned interface hash differs from the computed provider interface, or a tampered interface record) and `MOD-ERR-INTERFACE-VERSION` (unsupported interface record schema, hash algorithm, canonicalization version or digest shape); 140 codes in total (syntax 41, type 20, module 18, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 7, error 12), sorted by code; adds §1.8; extends §3.10; schema_version stays `1.2`; no existing code changed. The interface record `themis.module_interface.v1` is extracted by `themis-interface` and the workspace driver; merged lowering remains, not separate compilation. | THEMIS-DIAG-REG-001 |
 | 0.0.7 | 1 January 2027 | Additive registry change for the module-import slice: adds the `module` category member (13 to 14 categories; §1.1, §1.7) and 16 `module` codes `MOD-ERR-ALIAS-COLLISION`, `MOD-ERR-CYCLE`, `MOD-ERR-DUPLICATE-ID`, `MOD-ERR-DUPLICATE-IMPORT`, `MOD-ERR-ENTRY`, `MOD-ERR-ID-MISMATCH`, `MOD-ERR-IMPORT-ID`, `MOD-ERR-IO`, `MOD-ERR-MANIFEST`, `MOD-ERR-MISSING`, `MOD-ERR-PRIVATE`, `MOD-ERR-SELF-IMPORT`, `MOD-ERR-UNKNOWN-ALIAS`, `MOD-ERR-UNKNOWN-MEMBER`, `MOD-ERR-UNSUPPORTED` and `MOD-ERR-WORKSPACE-REQUIRED`; 138 codes in total (syntax 41, type 20, module 16, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 7, error 12), sorted by code; adds §1.7 and §3.10; schema_version stays `1.2`; no existing code changed. Emitted by the `themis-modules` workspace driver through `themis-build --workspace` (`MOD-ERR-WORKSPACE-REQUIRED` by the legacy `themis-check`); the driver links reachable modules into one merged module for the existing checker and lowerer and is not separate compilation. | THEMIS-DIAG-REG-001 |
 | 0.0.6 | 1 January 2027 | Additive registry change for WP-27 static capability rights (V1.1 closure): adds one `capability` code, `CAP-RIGHT-ABSENT` (a call to a function whose `grant ... requires RIGHT, ...` annotation names a right that the caller's live capability value does not hold; emitted by the authority checker; remediation never `MachineApplicable`), 122 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 7, error 12), sorted by code; schema_version stays `1.2` and the 13-member `category` enumeration is unchanged; no existing code changed. | THEMIS-DIAG-REG-001 |

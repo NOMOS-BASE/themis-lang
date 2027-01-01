@@ -1,0 +1,6 @@
+module lib id "imports.iface.lib" generation 1 aliasing tree_borrows do
+  export version 1 record point { x: Int, y: Int }
+  export version 2 fn value (p: point) -> Int effects none do
+    ret p.x add p.y
+  end
+end

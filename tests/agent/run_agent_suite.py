@@ -1191,7 +1191,7 @@ def c_diagnostics_remediation(ctx: Ctx):
     res = resp["result"]
     ctx.eq(res.get("source_revision"), ctx.rev["bad"], "source_revision echo")
     ctx.eq(res.get("diagnostics_schema_version"), "1.2", "diagnostics_schema_version 1.2")
-    ctx.eq(res.get("registry_version"), "0.0.7", "registry_version 0.0.7")
+    ctx.eq(res.get("registry_version"), "0.0.8", "registry_version 0.0.8")
     ctx.eq(res.get("remediation_grades"), GRADES, "four remediation grades in order")
     diags = res.get("diagnostics")
     ctx.chk(isinstance(diags, list) and len(diags) > 0, "diagnostics non-empty")
@@ -1577,7 +1577,7 @@ case("AG25", "run_verifier canonical TIR returns verifier, sorted claims and evi
 case("AG26", "run_verifier rejects non-canonical and invalid canonical TIR", "THEMIS-AGENT-001 5.2; AG-VR-13", c_run_verifier_rejects)
 case("AG28", "run_tests returns totals and no failures on valid source", "THEMIS-AGENT-001 5; AG-VR-17", c_run_tests)
 case("AG30", "run_tests filter and invalid source failure rows", "THEMIS-AGENT-001 5; AG-VR-17", c_run_tests_filter_and_failure)
-case("AG31", "query_diagnostics_remediation pins schema 1.2, registry 0.0.7 and four grades", "THEMIS-AGENT-001 1, 12; AG-VR-16", c_diagnostics_remediation)
+case("AG31", "query_diagnostics_remediation pins schema 1.2, registry 0.0.8 and four grades", "THEMIS-AGENT-001 1, 12; AG-VR-16", c_diagnostics_remediation)
 case("AG32", "query_diagnostics_remediation unregistered code rejected at stage 7", "THEMIS-AGENT-001 12; AG-VR-16", c_diagnostics_unregistered)
 case("AG33", "tir_validate_canonicalize canonical TIR returns hash, canonical_tir and provenance", "THEMIS-AGENT-001 10; AG-VR-13, 15", c_tir_canonical_ok)
 case("AG34", "tir_validate_canonicalize rejects non-canonical and invalid TIR", "THEMIS-AGENT-001 10; AG-VR-13", c_tir_canonical_reject)

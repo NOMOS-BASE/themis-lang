@@ -85,6 +85,22 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
 - `--emit-tir`, `--emit-build-plan`: deterministic artifacts for reproducibility
   checks.
 
+The stage 2a interface tool shares the driver's extractor:
+
+```text
+themis-interface hash <source.themis> [--provider <record.json>]...
+themis-interface extract <source.themis> [--provider <record.json>]... [--emit-record <file>]
+themis-interface workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--out-dir <dir>]
+themis-interface verify <record.json>
+```
+
+A manifest `modules` entry may pin `"interface_hash": {"canonicalization_version":
+"jcs-rfc8785-1", "hash_algorithm": "sha-256", "digest": "<64 hex>"}`. The driver
+extracts one `themis.module_interface.v1` record per reachable module and
+requires exact equality with the pin; a mismatch is
+`MOD-ERR-INTERFACE-MISMATCH` and an unsupported record version/hash algorithm is
+`MOD-ERR-INTERFACE-VERSION`.
+
 ## What is covered
 
 - `import "STABLE.MODULE.ID" as alias`; two- and three-module programs; a
@@ -96,7 +112,14 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
   names (`alias_disambiguation`).
 - Entry selection (`--entry`, `entry_flag`), manifest `modules` map
   (`manifest_modules`) and directory scan.
-- Visibility: private functions, records and enum variants rejected.
+- Visibility: private functions, records and enum variants rejected; the
+  public-type rule rejects exported signatures or exported type definitions
+  that name a private local type (`private_public_type`, `private_public_record`).
+- Module interfaces: canonical `themis.module_interface.v1` hash per module,
+  independent of private bodies; manifest interface pins
+  (`interface_pins`), interface mismatch after a provider record or export
+  version change (`interface_mismatch`, `interface_export_version`) and an
+  unsupported pin version (`interface_pin_version`).
 - Resolution errors: missing module, self import, duplicate import, duplicate
   module ID, alias collisions (duplicate alias, alias vs declaration, alias vs
   local binding), import cycle, unknown alias, unknown member, two-segment
@@ -114,9 +137,17 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
 ## What is not covered (first slice)
 
 - Separate compilation, per-module objects, ABI external symbols /
-  `dispatch_external`, interface hashes and runtime loading. The workspace
-  driver links the reachable modules into one synthetic module and compiles it
-  with the existing single-module pipeline.
+  `dispatch_external` and runtime loading. Interface records and hashes exist
+  in the driver and `themis-interface` tool (stage 2a), but they are not yet
+  TIR imports, not recorded in a canonical build plan and do not produce
+  per-module artifacts. The workspace driver still links the reachable modules
+  into one synthetic module and compiles it with the existing single-module
+  pipeline.
+- Imported-type compatibility is checked only through exact manifest interface
+  pins; the interface record is not yet consumed by a link verifier or runtime
+  loader. Exported refinement types and non-literal exported constant
+  expressions fail extraction with `MOD-ERR-UNSUPPORTED`; imported traits and
+  exported traits are not implemented.
 - `import` with a package version clause, selective/glob imports, re-exports,
   importing traits (`export version N trait` is not implemented), importing
   `load`/`unload` semantics, `dispatch` from an imported module (diagnosed
@@ -125,8 +156,8 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
   and the existing closed `themis.package_manifest.v1` reader is not changed.
 - Cross-package imports and stdlib packaging.
 - `MOD-ERR-*` codes are registered in THEMIS-DIAG-REG-001 registry version
-  `0.0.7` (schema `1.2`, category `module`) and have golden snapshots in
-  `tests/diagnostics/snapshots/module/`. This suite asserts the codes by
+  `0.0.8` (schema `1.2`, category `module`, 18 codes) and have golden snapshots
+  in `tests/diagnostics/snapshots/module/`. This suite asserts the codes by
   message fields; the diagnostics suite asserts the full snapshot shape.
 
 ## Reading `RESULTS.md`

@@ -1,8 +1,8 @@
 # Diagnostics conformance suite
 
-Tracked conformance suite for the diagnostics schema `1.2` and the 138-code
+Tracked conformance suite for the diagnostics schema `1.2` and the 140-code
 registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001, registry
-version `0.0.7`). The suite reads the expected `schema_version` and the code
+version `0.0.8`). The suite reads the expected `schema_version` and the code
 set dynamically from the registry and runs the release command line tools
 only: `themis-parse`, `themis-check`, `themis-build` (workspace mode),
 `tir-check`, `tir-verify` and `themis-diag`. It never modifies compiler
@@ -58,9 +58,9 @@ codes (`CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL`,
 `RGN-GENERATION-EXPIRED`, `RGN-RELEASE-LIVE-VALUE`, `SCP-TASK-ESCAPE`,
 `SYN-AMBIGUOUS-LIFETIME`, `SYN-CHILD-HANDLE-ESCAPE`,
 `SYN-LIFETIME-UNDECLARED`, `SYN-MISSING-LIFETIME-PARAM`,
-`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 120 codes have a case and a
-snapshot, including the 16 `MOD-ERR-*` codes of the `module` category
-(registry version `0.0.7`).
+`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 122 codes have a case and a
+snapshot, including the 18 `MOD-ERR-*` codes of the `module` category
+(registry version `0.0.8`).
 
 ## What the runner checks
 
@@ -89,12 +89,14 @@ snapshot, including the 16 `MOD-ERR-*` codes of the `module` category
   deep-equal.
 - runtime-check record: `spec/diagnostics/fixtures/runtime-check-record.json`
   is accepted (exit 0) and a copy without `evidence_ref` is rejected (exit 1).
-- module cases: 15 `MOD-ERR-*` codes are emitted by `themis-build --workspace
+- module cases: 17 `MOD-ERR-*` codes are emitted by `themis-build --workspace
   <dir> --check --diagnostics-json` from workspaces under
   `tests/imports/cases/negative/**` or `tests/diagnostics/fixtures/mod_*`;
   `MOD-ERR-WORKSPACE-REQUIRED` is emitted by legacy `themis-check --json
-  --check` on a source containing an import declaration. Each case runs twice
-  and its diagnostic is deep-equal to the snapshot under
+  --check` on a source containing an import declaration. The interface cases
+  `MOD-ERR-INTERFACE-MISMATCH` and `MOD-ERR-INTERFACE-VERSION` reuse the
+  `interface_mismatch` and `interface_pin_version` workspaces. Each case runs
+  twice and its diagnostic is deep-equal to the snapshot under
   `tests/diagnostics/snapshots/module/`.
 
 ## Run
@@ -114,7 +116,7 @@ cargo build --release --manifest-path compiler/Cargo.toml \
 ```
 
 The run prints a per-category table (registry codes, snapshots, library-only),
-the library-only list, and ends with `ALL 148 CASES PASS` on success or
+the library-only list, and ends with `ALL 150 CASES PASS` on success or
 `FAIL ...` lines and exit 1 on any failure.
 
 ## Replay one case by hand

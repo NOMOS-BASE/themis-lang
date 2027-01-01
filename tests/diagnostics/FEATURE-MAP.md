@@ -1,20 +1,22 @@
 # Diagnostics conformance feature map (WP-06b, Stage B re-baseline)
 
-Registry version 0.0.7 (schema 1.2): 138 codes across 14 categories, 120 golden
-snapshots and 18 library-only codes. The `module` category added 16 `MOD-ERR-*`
-codes for the module/import workspace driver; every one has a case and a
-snapshot under `cases/module/` and `snapshots/module/`.
+Registry version 0.0.8 (schema 1.2): 140 codes across 14 categories, 122 golden
+snapshots and 18 library-only codes. The `module` category has 18 `MOD-ERR-*`
+codes: 16 added in registry 0.0.7 for the module/import workspace driver and
+2 added in registry 0.0.8 for module interface pins and interface record
+versions; every one has a case and a snapshot under `cases/module/` and
+`snapshots/module/`.
 
 ## Conformance IDs (DR-LDS-D12)
 
 | Conformance ID | Runner check | Codes or outcome |
 |---|---|---|
-| `DIAG-SNAP-01` | `Suite.check_snapshot_case` in `run_diagnostics_suite.py`: each of the 120 snapshot cases runs twice, byte-identical stdout, diagnostics picked by `code` deep-equal to the snapshot | all 120 snapshot codes |
-| `DIAG-SCHEMA-01` | `Suite.check_snapshot_case` (`themis-diag validate` on every snapshot) plus `Suite.check_validation_negatives` wrong `schema_version` | all 120 snapshots; negative `validate-wrong-schema-version` |
-| `DIAG-REG-01` | `main` coverage check (cases equal registry minus `library-only.json`; snapshots equal cases) plus `Suite.check_validation_negatives` unknown code | 138 registry codes; negative `validate-unknown-code` |
+| `DIAG-SNAP-01` | `Suite.check_snapshot_case` in `run_diagnostics_suite.py`: each of the 122 snapshot cases runs twice, byte-identical stdout, diagnostics picked by `code` deep-equal to the snapshot | all 122 snapshot codes |
+| `DIAG-SCHEMA-01` | `Suite.check_snapshot_case` (`themis-diag validate` on every snapshot) plus `Suite.check_validation_negatives` wrong `schema_version` | all 122 snapshots; negative `validate-wrong-schema-version` |
+| `DIAG-REG-01` | `main` coverage check (cases equal registry minus `library-only.json`; snapshots equal cases) plus `Suite.check_validation_negatives` unknown code | 140 registry codes; negative `validate-unknown-code` |
 | `DIAG-ENUM-01` | `Suite.check_validation_negatives` unknown severity and unknown category | negative `validate-unknown-severity`, `validate-unknown-category` |
 | `DIAG-REMED-01` | `Suite.check_remediation`: four-grade wrapper fixture checked in Python, one diagnostic per grade validated | four grades in `spec/diagnostics/fixtures/remediation-grades.json` |
-| `DIAG-TEXT-01` | `themis-diag validate` rendered formula on every snapshot plus `Suite.check_validation_negatives` tampered `rendered` | all 120 snapshots; negative `validate-tampered-rendered` |
+| `DIAG-TEXT-01` | `themis-diag validate` rendered formula on every snapshot plus `Suite.check_validation_negatives` tampered `rendered` | all 122 snapshots; negative `validate-tampered-rendered` |
 | `DIAG-LSP-01` | `Suite.check_lsp` on 10 snapshots: project twice byte-identical, field mapping checked in Python, unproject deep-equal | 10 snapshots in `ROUND_TRIP_CODES` |
 | `DIAG-SARIF-01` | `Suite.check_sarif` on 10 snapshots: project twice byte-identical, field mapping checked in Python, unproject deep-equal | 10 snapshots in `ROUND_TRIP_CODES` |
 | runtime-check record (section 5) | `Suite.check_runtime_check`: fixture exit 0, missing `evidence_ref` exit 1 | `spec/diagnostics/fixtures/runtime-check-record.json` |
@@ -63,6 +65,8 @@ snapshot under `cases/module/` and `snapshots/module/`.
 | `MOD-ERR-ENTRY` | module | `cases/module/MOD-ERR-ENTRY.json` | `snapshots/module/MOD-ERR-ENTRY.json` |
 | `MOD-ERR-ID-MISMATCH` | module | `cases/module/MOD-ERR-ID-MISMATCH.json` | `snapshots/module/MOD-ERR-ID-MISMATCH.json` |
 | `MOD-ERR-IMPORT-ID` | module | `cases/module/MOD-ERR-IMPORT-ID.json` | `snapshots/module/MOD-ERR-IMPORT-ID.json` |
+| `MOD-ERR-INTERFACE-MISMATCH` | module | `cases/module/MOD-ERR-INTERFACE-MISMATCH.json` | `snapshots/module/MOD-ERR-INTERFACE-MISMATCH.json` |
+| `MOD-ERR-INTERFACE-VERSION` | module | `cases/module/MOD-ERR-INTERFACE-VERSION.json` | `snapshots/module/MOD-ERR-INTERFACE-VERSION.json` |
 | `MOD-ERR-IO` | module | `cases/module/MOD-ERR-IO.json` | `snapshots/module/MOD-ERR-IO.json` |
 | `MOD-ERR-MANIFEST` | module | `cases/module/MOD-ERR-MANIFEST.json` | `snapshots/module/MOD-ERR-MANIFEST.json` |
 | `MOD-ERR-MISSING` | module | `cases/module/MOD-ERR-MISSING.json` | `snapshots/module/MOD-ERR-MISSING.json` |

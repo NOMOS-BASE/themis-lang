@@ -8,6 +8,10 @@ publish = false
 name = "themis_modules"
 path = "src/lib.rs"
 
+[[bin]]
+name = "themis-interface"
+path = "src/bin/themis_interface.rs"
+
 [dependencies]
 themis-parser = { path = "../parser" }
 themis-typeck = { path = "../typeck" }

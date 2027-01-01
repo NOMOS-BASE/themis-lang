@@ -3,7 +3,7 @@
 ## Recorded run
 
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh), diagnostics suite re-run after the TIR
-  TIR schema 0.0.9 / diagnostics registry 0.0.7 baseline (schema 1.2, 138 codes)
+  TIR schema 0.0.9 / diagnostics registry 0.0.8 baseline (schema 1.2, 140 codes)
 - Command:
 
 ```
@@ -13,9 +13,9 @@ find tests/diagnostics/snapshots -name '*.json' | wc -l
 python3 scripts/check-docs.py
 ```
 
-- Registered codes: 138 (`spec/diagnostics/registry.json` 0.0.7, schema `1.2`)
-- Snapshot files: 120 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
-  = 120); case files: 120; library-only codes: 18; total 120 + 18 = 138
+- Registered codes: 140 (`spec/diagnostics/registry.json` 0.0.8, schema `1.2`)
+- Snapshot files: 122 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
+  = 122); case files: 122; library-only codes: 18; total 122 + 18 = 140
 
 ## Category summary
 
@@ -27,7 +27,7 @@ python3 scripts/check-docs.py
 | coherence | 3 | 2 | 1 |
 | effect | 3 | 1 | 2 |
 | error | 12 | 10 | 2 |
-| module | 16 | 16 | 0 |
+| module | 18 | 18 | 0 |
 | monomorphization | 5 | 5 | 0 |
 | ownership | 5 | 4 | 1 |
 | region | 4 | 2 | 2 |
@@ -35,9 +35,9 @@ python3 scripts/check-docs.py
 | syntax | 41 | 36 | 5 |
 | tir | 9 | 6 | 3 |
 | type | 20 | 20 | 0 |
-| total | 138 | 120 | 18 |
+| total | 140 | 122 | 18 |
 
-## Module category additions (registry 0.0.7)
+## Module category additions (registry 0.0.7 and 0.0.8)
 
 - Registry version `0.0.7` adds the category member `module` (13 to 14
   categories) and 16 `MOD-ERR-*` codes for the workspace module/import driver
@@ -49,7 +49,14 @@ python3 scripts/check-docs.py
   `tests/diagnostics/fixtures/mod_*`), and `MOD-ERR-WORKSPACE-REQUIRED` runs
   legacy `themis-check --json --check` on a source containing an import
   declaration.
-- The `module` category has 16 registry codes, 16 snapshots and 0 library-only
+- Registry version `0.0.8` adds two `module` codes for stage 2a module
+  interfaces: `MOD-ERR-INTERFACE-MISMATCH` (manifest pin differs from the
+  computed provider interface hash) and `MOD-ERR-INTERFACE-VERSION`
+  (unsupported interface record schema/hash version or digest shape). Their
+  cases reuse `tests/imports/cases/negative/interface_mismatch` and
+  `interface_pin_version`; both have golden snapshots under
+  `snapshots/module/`.
+- The `module` category has 18 registry codes, 18 snapshots and 0 library-only
   codes. The `themis-llvm` package and `themis-build` tool are added to the
   suite build and case tool set.
 
@@ -105,15 +112,15 @@ Reasons and file locations are in `tests/diagnostics/library-only.json`.
 
 | Check | Cases |
 |---|---|
-| snapshot regeneration plus validate (one per snapshot) | 120 |
+| snapshot regeneration plus validate (one per snapshot) | 122 |
 | validation negatives (code, severity, category, rendered, schema_version) | 5 |
 | remediation four-grade fixture and diagnostics | 1 |
 | LSP 3.17 project/unproject round-trip | 10 |
 | SARIF 2.1.0 project/unproject round-trip | 10 |
 | runtime-check record valid and missing `evidence_ref` | 2 |
-| total | 148 |
+| total | 150 |
 
-The runner exits 0 and prints `ALL 148 CASES PASS`.
+The runner exits 0 and prints `ALL 150 CASES PASS`.
 
 ## Notes
 

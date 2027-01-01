@@ -35,7 +35,7 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | AG26 | run_verifier rejects non-canonical and invalid canonical TIR | PASS | 47 | THEMIS-AGENT-001 5.2; AG-VR-13 |
 | AG28 | run_tests returns totals and no failures on valid source | PASS | 15 | THEMIS-AGENT-001 5; AG-VR-17 |
 | AG30 | run_tests filter and invalid source failure rows | PASS | 42 | THEMIS-AGENT-001 5; AG-VR-17 |
-| AG31 | query_diagnostics_remediation pins schema 1.2, registry 0.0.7 and four grades | PASS | 54 | THEMIS-AGENT-001 1, 12; AG-VR-16 |
+| AG31 | query_diagnostics_remediation pins schema 1.2, registry 0.0.8 and four grades | PASS | 54 | THEMIS-AGENT-001 1, 12; AG-VR-16 |
 | AG32 | query_diagnostics_remediation unregistered code rejected at stage 7 | PASS | 16 | THEMIS-AGENT-001 12; AG-VR-16 |
 | AG33 | tir_validate_canonicalize canonical TIR returns hash, canonical_tir and provenance | PASS | 22 | THEMIS-AGENT-001 10; AG-VR-13, 15 |
 | AG34 | tir_validate_canonicalize rejects non-canonical and invalid TIR | PASS | 33 | THEMIS-AGENT-001 10; AG-VR-13 |

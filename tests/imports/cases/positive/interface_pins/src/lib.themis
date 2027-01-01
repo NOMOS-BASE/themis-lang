@@ -1,0 +1,10 @@
+module lib id "imports.pins.lib" generation 1 aliasing tree_borrows do
+  fn helper (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  export version 1 record point { x: Int, y: Int }
+  export version 1 const origin: Int = 3 budget 10
+  export version 1 fn total (p: point) -> Int effects none do
+    ret helper(p.x) add p.y add origin
+  end
+end

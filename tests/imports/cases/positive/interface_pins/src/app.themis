@@ -1,0 +1,7 @@
+module app id "imports.pins.app" generation 1 aliasing tree_borrows do
+  import "imports.pins.lib" as lib
+  export version 1 fn themis_main () -> Int effects none do
+    let p: lib.point = { x: 4, y: 5 }
+    ret lib.total(p)
+  end
+end

@@ -41,18 +41,18 @@ pub struct ModuleFacts {
     pub variants: BTreeMap<String, Vec<String>>,
     /// Capability declarations by name.
     pub capabilities: BTreeSet<String>,
-    /// Value names exported with `export version N (fn|const|capability)`.
-    pub exported_values: BTreeSet<String>,
-    /// Type names exported with `export version N (record|enum)`.
-    pub exported_types: BTreeSet<String>,
-    /// Capability names exported with `export version N capability`.
-    pub exported_capabilities: BTreeSet<String>,
     /// Local binding names anywhere in the module (parameters, let bindings,
     /// pattern bindings); an import alias may not collide with one.
     pub local_names: BTreeSet<String>,
-    /// True when the module exports `fn themis_main`.
+    /// True when the module exports `fn themis_main`. Entry selection uses
+    /// this structural fact; the exported surface is otherwise owned by
+    /// `ModuleInterface`.
     pub exports_main: bool,
 }
+
+/// Pure name sets for existence/private classification. Whether a declaration
+/// is *visible* is decided by the extracted `ModuleInterface`, not by these
+/// sets.
 
 pub fn is_valid_module_id(id: &str) -> bool {
     let mut chars = id.chars();
@@ -103,28 +103,22 @@ fn collect_facts_item(item: &Item, facts: &mut ModuleFacts) {
         Item::Export(export) => match &export.declaration {
             Exportable::Fn(f) => {
                 facts.values.insert(f.name.name.clone());
-                facts.exported_values.insert(f.name.name.clone());
                 if f.name.name == "themis_main" {
                     facts.exports_main = true;
                 }
             }
             Exportable::Const(c) => {
                 facts.values.insert(c.name.name.clone());
-                facts.exported_values.insert(c.name.name.clone());
             }
             Exportable::Capability(c) => {
                 facts.values.insert(c.name.name.clone());
                 facts.capabilities.insert(c.name.name.clone());
-                facts.exported_values.insert(c.name.name.clone());
-                facts.exported_capabilities.insert(c.name.name.clone());
             }
             Exportable::Record(r) => {
                 facts.types.insert(r.name.name.clone());
-                facts.exported_types.insert(r.name.name.clone());
             }
             Exportable::Enum(e) => {
                 facts.types.insert(e.name.name.clone());
-                facts.exported_types.insert(e.name.name.clone());
                 let variants: Vec<String> = e.variants.iter().map(|v| v.name.name.clone()).collect();
                 for variant in &variants {
                     facts.values.insert(variant.clone());
@@ -353,6 +347,15 @@ struct ParsedModule {
     display: String,
     module: Module,
     facts: ModuleFacts,
+    /// Optional manifest-pinned interface hash for this module. Directory
+    /// scans have no pin.
+    interface_hash: Option<crate::interface::InterfaceHash>,
+}
+
+struct ManifestEntry {
+    id: String,
+    path: String,
+    interface_hash: Option<crate::interface::InterfaceHash>,
 }
 
 struct LoadedWorkspace {
@@ -372,6 +375,8 @@ pub struct LinkedWorkspace {
     pub modules: BTreeMap<String, Module>,
     pub facts: BTreeMap<String, ModuleFacts>,
     pub displays: BTreeMap<String, String>,
+    /// Canonical exported interfaces, one per reachable module.
+    pub interfaces: BTreeMap<String, crate::interface::ModuleInterface>,
     pub merged: Module,
 }
 
@@ -479,7 +484,9 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
         let entries = manifest_module_entries(&json)?;
         let mut seen_ids: BTreeMap<String, String> = BTreeMap::new();
         let mut parse_diags: Vec<Diagnostic> = Vec::new();
-        for (id, rel_path) in entries {
+        for entry in entries {
+            let id = entry.id.clone();
+            let rel_path = entry.path.clone();
             if let Some(first) = seen_ids.get(&id) {
                 parse_diags.push(diagnostic(
                     "MOD-ERR-DUPLICATE-ID",
@@ -521,6 +528,7 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
                 display: rel_path,
                 module,
                 facts,
+                interface_hash: entry.interface_hash,
             });
         }
         if !parse_diags.is_empty() {
@@ -605,6 +613,7 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
                 display,
                 module,
                 facts,
+                interface_hash: None,
             });
         }
         if !parse_diags.is_empty() {
@@ -620,7 +629,7 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
     })
 }
 
-fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Diagnostic>> {
+fn manifest_module_entries(json: &Json) -> Result<Vec<ManifestEntry>, Vec<Diagnostic>> {
     let manifest_error = |message: String| {
         vec![diagnostic(
             "MOD-ERR-MANIFEST",
@@ -628,7 +637,7 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
             vec!["a prototype manifest with a `modules` list".to_string()],
             message,
             vec![
-                "prototype `modules` shape: [{\"id\": \"pkg.mod\", \"path\": \"src/mod.themis\"}] or {\"pkg.mod\": \"src/mod.themis\"}"
+                "prototype `modules` shape: [{\"id\": \"pkg.mod\", \"path\": \"src/mod.themis\", \"interface_hash\": {\"canonicalization_version\": \"jcs-rfc8785-1\", \"hash_algorithm\": \"sha-256\", \"digest\": \"<64 hex>\"}}] or {\"pkg.mod\": \"src/mod.themis\"}"
                     .to_string(),
             ],
             Vec::new(),
@@ -640,7 +649,8 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
                 .to_string(),
         ));
     };
-    let mut raw: Vec<(String, String)> = Vec::new();
+    let mut raw: Vec<ManifestEntry> = Vec::new();
+    let mut diagnostics: Vec<Diagnostic> = Vec::new();
     match modules {
         Json::Arr(entries) => {
             for (index, entry) in entries.iter().enumerate() {
@@ -653,7 +663,31 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
                         index
                     )));
                 };
-                raw.push((id.to_string(), path.to_string()));
+                let interface_hash = match entry.get("interface_hash") {
+                    None => None,
+                    Some(pin) => {
+                        let value = json_to_tir_value(pin);
+                        match crate::interface::InterfaceHash::from_value(&value) {
+                            Ok(hash) => Some(hash),
+                            Err(reason) => {
+                                diagnostics.push(diagnostic(
+                                    "MOD-ERR-INTERFACE-VERSION",
+                                    &file_span("themis.manifest.json"),
+                                    vec!["a supported interface hash digest record".to_string()],
+                                    reason,
+                                    vec!["a manifest `interface_hash` pin is {canonicalization_version, hash_algorithm, digest} with jcs-rfc8785-1 and sha-256".to_string()],
+                                    Vec::new(),
+                                ));
+                                None
+                            }
+                        }
+                    }
+                };
+                raw.push(ManifestEntry {
+                    id: id.to_string(),
+                    path: path.to_string(),
+                    interface_hash,
+                });
             }
         }
         Json::Obj(entries) => {
@@ -664,7 +698,11 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
                         id
                     )));
                 };
-                raw.push((id.clone(), path.to_string()));
+                raw.push(ManifestEntry {
+                    id: id.clone(),
+                    path: path.to_string(),
+                    interface_hash: None,
+                });
             }
         }
         _ => {
@@ -673,24 +711,23 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
             ));
         }
     }
-    let mut diagnostics: Vec<Diagnostic> = Vec::new();
-    for (id, path) in raw.iter() {
-        if !is_valid_module_id(id) {
+    for entry in raw.iter() {
+        if !is_valid_module_id(&entry.id) {
             diagnostics.push(diagnostic(
                 "MOD-ERR-IMPORT-ID",
                 &file_span("themis.manifest.json"),
                 vec!["a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*".to_string()],
-                format!("\"{}\"", id),
+                format!("\"{}\"", entry.id),
                 vec!["module IDs are ASCII and are the only source-level module reference key".to_string()],
                 Vec::new(),
             ));
         }
-        if !valid_rel_path(path) {
+        if !valid_rel_path(&entry.path) {
             diagnostics.push(diagnostic(
                 "MOD-ERR-MANIFEST",
                 &file_span("themis.manifest.json"),
                 vec!["an ASCII package-relative path without `.`/`..` segments".to_string()],
-                format!("module `{}` path `{}`", id, path),
+                format!("module `{}` path `{}`", entry.id, entry.path),
                 vec!["module paths are relative to the manifest directory and may not escape it".to_string()],
                 Vec::new(),
             ));
@@ -701,6 +738,27 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<(String, String)>, Vec<Dia
         return Err(diagnostics);
     }
     Ok(raw)
+}
+
+fn json_to_tir_value(value: &Json) -> themis_tir::Value {
+    match value {
+        Json::Null => themis_tir::Value::Null,
+        Json::Bool(value) => themis_tir::Value::Bool(*value),
+        Json::Num(text) => text
+            .parse::<i64>()
+            .map(themis_tir::Value::Int)
+            .unwrap_or_else(|_| themis_tir::Value::String(text.clone())),
+        Json::Str(text) => themis_tir::Value::String(text.clone()),
+        Json::Arr(items) => themis_tir::Value::Array(
+            items.iter().map(json_to_tir_value).collect(),
+        ),
+        Json::Obj(entries) => themis_tir::Value::Object(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), json_to_tir_value(value)))
+                .collect(),
+        ),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1006,8 +1064,67 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
         displays.insert(id.clone(), parsed.display.clone());
     }
 
+    // Stage 2a: extract one canonical interface per reachable module in
+    // dependency order so every import binds the provider interface hash it
+    // was checked against. A failure in a provider stops before dependents are
+    // extracted, so the root cause is reported without cascade diagnostics.
+    let mut interfaces: BTreeMap<String, crate::interface::ModuleInterface> = BTreeMap::new();
+    let mut provider_hashes: BTreeMap<String, crate::interface::InterfaceHash> = BTreeMap::new();
+    for id in &order {
+        let module = &modules[id];
+        match crate::interface::extract_module_interface(module, &provider_hashes) {
+            Ok(interface) => {
+                provider_hashes.insert(id.clone(), interface.hash.clone());
+                interfaces.insert(id.clone(), interface);
+            }
+            Err(mut diags) => {
+                sort_diagnostics(&mut diags);
+                return Err(diags);
+            }
+        }
+    }
+
+    // Manifest interface pins: exact interface-hash equality, fail closed.
+    let mut pin_diags: Vec<Diagnostic> = Vec::new();
+    for id in &order {
+        let parsed = &loaded.modules[by_id[id]];
+        let Some(pin) = &parsed.interface_hash else {
+            continue;
+        };
+        let computed = &interfaces[id].hash;
+        if pin.digest != computed.digest {
+            pin_diags.push(diagnostic(
+                "MOD-ERR-INTERFACE-MISMATCH",
+                &file_span("themis.manifest.json"),
+                vec![format!(
+                    "interface hash {} for module `{}`",
+                    pin.digest, id
+                )],
+                format!("computed interface hash {}", computed.digest),
+                vec![format!(
+                    "the manifest pins the provider interface of `{}`; a changed export, signature, exported type, effect, capability or import contract is an interface mismatch and fails closed",
+                    id
+                )],
+                Vec::new(),
+            ));
+        }
+    }
+    if !pin_diags.is_empty() {
+        sort_diagnostics(&mut pin_diags);
+        return Err(pin_diags);
+    }
+
+    // Link: the visibility surface is the extracted interface, not ad-hoc
+    // export name sets.
     let mut merge_diags: Vec<Diagnostic> = Vec::new();
-    let merged = crate::merge::merge_modules(&order, &modules, &facts, &entry_id, &mut merge_diags);
+    let merged = crate::merge::merge_modules(
+        &order,
+        &modules,
+        &facts,
+        &interfaces,
+        &entry_id,
+        &mut merge_diags,
+    );
     if !merge_diags.is_empty() {
         sort_diagnostics(&mut merge_diags);
         return Err(merge_diags);
@@ -1021,6 +1138,7 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
         modules,
         facts,
         displays,
+        interfaces,
         merged,
     })
 }

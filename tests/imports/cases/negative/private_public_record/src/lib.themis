@@ -1,0 +1,7 @@
+module lib id "imports.privrec.lib" generation 1 aliasing tree_borrows do
+  record hidden { value: Int }
+  export version 1 record visible { inner: hidden }
+  export version 1 fn make (n: Int) -> visible effects none do
+    ret { inner: { value: n } }
+  end
+end

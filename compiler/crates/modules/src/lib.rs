@@ -14,14 +14,19 @@
 //! - deterministic graph resolution (duplicate IDs, missing modules, self
 //!   import, duplicate import, alias collisions, cycles and entry selection are
 //!   diagnosed);
+//! - stage 2a interface extraction: one canonical `themis.module_interface.v1`
+//!   record and hash per reachable module, independent of private bodies; the
+//!   linker decides visibility from these interfaces and the prototype manifest
+//!   may pin an expected interface hash (exact equality, fail closed);
 //! - **merged lowering**: the reachable modules are linked into one synthetic
 //!   Themis module and compiled by the existing single-module pipeline. This
 //!   is not separate compilation and does not use the ABI external-symbol /
 //!   dispatch-slot external-reference design.
 //!
-//! Limits are listed in `internal/imports-slice-notes.md`.
+//! Limits are listed in `docs/module-imports.md`.
 
 pub mod graph;
+pub mod interface;
 mod diag;
 mod merge;
 
@@ -29,6 +34,12 @@ use std::path::Path;
 
 pub use diag::{diagnostic, file_span, sort_diagnostics};
 pub use graph::{is_valid_module_id, link_workspace, LinkedWorkspace, ModuleFacts};
+pub use interface::{
+    extract_module_interface, verify_interface_json, verify_interface_record,
+    ExportKind, InterfaceHash, ModuleInterface, TypeExport, ValueExport,
+    VerifiedInterface, ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION,
+    INTERFACE_HASH_ALGORITHM, MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
+};
 use themis_parser::Diagnostic;
 use themis_tir::Value;
 
@@ -55,6 +66,18 @@ pub struct LowerWorkspace {
     pub linked: Option<LinkedWorkspace>,
     /// Opaque build-plan summary used in the driver's success line.
     pub plan_hash: Option<String>,
+}
+
+/// Extract the canonical interface of every reachable module in dependency
+/// order. This runs the same resolution and link phase as `link_workspace`
+/// (including strict visibility and manifest interface pins); it is the entry
+/// point behind `themis-interface workspace`.
+pub fn extract_workspace_interfaces(
+    input: &Path,
+    entry: Option<&str>,
+) -> Result<std::collections::BTreeMap<String, ModuleInterface>, Vec<Diagnostic>> {
+    let linked = link_workspace(input, entry)?;
+    Ok(linked.interfaces)
 }
 
 /// Parse, resolve and link a workspace, then run the existing type checker on

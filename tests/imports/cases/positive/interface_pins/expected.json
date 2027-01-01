@@ -1,0 +1,9 @@
+{
+  "kind": "run",
+  "exit": 13,
+  "deterministic": true,
+  "modules": [
+    "imports.pins.lib",
+    "imports.pins.app"
+  ]
+}

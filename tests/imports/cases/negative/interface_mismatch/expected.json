@@ -1,0 +1,14 @@
+{
+  "kind": "check-error",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-INTERFACE-MISMATCH",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "computed interface hash 049ed32b246e9e2da3a503d3b79f0d9485cfb69f8516d88c9b5a66fa1c525812",
+      "constraint_contains": "pins the provider interface of `imports.iface.lib`",
+      "expected_contains": "interface hash f3df2cae08e1df5717ee50c5d4fcbd65d136e2dec6c20644e1806232979cae68 for module `imports.iface.lib`"
+    }
+  ]
+}

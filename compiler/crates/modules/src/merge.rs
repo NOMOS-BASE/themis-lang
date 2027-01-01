@@ -39,6 +39,7 @@ use themis_parser::{
 
 use crate::diag::diagnostic;
 use crate::graph::ModuleFacts;
+use crate::interface::ModuleInterface;
 
 struct Slot {
     id: String,
@@ -51,6 +52,10 @@ struct Linker {
     slots: Vec<Slot>,
     aliases: Vec<BTreeMap<String, usize>>,
     facts: Vec<ModuleFacts>,
+    /// Extracted public surfaces. Visibility decisions use these interfaces,
+    /// not the name facts (which only classify existence/private in the error
+    /// message when an export is absent).
+    interfaces: Vec<ModuleInterface>,
     diags: Vec<Diagnostic>,
 }
 
@@ -58,6 +63,7 @@ pub fn merge_modules(
     order: &[String],
     modules: &BTreeMap<String, Module>,
     facts: &BTreeMap<String, ModuleFacts>,
+    interfaces: &BTreeMap<String, ModuleInterface>,
     entry_id: &str,
     diags: &mut Vec<Diagnostic>,
 ) -> Module {
@@ -75,6 +81,7 @@ pub fn merge_modules(
     let mut slots: Vec<Slot> = Vec::new();
     let mut aliases: Vec<BTreeMap<String, usize>> = Vec::new();
     let mut fact_vec: Vec<ModuleFacts> = Vec::new();
+    let mut interface_vec: Vec<ModuleInterface> = Vec::new();
     for (index, id) in order.iter().enumerate() {
         let module = &modules[id];
         let is_entry = index == entry_index;
@@ -105,12 +112,14 @@ pub fn merge_modules(
         });
         aliases.push(module_aliases);
         fact_vec.push(facts[id].clone());
+        interface_vec.push(interfaces[id].clone());
     }
 
     let mut linker = Linker {
         slots,
         aliases,
         facts: fact_vec,
+        interfaces: interface_vec,
         diags: Vec::new(),
     };
 
@@ -209,7 +218,7 @@ impl Linker {
         };
         let member = &chain[1].0;
         let qualified = format!("{}.{}", alias, member);
-        if self.facts[target].exported_values.contains(member) {
+        if self.interfaces[target].export_value(member).is_some() {
             let mapped = self.slots[target]
                 .value_map
                 .get(member)
@@ -259,16 +268,25 @@ impl Linker {
         let enum_name = &chain[1].0;
         let variant = &chain[2].0;
         let qualified = format!("{}.{}.{}", alias, enum_name, variant);
+        if let Some(exported_variants) = self.interfaces[target].exported_enum_variants(enum_name) {
+            if exported_variants.iter().any(|candidate| candidate == variant) {
+                let mapped = self.slots[target]
+                    .value_map
+                    .get(variant)
+                    .cloned()
+                    .unwrap_or_else(|| variant.clone());
+                return Some(mapped);
+            }
+            let list = exported_variants.join(", ");
+            self.unknown_member(
+                &chain[2].1,
+                &qualified,
+                &format!("exported enum `{}` has variants: {}", enum_name, list),
+            );
+            return None;
+        }
         if let Some(variants) = self.facts[target].variants.get(enum_name) {
             if variants.iter().any(|candidate| candidate == variant) {
-                if self.facts[target].exported_types.contains(enum_name) {
-                    let mapped = self.slots[target]
-                        .value_map
-                        .get(variant)
-                        .cloned()
-                        .unwrap_or_else(|| variant.clone());
-                    return Some(mapped);
-                }
                 self.private_member(&chain[2].1, &qualified);
                 return None;
             }
@@ -280,7 +298,7 @@ impl Linker {
             );
             return None;
         }
-        if self.facts[target].exported_types.contains(enum_name)
+        if self.interfaces[target].export_type(enum_name).is_some()
             || self.facts[target].types.contains(enum_name)
         {
             self.unknown_member(
@@ -315,7 +333,7 @@ impl Linker {
             return None;
         }
         let member = segments[1];
-        if self.facts[target].exported_types.contains(member) {
+        if self.interfaces[target].export_type(member).is_some() {
             let mapped = self.slots[target]
                 .type_map
                 .get(member)
@@ -351,7 +369,7 @@ impl Linker {
                 self.unknown_alias(slot, alias, &ident.span);
                 return ident.clone();
             };
-            if self.facts[target].exported_capabilities.contains(rest) {
+            if self.interfaces[target].export_capability(rest).is_some() {
                 let mapped = self.slots[target]
                     .value_map
                     .get(rest)
@@ -398,16 +416,25 @@ impl Linker {
         }
         let enum_name = segments[1];
         let variant = segments[2];
+        if let Some(exported_variants) = self.interfaces[target].exported_enum_variants(enum_name) {
+            if exported_variants.iter().any(|candidate| candidate == variant) {
+                let mapped = self.slots[target]
+                    .value_map
+                    .get(variant)
+                    .cloned()
+                    .unwrap_or_else(|| variant.to_string());
+                return Some(mapped);
+            }
+            let list = exported_variants.join(", ");
+            self.unknown_member(
+                span,
+                name,
+                &format!("exported enum `{}` has variants: {}", enum_name, list),
+            );
+            return None;
+        }
         if let Some(variants) = self.facts[target].variants.get(enum_name) {
             if variants.iter().any(|candidate| candidate == variant) {
-                if self.facts[target].exported_types.contains(enum_name) {
-                    let mapped = self.slots[target]
-                        .value_map
-                        .get(variant)
-                        .cloned()
-                        .unwrap_or_else(|| variant.to_string());
-                    return Some(mapped);
-                }
                 self.private_member(span, name);
                 return None;
             }
@@ -419,7 +446,7 @@ impl Linker {
             );
             return None;
         }
-        if self.facts[target].exported_types.contains(enum_name)
+        if self.interfaces[target].export_type(enum_name).is_some()
             || self.facts[target].types.contains(enum_name)
         {
             self.unknown_member(

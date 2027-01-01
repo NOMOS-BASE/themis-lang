@@ -1,0 +1,17 @@
+{
+  "modules": [
+    {
+      "id": "imports.iface.lib",
+      "path": "src/lib.themis",
+      "interface_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "f3df2cae08e1df5717ee50c5d4fcbd65d136e2dec6c20644e1806232979cae68",
+        "hash_algorithm": "sha-256"
+      }
+    },
+    {
+      "id": "imports.iface.app",
+      "path": "src/app.themis"
+    }
+  ]
+}
