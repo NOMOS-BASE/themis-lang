@@ -1,0 +1,46 @@
+module m id "selfhost.typecheck.positive_ownership_borrow_linear" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_shared (b: borrow static pt) -> Int effects none do
+    ret 1
+  end
+  fn take_mut (b: borrow static mut pt) -> Int effects none do
+    ret 1
+  end
+  fn pass_linear (tok: linear pt) -> linear pt effects none do
+    ret tok
+  end
+  fn chain_linear (tok: linear pt) -> linear pt effects none do
+    let moved: linear pt = move tok
+    ret moved
+  end
+  fn disjoint (p: pt, q: pt) -> Int effects none do
+    let b1: borrow static mut pt = borrow static mut p
+    let b2: borrow static mut pt = borrow static mut q
+    let n: Int = take_mut(b1)
+    let m: Int = take_mut(b2)
+    ret n add m
+  end
+  fn moved (p: pt) -> pt effects none do
+    let q: pt = move p
+    ret q
+  end
+  fn region_work (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rr alloc heap do
+      let p: pt = { x: 1, y: 2 }
+      let b: borrow rr pt = borrow rr p
+      ret 3
+    end
+  end
+  fn work (a: pt, b: pt, c: pt) -> Int effects none do
+    let r: pt = moved(a)
+    let total: Int = disjoint(b, r) add take_shared(borrow static c)
+    ret total
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let a: pt = { x: 1, y: 2 }
+    let b: pt = { x: 3, y: 4 }
+    let c: pt = { x: 5, y: 6 }
+    let total: Int = work(a, b, c)
+    ret if total eq 3 then 0 else 1
+  end
+end

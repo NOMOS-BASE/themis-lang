@@ -1,0 +1,5 @@
+module m id "selfhost.typecheck.neg_propagate_return_mismatch" generation 1 aliasing tree_borrows do
+  fn f (r: Result <Int, Text>) -> Int effects none do
+    ret r propagate
+  end
+end

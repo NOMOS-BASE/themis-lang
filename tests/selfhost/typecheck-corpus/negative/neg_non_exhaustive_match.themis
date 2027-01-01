@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_non_exhaustive_match" generation 1 aliasing tree_borrows do
+  enum e { a, b }
+  fn f (x: e) -> Int effects none do
+    ret match x { a -> 1 }
+  end
+end

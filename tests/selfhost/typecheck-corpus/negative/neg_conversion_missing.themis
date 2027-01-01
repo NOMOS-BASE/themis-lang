@@ -1,0 +1,8 @@
+module m id "selfhost.typecheck.neg_conversion_missing" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  fn to_int (msg: Text) -> Result <Int, Int> effects none do
+    ret err(convert_to Int (msg))
+  end
+end

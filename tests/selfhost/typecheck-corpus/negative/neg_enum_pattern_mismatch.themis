@@ -1,0 +1,5 @@
+module m id "selfhost.typecheck.neg_enum_pattern_mismatch" generation 1 aliasing tree_borrows do
+  fn f (n: Int) -> Int effects none do
+    ret match n { true -> 1, _ -> 0 }
+  end
+end

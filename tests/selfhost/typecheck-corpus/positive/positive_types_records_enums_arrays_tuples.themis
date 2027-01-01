@@ -1,0 +1,31 @@
+module m id "selfhost.typecheck.positive_types_records_enums_arrays_tuples" generation 1 aliasing tree_borrows do
+  record cfg { n: Int, flag: Bool, msg: Text }
+  enum outcome { none_yet, value(Int), pair(Int, Int) }
+  fn mix (n: Int, flag: Bool, msg: Text) -> Int effects none do
+    let mut acc: Int = n add 1
+    acc = acc mul 2
+    let inferred = acc sub 1
+    let ok: Bool = (not flag) or (msg eq "ok")
+    ret if ok then inferred else 0
+  end
+  fn score (o: outcome) -> Int effects none do
+    ret match o { none_yet -> 0, value(v) -> v, pair(a, b) -> a add b }
+  end
+  fn bump (c: cfg) -> cfg effects none do
+    let mut d: cfg = { n: c.n, flag: c.flag, msg: c.msg }
+    d.n = d.n add 1
+    ret d
+  end
+  fn sum_array (xs: array Int 3) -> Int effects none do
+    ret 3
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let c: cfg = { n: 4, flag: true, msg: "cfg" }
+    let d: cfg = bump(c)
+    let o: outcome = pair(d.n, score(value(2)))
+    let xs: array Int 3 = array(1, 2, 3)
+    let total: Int = score(o) add sum_array(xs) add mix(4, false, "ok")
+    let t: (Int, Bool) = (total, d.flag)
+    ret if total eq 19 then 0 else 1
+  end
+end

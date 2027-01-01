@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_record_field_type" generation 1 aliasing tree_borrows do
+  record r { a: Int, flag: Bool }
+  fn f () -> r effects none do
+    ret { a: true, flag: false }
+  end
+end

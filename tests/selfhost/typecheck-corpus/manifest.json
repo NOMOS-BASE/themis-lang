@@ -1,0 +1,657 @@
+{
+  "cases": [
+    {
+      "description": "atomic(0), seq store/load/cas, and a computed main result.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_atomics",
+      "program": "positive/positive_atomics.themis",
+      "rule": "positive.atomics",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Convert identity impl, propagate and convert_to on the failure path.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_conversion_propagate",
+      "program": "positive/positive_conversion_propagate.themis",
+      "rule": "positive.conversion-propagate",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Effect set inclusion (logging/clock), capability and grant declarations, attenuation rights subset.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_effects_capabilities",
+      "program": "positive/positive_effects_capabilities.themis",
+      "rule": "positive.effects-capabilities",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Move, disjoint mutable borrows, shared borrow, region/alloc/borrow, linear pass-through consumption.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_ownership_borrow_linear",
+      "program": "positive/positive_ownership_borrow_linear.themis",
+      "rule": "positive.ownership-borrow-linear",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "Scope fail_fast/timeout/cancel token, task, checkpoint and join (check-only: native backend rejects the CancelToken enum).",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_scope_task",
+      "program": "positive/positive_scope_task.themis",
+      "rule": "positive.scope-task",
+      "run": {
+        "build": false,
+        "reason": "stage0 themis-build rejects the CancelToken enum in this program (LLVM-E-ABI: unresolved enum declaration CancelToken); the stage0 plain themis-check result is the acceptance gate"
+      }
+    },
+    {
+      "description": "Int/Bool/Text operators, if, let/let mut/assignment, inferred let, tuple, record fields and field assignment, enum payload match, array literal and array parameter.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_types_records_enums_arrays_tuples",
+      "program": "positive/positive_types_records_enums_arrays_tuples.themis",
+      "rule": "positive.types-records-enums-arrays-tuples",
+      "run": {
+        "build": true,
+        "expected_exit": 0
+      }
+    },
+    {
+      "description": "read of p while mutable borrow bm is live",
+      "expected": {
+        "categories": {
+          "BRW-ALIASING-VIOLATION": "borrow"
+        },
+        "codes": [
+          "BRW-ALIASING-VIOLATION"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_aliasing_violation",
+      "program": "negative/neg_aliasing_violation.themis",
+      "rule": "borrow.aliasing-violation"
+    },
+    {
+      "description": "g(1, 2) where g takes one argument",
+      "expected": {
+        "categories": {
+          "TYP-ARITY-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-ARITY-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_arity_mismatch",
+      "program": "negative/neg_arity_mismatch.themis",
+      "rule": "type.call-arity"
+    },
+    {
+      "description": "array literal mixes Int and Bool for array Int 2",
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_array_element_type",
+      "program": "negative/neg_array_element_type.themis",
+      "rule": "array.element-type"
+    },
+    {
+      "description": "array Int 0 size lower bound",
+      "expected": {
+        "categories": {
+          "TYP-ARRAY-SIZE": "type"
+        },
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_array_size",
+      "program": "negative/neg_array_size.themis",
+      "rule": "array.size"
+    },
+    {
+      "description": "load seq on a non-atomic Int local",
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_atomic_place_not_atomic",
+      "program": "negative/neg_atomic_place_not_atomic.themis",
+      "rule": "atomic.place-not-atomic"
+    },
+    {
+      "description": "acq_rel tier is not a valid atomic tier",
+      "expected": {
+        "categories": {
+          "SYN-ATOMIC-TIER-INVALID": "syntax"
+        },
+        "codes": [
+          "SYN-ATOMIC-TIER-INVALID"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_atomic_tier_invalid",
+      "program": "negative/neg_atomic_tier_invalid.themis",
+      "rule": "atomic.tier-invalid"
+    },
+    {
+      "description": "scope uses a cancel token without the cancel effect",
+      "expected": {
+        "categories": {
+          "SCP-CANCEL-MISUSE": "scope"
+        },
+        "codes": [
+          "SCP-CANCEL-MISUSE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_cancel_misuse",
+      "program": "negative/neg_cancel_misuse.themis",
+      "rule": "scope.cancel-misuse"
+    },
+    {
+      "description": "effects network declared without a live capability on the call path",
+      "expected": {
+        "categories": {
+          "CAP-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-ABSENT"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_capability_absent",
+      "program": "negative/neg_capability_absent.themis",
+      "rule": "capability.absent-on-call-path"
+    },
+    {
+      "description": "capability parameter is not consumed",
+      "expected": {
+        "categories": {
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_capability_linear_leak",
+      "program": "negative/neg_capability_linear_leak.themis",
+      "rule": "capability.linear-leak"
+    },
+    {
+      "description": "callee requires write but caller holds only read",
+      "expected": {
+        "categories": {
+          "CAP-RIGHT-ABSENT": "capability"
+        },
+        "codes": [
+          "CAP-RIGHT-ABSENT"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_capability_right_absent",
+      "program": "negative/neg_capability_right_absent.themis",
+      "rule": "capability.right-absent"
+    },
+    {
+      "description": "attenuation widens read to read,write",
+      "expected": {
+        "categories": {
+          "CAP-RIGHTS-WIDEN": "capability"
+        },
+        "codes": [
+          "CAP-RIGHTS-WIDEN"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_capability_rights_widen",
+      "program": "negative/neg_capability_rights_widen.themis",
+      "rule": "capability.rights-widen"
+    },
+    {
+      "description": "capability assigned across a scope boundary and returned",
+      "expected": {
+        "categories": {
+          "CAP-SCOPE-ESCAPE": "capability",
+          "OWN-LINEAR-LEAK": "ownership"
+        },
+        "codes": [
+          "CAP-SCOPE-ESCAPE",
+          "OWN-LINEAR-LEAK"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_capability_scope_escape",
+      "program": "negative/neg_capability_scope_escape.themis",
+      "rule": "capability.scope-escape"
+    },
+    {
+      "description": "convert_to Int with no Convert impl",
+      "expected": {
+        "categories": {
+          "ERR-CONVERSION-MISSING": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-MISSING"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_conversion_missing",
+      "program": "negative/neg_conversion_missing.themis",
+      "rule": "error.conversion-missing"
+    },
+    {
+      "description": "convert_to Int used outside a failure path",
+      "expected": {
+        "categories": {
+          "ERR-CONVERSION-NOT-FAILURE-PATH": "error"
+        },
+        "codes": [
+          "ERR-CONVERSION-NOT-FAILURE-PATH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_conversion_not_failure_path",
+      "program": "negative/neg_conversion_not_failure_path.themis",
+      "rule": "error.conversion-not-failure-path"
+    },
+    {
+      "description": "returned borrow of a block-local value",
+      "expected": {
+        "categories": {
+          "BRW-DANGLING-REFERENCE": "borrow"
+        },
+        "codes": [
+          "BRW-DANGLING-REFERENCE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_dangling_reference",
+      "program": "negative/neg_dangling_reference.themis",
+      "rule": "borrow.dangling-reference"
+    },
+    {
+      "description": "two sibling tasks write the same local",
+      "expected": {
+        "categories": {
+          "SCP-DATA-RACE": "scope"
+        },
+        "codes": [
+          "SCP-DATA-RACE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_data_race",
+      "program": "negative/neg_data_race.themis",
+      "rule": "scope.data-race"
+    },
+    {
+      "description": "caller declares effects none but callee requires filesystem",
+      "expected": {
+        "categories": {
+          "EFX-OUTSIDE-SET": "effect"
+        },
+        "codes": [
+          "EFX-OUTSIDE-SET"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_effect_outside_set",
+      "program": "negative/neg_effect_outside_set.themis",
+      "rule": "effects.callee-outside-set"
+    },
+    {
+      "description": "bool pattern arm on an Int match scrutinee",
+      "expected": {
+        "categories": {
+          "TYP-PATTERN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-PATTERN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_enum_pattern_mismatch",
+      "program": "negative/neg_enum_pattern_mismatch.themis",
+      "rule": "pattern.type-mismatch"
+    },
+    {
+      "description": "assignment to an immutable let binding",
+      "expected": {
+        "categories": {
+          "TYP-IMMUTABLE-ASSIGN": "type"
+        },
+        "codes": [
+          "TYP-IMMUTABLE-ASSIGN"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_immutable_assign",
+      "program": "negative/neg_immutable_assign.themis",
+      "rule": "mutability.immutable-assign"
+    },
+    {
+      "description": "move of a value while a shared borrow is live",
+      "expected": {
+        "categories": {
+          "OWN-MOVE-OF-BORROWED": "ownership"
+        },
+        "codes": [
+          "OWN-MOVE-OF-BORROWED"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_move_of_borrowed",
+      "program": "negative/neg_move_of_borrowed.themis",
+      "rule": "ownership.move-of-borrowed"
+    },
+    {
+      "description": "two mutable borrows of the same value",
+      "expected": {
+        "categories": {
+          "BRW-MUTABLE-ALIAS": "borrow"
+        },
+        "codes": [
+          "BRW-MUTABLE-ALIAS"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_mutable_alias",
+      "program": "negative/neg_mutable_alias.themis",
+      "rule": "borrow.mutable-alias"
+    },
+    {
+      "description": "enum match omits variant b",
+      "expected": {
+        "categories": {
+          "TYP-NON-EXHAUSTIVE-MATCH": "type"
+        },
+        "codes": [
+          "TYP-NON-EXHAUSTIVE-MATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_non_exhaustive_match",
+      "program": "negative/neg_non_exhaustive_match.themis",
+      "rule": "pattern.non-exhaustive"
+    },
+    {
+      "description": "call of an Int local",
+      "expected": {
+        "categories": {
+          "TYP-NOT-CALLABLE": "type"
+        },
+        "codes": [
+          "TYP-NOT-CALLABLE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_not_callable",
+      "program": "negative/neg_not_callable.themis",
+      "rule": "type.call-not-callable"
+    },
+    {
+      "description": "add applied to Bool and Int",
+      "expected": {
+        "categories": {
+          "TYP-OPERATOR-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-OPERATOR-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_operator_mismatch",
+      "program": "negative/neg_operator_mismatch.themis",
+      "rule": "type.operator"
+    },
+    {
+      "description": "propagate on a non-Result/Option Int",
+      "expected": {
+        "categories": {
+          "ERR-PROPAGATE-OPERAND": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-OPERAND"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_propagate_operand",
+      "program": "negative/neg_propagate_operand.themis",
+      "rule": "error.propagate-operand"
+    },
+    {
+      "description": "Result propagated in a function returning Int",
+      "expected": {
+        "categories": {
+          "ERR-PROPAGATE-RETURN-MISMATCH": "error"
+        },
+        "codes": [
+          "ERR-PROPAGATE-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_propagate_return_mismatch",
+      "program": "negative/neg_propagate_return_mismatch.themis",
+      "rule": "error.propagate-return-mismatch"
+    },
+    {
+      "description": "record literal gives Bool for an Int field",
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_record_field_type",
+      "program": "negative/neg_record_field_type.themis",
+      "rule": "record.field-type"
+    },
+    {
+      "description": "record literal omits field b",
+      "expected": {
+        "categories": {
+          "TYP-MISSING-FIELD": "type"
+        },
+        "codes": [
+          "TYP-MISSING-FIELD"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_record_missing_field",
+      "program": "negative/neg_record_missing_field.themis",
+      "rule": "record.missing-field"
+    },
+    {
+      "description": "field access x.b on a record with only a",
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-FIELD": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-FIELD"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_record_unknown_field",
+      "program": "negative/neg_record_unknown_field.themis",
+      "rule": "record.unknown-field"
+    },
+    {
+      "description": "function returns Bool from an Int return type",
+      "expected": {
+        "categories": {
+          "TYP-RETURN-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-RETURN-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_return_mismatch",
+      "program": "negative/neg_return_mismatch.themis",
+      "rule": "type.return"
+    },
+    {
+      "description": "task statement outside a structured scope",
+      "expected": {
+        "categories": {
+          "SYN-TASK-OUTSIDE-SCOPE": "syntax"
+        },
+        "codes": [
+          "SYN-TASK-OUTSIDE-SCOPE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_task_outside_scope",
+      "program": "negative/neg_task_outside_scope.themis",
+      "rule": "scope.task-outside-scope"
+    },
+    {
+      "description": "tuple literal (1, 2) for (Int, Bool)",
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_tuple_element_type",
+      "program": "negative/neg_tuple_element_type.themis",
+      "rule": "tuple.element-type"
+    },
+    {
+      "description": "let x: Int = true",
+      "expected": {
+        "categories": {
+          "TYP-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_type_mismatch_let",
+      "program": "negative/neg_type_mismatch_let.themis",
+      "rule": "type.let-mismatch"
+    },
+    {
+      "description": "read of p after move p",
+      "expected": {
+        "categories": {
+          "OWN-USE-AFTER-MOVE": "ownership"
+        },
+        "codes": [
+          "OWN-USE-AFTER-MOVE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_use_after_move",
+      "program": "negative/neg_use_after_move.themis",
+      "rule": "ownership.use-after-move"
+    }
+  ],
+  "description": "Stage0 acceptance corpus for the R6 self-hosted type/borrow checker. Each negative case records the exact sorted stage0 themis-check --json diagnostic_codes and code->category map; each positive case must pass stage0 themis-check with ok=true and zero codes, and is built and executed with stage0 themis-build where the manifest run.build flag is true.",
+  "schema": "themis-selfhost-typecheck-corpus/1",
+  "stage0": {
+    "builder": "themis-build",
+    "builder_package": "themis-llvm",
+    "checker": "themis-check",
+    "checker_package": "themis-typeck",
+    "diagnostic_schema_version": "1.2",
+    "registry": "spec/diagnostics/registry.json",
+    "registry_version": "0.0.6"
+  }
+}

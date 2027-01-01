@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Stage0 acceptance corpus for the R6 self-hosted type/borrow checker.
+
+This suite is the acceptance base for round R6 of the self-hosted compiler
+workstream (see docs/design/selfhost-typecheck-plan.md). It does NOT implement
+or exercise an R6 checker: every fixture is checked by the trusted stage0
+`themis-check` binary so that the exact stage0 diagnostic contract is recorded
+in manifest.json for a future selfhost checker to be compared against.
+
+For each case in manifest.json the runner:
+  * runs `themis-check --json --check <program>` twice and requires identical
+    stdout bytes and exit code (determinism);
+  * checks the JSON document schema version and that every observed diagnostic
+    code is registered in spec/diagnostics/registry.json with the expected
+    category, severity and span fields present;
+  * checks `ok`, the sorted `diagnostic_codes` list and the sorted code ->
+    category map against the manifest;
+  * for positive cases whose manifest `run.build` is true, builds the program
+    with stage0 `themis-build` in a temporary directory and runs the executable,
+    requiring the manifest `run.expected_exit` status. A positive with
+    `run.build` false is check-only and records its declared reason.
+
+The runner uses the Python 3 standard library only. It writes deterministic
+RESULTS.json and RESULTS.md next to this script (sorted keys, manifest order,
+no timestamps, durations or absolute paths) unless --no-write is given. A
+repeated run on the same tree yields byte-identical tracked result files.
+
+Usage:
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-write
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --json
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-run
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-build
+  python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py \
+      --themis-check PATH --themis-build PATH
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SUITE_DIR = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[3]
+MANIFEST_PATH = SUITE_DIR / "manifest.json"
+REGISTRY_PATH = ROOT / "spec" / "diagnostics" / "registry.json"
+RESULTS_JSON = SUITE_DIR / "RESULTS.json"
+RESULTS_MD = SUITE_DIR / "RESULTS.md"
+MANIFEST_NAME = "tests/selfhost/typecheck-corpus/manifest.json"
+RESULTS_SCHEMA = "themis-selfhost-typecheck-corpus-results/1"
+
+
+def find_cargo() -> str:
+    found = shutil.which("cargo")
+    if found:
+        return found
+    home = Path.home() / ".cargo" / "bin" / "cargo"
+    if home.exists():
+        return str(home)
+    return "cargo"
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_package(cargo: str, package: str) -> None:
+    cmd = [
+        cargo,
+        "build",
+        "--release",
+        "--manifest-path",
+        str(ROOT / "compiler" / "Cargo.toml"),
+        "-p",
+        package,
+    ]
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    if proc.returncode != 0:
+        sys.stdout.write(proc.stdout)
+        sys.stderr.write(proc.stderr)
+        raise SystemExit(
+            "FAIL: cargo build --release -p %s failed (rc=%d)"
+            % (package, proc.returncode)
+        )
+
+
+def resolve_binary(
+    name: str,
+    package: str,
+    override: str | None,
+    no_build: bool,
+    cargo: str,
+) -> Path:
+    if override:
+        path = Path(override)
+        if not path.exists():
+            raise SystemExit("FAIL: %s override does not exist: %s" % (name, override))
+        return path.resolve()
+    if not no_build:
+        build_package(cargo, package)
+    path = ROOT / "compiler" / "target" / "release" / name
+    if not path.exists():
+        raise SystemExit(
+            "FAIL: missing stage0 binary %s (run without --no-build)" % path
+        )
+    return path
+
+
+def run_check(binary: Path, program: Path) -> tuple[int, bytes, bytes]:
+    proc = subprocess.run(
+        [str(binary), "--json", "--check", str(program)],
+        cwd=str(ROOT),
+        capture_output=True,
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def check_case(
+    case: dict,
+    check_binary: Path,
+    build_binary: Path | None,
+    registry: dict,
+    registry_codes: dict,
+    no_run: bool,
+) -> dict:
+    name = case["name"]
+    failures: list[str] = []
+    expected = case["expected"]
+    want_ok = bool(expected["ok"])
+    want_codes = sorted(expected["codes"])
+    want_categories = expected["categories"]
+
+    # The manifest itself must be consistent with the registry.
+    if sorted(want_categories.keys()) != want_codes:
+        failures.append("manifest categories keys do not match expected codes")
+    for code in want_codes:
+        entry = registry_codes.get(code)
+        if entry is None:
+            failures.append("manifest expected code %s is not in the registry" % code)
+        elif entry.get("category") != want_categories.get(code):
+            failures.append(
+                "manifest category for %s is %r but registry says %r"
+                % (code, want_categories.get(code), entry.get("category"))
+            )
+
+    program = SUITE_DIR / case["program"]
+    if not program.exists():
+        failures.append("missing program %s" % case["program"])
+        return {
+            "name": name,
+            "kind": case["kind"],
+            "rule": case["rule"],
+            "program": case["program"],
+            "expected": {"ok": want_ok, "codes": want_codes, "categories": want_categories},
+            "observed": {"ok": None, "codes": [], "categories": {}},
+            "run": {"status": "not-run", "expected_exit": None, "observed_exit": None},
+            "failures": failures,
+            "result": "FAIL",
+        }
+
+    rc1, out1, err1 = run_check(check_binary, program)
+    rc2, out2, err2 = run_check(check_binary, program)
+    if out1 != out2:
+        failures.append("stdout differs between run 1 and run 2 (non-deterministic)")
+    if rc1 != rc2:
+        failures.append("exit code differs between runs: %s vs %s" % (rc1, rc2))
+    if err1 != err2:
+        failures.append("stderr differs between runs")
+
+    want_rc = 0 if want_ok else 1
+    if rc1 != want_rc:
+        failures.append("exit code expected %d, got %d" % (want_rc, rc1))
+
+    document = {}
+    try:
+        document = json.loads(out1.decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        failures.append(
+            "stdout is not one JSON document: %s; stderr=%s"
+            % (exc, err1.decode("utf-8", errors="replace").strip()[:300])
+        )
+
+    schema_version = registry.get("schema_version")
+    observed_ok = document.get("ok")
+    observed_codes = sorted(document.get("diagnostic_codes", []))
+    observed_categories: dict[str, str] = {}
+
+    if document:
+        if document.get("schema_version") != schema_version:
+            failures.append(
+                "document schema_version expected %r, got %r"
+                % (schema_version, document.get("schema_version"))
+            )
+        if observed_ok != want_ok:
+            failures.append("ok expected %r, got %r" % (want_ok, observed_ok))
+        if observed_codes != want_codes:
+            failures.append(
+                "diagnostic_codes expected %s, got %s" % (want_codes, observed_codes)
+            )
+        for diagnostic in document.get("diagnostics", []):
+            code = diagnostic.get("code")
+            category = diagnostic.get("category")
+            if code not in registry_codes:
+                failures.append("observed diagnostic code %r is not in the registry" % code)
+                continue
+            entry = registry_codes[code]
+            if category != entry.get("category"):
+                failures.append(
+                    "observed category for %s is %r but registry says %r"
+                    % (code, category, entry.get("category"))
+                )
+            if diagnostic.get("severity") != entry.get("severity"):
+                failures.append(
+                    "observed severity for %s is %r but registry says %r"
+                    % (code, diagnostic.get("severity"), entry.get("severity"))
+                )
+            if diagnostic.get("schema_version") != schema_version:
+                failures.append(
+                    "diagnostic %s schema_version expected %r, got %r"
+                    % (code, schema_version, diagnostic.get("schema_version"))
+                )
+            span = diagnostic.get("span")
+            if not isinstance(span, dict):
+                failures.append("diagnostic %s has no span object" % code)
+            else:
+                for field in (
+                    "file",
+                    "start_byte",
+                    "end_byte",
+                    "start_line",
+                    "start_col",
+                    "end_line",
+                    "end_col",
+                ):
+                    if field not in span:
+                        failures.append("diagnostic %s span missing %s" % (code, field))
+            previous = observed_categories.get(code)
+            if previous is not None and previous != category:
+                failures.append(
+                    "diagnostic code %s observed with conflicting categories" % code
+                )
+            observed_categories[code] = category
+
+        if observed_categories != want_categories:
+            failures.append(
+                "code categories expected %s, got %s"
+                % (want_categories, observed_categories)
+            )
+
+    run_info = {
+        "status": "not-applicable" if case["kind"] == "negative" else "check-only",
+        "expected_exit": None,
+        "observed_exit": None,
+    }
+    if case["kind"] == "positive":
+        run_spec = case.get("run", {})
+        if run_spec.get("build"):
+            run_info["expected_exit"] = run_spec.get("expected_exit")
+            if no_run:
+                run_info["status"] = "skipped-no-run"
+            elif build_binary is None:
+                failures.append("themis-build binary is required for positive build/run")
+                run_info["status"] = "build-tool-missing"
+            else:
+                with tempfile.TemporaryDirectory(prefix="themis-typecheck-corpus-") as tmp:
+                    exe = Path(tmp) / (name + ".bin")
+                    build = subprocess.run(
+                        [
+                            str(build_binary),
+                            str(program),
+                            "-o",
+                            str(exe),
+                            "--source-root",
+                            str(ROOT),
+                        ],
+                        cwd=str(ROOT),
+                        capture_output=True,
+                        text=True,
+                        timeout=180,
+                    )
+                    if build.returncode != 0:
+                        failures.append(
+                            "stage0 build failed (rc=%d): %s"
+                            % (build.returncode, build.stderr.strip()[-200:])
+                        )
+                        run_info["status"] = "build-failed"
+                    else:
+                        executed = subprocess.run(
+                            [str(exe)], capture_output=True, text=True, timeout=60
+                        )
+                        run_info["status"] = "built-and-ran"
+                        run_info["observed_exit"] = executed.returncode
+                        if executed.returncode != run_spec.get("expected_exit"):
+                            failures.append(
+                                "stage0 run exit expected %r, got %r"
+                                % (run_spec.get("expected_exit"), executed.returncode)
+                            )
+        else:
+            run_info["status"] = "check-only"
+            run_info["reason"] = run_spec.get("reason", "")
+
+    return {
+        "name": name,
+        "kind": case["kind"],
+        "rule": case["rule"],
+        "program": case["program"],
+        "expected": {"ok": want_ok, "codes": want_codes, "categories": want_categories},
+        "observed": {
+            "ok": observed_ok,
+            "codes": observed_codes,
+            "categories": observed_categories,
+        },
+        "run": run_info,
+        "failures": failures,
+        "result": "PASS" if not failures else "FAIL",
+    }
+
+
+def render_markdown(record: dict) -> str:
+    summary = record["summary"]
+    lines: list[str] = []
+    lines.append("# Self-host typecheck corpus results")
+    lines.append("")
+    lines.append(
+        "Stage0 acceptance base for the R6 self-hosted type/borrow checker. "
+        "R6 is not implemented: these fixtures are checked by the trusted stage0 "
+        "`themis-check` and record the exact diagnostic contract a selfhost "
+        "checker must reproduce. See [the R6 plan](../../../docs/design/selfhost-typecheck-plan.md)."
+    )
+    lines.append("")
+    lines.append("## Command")
+    lines.append("")
+    lines.append("```")
+    lines.append("python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py")
+    lines.append("```")
+    lines.append("")
+    lines.append("## Summary")
+    lines.append("")
+    lines.append("- Cases: %d (%d positive, %d negative)" % (summary["total"], summary["positive"], summary["negative"]))
+    lines.append("- Passed: %d" % summary["passed"])
+    lines.append("- Failed: %d" % summary["failed"])
+    lines.append(
+        "- Positive build/run: %d built and ran, %d check-only"
+        % (summary["built_and_ran"], summary["check_only"])
+    )
+    lines.append(
+        "- Stage0 reference: `themis-check` (%s schema %s), registry version %s"
+        % (
+            "themis-typeck",
+            record["stage0"]["diagnostic_schema_version"],
+            record["stage0"]["registry_version"],
+        )
+    )
+    lines.append("")
+    lines.append("## Positive cases")
+    lines.append("")
+    lines.append("| Case | Rule | Expected | Observed | Stage0 build/run | Result |")
+    lines.append("|---|---|---|---|---|---|")
+    for case in record["cases"]:
+        if case["kind"] != "positive":
+            continue
+        run = case["run"]
+        if run["status"] == "built-and-ran":
+            run_text = "built+ran, exit %s" % run["observed_exit"]
+        elif run["status"] == "check-only":
+            run_text = "check-only"
+        elif run["status"] == "skipped-no-run":
+            run_text = "skipped (--no-run)"
+        else:
+            run_text = run["status"]
+        lines.append(
+            "| `%s` | `%s` | ok=%s | ok=%s codes=%s | %s | %s |"
+            % (
+                case["name"],
+                case["rule"],
+                case["expected"]["ok"],
+                case["observed"]["ok"],
+                case["observed"]["codes"],
+                run_text,
+                case["result"],
+            )
+        )
+    lines.append("")
+    lines.append("## Negative cases")
+    lines.append("")
+    lines.append("| Case | Rule | Expected codes (category) | Observed codes | Result |")
+    lines.append("|---|---|---|---|---|")
+    for case in record["cases"]:
+        if case["kind"] != "negative":
+            continue
+        expected_text = ", ".join(
+            "%s (%s)" % (code, case["expected"]["categories"][code])
+            for code in case["expected"]["codes"]
+        )
+        lines.append(
+            "| `%s` | `%s` | %s | %s | %s |"
+            % (
+                case["name"],
+                case["rule"],
+                expected_text,
+                ", ".join(case["observed"]["codes"]),
+                case["result"],
+            )
+        )
+    lines.append("")
+    lines.append("## Notes")
+    lines.append("")
+    lines.append(
+        "- The corpus is independent of `tests/selfhost/corpus` and its runner. "
+        "It uses only stage0 `themis-check` and, for declared positive cases, "
+        "stage0 `themis-build` in a temporary directory."
+    )
+    lines.append(
+        "- Positive cases with `run.build: true` are built and executed; "
+        "`positive_scope_task` is check-only because the native backend rejects "
+        "`CancelToken` (`LLVM-E-ABI: unresolved enum declaration CancelToken`). "
+        "See manifest.json for the declared reason."
+    )
+    lines.append(
+        "- Expected diagnostic codes are the exact sorted stage0 "
+        "`themis-check --json` `diagnostic_codes`; the code -> category map is "
+        "validated against `spec/diagnostics/registry.json` schema %s."
+        % record["stage0"]["diagnostic_schema_version"]
+    )
+    lines.append(
+        "- R6 is not implemented: this record is the acceptance base, not "
+        "evidence that a selfhost checker passes it."
+    )
+    lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="R6 stage0 typecheck acceptance corpus")
+    parser.add_argument("--themis-check", help="path to the stage0 themis-check binary")
+    parser.add_argument("--themis-build", help="path to the stage0 themis-build binary")
+    parser.add_argument("--cargo", help="cargo executable to use for release builds")
+    parser.add_argument("--no-build", action="store_true", help="do not run cargo build")
+    parser.add_argument("--no-run", action="store_true", help="skip positive build/run checks")
+    parser.add_argument("--no-write", action="store_true", help="do not rewrite RESULTS.json/RESULTS.md")
+    parser.add_argument("--json", action="store_true", help="print the deterministic result record as JSON")
+    args = parser.parse_args()
+
+    if not MANIFEST_PATH.exists():
+        raise SystemExit("FAIL: missing manifest %s" % MANIFEST_PATH)
+    manifest = read_json(MANIFEST_PATH)
+    registry = read_json(REGISTRY_PATH)
+    registry_codes = {entry["code"]: entry for entry in registry["codes"]}
+    schema_version = registry.get("schema_version")
+    registry_version = registry.get("registry_version")
+
+    cargo = args.cargo or find_cargo()
+    check_binary = resolve_binary(
+        "themis-check", "themis-typeck", args.themis_check, args.no_build, cargo
+    )
+    cases = manifest["cases"]
+    need_build = any(
+        case["kind"] == "positive" and case.get("run", {}).get("build") for case in cases
+    )
+    build_binary: Path | None = None
+    if need_build and not args.no_run:
+        build_binary = resolve_binary(
+            "themis-build", "themis-llvm", args.themis_build, args.no_build, cargo
+        )
+
+    results: list[dict] = []
+    for case in cases:
+        results.append(
+            check_case(
+                case,
+                check_binary,
+                build_binary,
+                registry,
+                registry_codes,
+                args.no_run,
+            )
+        )
+
+    passed = sum(1 for item in results if item["result"] == "PASS")
+    failed = len(results) - passed
+    positive = [item for item in results if item["kind"] == "positive"]
+    negative = [item for item in results if item["kind"] == "negative"]
+    built_and_ran = sum(1 for item in positive if item["run"]["status"] == "built-and-ran")
+    check_only = sum(1 for item in positive if item["run"]["status"] == "check-only")
+    record = {
+        "schema": RESULTS_SCHEMA,
+        "manifest": MANIFEST_NAME,
+        "stage0": {
+            "checker": "themis-check",
+            "package": "themis-typeck",
+            "diagnostic_schema_version": schema_version,
+            "registry_version": registry_version,
+        },
+        "summary": {
+            "total": len(results),
+            "passed": passed,
+            "failed": failed,
+            "positive": len(positive),
+            "negative": len(negative),
+            "built_and_ran": built_and_ran,
+            "check_only": check_only,
+        },
+        "cases": results,
+    }
+
+    if not args.no_write:
+        RESULTS_JSON.write_text(
+            json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        RESULTS_MD.write_text(render_markdown(record), encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(record, indent=2, sort_keys=True))
+    else:
+        for item in results:
+            marker = "PASS" if item["result"] == "PASS" else "FAIL"
+            extra = ""
+            if item["kind"] == "positive":
+                extra = " [%s]" % item["run"]["status"]
+            print("%s %s%s" % (marker, item["name"], extra))
+            for failure in item["failures"]:
+                print("  - %s" % failure)
+        print(
+            "Typecheck corpus: %d passed, %d failed, %d total (%d positive, %d negative; %d built and ran, %d check-only)"
+            % (
+                passed,
+                failed,
+                len(results),
+                len(positive),
+                len(negative),
+                built_and_ran,
+                check_only,
+            )
+        )
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

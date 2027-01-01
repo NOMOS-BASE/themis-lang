@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_record_unknown_field" generation 1 aliasing tree_borrows do
+  record r { a: Int }
+  fn f (x: r) -> Int effects none do
+    ret x.b
+  end
+end

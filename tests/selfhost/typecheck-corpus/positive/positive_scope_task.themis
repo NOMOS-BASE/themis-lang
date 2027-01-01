@@ -1,0 +1,15 @@
+module m id "selfhost.typecheck.positive_scope_task" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task child do
+        checkpoint tok
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 0
+  end
+end

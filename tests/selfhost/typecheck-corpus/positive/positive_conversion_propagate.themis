@@ -1,0 +1,22 @@
+module m id "selfhost.typecheck.positive_conversion_propagate" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "err"
+    end
+  end
+  fn wrap (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret ok(r propagate)
+  end
+  fn identity_convert (msg: Text) -> Result <Int, Text> effects none do
+    ret err(convert_to Text (msg))
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let r: Result <Int, Text> = ok(0)
+    let w: Result <Int, Text> = wrap(r)
+    let e: Result <Int, Text> = identity_convert("x")
+    ret 0
+  end
+end

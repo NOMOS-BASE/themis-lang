@@ -1,0 +1,850 @@
+# Self-hosted compiler R6 plan: type/borrow checker, registered diagnostics and spans
+
+**Status:** Design and acceptance base. R6 is not implemented in
+`selfhost/compiler.themis`; this note specifies the R6 checker architecture,
+the rule-to-stage0-diagnostic mapping for the supported V1 subset, the
+borrow/linear/capability analysis approach and its soundness limits, span and
+source-map options, and the stage0 changes that later R6 phases need.
+**Date:** 1 January 2027
+**Owner context:** round R6 of the full self-hosted compiler workstream,
+following R4/R5 front-end coverage. Related records:
+[full-language coverage and R4/R5/R6 plan](selfhost-full-language-coverage.md),
+[selfhost bootstrap design](selfhost-bootstrap.md),
+[THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md),
+and the [typecheck acceptance corpus](../../tests/selfhost/typecheck-corpus/README.md).
+**Authority for the language rules:** `spec/language/themis-language-design-spec.md`
+section 19.1 (DR-LDS-O14 closed V1 supported subset),
+`spec/grammar/themis-grammar-v1.ebnf`, and the stage0 type checker in
+`compiler/crates/typeck`, which is the reference oracle for R6.
+
+## 0. Purpose and non-claims
+
+The owner objective is a full self-hosted compiler. R4/R5 extend the selfhost
+front end to more of the V1 and post-V1 surface, but the selfhost compiler
+still has no type, effect, capability, ownership or borrow checker, and no
+registered diagnostics with spans. R6 supplies that layer.
+
+Non-claims:
+
+- R6 is **not implemented**. No selfhost checker exists at the time of this
+  note. Passing the acceptance corpus with stage0 `themis-check` does not show
+  that a selfhost checker passes it.
+- This note does not claim full V1 diagnostic parity. It defines the R6
+  architecture, a bounded acceptance base (40 cases, 30 distinct codes) and the
+  additional code families that later R6 phases must cover.
+- This note does not change stage0, TIR, LLVM, the diagnostics registry or
+  `selfhost/compiler.themis`. Section 7 lists changes that later phases would
+  need; none are made here.
+- Self-hosting remains a bounded experiment: stage0 Rust, LLVM, clang, the host
+  runtime, `tir-check`, and the source-map/provenance toolchain remain the
+  trusted seed and backend.
+
+## 1. Current state (facts used by this plan)
+
+### 1.1 Selfhost compiler shape
+
+`selfhost/compiler.themis` is one Themis module exporting
+`compile_program (source: Text, allocator heap: Allocator) -> Text effects
+memory_mutate`. It is built by stage0 `themis-build` and by the previous
+selfhost generation. `selfhost/launcher.c` is an I/O shim: it reads the source
+file, calls `compile_program`, writes the returned text to the output path and
+maps an `ERROR: ` prefix to exit status 1.
+
+The compiler state is one record `st` with three records:
+
+- `pstate { src: Text, pos: Int, heap: Allocator }` - source text, current byte
+  offset and allocator;
+- `estate` - per-function emitter state (instruction text, block text, current
+  block, value counter, region, effect text, and so on);
+- `mstate` - module tables encoded as separator-delimited `Text`: declarations,
+  record fields, functions, exports, conversion relations, grants, capabilities,
+  checks, and the error string.
+
+`pre_scan` walks declarations first and fills the `recs`, `recfields`, `fns`
+and related tables so that forward calls, recursive calls, forward type
+declarations and signature checks can resolve names. `parse_header`,
+`parse_items`, `parse_fn`, `parse_stmts` and the `parse_*` expression functions
+then perform recursive-descent parsing and **emit canonical TIR 0.0.9 JSON
+directly** into the text tables. There is no retained AST and no separate typed
+pass; type codes are text strings such as `i64`, `bool`, `rec(...)`, `arr(...)`
+and `opt(...)` produced and consumed by helper functions.
+
+Diagnostics today are only `ERROR: <message> at <byte offset>` strings.
+`err_pos` keeps the **first** error only (`if s.m.err ne "" then s else
+set_err(...)`), `compile_program` returns `ERROR: ` plus that string, and there
+is no code, category, severity, expected/actual text, related span or
+line/column. The parser-level checks that exist (atomic tier, scope placement,
+duplicate tokens, and so on) use the same string channel. The compiler
+therefore is not yet a registered-diagnostic producer and cannot emit several
+diagnostics for one input.
+
+### 1.2 Stage0 reference checker
+
+The R6 oracle is stage0 `themis-check` (`compiler/crates/typeck`). Its pass
+order in `check.rs` is:
+
+1. collect names and resolve definition/value signatures;
+2. check impls, collect conversion relations and static coherence;
+3. check const expressions and evaluate consts;
+4. check function bodies (ordinary V1 typing, inference, patterns, arrays,
+   records, enums, tuples, calls, returns, mutability, fields);
+5. post-V1 IFC and refinement/dependent passes;
+6. ownership/move/linear/borrow (`ownership.rs`), region/scope/concurrency
+   (`region.rs`, `scope.rs`, `concurrency.rs`);
+7. effects and capabilities (`effects.rs`, `capability.rs`);
+8. error model/panic/termination (`error_model.rs`).
+
+`finalize` sorts diagnostics by `(file, start_byte, end_byte, code)`, removes
+exact duplicates and sets `ok` from emptiness. `themis-check --json` emits
+`compile_time_budgets`, `diagnostic_codes`, `diagnostics`, `impl_selection`,
+`modules`, `monomorphization_caps`, `ok`, `schema_version` and
+`specializations`. A diagnostic object carries `code`, `category`, `severity`,
+`schema_version`, `span` (`file`, `start_byte`, `end_byte`, `start_line`,
+`start_col`, `end_line`, `end_col`), `expected`, `actual`, `constraints`,
+`related`, `remediation`, `rendered` and `subject`. The registry is
+`spec/diagnostics/registry.json` (schema version `1.2`, registry version
+`0.0.6` at the time of writing) and the schema fixture is
+[diagnostic-1.2.json](../../spec/diagnostics/fixtures/diagnostic-1.2.json).
+
+The stage0 rules are the bounded models documented in each module: they are not
+a full NLL borrow checker or a full effect system (section 5 restates the
+bounds that R6 must reproduce rather than strengthen silently).
+
+### 1.3 TIR and spans today
+
+The TIR schema is 0.0.9. Its provenance/source-map coverage is explicitly
+partial: `source_revision` is the only shared source identity, plus canonical
+`source_text` on `unsupported_construct` and runtime-check/path identifiers.
+There is no span table, no per-instruction source location and no line/column
+data in TIR; canonical validation (`compiler/crates/tir/src/validate.rs`) and
+the canonical hash (`compiler/crates/tir/src/hash.rs`) are versioned and
+re-baselined on schema changes. `compiler/crates/llvm` emits native objects; it
+does not consume source spans for diagnostics today.
+
+## 2. R6 acceptance base (delivered with this note)
+
+### 2.1 Corpus
+
+`tests/selfhost/typecheck-corpus/` is an independent stage0 acceptance corpus.
+It is not part of `tests/selfhost/corpus` and does not use its runner.
+
+- 40 cases: 6 positive and 34 negative.
+- 34 negatives expose 30 distinct registered codes; one case
+  (`neg_capability_scope_escape`) carries two codes
+  (`CAP-SCOPE-ESCAPE`, `OWN-LINEAR-LEAK`); `TYP-MISMATCH` appears in five
+  cases (let, array element, tuple element, record field type, atomic place);
+  `OWN-LINEAR-LEAK` appears twice (capability leak and scope escape).
+- Positive cases must pass stage0 `themis-check` with `ok: true` and zero
+  codes. Five are also built and run with stage0 `themis-build` at exit status
+  0. `positive_scope_task` is check-only because the native backend rejects the
+  `CancelToken` enum (`LLVM-E-ABI: unresolved enum declaration CancelToken`);
+  the manifest records that reason.
+- The manifest (`tests/selfhost/typecheck-corpus/manifest.json`) records per
+  case: `name`, `kind`, `program`, `rule` id, expected `ok`, exact sorted
+  `codes`, `codes -> categories` map, and the positive `run` declaration.
+- The deterministic runner (`run_typecheck_corpus.py`, Python standard library
+  only) builds stage0 release binaries through cargo, runs `themis-check
+  --json --check` twice per fixture, validates the document schema, registry
+  membership, category and severity, required span fields, `ok`, sorted codes,
+  code-to-category map, exit code and determinism. For declared positives it
+  builds and runs through stage0 `themis-build` in a temporary directory.
+  `--themis-check PATH` and `--themis-build PATH` overrides are the R6
+  comparison hook; `--no-run` skips positive build/run; `--no-write` keeps
+  tracked result files unchanged; `--json` prints the record.
+- Recorded result: 40 passed, 0 failed, 40 total (6 positive, 34 negative; 5
+  built and ran, 1 check-only). Repeated runs produced byte-identical
+  `RESULTS.json` and `RESULTS.md` (sorted keys, manifest order, no timestamps,
+  durations or absolute paths).
+
+### 2.2 Coverage of the requested families
+
+| Family | Negative cases (codes) |
+|---|---|
+| Type mismatch, operator, call, return, arity, mutability | `neg_type_mismatch_let` (`TYP-MISMATCH`), `neg_operator_mismatch` (`TYP-OPERATOR-MISMATCH`), `neg_not_callable` (`TYP-NOT-CALLABLE`), `neg_return_mismatch` (`TYP-RETURN-MISMATCH`), `neg_arity_mismatch` (`TYP-ARITY-MISMATCH`), `neg_immutable_assign` (`TYP-IMMUTABLE-ASSIGN`) |
+| Record field kinds | `neg_record_unknown_field` (`TYP-UNKNOWN-FIELD`), `neg_record_missing_field` (`TYP-MISSING-FIELD`), `neg_record_field_type` (`TYP-MISMATCH`) |
+| Array, enum, tuple | `neg_array_size` (`TYP-ARRAY-SIZE`), `neg_array_element_type` (`TYP-MISMATCH`), `neg_enum_pattern_mismatch` (`TYP-PATTERN-MISMATCH`), `neg_non_exhaustive_match` (`TYP-NON-EXHAUSTIVE-MATCH`), `neg_tuple_element_type` (`TYP-MISMATCH`) |
+| Effect sets and missing capability | `neg_effect_outside_set` (`EFX-OUTSIDE-SET`), `neg_capability_absent` (`CAP-ABSENT`) |
+| Capability rights, scope escape and linearity | `neg_capability_rights_widen` (`CAP-RIGHTS-WIDEN`), `neg_capability_right_absent` (`CAP-RIGHT-ABSENT`), `neg_capability_scope_escape` (`CAP-SCOPE-ESCAPE`, `OWN-LINEAR-LEAK`), `neg_capability_linear_leak` (`OWN-LINEAR-LEAK`) |
+| Move and use-after-move | `neg_use_after_move` (`OWN-USE-AFTER-MOVE`), `neg_move_of_borrowed` (`OWN-MOVE-OF-BORROWED`) |
+| Borrow rules | `neg_mutable_alias` (`BRW-MUTABLE-ALIAS`), `neg_aliasing_violation` (`BRW-ALIASING-VIOLATION`), `neg_dangling_reference` (`BRW-DANGLING-REFERENCE`) |
+| Atomic place and tier | `neg_atomic_place_not_atomic` (`TYP-MISMATCH`), `neg_atomic_tier_invalid` (`SYN-ATOMIC-TIER-INVALID`) |
+| Scope and task rules | `neg_task_outside_scope` (`SYN-TASK-OUTSIDE-SCOPE`), `neg_data_race` (`SCP-DATA-RACE`), `neg_cancel_misuse` (`SCP-CANCEL-MISUSE`) |
+| Conversion, propagation and error model | `neg_propagate_operand` (`ERR-PROPAGATE-OPERAND`), `neg_propagate_return_mismatch` (`ERR-PROPAGATE-RETURN-MISMATCH`), `neg_conversion_missing` (`ERR-CONVERSION-MISSING`), `neg_conversion_not_failure_path` (`ERR-CONVERSION-NOT-FAILURE-PATH`) |
+
+The positive programs cover typed expressions/operators/control flow,
+records with field assignment, enum payload matching, arrays, tuples,
+effects/capability attenuation, moves/borrows/linear pass-through/region
+allocation, atomics, structured scope with task/checkpoint/join, and
+`Convert` + `propagate`/`convert_to`.
+
+### 2.3 Acceptance contract and limits of the corpus
+
+A future selfhost checker is run with `--themis-check <wrapper>` (or a new
+override) against the same manifest. It passes a case when the document is
+deterministic, schema version matches the registry, `ok` and exit status match,
+sorted codes match exactly, every observed code is registered with the expected
+category/severity and diagnostic schema version, and every diagnostic carries a
+complete span object. Positive checks must report zero codes.
+
+The corpus compares codes, code-to-category mapping, registry validity and
+span presence. It does not compare diagnostic text (`expected`, `actual`,
+`constraints`, `rendered`), exact span byte/line values, or the `themis-check
+--json` metadata fields `compile_time_budgets`, `monomorphization_caps`,
+`impl_selection`, `modules` and `specializations`. Those are later parity
+targets. The corpus is bounded to single-file single-module programs; it does
+not cover cross-module builds, trait/impl coherence, generics/monomorphization
+or compile-time budgets.
+
+## 3. Recommended R6 checker architecture
+
+### 3.1 Options considered
+
+**Option A - checks interleaved with the current parser/emitter.** Extend
+`parse_fn`, `parse_stmts`, `parse_let`, `parse_assign`, `parse_expr`, `emit_call`
+and related functions with checking context. It avoids a parser rewrite and
+fits the current single-pass code, but has serious limits for R6:
+
+- ownership/borrow/linear/capability analysis needs branch snapshots and
+  joins, scope-exit leak checks, and post-statement effects; doing this while
+  emitting TIR couples the analysis to emission order and makes multiple
+  diagnostics and fixpoint ordering fragile;
+- pattern exhaustiveness, record completeness, effect summaries and coherence
+  need complete declaration and arm information that is only known after
+  parsing;
+- the parser currently keeps only the first error and has no expression tree
+  for post-checks; retrofitting a checker into emitter helpers would duplicate
+  the type logic that the emitter already encodes in text.
+
+**Option B - retain an explicit per-module AST / typed IR and add a separate
+checking pass before lowering (recommended).** The parser builds a compact AST
+in arena tables (or records); a checker pass runs over declarations and
+functions; lowering walks the same AST to TIR. This matches stage0's
+parse -> typeck -> lower separation, supports branch snapshots/joins,
+multi-diagnostic accumulation, stable diagnostic ordering and differential
+comparison with the stage0 oracle. Cost: a substantial refactor of a
+single-pass compiler, plus a bootstrap staging problem (section 8).
+
+**Option C - fact/obligation stream beside the existing emitter.** Keep the
+parser/emitter and record typed facts (expression type, call target, binding
+declaration, place path, span) in side tables, then run a checker over the
+facts. Lower risk than Option B and smaller than a full AST rewrite, but it
+duplicates type computation and some checks (exhaustiveness, declaration
+completeness, effect fixpoint) are awkward because facts are collected in
+emission order. This is a reasonable fallback only for the local, single-pass
+families (types, mutability, fields); it does not support sound branch-join
+borrow analysis well.
+
+**Decision:** implement Option B for R6, staged so that each phase adds a
+checking family and its corpus cases. The AST is encoded with the constructs
+the compiler source already uses (records, enums, `Text`, `Int`, `Bool`,
+`Option`, arrays, functions) so the new compiler source remains compilable by
+the previous selfhost generation. Avoid relying on compiler-source features
+that only stage0 accepts until a deliberate bootstrap step.
+
+### 3.2 Data model
+
+Proposed arena tables, allocated with the compiler's `heap` allocator and kept
+out of TIR:
+
+- `types`: tagged type nodes (primitive, named record/enum, tuple, array,
+  slice, linear, atomic, borrow, fn, result, option, capability, region,
+  generic parameter) with a type id, a span and child type ids. The existing
+  text type codes can be derived from or compared with these nodes; the R6
+  checker should not parse type codes back in every rule.
+- `decls`: records/enums/traits/impls/capabilities/grants/consts/functions
+  with symbol ids, spans, generic/lifetime parameter lists, signatures and
+  bodies. Forward declarations come from a pre-scan equivalent to the existing
+  `pre_scan`/`scan_*_sig` tables.
+- `stmts` and `exprs`: tagged nodes with span, type id and child ids
+  (`let`, `assign`, `ret`, `scope`, `task`, `region`, block, call, field,
+  binop, unary, `if`, `match`, array/record/tuple literal, atomic load/store/
+  cas, move/borrow, dispatch, convert/propagate, panic, and so on).
+- `patterns`: tagged pattern nodes with payload binders, record fields and
+  nested sub-patterns.
+- `spans`: `{start_byte, end_byte}` pairs (section 6); line/column are derived
+  only when a diagnostic is rendered.
+- checker state per function: binding table, borrow table, capability table,
+  region/scope stack, task access table, effect/call facts, diagnostics list.
+- a compact embedded code -> category/severity table generated from
+  `spec/diagnostics/registry.json` and checked by a test at build/CI time
+  (the selfhost compiler has no filesystem access at runtime). It is not a
+  second registry; it is a checked-in projection of the stage0 registry.
+
+### 3.3 Pass order in the selfhost compiler
+
+1. **Pre-scan** declarations into symbol/type tables (extend the existing
+   `pre_scan` tables). Pre-scan is already required for forward calls and
+   forward type declarations.
+2. **Parse** the module into the AST; parser-level checks emit `SYN-*`
+   diagnostics (including `SYN-ATOMIC-TIER-INVALID` and
+   `SYN-TASK-OUTSIDE-SCOPE`, which the corpus records).
+3. **Declaration checks**: duplicate names (`TYP-DUPLICATE-DECL`), unknown
+   types (`TYP-UNKNOWN-TYPE`), export version (`TYP-EXPORT-INVALID`), const
+   evaluation (`TYP-NOT-CONSTANT`, `TYP-OPERATOR-MISMATCH`), trait/impl
+   signature checks where the R6 subset supports them, conversion relation
+   registration (`ERR-CONVERSION-*`), static coherence (`COH-*`) in later
+   phases.
+4. **Function checks**, over the AST, in this order per function so that later
+   passes can rely on types:
+   - typing, inference, patterns, fields, calls, returns, mutability
+     (`TYP-*`);
+   - effect-set inclusion and capability/authority checks (`EFX-*`, `CAP-*`);
+   - ownership, linear, borrow/aliasing, region/atomic-place checks
+     (`OWN-*`, `BRW-*`, `RGN-*`, `TYP-MISMATCH` for non-atomic places);
+   - scope/task/cancel checks (`SCP-*`, `SYN-*` parser checks);
+   - error-model checks: propagate/convert, panic class, live linear/
+     capability at panic, termination boundary (`ERR-*`).
+5. **Finalize**: sort diagnostics by `(start_byte, end_byte, code)`, deduplicate
+   identical records, compute `ok` and `diagnostic_codes`.
+6. **Lower** to TIR from the AST only when diagnostics are empty (or preserve
+   the current compile-program path until the AST lowering is complete). A
+   separate check entry returns only the diagnostics document; a compile entry
+   must not emit TIR when any error diagnostic exists.
+
+The selfhost checker should accumulate diagnostics rather than stop at the
+first error. This changes `err_pos` semantics: parser and checker diagnostics
+must feed one diagnostics table; stage0's first-error ordering for
+parser-level recovery is not required for R6 parity because the corpus cases
+are single-diagnostic except the two-code capability escape case.
+
+### 3.4 R6 phases
+
+| Phase | Scope | Corpus / code families |
+|---|---|---|
+| R6.0 | Foundation: AST/arena or facts, span table, diagnostics table and JSON envelope, registry projection, CLI entry, multi-diagnostic finalization; parser-level `SYN-*` checks needed by the corpus | `SYN-ATOMIC-TIER-INVALID`, `SYN-TASK-OUTSIDE-SCOPE`; enables all later phases |
+| R6.1 | Types, local inference, operators, calls/arity, returns, mutability, records/fields, arrays, enums, tuples, patterns/exhaustiveness | `TYP-MISMATCH`, `TYP-OPERATOR-MISMATCH`, `TYP-NOT-CALLABLE`, `TYP-RETURN-MISMATCH`, `TYP-ARITY-MISMATCH`, `TYP-IMMUTABLE-ASSIGN`, `TYP-UNKNOWN-FIELD`, `TYP-MISSING-FIELD`, `TYP-PATTERN-MISMATCH`, `TYP-NON-EXHAUSTIVE-MATCH`, `TYP-ARRAY-SIZE`; also the core `TYP-UNKNOWN-NAME`/`TYP-UNKNOWN-TYPE`/`TYP-DUPLICATE-DECL` family |
+| R6.2 | Effect sets and capabilities: effect inclusion over call paths, capability classes, grants, attenuation rights, provenance, lexical revocation, capability linearity, scope escape | `EFX-OUTSIDE-SET`, `CAP-ABSENT`, `CAP-RIGHTS-WIDEN`, `CAP-RIGHT-ABSENT`, `CAP-SCOPE-ESCAPE`, `OWN-LINEAR-LEAK` for capabilities; later `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE`, `EFX-CANCEL-WITHOUT-TOKEN` |
+| R6.3 | Ownership, linear, borrow, atomic place/tier, region escape | `OWN-USE-AFTER-MOVE`, `OWN-MOVE-OF-BORROWED`, `OWN-LINEAR-LEAK`, `BRW-MUTABLE-ALIAS`, `BRW-ALIASING-VIOLATION`, `BRW-DANGLING-REFERENCE`, `TYP-MISMATCH` for non-atomic places; later `OWN-LINEAR-DUPLICATE`, `BRW-LIFETIME-MISMATCH`, `RGN-ESCAPE`, `RGN-ALLOCATOR-MISMATCH` |
+| R6.4 | Structured scopes, tasks, cancellation, sibling data races | `SCP-DATA-RACE`, `SCP-CANCEL-MISUSE`, `SYN-TASK-OUTSIDE-SCOPE`; later `SCP-TASK-ESCAPE`, `SCP-JOIN-ESCAPE` |
+| R6.5 | Error model: `Result`/`Option` propagation, conversion relations, panic classification, live linear/capability at panic, termination boundary | `ERR-PROPAGATE-OPERAND`, `ERR-PROPAGATE-RETURN-MISMATCH`, `ERR-CONVERSION-MISSING`, `ERR-CONVERSION-NOT-FAILURE-PATH`; later `ERR-CONVERSION-AMBIGUOUS`, `ERR-CONVERSION-CHAIN`, `ERR-CONVERSION-BLANKET`, `ERR-PANIC-*` |
+| R6.6 | Whole-build semantics: traits/impls and coherence, generics/monomorphization, const-evaluation limits and budget diagnostics | `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-IMPL-SIGNATURE-MISMATCH`, `COH-ORPHAN`, `COH-OVERLAP`, `COH-GEN-OVERLAP`, `TYP-NOT-CONSTANT`, `BUDGET-*`, `MONO-*`; also `TYP-CONFLICTING-INFERENCE`, `TYP-UNRESOLVED-INFERENCE`, `TYP-EXPORT-INVALID` as the type system reaches them |
+
+R6.0-R6.5 are the scope needed to pass the delivered corpus (plus the
+immediate neighbours named in each row). R6.6 is explicitly beyond the
+acceptance base; general trait/impl coherence, monomorphization caps and
+generation/reload coherence remain stage0-owned until then. The corpus's
+`Convert` trait/impl and `positive_conversion_propagate` need at least the
+`Convert` subset of trait/impl recognition in R6.5; general traits, generics
+and coherence are not claimed by the corpus.
+
+### 3.5 Diagnostic envelope and CLI
+
+The selfhost compiler has no filesystem or argv access. Two interface shapes are
+possible:
+
+- **Additive export in the same module** (recommended): keep
+  `compile_program (source, allocator) -> Text` for compilation; add a check
+  entry such as `check_program (source, file: Text, allocator) -> Text` that
+  returns the diagnostics JSON document. The C launcher or a thin Rust driver
+  reads the file path, calls the check export and writes the JSON document.
+  Keeping a separate entry avoids changing the existing bootstrap and corpus
+  calls; `file` is supplied by the caller so `span.file` matches the input
+  path.
+- **Extend `compile_program`** to return diagnostics JSON in check mode
+  selected by an argument. This changes every existing caller and the
+  `ERROR: ` contract; it is less safe for the bootstrap fixed point.
+
+The R6 document should follow the stage0 `themis-check --json` envelope for the
+fields the corpus compares: top-level `schema_version`, `ok`,
+`diagnostic_codes`, `diagnostics`; per-diagnostic `code`, `category`,
+`severity`, `schema_version`, `span`, `expected`, `actual`, `constraints`,
+`related`, `rendered`. Metadata fields (`compile_time_budgets`,
+`monomorphization_caps`, `impl_selection`, `modules`, `specializations`) can be
+emitted as empty/default records initially and filled only when R6.6 covers
+them. The compiler embeds the code/category/severity projection of the
+registry; a deterministic test must check that projection against
+`spec/diagnostics/registry.json` so the two cannot drift.
+
+## 4. Rule-to-stage0-diagnostic mapping
+
+The mapping below is the contract for R6. "Corpus" names the delivered
+acceptance cases. "Phase" is from section 3.4. Additional codes are listed
+because they are part of the V1 static-semantics registry even though the
+bounded corpus does not exercise them.
+
+### 4.1 Codes exercised by the acceptance corpus (30 distinct codes)
+
+| Rule family / stage0 rule | Code (category) | Corpus negative(s) | R6 phase |
+|---|---|---|---|
+| Annotation/initializer, argument, field, array/tuple element, record field and non-atomic place type mismatch | `TYP-MISMATCH` (`type`) | `neg_type_mismatch_let`, `neg_array_element_type`, `neg_tuple_element_type`, `neg_record_field_type`, `neg_atomic_place_not_atomic` | R6.1 / R6.3 |
+| Operator requires `Bool`/`Int`/`Text`/`Bytes` operand types | `TYP-OPERATOR-MISMATCH` (`type`) | `neg_operator_mismatch` | R6.1 |
+| Callee is not callable (non-function local) | `TYP-NOT-CALLABLE` (`type`) | `neg_not_callable` | R6.1 |
+| Return expression vs declared return type | `TYP-RETURN-MISMATCH` (`type`) | `neg_return_mismatch` | R6.1 |
+| Call argument count vs declared arity | `TYP-ARITY-MISMATCH` (`type`) | `neg_arity_mismatch` | R6.1 |
+| Assignment to immutable `let` binding | `TYP-IMMUTABLE-ASSIGN` (`type`) | `neg_immutable_assign` | R6.1 |
+| Field access on a record without that field | `TYP-UNKNOWN-FIELD` (`type`) | `neg_record_unknown_field` | R6.1 |
+| Record literal missing a declared field | `TYP-MISSING-FIELD` (`type`) | `neg_record_missing_field` | R6.1 |
+| Pattern arm type incompatible with scrutinee | `TYP-PATTERN-MISMATCH` (`type`) | `neg_enum_pattern_mismatch` | R6.1 |
+| Match arms do not cover all enum variants/values | `TYP-NON-EXHAUSTIVE-MATCH` (`type`) | `neg_non_exhaustive_match` | R6.1 |
+| Array size must be a positive `u64` literal | `TYP-ARRAY-SIZE` (`type`) | `neg_array_size` | R6.1 |
+| Declared effect set of caller excludes a reachable callee effect | `EFX-OUTSIDE-SET` (`effect`) | `neg_effect_outside_set` | R6.2 |
+| Classed effect on call path has no live capability of that class | `CAP-ABSENT` (`capability`) | `neg_capability_absent` | R6.2 |
+| Attenuation rights must be a subset of parent rights | `CAP-RIGHTS-WIDEN` (`capability`) | `neg_capability_rights_widen` | R6.2 |
+| Callee `requires RIGHT` not held by caller's live capability | `CAP-RIGHT-ABSENT` (`capability`) | `neg_capability_right_absent` | R6.2 |
+| Capability derived inside a scope escapes the scope | `CAP-SCOPE-ESCAPE` (`capability`) | `neg_capability_scope_escape` | R6.2 |
+| Linear value (including a capability) unconsumed at return/scope end | `OWN-LINEAR-LEAK` (`ownership`) | `neg_capability_scope_escape`, `neg_capability_linear_leak` | R6.2 / R6.3 |
+| Read/use of a moved binding | `OWN-USE-AFTER-MOVE` (`ownership`) | `neg_use_after_move` | R6.3 |
+| Move of a value while a borrow of it is live | `OWN-MOVE-OF-BORROWED` (`ownership`) | `neg_move_of_borrowed` | R6.3 |
+| Conflicting mutable/shared borrows overlap | `BRW-MUTABLE-ALIAS` (`borrow`) | `neg_mutable_alias` | R6.3 |
+| Shared creation/read while a mutable borrow is live | `BRW-ALIASING-VIOLATION` (`borrow`) | `neg_aliasing_violation` | R6.3 |
+| Reference to `let`-local storage with a declared lifetime or `static` | `BRW-DANGLING-REFERENCE` (`borrow`) | `neg_dangling_reference` | R6.3 |
+| Atomic tier outside `seq`/`relaxed` | `SYN-ATOMIC-TIER-INVALID` (`syntax`) | `neg_atomic_tier_invalid` | R6.0 |
+| `task` statement outside any structured scope | `SYN-TASK-OUTSIDE-SCOPE` (`syntax`) | `neg_task_outside_scope` | R6.0 / R6.4 |
+| Two sibling tasks access the same place with a write and not both atomic | `SCP-DATA-RACE` (`scope`) | `neg_data_race` | R6.4 |
+| Cancel token used without threading the `cancel` effect / active scope token | `SCP-CANCEL-MISUSE` (`scope`) | `neg_cancel_misuse` | R6.4 |
+| `propagate` on a non-`Result`/non-`Option` operand | `ERR-PROPAGATE-OPERAND` (`error`) | `neg_propagate_operand` | R6.5 |
+| `propagate` failure type does not match enclosing return | `ERR-PROPAGATE-RETURN-MISMATCH` (`error`) | `neg_propagate_return_mismatch` | R6.5 |
+| `convert_to` target has no declared conversion relation | `ERR-CONVERSION-MISSING` (`error`) | `neg_conversion_missing` | R6.5 |
+| `convert_to` outside a failure path | `ERR-CONVERSION-NOT-FAILURE-PATH` (`error`) | `neg_conversion_not_failure_path` | R6.5 |
+
+### 4.2 Additional V1 registry codes and their R6 disposition
+
+These codes are not in the 40-case corpus; they are recorded so the mapping is
+complete and so R6 does not silently ignore a family.
+
+| Family / code | Stage0 meaning | R6 disposition |
+|---|---|---|
+| `TYP-UNKNOWN-NAME`, `TYP-UNKNOWN-TYPE`, `TYP-DUPLICATE-DECL` | Unresolved value/type name; duplicate declaration or local | R6.1 (declaration and name resolution) |
+| `TYP-CONFLICTING-INFERENCE`, `TYP-UNRESOLVED-INFERENCE` | Generic/local inference conflict; return-only unresolved variable | R6.1/R6.6 (local inference first; generics later) |
+| `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-IMPL-SIGNATURE-MISMATCH`, `COH-ORPHAN`, `COH-OVERLAP`, `COH-GEN-OVERLAP` | Trait bounds, impl signature conformance, orphan/overlap and reload coherence | R6.6; general traits/generics/coherence stay stage0-only until then. The corpus's `Convert` subset is a narrow R6.5 prerequisite |
+| `TYP-EXPORT-INVALID`, `TYP-NOT-CONSTANT` | Export version and const-expression validity | R6.1/R6.6 (const evaluator parity) |
+| `TYP-IMPL-SIGNATURE-MISMATCH` (special impls) | Method signature mismatch, including special impls | R6.6 |
+| `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE` | Forged capability lineage; deriving a non-attenuable class | R6.2 |
+| `CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL` | Coverage markers for partial analysis (reserved; not emitted by stage0 `themis-check` in the delivered corpus) | Follow stage0 coverage rules only; do not invent partial markers. If R6 cannot analyze a construct, fail closed as stated in section 5.4 |
+| `OWN-LINEAR-DUPLICATE` | Second use of a linear binding | R6.3 |
+| `OWN-UNINITIALIZED-USE` | Reserved; V1 has no uninitialized `let`, so stage0 does not emit it | Do not emit; document as reserved |
+| `BRW-LIFETIME-MISMATCH` | Undeclared lifetime name or returned reference lifetime differs from declared output | R6.3 |
+| `RGN-ESCAPE`, `RGN-ALLOCATOR-MISMATCH` | Region/arena escape and allocator mismatch | R6.2/R6.3 (`region.rs` model) |
+| `RGN-RELEASE-LIVE-VALUE`, `RGN-GENERATION-EXPIRED` | Reserved for reachability release; no release operation in this syntax | Do not emit; document as reserved |
+| `SCP-TASK-ESCAPE`, `SCP-JOIN-ESCAPE` | Task handle/join escape beyond structured scope (parser and scope rules) | R6.4 |
+| `EFX-CANCEL-WITHOUT-TOKEN` | Cancel effect without the token path | R6.4 |
+| `ERR-CONVERSION-AMBIGUOUS`, `ERR-CONVERSION-CHAIN`, `ERR-CONVERSION-BLANKET` | Overlapping/transitive/blanket conversion relations | R6.5 |
+| `ERR-PANIC-LIVE-LINEAR`, `ERR-PANIC-LIVE-CAPABILITY`, `ERR-PANIC-BOUNDARY-MIX`, `ERR-PANIC-IMPLICIT-UNWIND` | Panic reachable while linear/capability live; termination boundary; implicit unwind | R6.5 |
+| `ERR-RUNTIME-CHECK-UNATTRIBUTED` | Runtime-check record without path/termination attribution | R6.5 (metadata side) |
+| `BUDGET-CYCLE`, `BUDGET-DEPTH-LIMIT`, `BUDGET-TYPE-LENGTH-LIMIT`, `BUDGET-FUEL-LIMIT`, `BUDGET-OVERRIDE-UNBOUNDED`, `MONO-*` | Compile-time budgets and monomorphization caps | Stage0-only after R6; declared out of the R6 checker acceptance base |
+| `SYN-*` family other than the corpus pair | Grammar, token, reserved-word, scope-header and malformed-construct diagnostics | Parser conformance is a separate workstream; R6 shares the parser diagnostics it needs for corpus parity |
+
+## 5. Borrow, linear and capability scope analysis approach
+
+### 5.1 Stage0 model to reproduce (not strengthen silently)
+
+R6 should implement the bounded stage0 models, not a stronger checker that
+would reject valid V1 programs. The relevant stage0 decisions are documented
+in the module headers of `ownership.rs`, `region.rs`, `scope.rs`,
+`concurrency.rs`, `effects.rs` and `capability.rs`:
+
+- **Moves are explicit**: a value moves only through `move p`, by returning a
+  place, or by passing a place to a `move` parameter. Plain reads do not move.
+  One level of record fields is tracked; moving `x.f` marks `f` moved, a later
+  whole use or `x.f` use is `OWN-USE-AFTER-MOVE`, other fields stay usable, and
+  reassignment restores it.
+- **Linear resources**: a `linear T` parameter/`let`, or a `let` whose value is
+  a moved/read linear place, may be used exactly once and is consumed by
+  `move`, `ret`, or a `move` parameter. Second use is `OWN-LINEAR-DUPLICATE`;
+  an unconsumed linear binding at normal return or scope exit is
+  `OWN-LINEAR-LEAK`; overwriting a live linear binding is `OWN-LINEAR-LEAK`.
+- **Borrows (tree_borrows declared)**: a borrow is live from creation to the
+  last syntactic use of its binding variable in the enclosing block; an
+  unused borrow dies at its `let`. Shared/shared overlaps are allowed;
+  mutable/mutable and shared/mutable overlaps are `BRW-MUTABLE-ALIAS`; a shared
+  creation or read while a mutable borrow is live is `BRW-ALIASING-VIOLATION`;
+  moving a borrowed value is `OWN-MOVE-OF-BORROWED`; assigning a borrowed
+  value is `BRW-ALIASING-VIOLATION`; creating a reference to `let`-local
+  storage with a declared lifetime or `static` is `BRW-DANGLING-REFERENCE`;
+  returning local storage is `BRW-DANGLING-REFERENCE`; a wrong or undeclared
+  returned lifetime is `BRW-LIFETIME-MISMATCH`. Full NLL dataflow and interior
+  mutability are intentionally omitted.
+- **Control flow**: `if`/`match` branches are walked on a copy of the state and
+  merged; a value moved or consumed on one path is moved/partly consumed at
+  the merge (conservative). Per-path leak beyond that merge is not analysed;
+  statements after `ret` are still walked (unreachable code is not pruned).
+- **Regions/arenas**: every allocating operation must be lexically inside a
+  `region`/`arena` block and use that block's allocator binding; value origin
+  regions are tracked syntactically; escape forms include storing into a
+  `borrow static` or outer binding, returning past the block, passing to an
+  outer-region parameter, and merging different-origin branches. Field reads
+  do not carry the record's region; per-element origins are conservative.
+- **Effects**: a function's declared effect set must include every declared
+  effect of every reachable module call. Only callee-declared effects
+  propagate; builtin operations are not mapped to effects; `low_level` and
+  `dispatch` functions mark coverage incomplete. Trait/impl effect equality
+  belongs to signature checking (`TYP-IMPL-SIGNATURE-MISMATCH`).
+- **Capabilities**: capabilities are linear by construction, carry an origin
+  grant boundary, class and derivation lineage; attenuation narrows rights to a
+  subset of the parent and consumes the parent; non-attenuable classes
+  (`process_control`, `ffi`, `device`) may never be derived; there is no
+  ambient authority: a callee declaring a classed effect requires a live
+  capability of that class on the call path, and a callee `requires RIGHT` list
+  must be satisfied by the caller's live capability rights. Lexical revocation
+  occurs when the grant/derivation scope exits; use after revocation is
+  `CAP-SCOPE-ESCAPE` and/or `OWN-LINEAR-LEAK` as in the corpus fixture.
+- **Scope/task**: a structured scope must name a cancel token that is a
+  `cancel` parameter of the enclosing fn or of an enclosing active scope; a
+  `cancel` parameter used as a scope token or at a checkpoint must be threaded
+  through the declared effect set. A child task exists only inside a structured
+  scope; task handles are owned by the declaring scope. Sibling tasks overlap
+  (they are all spawned before the scope-exit join); parent scope-body
+  statements after a spawn conflict with that child. Two accesses to the same
+  shared place root conflict when at least one is a write and the pair is not
+  both atomic (`SCP-DATA-RACE`).
+
+### 5.2 Selfhost checker state and analysis
+
+The R6 checker operates over the Option B AST per function, with a per-function
+context:
+
+- **Bindings**: name/symbol id, type id, mutability, linear flag, moved flag,
+  moved-field set, borrow cell, scope depth, initialization/consumption state.
+- **Borrow table**: borrow id, target root/path, mutability, region/lifetime,
+  creation statement index, last-use statement index, live interval, kind
+  (shared/mutable), and whether the target is local/param/field.
+- **Capability table**: name, capability symbol, class, rights set, parent
+  chain, root boundary, origin scope depth, consumed flag, derived flag.
+- **Region/scope stacks**: lexical region/arena block handles and allocators;
+  structured scope entries (cancel token, tasks, parent-statement index);
+  cancel parameters and declared effect set.
+- **Task accesses**: per child task, a list of shared place roots/paths and
+  read/write/atomic kinds; parent statement index of each spawn; compare
+  sibling task pairs and parent-after-spawn statements.
+- **Call facts**: callee symbol, declared parameter modifiers and effects,
+  capability parameters/requires, generic substitution if in R6.6, return
+  type.
+- **Diagnostics list**: structured records with code, category, severity,
+  span pair, expected/actual/constraints text and related spans.
+
+Analysis is a structured walk over statements and expressions:
+
+1. evaluate expressions in source order, updating the binding table for
+   `let`/assignment/field assignment, checking expression types and calls;
+2. snapshot/merge state at `if` and `match` arms and at scope/task bodies;
+3. at `return` and scope exit, run linear/capability consumption and leak
+   checks; at block exit, drop borrows whose last use ended;
+4. at call sites, check argument/effect/capability requirements against the
+   callee's declared signature and the caller's live bindings, and consume
+   linear/capability arguments passed to `move`/linear parameters;
+5. at task bodies, collect shared-place accesses separately from the parent
+   and merge only the facts the task boundary preserves;
+6. after all functions, check effect inclusion across the call graph and the
+   declaration/coherence/conversion tables (phase dependent).
+
+Cross-function information is limited to declared signatures, effects,
+capability parameters/requires, conversion relations and the trait/impl tables
+available in the R6 subset. Function bodies are not used as summaries for
+callers, matching stage0.
+
+### 5.3 Branch joins, ordering and determinism
+
+Stage0 walks branches on a copy and merges conservatively; R6 should do the
+same. Branch-local diagnostics are emitted at their source spans; state after
+a branch is the join of arm states (moved if moved in any arm; consumed if
+consumed in any arm; a linear binding consumed in every arm is consumed; a
+binding live in any arm is checked for leaks at its scope exit). Because V1 has
+no loops, there is no loop fixpoint for local flow; recursion is handled only
+through declared signatures. Diagnostics are collected for the whole module
+and sorted by `(start_byte, end_byte, code)` before output; the checker must not
+depend on hash-map iteration order (use ordered tables or sort before emitting)
+so repeated runs are byte-identical.
+
+### 5.4 Soundness limits and fail-closed rule
+
+R6 must not be more permissive than stage0 on the supported V1 subset. The
+following limits are inherited and must be declared in R6 results:
+
+- no NLL dataflow, no interior mutability, no alias analysis beyond local
+  bindings and one-level record fields; borrow liveness is syntactic to the
+  last use in the enclosing block;
+- branch merge is conservative but per-path leak beyond the merge and
+  unreachable code after `ret` are not analysed, matching stage0;
+- interprocedural analysis is signature-based only: no body summaries for
+  ownership, effects, capabilities or effects of callbacks/function values;
+- effects are callee-declared only; builtin operations are not mapped to
+  effects; `low_level`/`dispatch` coverage is incomplete in stage0 and R6 must
+  not report an incomplete analysis as complete;
+- region/lifetime analysis is lexical and syntactic, not a full lifetime
+  checker; FFI/callback boundaries and dynamic dispatch limits are stage0
+  limits;
+- trait/impl coherence, generics/monomorphization, conversion relation
+  coherence, compile-time budgets and multi-module/reload behavior are outside
+  R6.0-R6.5 and remain stage0-owned; the corpus does not claim them;
+- span coverage is per diagnostic, not per TIR instruction; TIR remains
+  span-free in R6.0-R6.5 (section 6).
+
+Fail-closed rule: if the selfhost checker cannot analyze a construct in its
+declared subset, it must not report the module as checked. It must either
+reject with a registered code that matches stage0 for the construct, or, if the
+construct is outside the R6 subset, emit a declared unsupported-check result
+and leave the program stage0-owned. R6 does not get a new "accept because
+unchecked" path. If a generic "unsupported" diagnostic is required, that is an
+additive registry change (section 7.3), not an implicit pass. Differential
+testing against stage0 must treat any false acceptance (stage0 rejects, R6
+accepts) as a soundness failure; false rejections of valid programs are
+completeness bugs that must be fixed or the construct moved out of the R6
+subset with a declared boundary.
+
+## 6. Spans and source maps
+
+### 6.1 Current representation
+
+Stage0 `Span` in `themis_lexer` is `{file, start_byte, end_byte, start_line,
+start_col, end_line, end_col}` with 1-based line and column and byte offsets
+into the UTF-8 source; the JSON span in a diagnostic carries those seven
+fields. Stage0 keeps the full source file name per parse. The selfhost compiler
+currently has only `p.p.pos` (a byte offset) and a first-error string
+`ERROR: ... at <offset>`; `parse_type` and type helpers keep type codes and
+discard source positions; the pre-scan parses signatures separately from the
+main pass, so a single source location must be re-established for declaration
+spans unless the pre-scan records them.
+
+### 6.2 Options
+
+**Option 1 - byte spans in the AST, line/column derived at diagnostic time
+(recommended for R6).** Record `{start_byte, end_byte}` in AST/declaration
+nodes during parsing (the parser already tracks `pos`; start positions must be
+captured before `skip_ws`/recursive descent consumes tokens). Build a
+line-start table over `source` once at initialization; render line/column from
+byte offsets in `O(log lines)` or a linear scan when a diagnostic is emitted.
+`span.file` comes from the check entry's file argument or the launcher path.
+No TIR change, no hash/version change, no LLVM change. This matches the
+`themis-check --json` diagnostic span contract at the byte and line/column
+shape level and supports the corpus acceptance gate. Exact byte-for-byte span
+equality with stage0 is a separate target because token boundaries and
+end-of-token spans must be matched rule by rule.
+
+**Option 2 - TIR span table or per-instruction spans.** Add an optional
+`spans`/`source_map` field to TIR (schema 0.0.10 or later) and propagate it
+through `tir-lower`, `tir-check`, canonical validation/hashing and optionally
+LLVM debug information. This is the right path if source maps must be
+available to downstream consumers (verifier/translator/debugger) or embedded in
+the canonical TIR record. It is not needed for the R6 typecheck acceptance
+base and has high coupling: a TIR schema version bump re-baselines canonical
+fixtures and hashes, the canonicalization version, preservation/TIR suites,
+mutation pins and release records, and requires stage0 Rust changes in
+`compiler/crates/tir` (validation, hashing, JSON), `tir-check`, `tir-lower`,
+the selfhost emitter, `llvm` and the build/driver tooling. Adding spans as
+metadata that is hashed or rejected by the current strict validator is not a
+local change.
+
+**Option 3 - sidecar source map.** Emit a deterministic sidecar document next
+to TIR (for example `*.tir.map.json`) mapping function/region/block/instruction
+or symbol/path ids to spans, without changing TIR 0.0.9 or its hash. This
+avoids TIR schema/validator/LLVM changes, but requires a defined file format,
+deterministic ordering, a producer flag and consumers (diagnostic/tooling
+code) that know to read it. It is the lighter alternative to Option 2 if
+source maps are needed before a TIR schema change is accepted; it does not give
+the verifier source spans by itself.
+
+**Option 4 - LLVM debug information / DWARF.** Emit line tables or debug
+locations in `compiler/crates/llvm`. This is a backend feature for native
+debugging/source maps, not a prerequisite for the R6 checker; it can consume
+the Option 1 spans if ever required.
+
+**Recommendation:** implement Option 1 in R6.0 and keep TIR span-free through
+R6.5. Choose Option 3 only if a source-map artifact is required before a TIR
+version decision; choose Option 2 only with an explicit TIR schema and release
+re-baseline plan; defer Option 4. Do not claim source-map completeness while
+TIR remains at 0.0.9 without spans (the TIR schema itself records TIR-12 as
+partial).
+
+### 6.3 Diagnostic text and ordering
+
+Stage0 diagnostic ordering in `finalize` is `(file, start_byte, end_byte,
+code)` and duplicates are removed. R6 should sort the same way for a single
+module. The stage0 `rendered` format is
+`line L:C: CODE: expected <expected>, found <actual>`; the corpus does not
+require text parity, and R6.0 can emit structurally valid records with the same
+code/category/severity/span and reasonable expected/actual/constraints text.
+Text parity for a representative set should be added as an explicit R6
+follow-up only after codes/categories/spans are stable, so that diagnostic
+wording does not block the checker gate.
+
+## 7. Stage0 Rust, TIR and LLVM changes needed
+
+### 7.1 Needed for the R6 checker and the acceptance gate
+
+**None** in stage0 Rust, TIR or LLVM for the checker itself. R6 will be implemented
+in `selfhost/compiler.themis` using the language subset accepted by the
+previous selfhost generation; stage0 `themis-check` remains the reference
+oracle and the corpus runner compares a selfhost check command through
+`--themis-check`. The C launcher and the stage0 build binaries already exist;
+the checker runs inside the selfhost compiler's check entry.
+
+The one interface change is a check entry and a way to pass the input file
+name. If a Rust driver is used to invoke the selfhost check export and emit
+the JSON document, that is a small CLI/driver addition (new binary or mode in
+an existing build tool), not a typeck, TIR or LLVM semantic change. The
+selfhost compiler has no filesystem access; the driver (or launcher) supplies
+the source text and file name and writes the returned JSON. If the selfhost
+compiler itself emits the JSON envelope and the launcher writes it, no Rust
+change is needed at all; only the C launcher's invocation path for check mode
+is extended.
+
+### 7.2 Needed if selfhost diagnostics replace `themis-check` in the toolchain
+
+- A driver that runs the selfhost check entry and emits the stage0-compatible
+  JSON document and exit status; if this is a new Rust binary or a mode of
+  `themis-build`, its CLI and tests are Rust-side additions. The existing
+  `tests/type`, `tests/effects`, `tests/ownership`, `tests/errors` and the
+  selfhost corpus runners would need an explicit opt-in mode for the selfhost
+  checker; stage0 remains the default reference until R6 parity is complete.
+- If a selfhost-check wrapper is used, `--themis-check` in this corpus runner
+  is the comparison hook; it must return the same document shape and exit code
+  as `themis-check --json --check` for the compared fields.
+
+### 7.3 Needed if new diagnostic codes are introduced
+
+R6.0 avoids new codes: the corpus codes are existing registry entries. If a
+later phase needs a code that is not registered (for example a general
+unsupported-check code), the additive registry path is:
+
+- `spec/diagnostics/registry.json`: add the code with category, severity and
+  description; additive schema `1.x` change and registry_version bump;
+- `spec/diagnostics/themis-diagnostics-registry.md`: add the table row and any
+  schema note; `spec/diagnostics/fixtures/` if a schema-level fixture changes;
+- `compiler/crates/diag-adapt/src/registry.rs`: keep the registry projection
+  list in sync if the code is consumed there;
+- any pinned documentation and tests that assert the registry version or code
+  count.
+
+Stage0 `themis-check` would not emit such a code unless its own logic changes;
+that is a separate stage0 typeck change. The preference is to reuse the
+existing codes (`CAP-ANALYSIS-PARTIAL` and `EFX-ANALYSIS-PARTIAL` are already
+registered coverage markers, though stage0 `themis-check` does not emit them
+in this corpus) and to define unsupported constructs outside the checked
+subset rather than inventing per-construct codes.
+
+### 7.4 Needed if spans/source maps go into TIR
+
+If R6 or a follow-on requires TIR-carried spans (Option 2 in section 6):
+
+- `spec/tir/themis-tir-schema.md`: additive schema extension and version bump;
+  update TIR-12 source-map coverage from partial; record the new optional
+  fields and their canonical ordering/hash participation;
+- `compiler/crates/tir/src/validate.rs`: accept and validate the new fields
+  (the current validator is strict; unknown fields are rejected);
+- `compiler/crates/tir/src/hash.rs` and canonicalization: include or exclude
+  the fields explicitly; any change to canonical hash input requires
+  re-baselining `expected-tir-hashes.json` and the positive/negative fixtures;
+- `compiler/crates/tir/src/json.rs` (and any JCS/canonical helpers) for
+  serialization;
+- `compiler/crates/tir-lower`: emit spans from source/lowering;
+- `selfhost/compiler.themis`: emit the same span structure from the AST;
+- `tir-check` / verifier crates: accept the schema version and validate
+  spans (version window policy in the TIR spec);
+- `compiler/crates/llvm`: only if spans feed debug info/source maps; otherwise
+  it can ignore the fields;
+- `themis-build`/metadata and the preservation, translator, TIR and release
+  fixtures/pins: re-baseline affected records, mutation pins and release
+  counts. This is a cross-cutting change and needs its own decision/landing
+  record; it is not a prerequisite for R6.0-R6.5.
+
+A sidecar source map (Option 3) avoids all TIR schema/validator/hash/LLVM
+changes; it needs only a deterministic file format, an emitter flag/driver and
+consumers that read it. It should still be recorded as a new artifact in the
+build design if adopted.
+
+### 7.5 No changes required
+
+- Stage0 type checker rules and diagnostics registry codes for the corpus
+  codes: R6 mirrors them; stage0 is unchanged.
+- Runtime, VM, verifier, translator, LLVM and host runtime: no change for the
+  R6 checker.
+- `tests/type`, `tests/effects`, `tests/ownership`, `tests/errors` and
+  `tests/selfhost/corpus`: remain stage0 gates; the new R6 corpus is
+  independent and additive.
+
+## 8. Bootstrap constraints for the selfhost source
+
+- The R6 compiler code is itself compiled by the previous selfhost generation
+  in the stage1 -> stage2 fixed point. New checker code must therefore stay
+  inside the language subset that the previous generation accepts until a
+  deliberate bootstrap step. Using only records, enums, `Text`, `Int`, `Bool`,
+  `Option`, arrays and functions in the existing style avoids breaking the
+  fixed point; relying on a newly added front-end feature before the previous
+  stage accepts it would make stage1 and stage2 diverge.
+- The self-compile uses a raised declared recursion budget (4,000,000 frames
+  in the bootstrap build metadata) because the compiler source is large;
+  adding an AST/checker increases source size, parse depth and allocator use.
+  R6 must re-measure compile time, memory/allocation and the recursion budget
+  and re-baseline `tests/selfhost/RESULTS.*`, the bootstrap gate records and
+  TIR/object hashes in the landing round. It must not silently lower the
+  budget or claim old hashes.
+- Stage1==stage2 TIR identity and stage2==stage3 object identity remain the
+  fixed-point gate. R6 changes will change those hashes; the owner of the
+  selfhost compiler records the new hashes after a clean-tree run.
+- The stage0-built selfhost compiler is trusted only as the seed; passing R6
+  corpus with stage0 does not make the selfhost checker an independent
+  assurance authority. The verifier and TIR hash remain stage0 toolchain
+  checks.
+
+## 9. Test and gate plan
+
+1. **Oracle stability gate (delivered):** `python3
+   tests/selfhost/typecheck-corpus/run_typecheck_corpus.py` passes 40/40 with
+   stage0 `themis-check`; repeated runs are byte-identical; the five declared
+   positives build and run through stage0 `themis-build` at exit 0;
+   `positive_scope_task` is check-only with its reason recorded.
+2. **R6.0 gate (future):** selfhost check entry emits a deterministic,
+   registry-valid diagnostic document for the corpus; the corpus runner run
+   with `--themis-check <wrapper>` reports 40/40; no stage0 Rust/TIR/LLVM
+   changes are required for this gate.
+3. **Per-phase gates (future):** each R6.1-R6.5 phase adds its corpus cases
+   and differential cases from `tests/type`, `tests/effects`, `tests/ownership`,
+   `tests/errors` (positive and negative, single-module subset). False
+   acceptance is a blocker; false rejection of valid cases is a completeness
+   bug that must be fixed or declared as an out-of-subset boundary.
+4. **Expanded parity gate (future):** add cases for the additional codes in
+   section 4.2 that the phase claims; record the exact code/category/span
+   comparison in a tracked RESULTS file. The current corpus remains the
+   smallest stable gate and is not weakened to make a selfhost checker pass.
+5. **Regression gates:** every selfhost round keeps the existing bootstrap
+   suite, full-language corpus, stage1==stage2 TIR identity and stage2==stage3
+   object identity green; `python3 scripts/check-docs.py` and `--self-test`
+   pass after documentation changes; `cargo test` suites for stage0 remain
+   green because stage0 rules are not modified by R6.
+
+## 10. Risks and open decisions
+
+- **AST refactor size and bootstrap risk:** moving from single-pass emitter to
+  AST + checker is the largest selfhost change so far; it can break
+  stage1/stage2 identity. Mitigation: stage the AST introduction behind a
+  compile path that still emits the same TIR; add AST-lowering equality tests
+  against the old emitter on the existing corpus before enabling checks.
+- **Multiple diagnostics vs current first-error state:** parser recovery and
+  error accumulation change control flow; ensure the first error still maps to
+  exit 1 and that no partial TIR is emitted.
+- **Rule drift from stage0:** R6 must mirror stage0's bounded models. Any
+  divergence must be resolved in favor of the oracle or recorded as an explicit
+  stage0 change (not a silent difference). The corpus should grow as rules are
+  added.
+- **Diagnostic text parity:** current corpus does not compare text; exact
+  wording parity may be expensive. Decide whether R6 accepts structural parity
+  (codes/categories/spans) and treats wording as a follow-up.
+- **New codes / partial markers:** avoid unless needed; decide whether
+  `CAP-ANALYSIS-PARTIAL`/`EFX-ANALYSIS-PARTIAL` or a new unsupported-check
+  diagnostic is used for out-of-subset constructs. The registry is additive
+  under schema 1.x but every new code is a cross-cutting documentation and
+  stage0-consumer change.
+- **TIR spans/source maps:** decide whether R6 needs TIR-carried spans (large
+  schema/hash/pin change) or a sidecar (smaller, new artifact). The R6
+  acceptance base needs neither.
+- **Generics/traits/monomorphization:** R6.6 is the largest remaining
+  semantic area; keep it explicitly stage0-owned until the earlier phases are
+  stable.
+
+## 11. References
+
+- [Full-language coverage and R4/R5/R6 plan](selfhost-full-language-coverage.md)
+- [Selfhost bootstrap design](selfhost-bootstrap.md)
+- [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md)
+- [Typecheck corpus README](../../tests/selfhost/typecheck-corpus/README.md), [manifest](../../tests/selfhost/typecheck-corpus/manifest.json), [runner](../../tests/selfhost/typecheck-corpus/run_typecheck_corpus.py), [RESULTS](../../tests/selfhost/typecheck-corpus/RESULTS.md)
+- [TIR schema 0.0.9](../../spec/tir/themis-tir-schema.md), especially TIR-12 source maps and provenance (partial)
+- [Diagnostics registry](../../spec/diagnostics/themis-diagnostics-registry.md) and [registry.json](../../spec/diagnostics/registry.json)
+- [Diagnostic schema fixture](../../spec/diagnostics/fixtures/diagnostic-1.2.json)
+- [Language design specification](../../spec/language/themis-language-design-spec.md)
+- Stage0 reference sources: `compiler/crates/typeck/src/check.rs`, `ownership.rs`, `region.rs`, `scope.rs`, `concurrency.rs`, `effects.rs`, `capability.rs`, `error_model.rs`, `json.rs`, `diag.rs`; selfhost sources: `selfhost/compiler.themis`, `selfhost/launcher.c`.
+
+## 12. Revision history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 1 January 2027 | Initial R6 design and acceptance-base record: 40-case stage0 typecheck corpus (6 positive, 34 negative, 30 distinct registered codes), architecture options and recommendation, rule-to-diagnostic mapping, borrow/linear/capability analysis model and soundness limits, span/source-map options, stage0 change list. R6 not implemented. |

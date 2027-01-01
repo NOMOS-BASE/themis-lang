@@ -1,0 +1,7 @@
+module m id "selfhost.typecheck.neg_immutable_assign" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x = 1
+    x = 2
+    ret x
+  end
+end

@@ -1,0 +1,8 @@
+module m id "selfhost.typecheck.neg_task_outside_scope" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    task t do
+      ret unit
+    end
+    ret 0
+  end
+end

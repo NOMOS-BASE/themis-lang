@@ -1,0 +1,17 @@
+module m id "selfhost.typecheck.positive_effects_capabilities" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn inner () -> Int effects logging do
+    ret 1
+  end
+  fn outer () -> Int effects logging, clock do
+    ret inner()
+  end
+  fn narrow (c: capability fs) -> capability fs effects filesystem do
+    let d: capability fs = attenuate c { read }
+    ret d
+  end
+  export version 1 fn themis_main () -> Int effects logging, clock do
+    ret if outer() eq 1 then 0 else 1
+  end
+end

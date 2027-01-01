@@ -1,0 +1,5 @@
+module m id "selfhost.typecheck.neg_array_size" generation 1 aliasing tree_borrows do
+  fn f (xs: array Int 0) -> Int effects none do
+    ret 1
+  end
+end

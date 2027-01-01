@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_array_element_type" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let a: array Int 2 = array(1, true)
+    ret 0
+  end
+end

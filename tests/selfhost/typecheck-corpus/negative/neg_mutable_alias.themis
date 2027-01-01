@@ -1,0 +1,12 @@
+module m id "selfhost.typecheck.neg_mutable_alias" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_m (b: borrow static mut pt) -> Int effects none do
+    ret 1
+  end
+  fn f (p: pt) -> Int effects none do
+    let b1: borrow static mut pt = borrow static mut p
+    let b2: borrow static mut pt = borrow static mut p
+    let n: Int = take_m(b1)
+    ret n
+  end
+end

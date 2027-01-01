@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_tuple_element_type" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let t: (Int, Bool) = (1, 2)
+    ret 0
+  end
+end

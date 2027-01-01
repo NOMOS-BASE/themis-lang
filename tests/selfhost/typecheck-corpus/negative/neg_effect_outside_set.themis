@@ -1,0 +1,10 @@
+module m id "selfhost.typecheck.neg_effect_outside_set" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn callee (move c: capability fs) -> capability fs effects filesystem do
+    ret c
+  end
+  fn caller (c: capability fs) -> capability fs effects none do
+    ret callee(move c)
+  end
+end

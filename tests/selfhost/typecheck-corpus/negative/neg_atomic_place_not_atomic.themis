@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_atomic_place_not_atomic" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects memory_mutate do
+    let old: Int = load seq x
+    ret old
+  end
+end

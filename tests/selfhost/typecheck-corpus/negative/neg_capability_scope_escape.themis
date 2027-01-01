@@ -1,0 +1,12 @@
+module m id "selfhost.typecheck.neg_capability_scope_escape" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (c: capability fs) -> capability fs effects filesystem do
+    let mut d: capability fs = attenuate c { read }
+    scope s do
+      let e: capability fs = attenuate d { read }
+      d = e
+    end
+    ret d
+  end
+end
