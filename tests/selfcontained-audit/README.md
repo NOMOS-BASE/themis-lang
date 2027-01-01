@@ -74,7 +74,7 @@ python3 scripts/audit-selfcontained.py audit \
   --scan-source selfhost/backend --json
 ```
 
-Current ca00452 status: the target runtime core raises TIR-mode targets to 66,560 bytes (64 KiB `__TEXT`, `__STRING` pool at `0xC000`, `__LINKEDIT` at `0x10000` with a 1,024-byte, 16-page signature); template mode remains 16,640 bytes. The independent audit passes all 12 TIR targets and the template target (tamper rejected, 0 source findings), and the 12 Themis-driver outputs are byte-identical to the C-harness outputs. The Themis-owned driver CLI is `themis-driver <input.tir> <output.macho>`; it is a stage0/clang-built bootstrap tool, not the source-compile CLI. Auditing the driver tool itself reports its expected `LC_LOAD_DYLIB` (`libSystem`) and embedded tool strings (4 findings at this record) and no undefined symbols; it is **not** a Tier A0 target and must not be used as compiler-chain evidence. The C-harness `macho_emit` remains a seed emitter, not a self-contained compiler: auditing it with `--compiler` or `--artifact` is expected to fail until the backend can build itself; that failure is the documented R9.3 gap, not a defect in the audit.
+Current c8cfb59 status: the stage0-built Themis C0 driver implements `themis-driver compile <source.themis> -o <output.macho>` for the documented `themis.selfcontained_source.v1` subset (front end in `selfhost/selfcontained/frontend.themis`). It compiles `examples/hello.themis` to a 66,560-byte C1 with SHA-256 `647353c155905573958bbcdc1ef1103161c73a16cb9f51f407609d9c4cfce278`; C1 passes the strict audit. C1 is that hello program, not a compiler, so the full chain stops at C1 -> C2 with `COMPILE-FAIL` (C1 exits 42). The `--compile-only` partial mode records C0 -> C1 and the C1 audit as a pass while explicitly marking the chain incomplete. The C0 driver remains a stage0/clang-built bootstrap tool: auditing it reports its expected `LC_LOAD_DYLIB` (`libSystem`) and embedded tool strings, and no undefined symbols; it is **not** a Tier A0 target and must not be used as compiler-chain evidence. TIR-mode targets remain 66,560 bytes; template mode 16,640 bytes; the ca00452 independent audit of 13 targets and 12 byte-identical driver outputs still stands. The C-harness `macho_emit` remains a seed emitter; auditing it with `--compiler` or `--artifact` is expected to fail until the backend can build itself.
 
 The clean-environment harness can already exercise the seed emitter on TIR mode (no source compiler exists yet):
 
@@ -147,7 +147,7 @@ python3 scripts/audit-selfcontained.py audit \
 - Tier A0 applies: no `LC_LOAD_DYLIB`. C1, C2, C3 and applications are strict. Stage0 and C0 are seed inputs: their audits are recorded but non-gating, because a transitional seed compiler may still run on the legacy host runtime.
 - `--compile-arg` appends optional extra arguments after `-o <output>`; the default contract uses none. Values beginning with `-` need `--compile-arg=...`.
 
-Current prototype gap: `macho_emit` implements `<out.macho> [message] [exit-code]` and `--tir <tir.json> <out.macho>`; the Themis-owned bootstrap driver implements `themis-driver <input.tir> <output.macho>`. Neither implements `compile <source> -o <output>`. A chain run with `macho_emit` as `--c0` exits 0 but creates no `out.bin`; the verifier fails closed with `COMPILE-FAIL` and records C0 as a non-gating seed. The driver is a stage0/clang-built bootstrap tool (audit: `libSystem` plus embedded tool strings, no undefined symbols), not a Tier A0 target. No real C1/C2/C3 artifact exists yet.
+Current prototype status: c8cfb59's Themis driver implements `compile <source.themis> -o <output.macho>` for the documented source subset, so the C0 -> C1 step is real. C1 is `examples/hello.themis` compiled to a 66,560-byte executable, not a compiler; the full chain therefore stops at C1 -> C2 with `COMPILE-FAIL` (C1 exits 42). Use `--compile-only` to record the C0 -> C1 result as a labelled partial pass; it sets `mode: compile-only`, `evidence_class: c0-compile-only`, `chain.complete: false` and `chain.fixed_point: null`, compiles/runs fixtures with C0 only, and never claims C1/C2/C3. The driver remains a stage0/clang-built bootstrap tool (audit: `libSystem` plus embedded tool strings, no undefined symbols), not a Tier A0 target. No real C1/C2/C3 chain or fixed point exists.
 
 ### Chain commands
 
@@ -169,6 +169,19 @@ python3 scripts/run_selfcontained_chain.py run \
 - `--report` writes deterministic JSON. The report's `evidence_class` is `candidate-chain` and `release_evidence` is always false: a green chain is not a release claim.
 - `--output-dir` keeps `C1.macho`, `C2.macho`, `C3.macho` and `apps/<fixture>.<stage>.macho`. Without it, artifacts are temporary and only hashes and audits are recorded.
 - No arguments runs `self-test` (mock compilers) for convenience; it is not a chain run.
+- `--compile-only` stops after C0 -> C1 and its strict audit; it compiles and runs fixtures with C0 only, sets `mode: compile-only`, `evidence_class: c0-compile-only`, `chain.complete: false` and `chain.fixed_point: null`, and is a partial R9.1/R9.2 record only. It is not a chain result and does not execute C1 as a compiler.
+
+Current c8cfb59 partial record (real C0 driver, source and fixture `examples/hello.themis`):
+
+```sh
+python3 scripts/run_selfcontained_chain.py run --compile-only \
+  --c0 <driver-dir>/themis-driver \
+  --source examples/hello.themis \
+  --fixture examples/hello.themis \
+  --output-dir <dir> --report compile-only.json
+```
+
+Result at this record: `RESULT: PASS`, `MODE: compile-only`, `EVIDENCE: c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C0 -> C1 compile exit 0, C1 SHA-256 `647353c1...`, C1 audit PASS, C0 fixture app audit PASS and exit 42; no C2/C3 files. The full `run` without `--compile-only` returns exit 1 at C1 -> C2 (`COMPILE-FAIL`, C1 exits 42), which is the correct fail-closed result. Neither run is C1/C2/C3 evidence.
 
 ### Chain mock self-test (not C1/C2/C3 evidence)
 
@@ -176,7 +189,7 @@ python3 scripts/run_selfcontained_chain.py run \
 python3 scripts/run_selfcontained_chain.py self-test
 ```
 
-Result at this record: 24 passed, 0 failed. The mock compiler is a self-contained signed arm64 Mach-O built by stdlib code in the verifier: with no arguments it exits 42; with `compile <source> -o <out>` it copies itself to the output using raw open/read/write/close syscalls. A shell C0 copies that mock; C1, C2 and C3 are the mock and are audited strictly; applications produced by every stage are the mock and exit 42. The self-test covers the green chain, fixed point, C0/stage0 non-gating seed audits, expected-hash mismatch, unsigned C1, forbidden-dylib C1, source-scan token, clang-by-PATH seed failure, fixture output mismatch, no-stage0 self-reproduction shape and deterministic reports. **Mock/self-test output is plumbing evidence only and must never be cited as C1/C2/C3 or release evidence.**
+Result at this record: 25 passed, 0 failed. The mock compiler is a self-contained signed arm64 Mach-O built by stdlib code in the verifier: with no arguments it exits 42; with `compile <source> -o <out>` it copies itself to the output using raw open/read/write/close syscalls. A shell C0 copies that mock; C1, C2 and C3 are the mock and are audited strictly; applications produced by every stage are the mock and exit 42. The self-test covers the green chain, fixed point, C0/stage0 non-gating seed audits, expected-hash mismatch, unsigned C1, forbidden-dylib C1, source-scan token, clang-by-PATH seed failure, fixture output mismatch, no-stage0 self-reproduction shape, compile-only partial mode and deterministic reports. **Mock/self-test output is plumbing evidence only and must never be cited as C1/C2/C3 or release evidence.**
 
 ## How R9.1 and later use it
 
@@ -240,4 +253,4 @@ The chain runs every compiler and application in a clean work directory with `PA
 
 ## Self-test output
 
-`python3 scripts/audit-selfcontained.py self-test` prints one `PASS` or `FAIL` line per check and a `SUMMARY: N passed, M failed` line. On the recorded host (macOS 27.3.1 arm64) the suite is 45 passed, 0 failed. The no-argument wrapper default prints the same suite and exits 0; `scripts/run-conformance.py --only selfcontained-audit` reports one of one suites passed. `python3 scripts/run_selfcontained_chain.py self-test` is a separate mock-chain suite and prints its own summary (24 passed, 0 failed at this record) with the warning `MOCK SELF-TEST ONLY: not C1/C2/C3 or release evidence.` The recorded run and current prototype gaps are in [`RESULTS.md`](RESULTS.md).
+`python3 scripts/audit-selfcontained.py self-test` prints one `PASS` or `FAIL` line per check and a `SUMMARY: N passed, M failed` line. On the recorded host (macOS 27.3.1 arm64) the suite is 45 passed, 0 failed. The no-argument wrapper default prints the same suite and exits 0; `scripts/run-conformance.py --only selfcontained-audit` reports one of one suites passed. `python3 scripts/run_selfcontained_chain.py self-test` is a separate mock-chain suite and prints its own summary (25 passed, 0 failed at this record) with the warning `MOCK SELF-TEST ONLY: not C1/C2/C3 or release evidence.` The recorded run and current prototype gaps are in [`RESULTS.md`](RESULTS.md).

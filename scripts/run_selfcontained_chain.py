@@ -535,6 +535,7 @@ def run_chain(
     compiler_timeout: int = 300,
     app_timeout: int = 60,
     evidence_class: str = "candidate-chain",
+    compile_only: bool = False,
     sanitize_prefixes=(),
 ) -> dict:
     """Run C0 -> C1 -> C2 -> C3 and return a deterministic report."""
@@ -554,17 +555,33 @@ def run_chain(
         artifact_dir = Path(output_dir)
         artifact_dir.mkdir(parents=True, exist_ok=True)
         artifacts_kept = True
+    effective_evidence = evidence_class
+    if compile_only:
+        if evidence_class == "candidate-chain":
+            effective_evidence = "c0-compile-only"
+        elif evidence_class == "mock-self-test":
+            effective_evidence = "mock-compile-only"
     report = {
         "schema": CHAIN_SCHEMA,
-        "mode": "chain",
-        "evidence_class": evidence_class,
-        "mock": evidence_class == "mock-self-test",
+        "mode": "compile-only" if compile_only else "chain",
+        "evidence_class": effective_evidence,
+        "mock": "mock" in effective_evidence,
         "release_evidence": False,
         "claim": (
-            "Mock/self-test plumbing only; not C1/C2/C3 or release evidence."
-            if evidence_class == "mock-self-test"
+            "Mock compile-only plumbing; not C1/C2/C3 or release evidence."
+            if compile_only and "mock" in effective_evidence
+            else "Mock/self-test plumbing only; not C1/C2/C3 or release evidence."
+            if "mock" in effective_evidence
+            else "C0 compile-only evidence: C0 -> C1 compiled and was audited; C1 -> C2/C3 and the fixed point are not claimed, and clean-VM/independent audit are still required."
+            if compile_only
             else "Candidate chain verification; clean-VM and independent audit are still required."
         ),
+        "chain": {
+            "complete": False,
+            "fixed_point": None,
+            "stop_reason": "compile-only" if compile_only else None,
+            "produced": [],
+        },
         "ok": False,
         "errors": [],
         "warnings": [],
@@ -725,7 +742,8 @@ def run_chain(
         # --- chain transitions ----------------------------------------------
         stages = {"c0": c0_path}
         previous_sha = c0_info["sha256"]
-        for step_index, (src_stage, dst_stage) in enumerate((("c0", "c1"), ("c1", "c2"), ("c2", "c3"))):
+        transitions = (("c0", "c1"),) if compile_only else (("c0", "c1"), ("c1", "c2"), ("c2", "c3"))
+        for step_index, (src_stage, dst_stage) in enumerate(transitions):
             dest = artifact_dir / ("%s.macho" % dst_stage.upper())
             compiler_path = stages[src_stage]
             compile_result = _compile_clean(
@@ -753,6 +771,8 @@ def run_chain(
                 "size": compile_result["artifact_size"],
                 "sha256": produced_sha,
             }
+            if dst_stage not in report["chain"]["produced"]:
+                report["chain"]["produced"].append(dst_stage)
             add_node(dst_stage, "compiler", produced_sha, derived_from=src_stage)
             add_edge(src_stage, dst_stage, "compiles", source_sha256=source_info["sha256"])
 
@@ -779,18 +799,38 @@ def run_chain(
                     return finish()
 
         # --- fixed point and C1/C2/C3 equality ------------------------------
-        c1_sha = report["provenance"]["artifacts"]["c1"]["sha256"]
-        c2_sha = report["provenance"]["artifacts"]["c2"]["sha256"]
-        c3_sha = report["provenance"]["artifacts"]["c3"]["sha256"]
-        if not (c1_sha == c2_sha == c3_sha):
-            _error(
-                report,
-                "FIXED-POINT-MISMATCH",
-                "C1=%s C2=%s C3=%s are not byte-identical" % (c1_sha[:16], c2_sha[:16], c3_sha[:16]),
-            )
-            return finish()
+        if compile_only:
+            report["chain"] = {
+                "complete": False,
+                "fixed_point": None,
+                "stop_reason": "compile-only",
+                "produced": ["c1"],
+                "note": "C0 -> C1 only; C1 is audited but C1 -> C2/C3 and the fixed point are not claimed",
+            }
+            fixture_stages = ("c0",)
+        else:
+            c1_sha = report["provenance"]["artifacts"]["c1"]["sha256"]
+            c2_sha = report["provenance"]["artifacts"]["c2"]["sha256"]
+            c3_sha = report["provenance"]["artifacts"]["c3"]["sha256"]
+            if not (c1_sha == c2_sha == c3_sha):
+                _error(
+                    report,
+                    "FIXED-POINT-MISMATCH",
+                    "C1=%s C2=%s C3=%s are not byte-identical" % (c1_sha[:16], c2_sha[:16], c3_sha[:16]),
+                )
+                return finish()
+            report["chain"] = {
+                "complete": True,
+                "fixed_point": True,
+                "stop_reason": None,
+                "produced": ["c1", "c2", "c3"],
+                "c1_sha256": c1_sha,
+                "c2_sha256": c2_sha,
+                "c3_sha256": c3_sha,
+            }
+            fixture_stages = ("c0", "c1", "c2", "c3")
 
-        # --- fixtures: every stage compiles, audits and runs the app --------
+        # --- fixtures: every in-scope stage compiles, audits and runs the app -
         action_index = 0
         for spec in fixtures:
             fixture_source = spec["source"]
@@ -804,7 +844,7 @@ def run_chain(
                     "origin": spec["origin"],
                 }
             )
-            for stage in ("c0", "c1", "c2", "c3"):
+            for stage in fixture_stages:
                 app_dest = artifact_dir / "apps" / ("%s.%s.macho" % (spec["name"], stage))
                 compile_result = _compile_clean(
                     stages[stage],
@@ -1428,6 +1468,33 @@ def run_self_test() -> int:
             "; ".join("%s: %s" % (e["code"], e["message"]) for e in self_chain.get("errors", [])),
         )
 
+        # 11. Compile-only mode: C0 -> C1 plus C0 fixture apps, no chain claim.
+        compile_only_chain = run_chain(
+            stage0_paths=[stage0],
+            c0_path=mock,
+            source_path=source,
+            fixtures=fixtures,
+            output_dir=root / "out-compile-only",
+            evidence_class="mock-self-test",
+            compile_only=True,
+            sanitize_prefixes=[str(root)],
+        )
+        runner.check(
+            "compile-only mode records C0 -> C1 without claiming a chain",
+            compile_only_chain["ok"]
+            and compile_only_chain.get("mode") == "compile-only"
+            and compile_only_chain.get("evidence_class") == "mock-compile-only"
+            and compile_only_chain.get("chain", {}).get("complete") is False
+            and compile_only_chain.get("chain", {}).get("fixed_point") is None
+            and (compile_only_chain.get("audits", {}).get("c1") or {}).get("ok") is True
+            and not (root / "out-compile-only" / "C2.macho").exists()
+            and not (root / "out-compile-only" / "C3.macho").exists()
+            and len(compile_only_chain.get("fixtures", [])) == 1
+            and compile_only_chain["fixtures"][0].get("stage") == "c0"
+            and (compile_only_chain["fixtures"][0].get("run") or {}).get("exit") == 42,
+            "; ".join("%s: %s" % (e["code"], e["message"]) for e in compile_only_chain.get("errors", [])),
+        )
+
     for name, ok, detail in runner.results:
         if ok:
             print("PASS " + name)
@@ -1446,7 +1513,10 @@ def run_self_test() -> int:
 
 def _print_report(report: dict) -> None:
     print("RESULT: %s" % ("PASS" if report.get("ok") else "FAIL"))
+    print("MODE: %s" % report.get("mode"))
     print("EVIDENCE: %s (mock=%s, release_evidence=%s)" % (report.get("evidence_class"), report.get("mock"), report.get("release_evidence")))
+    chain = report.get("chain") or {}
+    print("CHAIN: complete=%s fixed_point=%s stop_reason=%s" % (chain.get("complete"), chain.get("fixed_point"), chain.get("stop_reason")))
     print("NOTE: %s" % report.get("claim"))
     artifacts = report.get("provenance", {}).get("artifacts", {})
     for key in ("c0", "c1", "c2", "c3"):
@@ -1488,7 +1558,8 @@ def _cmd_run(args) -> int:
         allow_strings=args.allow_string,
         compiler_timeout=args.compiler_timeout,
         app_timeout=args.app_timeout,
-        evidence_class="candidate-chain",
+        evidence_class="c0-compile-only" if args.compile_only else "candidate-chain",
+        compile_only=args.compile_only,
     )
     if args.report:
         report_path = Path(args.report)
@@ -1527,6 +1598,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--allow-dylib", action="append", default=[], help="Tier B allowlist for produced applications only (never for C1/C2/C3)")
     run.add_argument("--allow-undefined", action="append", default=[], help="Tier B undefined-symbol prefix allowlist for applications only")
     run.add_argument("--allow-string", action="append", default=[], help="Tier B artifact-string allowlist for applications only")
+    run.add_argument("--compile-only", action="store_true", help="Stop after C0 -> C1 and its strict audit; compile/run fixtures with C0 only; do not claim C1 -> C2/C3 or the fixed point")
     run.add_argument("--compiler-timeout", type=int, default=300, help="Timeout in seconds for each compiler invocation")
     run.add_argument("--app-timeout", type=int, default=60, help="Timeout in seconds for each produced application")
     run.add_argument("--json", action="store_true", help="Print the deterministic JSON report")
