@@ -24,7 +24,11 @@ suites (0 failed, 1028.8 s); `cargo test --workspace --no-fail-fast` 2217 passed
 `f9b935e`); `cargo fmt --all --check` is not clean on several new files (formatting
 residual declared). TCB manifests are refreshed for the LLVM driver source digest
 `0eac7bc4...`; selfhost is THEMIS-SELFHOST-001 0.6.0 with clean canonical 447/447,
-corpus 340/340 and workspace 16/16 records and R6.6 typecheck 59/59.
+corpus 340/340 and workspace 16/16 records and R6.6 typecheck 59/59. Post-audit
+PATCH publications recorded in the release docs: THEMIS-PKG-001 0.1.1 (package-aware
+driver integration; 0.1.0 manifest/module-table record schemas unchanged) and the
+archive-determinism scope (repeat builds in the recorded environment; archive bytes
+can vary across build environments, observed 19,663,496 vs 19,663,504 bytes).
 
 Post-0.3.0 / release 0.4.0 note: this document is the historical independent
 audit of release set 0.3.0 at the frozen release tree. Release set 0.4.0

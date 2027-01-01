@@ -799,19 +799,24 @@ post-0.4.0 increments included in release set 0.5.0. Release set 0.5.0 is finali
   module-table hashes, package records, module package/table bindings and extracted
   interface/import hashes (`c258d9a`). The v1 plan remains unchanged for
   prototype-manifest and directory-scan workspaces. `tests/imports` records 50 of 50
-  cases (11 positive, 37 negative) and `tests/packages` 66 of 66 cases (including 10
-  driver cases). Limits: not build provenance; object digests and per-artifact
-  package fields are not bound; data-only packages are omitted from plan `packages`;
-  schema 1.1 module entries carry no interface pins; `themis-interface workspace`
-  does not consume the table; merged lowering remains the default; no runtime loader.
+  cases (11 positive, 37 negative and 2 legacy) and `tests/packages` 66 of 66 cases
+  (including 10 driver cases); THEMIS-PKG-001 0.1.1 PATCH records the driver
+  integration with unchanged manifest/module-table record schemas. Limits: not build
+  provenance (no binding of plan/table/interface/object digests); no object digests in
+  the plan; no package fields in per-module TIR/object metadata or link-verifier
+  checks; data-only packages are omitted from plan `packages`; schema 1.1 module
+  entries carry no interface pins; `themis-interface workspace` does not consume the
+  table; merged lowering remains the default; no runtime loader; `--separate` keeps
+  its export subset and `--lib --separate` remains unsupported.
 - **R9 syscall target runtime and Themis-owned driver.** The Mach-O emitter now
   produces a syscall-only target runtime core (startup/argv, `write`, `exit`, `mmap`
   allocator, `Text` concatenation, `rt_*` reserved calls) and a broader TIR subset;
   TIR-mode images are 66,560 bytes (template mode 16,640 bytes). `tests/selfcontained`
-  records 13 target cases (12 supported + 1 fail-closed), 13 audited artifacts PASS
-  and 12 target hashes; the Themis-owned driver (`driver_fragment.themis` plus
-  entry/runtime assembly; `themis-driver` 477,088 bytes) passes 13 driver cases with
-  12 outputs byte-identical to the C-harness path (`ca00452`). The R9 chain verifier
+  records 13 target cases (12 TIR targets + 1 fail-closed unsupported), 13 audited
+  artifacts PASS (12 TIR-mode at 66,560 bytes + 1 template at 16,640 bytes) and 12
+  target hashes; the Themis-owned driver (`driver_fragment.themis` plus
+  entry/runtime assembly; `themis-driver` 477,088 bytes) passes 13 driver cases (12
+  audited artifacts) with 12 outputs byte-identical to the C-harness path (`ca00452`). The R9 chain verifier
   (`2d27957`) records 24/24 mock self-tests only; its real run fails closed with
   `COMPILE-FAIL`. Limits: the driver is stage0/clang-built with `libSystem` and is
   not a Tier A0 target; no `compile <source> -o` CLI, no C1/C2/C3 fixed point, no
@@ -827,9 +832,11 @@ post-0.4.0 increments included in release set 0.5.0. Release set 0.5.0 is finali
   replay/task/report JSON, dist parsed buffers and temporary expressions,
   per-invocation overrides/records, real pressure tests and low-cap soak.
 - **Optimized host-runtime archive and performance.** Production archives build with
-  `-C opt-level=2 -C codegen-units=1`, are byte-deterministic for the fixed basename,
-  export the same 69 ABI 0.6.0 symbols and shrink from 21,457,168 to 19,663,496
-  bytes; `tests/runtime-perf` records 24/24 deterministic checks; the non-normative
+  `-C opt-level=2 -C codegen-units=1`; in the recorded environment the archive was
+  repeat-build byte-identical for the fixed basename (archive bytes can vary across
+  build environments; 19,663,496 vs 19,663,504 bytes observed; no absolute
+  cross-environment identity claim), exports the same 69 ABI 0.6.0 symbols and
+  shrank from 21,457,168 to 19,663,496 bytes in the recorded environment; `tests/runtime-perf` records 24/24 deterministic checks; the non-normative
   baseline at clean `a6963c1` records archive-linked scheduler 1.26x, fallback fs
   1.56x, TCP 1.17x, TLS 1.05x, direct fs 1.07x and allocator churn 2.0x, with
   selfhost stage1 compile 13.23 s → 11.85 s and byte-identical TIR `adfd1b66...`.

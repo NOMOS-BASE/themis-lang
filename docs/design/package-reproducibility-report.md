@@ -1,6 +1,6 @@
 # Package tooling report: `themis-pkg`, WP-20 / D-09
 
-Status: implementation report for artifact [THEMIS-PKG-001](../../spec/packaging/themis-package-manifest.md) version 0.0.1. Non-normative; the owning specification remains the single normative definition.
+Status: historical implementation report for artifact [THEMIS-PKG-001](../../spec/packaging/themis-package-manifest.md) version 0.0.1 (current package artifact: version 0.1.1 PATCH, see the owning specification). Non-normative; the owning specification remains the single normative definition.
 
 ## 1. What landed
 

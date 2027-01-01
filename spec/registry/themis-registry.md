@@ -400,7 +400,7 @@ Rust crate tests in [`compiler/crates/registry`](../../compiler/crates/registry)
 | Hash algorithms | `sha-256` (record shape admits `blake3` of THEMIS-PKG-001; version 0.1.2 computes and accepts `sha-256` only) |
 | Canonical JSON profile | `jcs-rfc8785-1` |
 | HTTP profile | Loopback HTTP/1.1, `Content-Length` only, `Connection: close` |
-| THEMIS-PKG-001 consumed | 0.0.1 record schema `1.0` |
+| THEMIS-PKG-001 consumed | 0.1.1 (manifest record schemas 1.0 and 1.1; yank records 1.0; current pin updated from 0.0.1 at release set 0.5.0, no registry record change) |
 | THEMIS-STDLIB-001 conventions consumed | 0.0.6 sections 11 to 13 |
 
 ### 10.2 Bump rules
