@@ -1627,6 +1627,38 @@ fn env_pairs() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Consumes the runtime resource manager's effective `THEMIS_RESOURCE_*`
+/// configuration for the knobs shared with the scheduler. The resource module
+/// validates the canonical contract and owns memory availability, clamping and
+/// the fail-fast path; the scheduler uses its effective values so both views
+/// agree. Legacy `THEMIS_RUNTIME_*` aliases remain a fallback handled by
+/// `parse_env` when the canonical name is absent.
+fn resource_env_config(env: &[(String, String)]) -> SchedulerConfig {
+    let present = |name: &str| env.iter().any(|(key, _)| key == name);
+    let mut config = SchedulerConfig::default();
+    if !(present("THEMIS_RESOURCE_JOBS")
+        || present("THEMIS_RESOURCE_MAX_TASKS")
+        || present("THEMIS_RESOURCE_MAX_THREADS")
+        || present("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES"))
+    {
+        return config;
+    }
+    let resources = crate::resources::config();
+    if present("THEMIS_RESOURCE_JOBS") {
+        config.workers = Some(resources.jobs as usize);
+    }
+    if present("THEMIS_RESOURCE_MAX_TASKS") {
+        config.max_tasks = Some(resources.max_tasks as usize);
+    }
+    if present("THEMIS_RESOURCE_MAX_THREADS") {
+        config.max_threads = Some(resources.max_threads as usize);
+    }
+    if present("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES") {
+        config.memory_budget_bytes = Some(resources.limit_bytes);
+    }
+    config
+}
+
 fn resolve_pending_config() -> ResolvedConfig {
     let (api, argv, argv_warnings) = {
         let pending = pending();
@@ -1636,7 +1668,21 @@ fn resolve_pending_config() -> ResolvedConfig {
             pending.argv_warnings.clone(),
         )
     };
-    let (env_config, env_warnings) = parse_env(&env_pairs());
+    let env_pairs = env_pairs();
+    let resource_config = resource_env_config(&env_pairs);
+    let (mut env_config, env_warnings) = parse_env(&env_pairs);
+    if resource_config.workers.is_some() {
+        env_config.workers = resource_config.workers;
+    }
+    if resource_config.max_tasks.is_some() {
+        env_config.max_tasks = resource_config.max_tasks;
+    }
+    if resource_config.max_threads.is_some() {
+        env_config.max_threads = resource_config.max_threads;
+    }
+    if resource_config.memory_budget_bytes.is_some() {
+        env_config.memory_budget_bytes = resource_config.memory_budget_bytes;
+    }
     let (cpu_total, cpu_usable) = detect_cpu();
     let total_ram = detect_total_ram();
     let mut config = resolve_config(&api, &argv, &env_config, cpu_total, cpu_usable, total_ram);

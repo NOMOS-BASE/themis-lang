@@ -72,12 +72,38 @@ The application runtime has no global CLI; each compiled executable owns its
 
 Precedence is argv flag, then environment, then the Rust
 `scheduler_configure` API, then the automatic policy. Canonical
-`THEMIS_RESOURCE_*` values are read first; the legacy `THEMIS_RUNTIME_*` aliases
-apply only when the canonical variable is absent. `themis-run` writes the
-canonical contract (and, for compatibility, the aliases). Invalid or
-out-of-range values produce one `themis-runtime-scheduler:` warning line and
-fall through to the next source. `themis_host_runtime::scheduler_stats()`
-returns the effective values and sources.
+`THEMIS_RESOURCE_*` values are read first and are taken from the runtime
+resource manager's effective `resources::config()` (`jobs`, `max_tasks`,
+`max_threads`, `limit_bytes`), so the scheduler and the runtime memory quota
+agree; the legacy `THEMIS_RUNTIME_*` aliases apply only when the canonical
+variable is absent. `themis-run` writes the canonical contract (and, for
+compatibility, the aliases). The resource manager validates the canonical
+contract and fails fast (exit 2) on an invalid canonical value; malformed
+scheduler-specific flags or environment values produce one
+`themis-runtime-scheduler:` warning line and fall through to the next source.
+`themis_host_runtime::scheduler_stats()` returns the effective values and
+sources.
+
+## Recorded run
+
+On 1 January 2027, after the scheduler hook and the `resources::config()`
+integration landed, the host-runtime crate targets recorded:
+
+| Target | Result |
+|---|---|
+| `--lib scheduler::tests` | 15 passed, 0 failed |
+| `--test host_runtime task` | 11 passed, 0 failed (42 filtered) |
+| `--test scheduler_global` | 3 passed, 0 failed |
+| `--test scheduler_env` | 1 passed, 0 failed |
+| `--test scheduler_flags` | 1 passed, 0 failed |
+| `--lib` (7 resources + 15 scheduler unit tests) | 22 passed, 0 failed |
+| `--test host_runtime` (full target) | 53 passed, 0 failed |
+| `--test network`, `--test network_closure`, `--test resources` | 16 + 14 + 1 passed, 0 failed |
+
+The stdlib 363, effect 42, detached 28, runtime-evolution 54 and native suites
+remain required gates and are recorded in their own `RESULTS.*` artifacts when
+run; the targeted scheduler tests above are the focused evidence for this
+module.
 
 ## Notes and limits
 

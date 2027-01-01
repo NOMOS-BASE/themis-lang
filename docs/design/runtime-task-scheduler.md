@@ -1,8 +1,8 @@
 # Runtime task scheduler: bounded worker pool, work stealing and automatic-parallelization scope
 
-**Status:** Design proposal (non-normative) for the application task runtime. The
-module described in sections 3 to 7 is ready for implementation after the
-selfhost output-sink commit; implementation status is recorded in section 9.
+**Status:** Design and implementation record for the application task runtime.
+The design is non-normative; the module, host-runtime hook, resource-manager
+integration and test results are recorded in section 9.
 **Date:** 1 January 2027
 **Scope:** The owner requirement that application CPU and concurrency improve
 without unbounded OS thread creation or unsound automatic parallelization. The
@@ -455,7 +455,7 @@ does today.
 | `C_total` | `sysctlbyname("hw.logicalcpu", ...)`; fall back to `hw.ncpu`; record `hw.perflevel0.physicalcpu` and `hw.perflevel1.physicalcpu` for information and the affinity hint grouping | `std::thread::available_parallelism()` | `1` when detection fails |
 | `C_usable` | equal to `C_total`; macOS exposes no process CPU affinity mask for ordinary processes | `std::thread::available_parallelism()` (same as total) | `C_total` |
 | `T_total` | `sysctlbyname("hw.memsize", ...)` bytes | `/proc/meminfo` `MemTotal` where readable, otherwise unknown | `None`; memory policy uses the 128 MiB fallback and workers fall back to `1` |
-| `A_avail` | not sampled in this increment (see the non-claim in 4.4) | not sampled | not applicable |
+| `A_avail` | not sampled directly by the scheduler. When the canonical `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is present, the scheduler uses the runtime resource manager's effective `limit_bytes`, which is `min(A_avail, floor(85 * T_total / 100))` from its own detection; a direct launch without canonical configuration uses `floor(85 * T_total / 100)` (see 4.4) | not sampled directly | not applicable |
 
 The macOS probes are declared as `extern "C"` in `scheduler.rs` behind
 `#[cfg(all(target_arch = "aarch64", target_os = "macos"))]`; no `libc` crate is
@@ -524,15 +524,23 @@ QUEUE_SLOT_BYTES       = 64 bytes    (one Job slot estimate)
 TASK_ESTIMATE_BYTES    = 64 KiB      (one outstanding task, queued or running)
 FALLBACK_MEMORY_BYTES  = 128 MiB     (used when T_total is unknown)
 fixed_reserve          = workers_effective * WORKER_STACK_BYTES + Q * QUEUE_SLOT_BYTES
-memory_budget          = explicit override, else floor(85 * T_total / 100), else FALLBACK_MEMORY_BYTES
+memory_budget          = canonical THEMIS_RESOURCE_MEMORY_LIMIT_BYTES effective
+                         limit_bytes when present; else explicit override;
+                         else floor(85 * T_total / 100); else FALLBACK_MEMORY_BYTES
 task_admission_budget  = max(0, memory_budget - fixed_reserve)
 admit(job) iff queued < Q and committed + TASK_ESTIMATE_BYTES <= task_admission_budget
 ```
 
-- The default total budget is `floor(85 * T_total / 100)`: at most 85 percent
-  of total physical memory. On the 16 GiB reference machine this is about
-  13.6 GiB; the fixed reserve is 16 MiB + 4 KiB and the admission budget is
-  effectively the remainder.
+- When the canonical `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is present, the
+  scheduler consumes the runtime resource manager's effective
+  `resources::config().limit_bytes` (the resource manager validates the
+  contract, clamps to the machine's hard ceiling and applies its own
+  `min(A_avail, 85 percent)` policy); this is the normal `themis-run` path.
+  A direct launch without canonical configuration uses
+  `floor(85 * T_total / 100)` with the 128 MiB fallback, as stated in the
+  table. On the 16 GiB reference machine 85 percent is about 13.6 GiB; the
+  fixed reserve is 16 MiB + 4 KiB and the admission budget is effectively the
+  remainder.
 - The budget is the ceiling for scheduler-owned memory: worker stacks, deque
   slots, completion cells and the fixed per-outstanding-task estimate. The
   per-task estimate is charged at admission and released when the body
@@ -642,15 +650,19 @@ The application resource wrapper `themis-run` of the
 writes the canonical `THEMIS_RESOURCE_*` contract, including
 `THEMIS_RESOURCE_JOBS`, `THEMIS_RESOURCE_MAX_TASKS`,
 `THEMIS_RESOURCE_MAX_THREADS` and `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The
-scheduler consumes those canonical names as the source of truth: workers come
-from `THEMIS_RESOURCE_JOBS`; an automatic worker count is additionally capped
-by `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)`; queue capacity comes from
-`max(1, THEMIS_RESOURCE_MAX_TASKS - workers_effective)` (the default
-`max(64, 4 * workers)`); memory budget comes from the exact decimal byte count
-in `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. When a canonical variable is absent,
-the legacy `THEMIS_RUNTIME_WORKERS`, `THEMIS_RUNTIME_TASK_QUEUE` and
-`THEMIS_RUNTIME_TASK_MEMORY` aliases are accepted as a fallback; when both are
-present, the canonical value wins. The scheduler-owned memory budget is its
+scheduler consumes those canonical names through the runtime resource
+manager's effective `resources::config()` values as the source of truth:
+workers come from `THEMIS_RESOURCE_JOBS`; an automatic worker count is
+additionally capped by `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)`; queue capacity
+comes from `max(1, THEMIS_RESOURCE_MAX_TASKS - workers_effective)` (the default
+`max(64, 4 * workers)`); memory budget comes from the effective byte count of
+`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The resource manager validates the
+canonical contract and fails fast (exit 2) on an invalid canonical value before
+the scheduler reads it; malformed scheduler-specific flags or environment
+values are warned and fall through as described above. When a canonical
+variable is absent, the legacy `THEMIS_RUNTIME_WORKERS`,
+`THEMIS_RUNTIME_TASK_QUEUE` and `THEMIS_RUNTIME_TASK_MEMORY` aliases are
+accepted as a fallback; when both are present, the canonical value wins. The scheduler-owned memory budget is its
 total scheduler budget (worker stacks, queue slots and task estimates), not a
 second independent pool; the canonical runtime-wide limit remains owned by the
 resource manager. The scheduler's fixed stack/queue reserve sits inside the
@@ -1020,10 +1032,25 @@ missing `mod scheduler;`, a non-std import or a cfg-gated symbol error surfaces
 there as a fixture build failure, not only as a cargo failure.
 
 The recorded counts are from the tree's result records and the baseline run in
-1.3. Full suites are heavy; after the implementation lands, run the targeted
-task tests first, then the stdlib, effect, detached, runtime-evolution and
-native suites when the memory constraint permits, and record the results in
-the same `RESULTS.*` artifacts the runners maintain.
+1.3. The hook and resources integration recorded on this tree on 1 January 2027
+ran the host-runtime crate targets (not the heavy full suites, per the memory
+constraint):
+
+| Target | Result |
+|---|---|
+| `--lib scheduler::tests` | 15 passed, 0 failed |
+| `--test host_runtime task` | 11 passed, 0 failed (42 filtered) |
+| `--test scheduler_global` | 3 passed, 0 failed |
+| `--test scheduler_env` | 1 passed, 0 failed |
+| `--test scheduler_flags` | 1 passed, 0 failed |
+| `--test host_runtime` (full target) | 53 passed, 0 failed |
+| `--lib` (resources unit tests + scheduler unit tests) | 22 passed, 0 failed |
+| `--test network`, `--test network_closure`, `--test resources` | 16 + 14 + 1 passed, 0 failed |
+
+The stdlib, effect, detached, runtime-evolution and native suites stay required
+gates; run them under their own runners when the memory constraint permits and
+record their results in the same `RESULTS.*` artifacts. Full suites are heavy;
+run the targeted task tests first.
 
 ### 8.2 New scheduler unit tests
 
@@ -1128,6 +1155,30 @@ functions that record thread identities, atomics and timing.
 | M3 | Run the full regression gates when the memory constraint permits: stdlib 363, effect 42, detached 28, runtime-evolution 54, native groups; record results; update the closure/semantics wording that says a child runs on "its own host thread" to say a pool worker or a helping joiner (a documentation follow-up owned by the lead, since those files are outside this task's write scope) | All gates green; results recorded; stale thread-per-task wording removed in the owning docs |
 | M4 | Compiler automatic-parallelization stages A/B of section 6.4, behind an explicit flag and separate specification/TIR review | Not part of this task; no automatic parallelization ships in M1-M3 |
 
+Landed status (1 January 2027):
+
+- `035f87c` added `scheduler.rs`, the 15 local scheduler unit tests, the three
+  scheduler integration test targets, `tests/runtime-tasks/` and this design.
+  The scheduler module's globals and API are re-exported from the host-runtime
+  crate; no new C symbol is exported and scheduler.rs contains no
+  `#[no_mangle]` item.
+- The host-runtime hook (`mod scheduler;` and re-exports, `TaskData` without a
+  `JoinHandle`, `TaskCompletion::try_status`, delegation of `task_spawn` and
+  `task_join`, `process_init` flag consumption and the macOS snapshot filter,
+  the `finish_runtime` summary hook) is present in `lib.rs`/`macos.rs` in
+  commit `410394b` (the runtime resource manager commit that landed while the
+  hook was being wired). It changes no ABI symbol; the archive still exports
+  the same 65 `themis_rt_*` symbols (the 61 published symbols plus the
+  bootstrap-private output sink and checked allocation symbol), with the four
+  direct-into symbols of the zero-copy work still pending in `lib.rs`.
+- The scheduler consumes `crate::resources::config()` for the canonical
+  `THEMIS_RESOURCE_*` shared knobs (`jobs`, `max_tasks`, `max_threads`,
+  `limit_bytes`) so the runtime resource manager and scheduler agree on the
+  effective values; the legacy `THEMIS_RUNTIME_*` aliases remain fallback only.
+- M3 full regression gates (stdlib 363, effect 42, detached 28,
+  runtime-evolution 54, native) and the stale "own host thread" wording update
+  remain pending. The targeted host-runtime results are in section 8.1.
+
 Rollout and rollback:
 
 - The change is one new module plus a small hook in `lib.rs`. The ABI, the
@@ -1160,12 +1211,17 @@ Rollout and rollback:
   worker stacks, queue slots and the fixed per-task estimate. A task body can
   still drive the process allocator to its limit; the runtime does not add a
   global allocator hook or process isolation.
-- **Available memory is not re-sampled.** The default budget is 85 percent of
-  total physical memory (minus the fixed reserve), not `min(available, 85
-  percent)`; on macOS the available-page probe of the compiler resource
-  manager is not used here. A low-memory machine can therefore admit more
-  scheduler bookkeeping than the 85 percent of currently free memory would
-  allow, though the queue bound and fixed per-task estimate are small.
+- **Available memory is not re-sampled by the scheduler.** When the canonical
+  `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` is present (the `themis-run` path), the
+  scheduler budget is the resource manager's effective `limit_bytes`, which
+  already applies `min(available, 85 percent)` at its own detection. A direct
+  launch without canonical configuration uses 85 percent of total physical
+  memory (minus the fixed reserve) and does not sample available pages; a
+  low-memory machine can therefore admit more scheduler bookkeeping than the
+  85 percent of currently free memory would allow, though the queue bound and
+  fixed per-task estimate are small and the scheduler-owned memory is only
+  stacks, queue slots and task estimates. Neither path re-samples available
+  memory during the run.
 - **Affinity is unsupported on the measured macOS arm64 host.** The
   `THREAD_AFFINITY_POLICY` attempt returns `KERN_NOT_SUPPORTED`; the fallback
   is OS placement plus QoS. P-core/E-core selection and hard pinning are not

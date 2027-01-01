@@ -38,7 +38,7 @@ fn env_flags_configure_pool_without_argv_flags() {
         0
     );
 
-    let handle = task_spawn(91_001, child_ok as usize as i64, 7);
+    let handle = task_spawn(91_001, child_ok as *const () as usize as i64, 7);
     assert_ne!(handle, 0);
     assert_eq!(task_join(handle), 0);
     assert_eq!(CHILD_ENV_SEEN.load(Ordering::SeqCst), 7);

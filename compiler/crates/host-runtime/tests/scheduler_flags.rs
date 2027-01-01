@@ -62,7 +62,7 @@ fn argv_flags_override_env_and_are_consumed_from_process_snapshot() {
     assert_eq!(copied, 7);
     assert_eq!(&buf[..7], b"app-arg");
 
-    let handle = task_spawn(92_001, child_ok as usize as i64, 11);
+    let handle = task_spawn(92_001, child_ok as *const () as usize as i64, 11);
     assert_ne!(handle, 0);
     assert_eq!(task_join(handle), 0);
     assert_eq!(CHILD_ENV_SEEN.load(Ordering::SeqCst), 11);

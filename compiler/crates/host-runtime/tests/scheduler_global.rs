@@ -2,8 +2,7 @@
 //! default pool. Unique scope IDs; one shared mutex serializes the tests so
 //! pool-wide counters are deterministic.
 
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -47,7 +46,7 @@ extern "C-unwind" fn child_leaf(_env: i64) -> i64 {
 
 extern "C-unwind" fn child_nested(env: i64) -> i64 {
     let nested = unsafe { &*(env as usize as *const NestedEnv) };
-    let child = task_spawn(nested.scope, child_leaf as usize as i64, 0);
+    let child = task_spawn(nested.scope, child_leaf as *const () as usize as i64, 0);
     if child <= 0 {
         return 90;
     }
@@ -97,7 +96,7 @@ fn global_pool_spawn_burst_is_bounded_and_completes() {
     let mut handles = Vec::new();
     for _batch in 0..7 {
         for _ in 0..32 {
-            let handle = task_spawn(scope, child_count as usize as i64, env);
+            let handle = task_spawn(scope, child_count as *const () as usize as i64, env);
             assert_ne!(handle, 0, "spawn refused inside the default queue bound");
             handles.push(handle);
         }
@@ -130,12 +129,12 @@ fn global_pool_nested_scope_jobs_complete() {
     let _g = serial();
     let scope = 93_002;
     let nested = NestedEnv { scope };
-    let parent = task_spawn(scope, child_nested as usize as i64, &nested as *const NestedEnv as usize as i64);
+    let parent = task_spawn(scope, child_nested as *const () as usize as i64, &nested as *const NestedEnv as usize as i64);
     assert_ne!(parent, 0);
     assert_eq!(task_join(parent), 0);
     // A second-level nested task and a plain status task in the same scope.
-    let parent2 = task_spawn(scope, child_nested as usize as i64, &nested as *const NestedEnv as usize as i64);
-    let status = task_spawn(scope, child_status as usize as i64, 42);
+    let parent2 = task_spawn(scope, child_nested as *const () as usize as i64, &nested as *const NestedEnv as usize as i64);
+    let status = task_spawn(scope, child_status as *const () as usize as i64, 42);
     assert_ne!(parent2, 0);
     assert_ne!(status, 0);
     assert_eq!(task_join(parent2), 0);
@@ -150,14 +149,14 @@ fn global_pool_cancel_and_deadline_still_observe_scope_state() {
     let _g = serial();
     CANCEL_OBSERVED.store(false, Ordering::SeqCst);
     let cancel_scope = 93_003;
-    let handle = task_spawn(cancel_scope, child_observe_cancel as usize as i64, cancel_scope);
+    let handle = task_spawn(cancel_scope, child_observe_cancel as *const () as usize as i64, cancel_scope);
     assert_ne!(handle, 0);
     assert_eq!(task_cancel(cancel_scope), 0);
     assert_eq!(task_join(handle), 0);
     assert!(CANCEL_OBSERVED.load(Ordering::SeqCst));
     // Spawn on a cancelled scope stays refused.
     assert_eq!(
-        task_spawn(cancel_scope, child_status as usize as i64, 0),
+        task_spawn(cancel_scope, child_status as *const () as usize as i64, 0),
         0
     );
 
@@ -165,7 +164,7 @@ fn global_pool_cancel_and_deadline_still_observe_scope_state() {
     let deadline_scope = 93_004;
     let handle = task_spawn(
         deadline_scope,
-        child_observe_deadline as usize as i64,
+        child_observe_deadline as *const () as usize as i64,
         deadline_scope,
     );
     assert_ne!(handle, 0);
