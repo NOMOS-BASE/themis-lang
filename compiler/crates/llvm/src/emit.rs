@@ -28,6 +28,47 @@ fn is_grant_argument(arg: &Value) -> bool {
     arg.get("modifier").and_then(Value::as_str) == Some("grant")
 }
 
+/// Direct successor block ids of one TIR terminator, in deterministic order.
+fn terminator_targets(term: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    match term.get("kind").and_then(Value::as_str).unwrap_or("") {
+        "br" => {
+            if let Some(target) = term.get("target").and_then(Value::as_str) {
+                out.push(target.to_string());
+            }
+        }
+        "cond_br" => {
+            for edge in ["then", "else"] {
+                if let Some(target) = term
+                    .get(edge)
+                    .and_then(|value| value.get("target"))
+                    .and_then(Value::as_str)
+                {
+                    out.push(target.to_string());
+                }
+            }
+        }
+        "switch" => {
+            if let Some(arms) = term.get("arms").and_then(Value::as_array) {
+                for arm in arms {
+                    if let Some(target) = arm.get("target").and_then(Value::as_str) {
+                        out.push(target.to_string());
+                    }
+                }
+            }
+            if let Some(default) = term.get("default") {
+                if !matches!(default, Value::Null) {
+                    if let Some(target) = default.get("target").and_then(Value::as_str) {
+                        out.push(target.to_string());
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Repr {
     Unit,
@@ -811,12 +852,7 @@ impl<'a> Emitter<'a> {
             }
         }
 
-        let mut order: Vec<String> = vec![entry_block.clone()];
-        for block in &self.blocks {
-            if block.id != entry_block {
-                order.push(block.id.clone());
-            }
-        }
+        let order = self.block_order(&entry_block);
         for block_id in &order {
             let index = *self
                 .block_index
@@ -4343,6 +4379,53 @@ impl<'a> Emitter<'a> {
             }
             _ => false,
         }
+    }
+
+    /// Emit blocks in reverse postorder from the TIR entry block. Scope and
+    /// task bodies live in their own TIR regions, so a value defined in a
+    /// scope body can be used by a continuation block that is listed earlier
+    /// in the function_body region. Reverse postorder respects dominance and
+    /// therefore defines every SSA value before its uses; unreachable blocks
+    /// keep their declaration order at the end.
+    fn block_order(&self, entry: &str) -> Vec<String> {
+        let mut visited: BTreeSet<String> = BTreeSet::new();
+        let mut postorder: Vec<String> = Vec::new();
+        let mut stack: Vec<(String, bool)> = vec![(entry.to_string(), false)];
+        while let Some((block_id, expanded)) = stack.pop() {
+            if expanded {
+                postorder.push(block_id);
+                continue;
+            }
+            if !visited.insert(block_id.clone()) {
+                continue;
+            }
+            stack.push((block_id.clone(), true));
+            if let Some(index) = self.block_index.get(&block_id).copied() {
+                let targets = terminator_targets(&self.blocks[index].terminator);
+                // Push successors in declaration order so the stack pops the
+                // last successor first; the reversed postorder then keeps the
+                // natural then/else and arm order in the emitted function.
+                for target in targets {
+                    if self.block_index.contains_key(&target) && !visited.contains(&target) {
+                        stack.push((target, false));
+                    }
+                }
+            }
+        }
+        postorder.reverse();
+        let mut order = postorder;
+        for block in &self.blocks {
+            if !visited.contains(&block.id) {
+                order.push(block.id.clone());
+            }
+        }
+        if let Some(position) = order.iter().position(|id| id == entry) {
+            if position != 0 {
+                let entry_block = order.remove(position);
+                order.insert(0, entry_block);
+            }
+        }
+        order
     }
 
     fn lower_terminator(

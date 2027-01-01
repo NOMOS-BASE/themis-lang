@@ -3019,7 +3019,7 @@ fn test_capability_derive_and_revoke_lowering_and_runtime() {
         "module m id \"std.agent.policy\" generation 1 aliasing tree_borrows do\n  export version 1 capability policy_cap filesystem\n  grant policy_cap at boundary main\n  fn fx_consume (move v: capability policy_cap) -> capability policy_cap effects none do\n    ret v\n  end\n  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap requires read, rights_mask: Int) -> Int effects none do\n    ret 0\n  end\n  export version 1 fn themis_main (grant c: capability policy_cap) -> Int effects none do\n    let d: capability policy_cap = attenuate c { read }\n    let before: Int = rt_capability_check_raw(1)\n    let after: Int = rt_capability_check_raw(1)\n    fx_consume(move d)\n    ret if before eq 1 then (if after eq 0 then 0 else 1) else 2\n  end\nend\n",
     )
     .unwrap();
-    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let (document, _table) = load_source_document(&src, dir.path(), None).unwrap();
 
     // Inject capability_revoke between the two capability checks.
     let mut mutated = document.clone();
@@ -3209,6 +3209,40 @@ fn test_process_arg_count_uses_startup_argv() {
     assert_eq!(with_args.status.code(), Some(4));
     let no_args = Command::new(&exe).output().unwrap();
     assert_eq!(no_args.status.code(), Some(1));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_scope_body_value_used_by_continuation_block() {
+    // A scope body is lowered into its own TIR region, while the continuation
+    // block stays in the enclosing function_body region. The LLVM emitter must
+    // lay blocks out in reverse postorder so the value defined in the scope
+    // body is available to the continuation that reads the reassigned outer
+    // variable; declaration order would put the continuation first.
+    let dir = TmpDir::new("scope-continuation");
+    let src = dir.path().join("scope.themis");
+    fs::write(
+        &src,
+        "module m id \"themis.test.scope_continuation\" generation 1 aliasing tree_borrows do\n  export version 1 fn themis_main () -> Int effects none do\n    let mut x: Int = 0\n    scope s do\n      x = 1\n    end\n    ret x\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let exe = dir.path().join("scope");
+    let _artifacts = build(BuildRequest {
+        document,
+        span_table: table,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
+    })
+    .expect("scope continuation build succeeds");
+    let out = run_exe(&exe);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "outer variable reassigned in the scope must be observed after the scope; stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[cfg(target_os = "macos")]
