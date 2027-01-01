@@ -60,6 +60,9 @@ nav:
           - Independent post-V1 audit: docs/design/post-v1-audit.md
           - Module imports and package resolution: docs/design/module-import-resolution.md
           - Compiler resource manager: docs/design/compiler-resource-manager.md
+          - App runtime resource manager: docs/design/runtime-resource-manager.md
+          - Runtime task scheduler: docs/design/runtime-task-scheduler.md
+          - Zero-copy host-buffer reads: docs/design/zero-copy-host-buffers.md
       - Decision records:
           - Decision register: docs/decisions/README.md
           - DR-ARCH-D01: docs/decisions/DR-ARCH-D01.md
