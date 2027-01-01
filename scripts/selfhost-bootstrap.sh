@@ -11,7 +11,7 @@
 # so every step can be inspected and reproduced:
 #
 #   stage0  themis-lower --json selfhost/compiler.themis      (Rust seed)
-#           themis-build --lib --tir <tir> -o stage1.o        (Rust backend)
+#           themis-build --lib --tir <tir> -o stage1.o        (Rust backend, host bindings)
 #   stage1  ./stage1 selfhost/compiler.themis -> stage1_out.tir.json
 #   stage2  themis-build --lib --tir <patched stage1_out> -o stage2.o
 #   stage3  themis-build --lib --tir <patched stage2_out> -o stage3.o
@@ -72,7 +72,7 @@ link_stage() {
 "$THEMIS_LOWER" --json selfhost/compiler.themis > "$OUT/stage1_lowered.tir.json"
 "$TIR_CHECK" --document "$OUT/stage1_lowered.tir.json" >/dev/null
 patch_budget "$OUT/stage1_lowered.tir.json" "$OUT/stage1_boot.tir.json"
-"$THEMIS_BUILD" --lib --tir "$OUT/stage1_boot.tir.json" -o "$OUT/stage1.o" --source-root "$ROOT" >/dev/null
+"$THEMIS_BUILD" --lib --tir "$OUT/stage1_boot.tir.json" -o "$OUT/stage1.o" --source-root "$ROOT" --host-bindings "$ROOT/std/host-bindings.json" >/dev/null
 link_stage "$OUT/stage1.o" "$OUT/stage1"
 
 # ---- stage1 compiles the compiler source (self-compile) --------------------
@@ -81,7 +81,7 @@ link_stage "$OUT/stage1.o" "$OUT/stage1"
 
 # ---- stage2: stage1's TIR (budget declared) built by the stage0 backend ---
 patch_budget "$OUT/stage1_out.tir.json" "$OUT/stage2_boot.tir.json"
-"$THEMIS_BUILD" --lib --tir "$OUT/stage2_boot.tir.json" -o "$OUT/stage2.o" --source-root "$ROOT" >/dev/null
+"$THEMIS_BUILD" --lib --tir "$OUT/stage2_boot.tir.json" -o "$OUT/stage2.o" --source-root "$ROOT" --host-bindings "$ROOT/std/host-bindings.json" >/dev/null
 link_stage "$OUT/stage2.o" "$OUT/stage2"
 
 # ---- stage2 compiles the compiler source ----------------------------------
@@ -90,7 +90,7 @@ link_stage "$OUT/stage2.o" "$OUT/stage2"
 
 # ---- stage3 object rebuilt from stage2's TIR -------------------------------
 patch_budget "$OUT/stage2_out.tir.json" "$OUT/stage3_boot.tir.json"
-"$THEMIS_BUILD" --lib --tir "$OUT/stage3_boot.tir.json" -o "$OUT/stage3.o" --source-root "$ROOT" >/dev/null
+"$THEMIS_BUILD" --lib --tir "$OUT/stage3_boot.tir.json" -o "$OUT/stage3.o" --source-root "$ROOT" --host-bindings "$ROOT/std/host-bindings.json" >/dev/null
 
 echo "selfhost-bootstrap: stage1_out bytes=$(wc -c < "$OUT/stage1_out.tir.json" | tr -d ' ') sha256=$(shasum -a 256 "$OUT/stage1_out.tir.json" | awk '{print $1}')"
 echo "selfhost-bootstrap: stage2_out bytes=$(wc -c < "$OUT/stage2_out.tir.json" | tr -d ' ') sha256=$(shasum -a 256 "$OUT/stage2_out.tir.json" | awk '{print $1}')"
