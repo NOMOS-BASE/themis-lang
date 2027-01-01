@@ -1,0 +1,10 @@
+module m id "themis.examples.counter" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let start: Int = 50
+    let step: Int = 7
+    let after_add: Int = start add step
+    let after_sub: Int = after_add sub 15
+    let product: Int = after_sub mul 1
+    ret product
+  end
+end

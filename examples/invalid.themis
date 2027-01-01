@@ -1,0 +1,6 @@
+module m id "themis.examples.invalid" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a Int = 1
+    ret a
+  end
+end

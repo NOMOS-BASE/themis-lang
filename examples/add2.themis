@@ -1,0 +1,9 @@
+module m id "themis.examples.add2" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret add2(19, 23)
+  end
+
+  fn add2 (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+end

@@ -27,6 +27,7 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 
 | Document | Kind | Path |
 |---|---|---|
+| Getting started | Guidance | [`docs/getting-started.md`](docs/getting-started.md), [`examples/`](examples/) |
 | Documentation style standard | Guidance | [`docs/documentation-style.md`](docs/documentation-style.md) |
 | Repository organization and workflow | Guidance | [`docs/repo-organization.md`](docs/repo-organization.md) |
 | Landing page | Marketing | [`docs/landing.md`](docs/landing.md) |

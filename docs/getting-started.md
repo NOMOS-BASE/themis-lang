@@ -1,0 +1,626 @@
+# Getting started with Themis Lang
+
+**Status:** Draft - 0.0.1  
+**Version:** 0.0.1  
+**Date:** 1 January 2027  
+**Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
+
+## 0. Purpose and scope
+
+This guide takes you from a clone of the repository to a native macOS Apple
+Silicon ARM64 executable built from a Themis source program, and then through
+the compiler pipeline that produces it.
+
+Themis Lang is at an early design stage. The specification set is at version
+0.0.71, all thirteen gates GATE-01 to GATE-13 are `Passed`, and the V1 release
+condition of the build plan is met; the project claims no production readiness
+and sets no 1.0.0 version. The native path covers one target (macOS Apple
+Silicon ARM64) and one small defined-behaviour subset of TIR, described in [6.
+Scope and limitations](#6-scope-and-limitations).
+
+This guide covers:
+
+- [1. Prerequisites](#1-prerequisites)
+- [2. Build the compiler](#2-build-the-compiler)
+- [3. Your first program and first binary](#3-your-first-program-and-first-binary)
+- [4. The example programs](#4-the-example-programs)
+- [5. Trace a program through the pipeline](#5-trace-a-program-through-the-pipeline)
+- [6. Scope and limitations](#6-scope-and-limitations)
+- [7. Where to read next](#7-where-to-read-next)
+
+All commands in this guide were run on macOS 27.3.1 (26C91) on Apple Silicon
+arm64, with Rust 1.101.0 and `/usr/bin/clang` Apple clang 21.0.0
+(clang-2100.5.3.3). The output blocks show the recorded output of those runs.
+Run every command from the repository root unless a step says otherwise.
+
+## 1. Prerequisites
+
+| Requirement | Verified value | Notes |
+|---|---|---|
+| Host platform | macOS on Apple Silicon, `arm64` | The native path targets `arm64-apple-macosx14.0.0`. No other target has a tracked build path. |
+| Rust toolchain | `rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0` | `compiler/rust-toolchain.toml` pins channel `1.101.0` with the `rustfmt` component and the `minimal` profile. Install with `rustup` and add cargo to your path: `export PATH="$HOME/.cargo/bin:$PATH"`. |
+| C compiler | `/usr/bin/clang`, `Apple clang version 21.0.0 (clang-2100.5.3.3)` | Installed with the Xcode Command Line Tools. The version is pinned: `themis-build` runs `/usr/bin/clang --version` and rejects any other version string with `BUILD-E-TOOLCHAIN-PIN`. |
+| Python | `python3` | Runs `scripts/check-docs.py` and the conformance suite runners. |
+
+Check the pinned toolchain before you build:
+
+```
+/usr/bin/clang --version
+```
+
+The first line must read `Apple clang version 21.0.0 (clang-2100.5.3.3)`. A
+different Xcode Command Line Tools version fails the native build with:
+
+```
+themis-build: BUILD-E-TOOLCHAIN-PIN: clang version does not match the pinned toolchain: expected 'Apple clang version 21.0.0 (clang-2100.5.3.3)', got '<your version>'
+```
+
+You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
+(`themis-llc`, called by `themis-build`) and the pinned `/usr/bin/clang`
+compiles and links that text. The driver accepts only `-O0`: LLVM optimisation
+passes are not in the trusted computing base, and any other level fails with
+`BUILD-E-UNSUPPORTED-OPT`.
+
+## 2. Build the compiler
+
+Build the whole workspace in release mode:
+
+```
+export PATH="$HOME/.cargo/bin:$PATH"
+cd compiler
+cargo build --release
+```
+
+For only the tools of the first program, build the packages that provide the
+lowerer, the parser, the type checker and the native driver:
+
+```
+cargo build --release -p themis-llvm -p themis-tir-lower -p themis-parser -p themis-typeck
+```
+
+The release binaries are written to `compiler/target/release/`. Return to the
+repository root (`cd ..`) for the steps below. The workspace builds 22
+executables:
+
+| Binary | Package | Role |
+|---|---|---|
+| `themis-build` | `themis-llvm` | Build driver: source or TIR to LLVM IR, object, Mach-O arm64 executable and sidecar records. |
+| `themis-llc` | `themis-llvm` | Emit the LLVM IR text listing and the module metadata record. |
+| `themis-parse` | `themis-parser` | Parse a source file, optionally canonicalize or emit JSON. |
+| `themis-check` | `themis-typeck` | Type-check and semantic analysis of source files; `--check` exits 1 on a diagnostic. |
+| `themis-lower` | `themis-tir-lower` | Lower source to canonical TIR JSON and compute its hash. |
+| `themis-print` | `themis-tir-lower` | Print canonical source from a TIR document. |
+| `tir-check` | `themis-tir-check` | Validate a TIR document against the TIR schema and canonical hash. |
+| `tir-verify` | `themis-verify` | Independent verifier: obligation claims, evidence and verdicts. |
+| `tir-opt` | `themis-tir-opt` | TIR optimisation pass, differential corpus run and fuzzing. |
+| `themis-diag` | `themis-diag-adapt` | Diagnostics formatter with LSP and SARIF adapters. |
+| `themis-fuzz` | `themis-parser` | Parser fuzz driver. |
+| `themis-agent` | `themis-agent` | Typed agent interface: consumes a JSON request envelope and prints a JSON response envelope. |
+| `themis-bench` | `themis-bench` | Agent benchmark harness over the sealed corpus and seeds. |
+| `themis-lsp` | `themis-lsp` | Language server over standard input and output. |
+| `themis-mutate` | `themis-mutate` | Mutation campaign driver. |
+| `themis-pkg` | `themis-pkg` | Package manifest, lock record and reproducibility tools. |
+| `themis-translate` | `themis-translator` | Translator report and TCTL checks. |
+| `themis-policy` | `themis-policy` | Fail-closed promotion policy engine. |
+| `themis-assurance` | `themis-assurance` | Evidence package engine. |
+| `themis-runtime-demo` | `themis-runtime` | Runtime evolution fixtures `LOAD-01` to `LOAD-05` and `MIG-01`. |
+| `themis-supervisor` | `themis-supervisor` | External supervisor with supervisor state and restart policy. |
+| `themis-supervisor-stub` | `themis-supervisor` | Worker stub driven by the supervisor. |
+
+Run any binary with `--help` for its usage line, for example:
+
+```
+compiler/target/release/themis-build --help
+```
+
+```
+usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]
+```
+
+## 3. Your first program and first binary
+
+The first program is [`examples/hello.themis`](../examples/hello.themis):
+
+```
+module m id "themis.examples.hello" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end
+```
+
+The program has one exported function, `themis_main`, with no parameters and
+result type `Int`. Under the Apple ARM64 ABI profile the program entry is the
+export-table entry named `themis_main` with signature `() -> i64`
+([THEMIS-ABI-001 §3.1](../spec/abi/themis-abi-arm64.md)). The exit status of
+the process is the low 8 bits of the `Int` result, interpreted as an unsigned
+value in 0 to 255; a result outside that range is reduced modulo 256 and does
+not trap ([THEMIS-ABI-001 §3.2](../spec/abi/themis-abi-arm64.md)). The result
+`42` therefore exits with status `42`.
+
+Build the executable:
+
+```
+compiler/target/release/themis-build examples/hello.themis -o hello --source-root .
+```
+
+```
+themis-build: ok exe=hello provenance=hello.provenance.json source_map=hello.sourcemap.json span_table=hello.span_table.json
+```
+
+The exit status of `themis-build` is `0` on success. `--source-root .` names the
+repository root: source coordinates in the span table, source map and provenance
+record are relative to it, and a source file outside the root fails with
+`BUILD-E-SOURCE-PATH`. The option is optional; without it the current directory
+is used.
+
+Check the file format:
+
+```
+file hello
+```
+
+```
+hello: Mach-O 64-bit executable arm64
+```
+
+Run the executable and print its exit status:
+
+```
+./hello; echo "exit=$?"
+```
+
+```
+exit=42
+```
+
+`themis-build` writes these files into the current directory next to the
+executable:
+
+| File | Content |
+|---|---|
+| `hello` | Linked Mach-O 64-bit executable for arm64, with `_main` from the host startup object and the program entry `_themis_main`. |
+| `hello.ll` | Emitted LLVM IR text. |
+| `hello.o` | Object file compiled by `/usr/bin/clang`. |
+| `themis.examples.hello.s` | Assembly listing named `<module_id>.s`, used for the source map. |
+| `hello.provenance.json` | Closed `themis.build_provenance.v1` record with the pinned toolchain, digests and commands. |
+| `hello.sourcemap.json` | ECMA-426 source map. |
+| `hello.span_table.json` | Span table shared by the source map and the DWARF 5 information. |
+| `hello.build.json` | Build recipe record with the flags passed to `/usr/bin/clang`. |
+
+The files are not covered by the repository `.gitignore`. Delete them after
+the exercise (`rm -f hello hello.* themis.examples.hello.s`) or pass an output
+path outside the repository, for example `-o "$HOME/themis-out/hello"`.
+
+Two builds of the same input produce byte-identical IR text, span table,
+source map, provenance record and object file. The linked executable differs
+in its Mach-O UUID, matching the recorded decision `reproducible_binary=false`
+in `tests/native/RESULTS.md`.
+
+### Common failures
+
+| Message | Cause | Fix |
+|---|---|---|
+| `BUILD-E-TOOLCHAIN-PIN` | `/usr/bin/clang --version` does not contain the pinned string `Apple clang version 21.0.0 (clang-2100.5.3.3)`. | Install the Xcode Command Line Tools version that carries the pinned clang. |
+| `BUILD-E-UNSUPPORTED-OPT` | `--opt` value other than `O0`. | Use the default or pass `--opt O0`. |
+| `BUILD-E-SOURCE-PATH` | The source path is not under `--source-root`. | Run from the repository root and pass `--source-root .`. |
+| `BUILD-E-LOWER: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int` | A syntax or lowering diagnostic, as produced by `examples/invalid.themis`. | Fix the source; see [4. The example programs](#4-the-example-programs). |
+| `themis-build: ok ...` then the executable exits with a nonzero status | Expected for a program whose `themis_main` returns a nonzero value. | Read the status as the low 8 bits of the return value. |
+| A module without `themis_main` | A module without the `themis_main` export is a library module: it produces an object file with exported symbols and no executable ([THEMIS-ABI-001 §3.1](../spec/abi/themis-abi-arm64.md)). | Add `export version 1 fn themis_main () -> Int effects none do ... end`, or pass `--lib` for an object. |
+
+## 4. The example programs
+
+The [`examples/`](../examples/README.md) directory holds three positive
+programs and one negative program. All three positive programs return `42` so
+that the commands and the expected output share one shape.
+
+### `examples/add2.themis`
+
+A helper function with 2 parameters and a call from `themis_main`:
+
+```
+module m id "themis.examples.add2" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret add2(19, 23)
+  end
+
+  fn add2 (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+end
+```
+
+```
+compiler/target/release/themis-build examples/add2.themis -o add2 --source-root .
+```
+
+```
+themis-build: ok exe=add2 provenance=add2.provenance.json source_map=add2.sourcemap.json span_table=add2.span_table.json
+```
+
+```
+file add2
+```
+
+```
+add2: Mach-O 64-bit executable arm64
+```
+
+```
+./add2; echo "exit=$?"
+```
+
+```
+exit=42
+```
+
+### `examples/counter.themis`
+
+`let` bindings and checked integer arithmetic with `add`, `sub` and `mul`:
+
+```
+module m id "themis.examples.counter" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let start: Int = 50
+    let step: Int = 7
+    let after_add: Int = start add step
+    let after_sub: Int = after_add sub 15
+    let product: Int = after_sub mul 1
+    ret product
+  end
+end
+```
+
+```
+compiler/target/release/themis-build examples/counter.themis -o counter --source-root .
+```
+
+```
+themis-build: ok exe=counter provenance=counter.provenance.json source_map=counter.sourcemap.json span_table=counter.span_table.json
+```
+
+```
+file counter
+```
+
+```
+counter: Mach-O 64-bit executable arm64
+```
+
+```
+./counter; echo "exit=$?"
+```
+
+```
+exit=42
+```
+
+The check commands and the executable agree. The three arithmetic operations
+are checked for signed 64-bit overflow: an overflowing `add`, `sub` or `mul`
+traps with `VM-07` instead of wrapping, as the cases `overflow_add`,
+`overflow_sub` and `overflow_mul` in [`tests/native/`](../tests/native/FEATURE-MAP.md)
+record.
+
+### `examples/invalid.themis`
+
+A negative program. The `let` binding omits the `=` sign:
+
+```
+module m id "themis.examples.invalid" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a Int = 1
+    ret a
+  end
+end
+```
+
+Parse it:
+
+```
+compiler/target/release/themis-parse examples/invalid.themis; echo "exit=$?"
+```
+
+```
+main: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+error
+exit=0
+```
+
+Without `--check`, `themis-parse` prints the rendered diagnostic and the summary
+line `error` and exits with status `0`. Add `--check` to make the exit status
+reflect the diagnostic:
+
+```
+compiler/target/release/themis-parse --check examples/invalid.themis; echo "exit=$?"
+```
+
+```
+main: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+error
+exit=1
+```
+
+```
+compiler/target/release/themis-check --check examples/invalid.themis; echo "exit=$?"
+```
+
+```
+examples/invalid.themis: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+error
+exit=1
+```
+
+The build driver reports the same diagnostic as a lowering error and produces
+no executable:
+
+```
+compiler/target/release/themis-build examples/invalid.themis -o invalid --source-root .; echo "exit=$?"
+```
+
+```
+themis-build: BUILD-E-LOWER: line 3:11: SYN-EXPECTED-TOKEN: expected =, found Int
+exit=1
+```
+
+The diagnostic code `SYN-EXPECTED-TOKEN` is registered in
+[`spec/diagnostics/themis-diagnostics-registry.md`](../spec/diagnostics/themis-diagnostics-registry.md).
+The grammar artifact [`spec/grammar/themis-grammar-v1.md`](../spec/grammar/themis-grammar-v1.md)
+defines the accepted syntax. Write the diagnostic to a file for tooling:
+`themis-parse --json examples/invalid.themis` prints one JSON document with the
+diagnostic `code`, `span` and machine-applicable `remediation` (replace byte
+offset 146 with `=`).
+
+## 5. Trace a program through the pipeline
+
+The native path runs these stages for `examples/hello.themis`:
+
+1. Parse the source text with the lexer and the parser.
+2. Type-check and analyse the source.
+3. Lower the source to canonical TIR and compute the TIR hash.
+4. Validate the TIR document against the schema and canonical form.
+5. Emit LLVM IR text, compile and link with the pinned `/usr/bin/clang`, and
+   write the provenance record, span table and source map.
+
+Run the stages one at a time from the repository root:
+
+### Step 1: parse
+
+```
+compiler/target/release/themis-parse examples/hello.themis
+```
+
+```
+ok
+```
+
+### Step 2: type check
+
+```
+compiler/target/release/themis-check --check examples/hello.themis; echo "exit=$?"
+```
+
+```
+ok
+exit=0
+```
+
+### Step 3: lower to TIR
+
+```
+compiler/target/release/themis-lower --json examples/hello.themis > hello.tir.json; echo "exit=$?"
+```
+
+```
+exit=0
+```
+
+The document starts with `{"canonical_form_version":"0.0.8","module":{"aliasing":"tree_borrows",...`
+and records `module_id` `themis.examples.hello`, one function `themis_main`
+and the export table.
+
+### Step 4: validate the TIR document
+
+```
+compiler/target/release/tir-check --document hello.tir.json; echo "exit=$?"
+```
+
+```
+{"canonicalization_version":"0.0.8","digest":"b83fc0b2354bc5d91e07d0cb033823441971a95aaff596c87eb70cf9281c7056","hash_algorithm":"sha-256"}
+exit=0
+```
+
+The `digest` value is the TIR hash. Any change to the canonical document changes
+it.
+
+### Step 5: verify the obligations
+
+```
+compiler/target/release/tir-verify --json hello.tir.json; echo "exit=$?"
+```
+
+`tir-verify` prints one JSON document and exits with status `0` when the verdict
+is `pass`. For `hello.tir.json` the document reports `"verdict":"pass"`, the
+verifier `themis-verify` 0.1.0, the ruleset `themis-verify.obligations.v2`
+0.1.0, TIR schema `0.0.8` and one claim per obligation. Nine claims are
+reported: `VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`,
+`VR-ERR` are `proven_static`; `VR-CAP` and `VR-EFF` are `unknown` with rule
+`CAP-ANALYSIS-INCOMPLETE` and `EFF-ANALYSIS-INCOMPLETE` because coverage of
+capabilities and effects is incomplete at this revision. An `unknown` claim
+never counts as `absent` or as a proven obligation.
+
+### Step 6: print canonical source from the TIR document
+
+```
+compiler/target/release/themis-print hello.tir.json; echo "exit=$?"
+```
+
+```
+module m id "themis.examples.hello" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end
+exit=0
+```
+
+### Step 7: build the executable
+
+```
+compiler/target/release/themis-build --tir hello.tir.json -o hello --source-root .
+```
+
+```
+themis-build: ok exe=hello provenance=hello.provenance.json source_map=hello.sourcemap.json span_table=hello.span_table.json
+```
+
+`themis-build` accepts a source file as its first argument or, with
+`--tir <tir.json>`, a TIR document. The `--tir` option skips parsing, type
+checking and lowering. It emits the LLVM IR text, runs `/usr/bin/clang` to compile the
+object and the assembly listing, links the host startup object and the host
+runtime archive, and writes the executable and its records. Clean up the files
+this exercise creates (`hello`, `hello.*`, `themis.examples.hello.s`,
+`hello.tir.json`).
+
+### The VM and bytecode path
+
+The bytecode container, decoder, load-time validator and VM interpreter are
+library crates (`themis-bytecode` 0.0.1 and `themis-vm` 0.0.1 in
+`compiler/crates/bytecode/` and `compiler/crates/vm/`). The workspace builds no
+standalone VM command. The conformance runner
+[`tests/native/run_native_suite.py`](../tests/native/README.md) drives the
+reference TIR evaluator and the validated VM over the shared corpus and records
+the results in [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The
+runtime evolution demo exercises the L4 bytecode tier:
+
+```
+compiler/target/release/themis-runtime-demo --list
+```
+
+```
+LOAD-01
+LOAD-02
+LOAD-03
+LOAD-04
+LOAD-05
+MIG-01
+```
+
+### The agent interface
+
+`themis-agent` reads one request envelope (`themis.agent_request.v1`) and prints
+one response envelope (`themis.agent_response.v1`):
+
+```
+compiler/target/release/themis-agent --request spec/agent/fixtures/request.parse_validate.json
+```
+
+The response line starts with
+`{"canonicalization_version":"jcs-rfc8785-1","ok":true,"op":"parse_validate",...`
+and carries a `result` object with `diagnostics`. The request schema, the
+seventeen operations and the `AGENT-ERR-*` codes are defined in
+[`spec/agent/themis-agent-api.md`](../spec/agent/themis-agent-api.md). For
+example, the bundled fixture `request.apply_typed_patch.json` refers to a
+source revision that the host does not have and answers with
+`AGENT-ERR-NOT-FOUND`.
+
+### The agent benchmark
+
+`themis-bench` runs the sealed corpus `v1` and the seed manifests with the two
+deterministic transcript arms:
+
+```
+compiler/target/release/themis-bench run --seed 1 --both
+```
+
+```
+corpus_version: v1
+corpus_sha256: 0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d
+seed_manifest_version: v1
+seed_manifest_sha256: 5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22
+seeds: 1
+report_id: report-seed-1-arm-both
+report_content_hash: 1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9
+threshold_state: fixed
+solved_counts: syntax_reference_arm=24 cold_start_arm=24
+metric                           syntax_reference_arm  cold_start_arm
+first_pass_parse_rate            0.916667              1.0
+first_pass_verification_success  0.791667              0.958333
+generation_tokens                50.958333             43.333333
+context_size                     798.125               105.125
+repair_iterations                0.208333              0.041667
+regression_rate                  0.0                   0.0
+build_time                       0.0                   0.0
+verification_cost                0.0                   0.0
+```
+
+Both arms are deterministic transcript arms that make no model call: the
+benchmark measures the arm strategies, not a language model
+(`docs/plan/build-plan.md`, Declared limitations). The metric set, the four
+corpus strata and the thresholds of record [DR-LDS-O15](decisions/DR-LDS-O15.md)
+are defined in [`spec/benchmark/themis-benchmark.md`](../spec/benchmark/themis-benchmark.md).
+
+## 6. Scope and limitations
+
+State your expectations against these recorded limits.
+
+- **Defined-behaviour subset `DB-0.1`.** The native path, the reference TIR
+  evaluator and the bytecode VM operate on one small subset: `i64`, `bool` and
+  `unit` values with `const`, `let`, `binop` (`add`, `sub`, `mul`, `eq`, `lt`),
+  `call`, `return` and `cond_br` with return-only arms. TIR outside the subset
+  is reported `unsupported` and is never approximated; for example, a TIR
+  document with `div` is rejected or reported as unsupported by the VM path.
+  General programs outside the subset are not claimed to execute end to end
+  (`docs/plan/build-plan.md`, Declared limitations).
+- **One target.** Native execution targets macOS Apple Silicon ARM64 with
+  `/usr/bin/clang` Apple clang 21.0.0. The driver supports `-O0` only; LLVM
+  optimisation passes are outside the trusted computing base.
+- **No standalone VM command.** The bytecode and VM crates are reached through
+  the conformance runner and through `themis-runtime` (L4 bytecode tier).
+  L0 to L3 `aot_native` units are outside the Stage F loader and are rejected
+  with `REVO-ERR-TIER`.
+- **Exit status carries the program result.** The three positive examples
+  return a result through the exit status and print nothing to standard output.
+  The ABI profile passes no `argv` to `themis_main`; module code reaches the
+  process snapshot only through `std.os.process` symbols that require a
+  `process_control` capability grant ([THEMIS-ABI-001 §3.2](../spec/abi/themis-abi-arm64.md)).
+- **Varargs are outside the profile.** A variadic declaration is rejected at
+  parse time with `SYN-EXPECTED-IDENT` (case `ABI-25` in
+  [`tests/native/FEATURE-MAP.md`](../tests/native/FEATURE-MAP.md)).
+- **Executable bytes are not reproducible.** Two builds produce equal IR text,
+  span table, source map, provenance and object file; the linked Mach-O
+  executable differs in its UUID (`reproducible_binary=false`, recorded in
+  [`tests/native/RESULTS.md`](../tests/native/RESULTS.md)).
+- **Verifier coverage is bounded.** `tir-verify` reports `unknown` for
+  obligations outside its declared logic; `VR-CAP` and `VR-EFF` are `unknown`
+  for the hello program. Obligations outside the declared logic never count as
+  proven.
+- **Agent interface limits.** `run_compiler` supports the `tir` and `tir-opt`
+  targets and answers `AGENT-ERR-UNSUPPORTED` for the `bytecode` and
+  `native-arm64` targets; the bridge operations `translator_report` and
+  `runtime_state_trace` answer with `result.supported` `false`
+  (`docs/plan/build-plan.md`, Declared limitations).
+- **Standard library.** The 27 delivered standard-library modules under `std/`
+  are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
+  with fixtures under [`tests/stdlib/`](../tests/stdlib/RESULTS.md). The
+  examples in this guide use only the core subset and none of the standard
+  library. The QA gaps recorded in `tests/stdlib/README.md` are declared
+  limitations.
+- **Design stage.** The specification set is at version 0.0.71; the project is
+  an early design with V1 gate records and sets no 1.0.0 version. Do not treat
+  the compiler as production-ready.
+
+## 7. Where to read next
+
+| Document | Why read it |
+|---|---|
+| [README.md](../README.md) | Repository entry point and the document inventory. |
+| [Themis Lang Documentation Index](../spec/documentation-index.md) | Authority map, document inventory and the decision register. |
+| [Language Design Specification](../spec/language/themis-language-design-spec.md) | Source syntax, types, memory, effects and concurrency. |
+| [Themis Grammar v1](../spec/grammar/themis-grammar-v1.md) | Accepted grammar and the closed supported subset. |
+| [Apple ARM64 ABI Profile and Execution Model](../spec/abi/themis-abi-arm64.md) | Entry point, exit-status mapping, symbol naming, host runtime symbols and the defined-behaviour boundary. |
+| [TIR Schema](../spec/tir/themis-tir-schema.md) and [VM Bytecode Format](../spec/bytecode/themis-bytecode.md) | Canonical TIR 0.0.8 and the bytecode container and instruction set. |
+| [Diagnostics Schema and Code Registry](../spec/diagnostics/themis-diagnostics-registry.md) | Stable diagnostic codes and their text. |
+| [Native Conformance Suite](../tests/native/RESULTS.md) and its [feature map](../tests/native/FEATURE-MAP.md) | Recorded native, ABI, debug, provenance, VM and negative results. |
+| [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |
+| [Examples](../examples/README.md) | The four example programs with their expected results. |
+| [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |

@@ -129,7 +129,8 @@ Mapping from the §21 proposal names to the tracked layout of record:
 | `tests/effects/` | `tests/effects/` |
 | `tests/concurrency/` | `tests/ownership/concurrency/` |
 | `tests/assurance/` | `tests/preservation/` |
-| `tools/agent-api/`, `tools/translator/`, `tests/translation/`, `tests/agent-benchmarks/`, `examples/` | no tracked path in this revision; the §21 names stay reserved and are not layout paths of record |
+| `examples/` | `examples/` (four small source programs for the native path, with the [getting started guide](getting-started.md)) |
+| `tools/agent-api/`, `tools/translator/`, `tests/translation/`, `tests/agent-benchmarks/` | no tracked path in this revision; the §21 names stay reserved and are not layout paths of record |
 
 The `repository-layout` rule of `scripts/check-docs.py` reads the fenced block below and fails when a listed path has no tracked file, or when this section or the block is missing or empty. The tracked layout of record:
 
@@ -179,6 +180,7 @@ tests/preservation/
 tests/packages/
 tests/stdlib/
 tests/lsp/
+examples/
 policy/
 scripts/
 docs/plan/
