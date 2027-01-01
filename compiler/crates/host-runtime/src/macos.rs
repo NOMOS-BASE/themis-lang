@@ -17,9 +17,10 @@ use std::os::unix::io::AsRawFd;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::resources::HOST_E_RESOURCE;
 use crate::{
-    cap_ok, copy_out_bytes, insert_host_buf, rt_alloc, rt_free, state, task_checkpoint, DirData,
-    EntryData, FileData, HandleEntry, NetData, ProcessSnapshot, CAP_CLASS_FILESYSTEM,
+    cap_ok, copy_out_bytes, insert_host_buf, rt_alloc_checked, rt_free, state, task_checkpoint,
+    DirData, EntryData, FileData, HandleEntry, NetData, ProcessSnapshot, CAP_CLASS_FILESYSTEM,
     CAP_CLASS_NETWORK, CAP_CLASS_PROCESS_CONTROL, RIGHTS_CALL, RIGHTS_READ, RIGHTS_WRITE,
 };
 
@@ -427,6 +428,7 @@ pub fn process_init(argc: i64, argv: i64) -> i32 {
             }
         }
     }
+    let args = crate::scheduler::record_argv_flags(&args);
     let env: Vec<(Vec<u8>, Vec<u8>)> = std::env::vars_os()
         .map(|(name, value)| {
             (
@@ -1054,12 +1056,12 @@ pub fn net_recv(
         Some(conn) => conn,
         None => return -1,
     };
-    let ptr = rt_alloc(heap, max_len, 1);
-    if ptr == 0 {
-        return -10;
+    let ptr = rt_alloc_checked(heap, max_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     let len = max_len as usize;
-    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    // SAFETY: rt_alloc_checked returned a writable buffer of max_len bytes.
     let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
     let result = conn_read(&mut conn, slice, timeout_ms, cancel_scope);
     rt_free(heap, ptr, max_len, 1);
@@ -1094,12 +1096,12 @@ pub fn net_recv_bytes(
         Some(conn) => conn,
         None => return -1,
     };
-    let ptr = rt_alloc(heap, max_len, 1);
-    if ptr == 0 {
-        return -10;
+    let ptr = rt_alloc_checked(heap, max_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     let len = max_len as usize;
-    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    // SAFETY: rt_alloc_checked returned a writable buffer of max_len bytes.
     let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
     let read = conn_read(&mut conn, slice, timeout_ms, cancel_scope);
     if read < 0 {
@@ -1210,12 +1212,12 @@ pub fn net_udp_recv(
         Some(socket) => socket,
         None => return -1,
     };
-    let ptr = rt_alloc(heap, max_len, 1);
-    if ptr == 0 {
-        return -10;
+    let ptr = rt_alloc_checked(heap, max_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     let len = max_len as usize;
-    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    // SAFETY: rt_alloc_checked returned a writable buffer of max_len bytes.
     let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
     let result = udp_recv_into(&socket, slice, timeout_ms, cancel_scope);
     rt_free(heap, ptr, max_len, 1);
@@ -1285,12 +1287,12 @@ pub fn net_udp_recv_bytes(
         Some(socket) => socket,
         None => return -1,
     };
-    let ptr = rt_alloc(heap, max_len, 1);
-    if ptr == 0 {
-        return -10;
+    let ptr = rt_alloc_checked(heap, max_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     let len = max_len as usize;
-    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    // SAFETY: rt_alloc_checked returned a writable buffer of max_len bytes.
     let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
     let read = udp_recv_into(&socket, slice, timeout_ms, cancel_scope);
     if read < 0 {
@@ -1520,12 +1522,12 @@ pub fn fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
             None => return -5,
         }
     };
-    let ptr = rt_alloc(heap, max_len, 1);
-    if ptr == 0 {
-        return -4;
+    let ptr = rt_alloc_checked(heap, max_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     let len = max_len as usize;
-    // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+    // SAFETY: rt_alloc_checked returned a writable buffer of max_len bytes.
     let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
     let read = match file.read(slice) {
         Ok(n) => i64::try_from(n).unwrap_or(-4),
@@ -1562,9 +1564,9 @@ pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
         }
     };
     let cap_len = name.len().max(1) as i64;
-    let ptr = rt_alloc(heap, cap_len, 1);
-    if ptr == 0 {
-        return -4;
+    let ptr = rt_alloc_checked(heap, cap_len, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     // SAFETY: ptr is a writable allocation of cap_len bytes and
     // name.len() <= cap_len.
@@ -1710,9 +1712,9 @@ pub fn net_resolve_addr(
     let text = addr.ip().to_string();
     let bytes = text.as_bytes();
     let cap = bytes.len().max(1) as i64;
-    let ptr = rt_alloc(0, cap, 1);
-    if ptr == 0 {
-        return -10;
+    let ptr = rt_alloc_checked(0, cap, 1);
+    if ptr <= 0 {
+        return HOST_E_RESOURCE;
     }
     // SAFETY: ptr is a writable allocation of cap bytes and bytes.len() <= cap.
     unsafe {

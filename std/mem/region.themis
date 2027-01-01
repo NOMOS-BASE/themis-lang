@@ -100,7 +100,7 @@ module mem_region id "std.mem.region" generation 1 aliasing tree_borrows do
     let size_ok: Bool = size gt 0
     let within_capacity: Bool = (capacity gt 0) and (size le capacity)
     let ptr: Int = if (handle_live and align_ok and size_ok and within_capacity) then rt_alloc_raw(handle, size, align) else 0
-    ret if not handle_live then err("STD-E-MEM-03") else if not align_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if not within_capacity then err("STD-E-MEM-04") else if ptr eq 0 then err("STD-E-MEM-03") else ok(ptr)
+    ret if not handle_live then err("STD-E-MEM-03") else if not align_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if not within_capacity then err("STD-E-MEM-04") else if ptr gt 0 then ok(ptr) else if ptr eq (0 sub 3) then err("STD-E-MEM-03") else err("STD-E-MEM-01")
   end
 
   // Wholesale release of an arena through the only bound release entry point.

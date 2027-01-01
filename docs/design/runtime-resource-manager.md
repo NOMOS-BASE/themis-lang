@@ -1,10 +1,11 @@
 # Runtime resource manager: memory quota, OOM fail-fast and CPU/task limits for executed programs
 
-**Status:** Design proposal plus the first implemented slice (the `themis-run`
-wrapper and its policy/detection/environment crate). Host-runtime memory
-accounting, explicit allocator ABI changes and VM/post/dist enforcement are
-specified but not implemented; they require the host-runtime changes that are
-gated on the selfhost output-sink work landing.
+**Status:** Design plus the implemented R0 wrapper slice (`themis-run` and its
+policy/detection/environment crate) and the R1 native memory-quota slice
+(`host-runtime` budget/ledger, explicit checked allocator, implicit fail-fast,
+`THEMIS_RESOURCE_*` parsing, five stdlib allocator rebindings, ABI 0.6.0
+bindings). CPU budget/rate, task/thread admission, VM/post/dist enforcement and
+low-cap stress are R2/R3 and remain scheduled.
 **Date:** 1 January 2027
 **Scope:** Resource management for **executed Themis programs**, as distinct from
 the compiler resource manager in
@@ -60,26 +61,38 @@ This note defines:
   record and a best-effort wrapper watchdog. Its policy, detection and
   configuration parser are unit-tested; the wrapper is tested black-box
   against the probe.
-- The native host runtime (`compiler/crates/host-runtime`) still allocates the
-  default heap and arenas with `std::alloc::alloc` and does **not** account
-  memory; `rt_alloc` returns 0 on allocation failure; generated text/bytes
-  operations call `themis_rt_alloc` without checking for 0. `std.mem.allocator`
-  maps a host 0 to `err("STD-E-MEM-01")`; `std.mem.region` maps an arena host 0
-  to `err("STD-E-MEM-03")` because the current ABI does not distinguish a dead
-  handle from exhaustion. The host runtime does not read any resource
-  environment variable.
+- The native host runtime (`compiler/crates/host-runtime`) implements the R1
+  memory slice: `src/resources.rs` parses the `THEMIS_RESOURCE_*` contract or
+  computes the default policy from a local probe, keeps the process-wide
+  budget/ledger, and provides the fail-fast helpers. `rt_alloc` is the implicit
+  fail-fast path; `rt_alloc_checked` (exported as `_themis_rt_alloc_checked`)
+  is the explicit path with closed negative statuses `-1` invalid arguments,
+  `-2` quota/OS exhaustion and `-3` unknown/dead allocator. `rt_free`,
+  `arena_destroy`, host-buffer release, output-sink close and `finish_runtime`
+  credit the ledger. Allocation-backed host-buffer producers call the checked
+  path and return `-11` (`HOST-E-RESOURCE`) on resource failure. ABI 0.6.0 is
+  published with 69 symbols; the five stdlib `rt_alloc_raw` bindings are
+  rebound to `_themis_rt_alloc_checked` and negative statuses are never
+  used/freed. The four direct-into zero-copy read symbols and the stdlib
+  direct-into read path remain zero-copy-dev's rebase.
 - `themis-vm`, `themis-post-run` and the distributed evaluator have their own
   in-process Rust memory and no resource quota; `themis-post` has its own
   task/step limits, not this policy.
 - Existing stdlib and runtime tests are written against the current
-  "unlimited unless the OS fails" behaviour and must stay green when the
-  defaults below are introduced; section 10 states the regression rule.
+  "unlimited unless the OS fails" behaviour and stay green under the default
+  policy; section 10 states the regression rule.
 
-Everything in sections 4, 5 and the host-runtime parts of 6 and 9 is a design
-proposal. This note does not change `compiler/crates/host-runtime/**`,
-`compiler/crates/llvm/**`, `std/host-bindings.json` or `std/**`; those changes
-are staged after the selfhost output-sink work is committed and the lead gives
-the go-ahead.
+Sections 4, 5 and the R1 parts of 6 and 9 are implemented. R1 changes are in
+`compiler/crates/host-runtime/src/{lib.rs,macos.rs,resources.rs}`,
+`compiler/crates/host-runtime/tests/{host_runtime.rs,resources.rs}`,
+`compiler/crates/llvm/build.rs` (archive rebuild tracking),
+`std/host-bindings.json`, `std/mem/{allocator,region}.themis`,
+`std/core/collections.themis`, `std/fs/file.themis`,
+`std/crypto/random.themis`, and the tests in `tests/runtime-resources`.
+`spec/abi` and `tests/stdlib/harness` were already updated by the selfhost and
+zero-copy workstreams (69 symbols, artifact 0.6.0, count 69) and are not edited
+by this note. CPU/task limits, VM/post/dist and the remaining residuals are
+R2/R3.
 
 ## 1. Terms and tiers
 
@@ -103,7 +116,7 @@ Tiers:
 
 | Tier | Process | Policy from | Accounting owner | Status in this note |
 |---|---|---|---|---|
-| Native | Statically linked host runtime + compiled module | `THEMIS_RESOURCE_*` environment, or runtime-side detection when absent | Host runtime `host-runtime` | Wrapper implemented; runtime accounting proposed |
+| Native | Statically linked host runtime + compiled module | `THEMIS_RESOURCE_*` environment, or runtime-side detection when absent | Host runtime `host-runtime` | Wrapper and R1 runtime memory accounting implemented; CPU/task R2 |
 | VM | `themis-vm` interpreter / runtime harness | Same environment contract | VM interpreter and its host-call layer | Proposed (section 9.2) |
 | Post-V1 runtime | `themis-post-run` | Same environment contract plus its step/resume limits | `themis-post` value store and task list | Proposed (section 9.3) |
 | Distributed evaluator | `themis-dist` node invocation | Per-invocation override or node configuration mapped to the same contract | `themis-dist` evaluator | Proposed (section 9.4) |
@@ -663,19 +676,22 @@ Alternatives considered:
 
 When an implicit allocation cannot be charged or the OS allocation fails:
 
-1. Release the tracker lock (the tracker is never held across the fail-fast
-   call; the decision is made before taking any other runtime lock).
-2. Set a one-shot atomic guard (`FAILING`). If the process is already in
-   fail-fast, write nothing further and use the raw `_exit` path with the same
-   status so a second failure cannot abort or recurse.
-3. Build the diagnostic without allocating: a fixed stack buffer with
-   `write(2, buf, len)` via one small FFI call, for example
-   `themis-runtime: RES-E-MEMORY-QUOTA: implicit allocation of 65536 bytes refused: accounted 536870912 of capacity 536870912 (limit 67108864 bytes)\n`.
-   No `format!`, no mutex, no heap.
-4. Best-effort flush of standard output and open output sinks is attempted only
-   through lock-free/direct-write paths; if a lock is held or flushing could
-   block, the flush is skipped. The application's already-written output stays
-   in the OS buffers.
+1. The tracker lock is released before the fail-fast call (the decision is made
+   in `try_charge`, which returns; no budget guard is held). In the arena path
+   the runtime handle-table lock is still held, but the fail-fast diagnostic
+   does not take that lock or any other runtime lock.
+2. Set the `FAILING` atomic marker. The R1 implementation exits immediately
+   after writing the diagnostic, so a second fail-fast path is not reached in
+   practice; `_exit` hardening for concurrent double failure remains a residual.
+3. Write one diagnostic line to stderr with `std::io::stderr` and `write_fmt`
+   (formatted arguments, no `format!` heap allocation), for example
+   `themis-runtime: RES-E-MEMORY-QUOTA: implicit allocation of 8388609 bytes refused: accounted 8388611 of capacity 14680064 (limit 16777216 bytes)\n`.
+   Invalid implicit arguments (size/alignment/layout/unknown allocator) use
+   `RES-E-ALLOCATION-FAILED` with the same status 70.
+4. Flush stderr and `std::io::stdout()` before exiting; the native implicit
+   fixture proves a line written to stdout before the failing `text_concat` is
+   preserved. Open file output sinks are not flushed on this path; their bytes
+   remain buffered in the process and are not claimed preserved.
 5. Terminate with `std::process::exit(70)` (memory) or `exit(71)` (CPU budget).
    This is an ordinary exit status, not a signal: wrapper and shell observe
    70/71, `wait4` shows a normal exit, and no core dump is produced.
@@ -979,47 +995,62 @@ such binding is proposed here.
 
 ## 9. Integration
 
-### 9.1 Native path (host runtime, stdlib, ABI) - after GO
+### 9.1 Native path (host runtime, stdlib, ABI) - R1 implemented
 
-The native path is the primary target. Changes, all gated on the selfhost
-output-sink work and lead go-ahead:
+The native path is the primary target. R1 implements items 1, 2, 5 and 7 below
+(the memory quota, checked allocation, bindings and native tests); items 3
+(task/thread admission) and 4 (CPU budget/rate) are R2 with the scheduler work:
 
-1. **New budget module in `host-runtime`** (for example `src/resources.rs`):
-   a process-wide tracker (`OnceLock`/mutex), initialization from `std::env`
-   with the same names and validation as `env.rs`, runtime-side detection when
-   the environment is absent, charge/release ledger, `accounted`, `peak`,
-   `refusals`, overhead reserve, fail-fast helper. `init_runtime` initializes
-   it before any allocation; a configuration error writes a
-   `themis-runtime: RES-E-CONFIG: ...` line and exits 2.
+1. **Budget module in `host-runtime`** (`src/resources.rs`): a process-wide
+   tracker (`OnceLock`/mutex), initialization from `std::env` with the same
+   names and validation as `env.rs`, runtime-side detection when the
+   environment is absent, charge/release ledger, `accounted`, `peak`,
+   `refusals`, overhead reserve and fail-fast helpers. `init_runtime`
+   initializes it before any allocation. A configuration error writes a
+   `themis-runtime: <RES-E-...>: ...` line (for example
+   `RES-E-MEMORY-FORMAT`, `RES-E-MEMORY-RANGE`, `RES-E-JOBS-RANGE`) and exits
+   2; a derived/clamped budget below 16 MiB writes `RES-E-MEMORY-TOO-LOW` and
+   exits 70. A complete wrapper contract (`THEMIS_RESOURCE_POLICY` present) is
+   honoured without re-clamping against a second, potentially drifted
+   detection sample; direct env values without POLICY are clamped to the local
+   hard ceiling with `RES-W-MEMORY-CLAMPED`.
 2. **Allocation paths:** `rt_alloc` becomes the implicit fail-fast path;
    `rt_alloc_checked` implements the explicit path and returns the status
    through a pointer; the `themis_rt_alloc` wrapper keeps its ABI name and
    calls the implicit path; a new `themis_rt_alloc_checked` wrapper exports the
    explicit symbol. `rt_free`, `arena_destroy`, host-buffer release,
-   output-sink close and `finish_runtime` credit the ledger. Host-buffer
-   producers call the checked path internally and return the resource status on
-   refusal.
-3. **Task/thread limits:** `task_spawn` consults `THEMIS_RESOURCE_MAX_TASKS`
-   and `THEMIS_RESOURCE_MAX_THREADS` (combined with the scheduler's worker and
-   queue limits once the task scheduler lands; see section 9.5), returning 0
-   on refusal as today. The scheduler design's worker pool is the intended
-   home of `jobs` and queue accounting.
-4. **CPU budget/rate:** read `THEMIS_RESOURCE_CPU_BUDGET_US`,
+   output-sink close and `finish_runtime` credit the ledger. Allocation-backed
+   host-buffer producers (`net_recv`, `net_recv_bytes`, `net_udp_recv`,
+   `net_udp_recv_bytes`, `fs_read_bytes`, `fs_dir_name_bytes`,
+   `net_resolve_addr`) call the checked path internally and return
+   `HOST-E-RESOURCE = -11` on refusal. An output sink charges its 64 KiB
+   capacity before creating/truncating the file and credits it on close or
+   `finish_runtime`.
+3. **Task/thread limits (R2, not in R1):** `task_spawn` consults
+   `THEMIS_RESOURCE_MAX_TASKS` and `THEMIS_RESOURCE_MAX_THREADS` (combined with
+   the scheduler's worker and queue limits when the task scheduler lands; see
+   section 9.5), returning 0 on refusal as today. The scheduler design's worker
+   pool is the intended home of `jobs` and queue accounting. R1 parses and
+   exposes `jobs`, `max_tasks`, `max_threads`, `total_cores` and `usable_cores`
+   through `resources::config()` for the scheduler slot; it does not enforce
+   admission yet.
+4. **CPU budget/rate (R2, not in R1):** read `THEMIS_RESOURCE_CPU_BUDGET_US`,
    `THEMIS_RESOURCE_CPU_RATE_PERCENT`, `THEMIS_RESOURCE_TOTAL_CORES`; add CPU
    checks to `task_checkpoint` and the task/blocking host paths; add a small
    monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
-   pressure. CPU fail-fast exits 71.
+   pressure. CPU fail-fast exits 71. R1 parses and exposes the values but does
+   not enforce CPU budget or rate.
 5. **ABI and stdlib:** ABI 0.6.0 publishes **69 symbols (61 -> 69)**: the
    four direct-into symbols, `_themis_rt_alloc_checked`, and the three
    output-sink symbols now published in the same batch (section 5.2). The
-   `spec/abi` rows/count and output-sink rows are owned by the
-   selfhost/zero-copy/lead workstream and are not edited here.
-   `BINDINGS_ABI_ARTIFACT_VERSION` and `std/host-bindings.json` move from
-   0.5.0 to 0.6.0; `compiler/crates/llvm/src/host_bindings.rs` gets the 69-entry
-   `HOST_SYMBOLS` (all five new runtime symbols; the three output-sink names
-   are already listed), and the synthetic harness manifest literal at
-   `tests/stdlib/harness/tests/harness_integration.rs:1770` moves to `"0.6.0"`
-   with its count assertion from 66 to 69. Rebind all five `rt_alloc_raw`
+   `spec/abi` rows/count and output-sink rows were published by the
+   selfhost/zero-copy/lead workstreams and are not edited here.
+   `BINDINGS_ABI_ARTIFACT_VERSION`, `std/host-bindings.json` and
+   `compiler/crates/llvm/src/host_bindings.rs` are at artifact 0.6.0 with
+   69-entry `HOST_SYMBOLS`, and the synthetic harness manifest literal at
+   `tests/stdlib/harness/tests/harness_integration.rs` is `"0.6.0"` with its
+   count assertion at 69 (landed by the selfhost and zero-copy workstreams;
+   verified here). Rebind all five `rt_alloc_raw`
    bindings (`std.mem.allocator`, `std.mem.region`, `std.core.collections`,
    `std.fs.file`, `std.crypto.random`) to `themis_rt_alloc_checked` (same
    three-`i64` signature, negative statuses) and apply the minimal `gt 0`
@@ -1027,15 +1058,16 @@ output-sink work and lead go-ahead:
    section 5.2, keeping their existing Result error codes. Host status `-11`
    (`HOST-E-RESOURCE`) and the read error mappings to `STD-E-MEM-01` are owned
    by the zero-copy workstream and applied to the existing host-buffer
-   producers and fallback path; this change only makes the allocation-backed
-   producers return `-11` on resource failure.
+   producers and fallback path; R1 makes the allocation-backed producers
+   return `-11` on resource failure, and zero-copy's rebase adds the stdlib
+   read mappings and direct-into read bindings.
 6. **Emitter:** no change is required for the implicit path if
    `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
    calling it. A defensive null check could be added later, but the contract
    makes it unnecessary.
-7. **Wrapper:** already implemented; after the runtime lands, the wrapper
-   contract becomes effective and the runtime tests in section 10.3 run
-   through `themis-run`.
+7. **Wrapper:** implemented in R0; the R1 native tests run through
+   `themis-run` (and directly with the env contract) and prove the wrapper
+   contract and runtime enforcement agree.
 
 ### 9.2 VM (`themis-vm`)
 
@@ -1130,12 +1162,13 @@ The registry is not an application runtime and has no part in this design.
   logic to its owner (only the allocation-backed producer failure return
   becomes `-11`).
 - **Compiler resource manager** shares the formulas, parsers and code family;
-  the compiler's flags are not runtime flags and vice versa. The new runner
-  crate is the natural home for shared detection/policy helpers that the host
-  runtime can depend on after GO; until then the runtime would duplicate or
-  call into it. Adding a host-runtime dependency on `themis-runner` (library
-  only) is the recommended reuse; it does not pull a binary or an external
-  runtime.
+  the compiler's flags are not runtime flags and vice versa. R1 keeps the host
+  runtime **std-only and self-contained**: `themis-build`'s build script and the
+  host-binding archive test compile `host-runtime/src/lib.rs` directly with
+  `rustc` and no Cargo dependencies, so `resources.rs` has its own minimal local
+  detection and policy parser instead of depending on `themis-runner`. Sharing
+  one helper crate with the wrapper is deferred to R2/R3; the two copies follow
+  the same formulas and are covered by their respective tests.
 
 ## 10. Test plan
 
@@ -1214,13 +1247,29 @@ After GO it gains native cases built with `themis-build`:
   explicit low limits assert the new error paths).
 
 The suite records `RESULTS.md` and `RESULTS.json` in the style of the other
-runtime suites. The wrapper part runs before GO; the native part runs after the
-host-runtime change lands. The runner is named
-`run_runtime_resources_suite.py`, so the `tests/*/run_*.py` pattern in
-`scripts/run-conformance.py` discovers it and a full conformance run executes
-it now (it builds the release wrapper and runs the 16 wrapper checks). The
-native R1 cases are added to the same runner and `FEATURE-MAP.md` when they
-land; the suite count in release records increases by one for this suite.
+runtime suites. The runner is named `run_runtime_resources_suite.py`, so the
+`tests/*/run_*.py` pattern in `scripts/run-conformance.py` discovers it. At the
+R1 record it builds the release `themis-run`, `themis-run-probe` and
+`themis-build` binaries and runs **26 checks: 16 wrapper checks plus 10 native
+R1 checks**. The native checks generate drivers on top of the real std modules
+(`std.mem.allocator`, `std.mem.region`, `std.core.collections`, `std.fs.file`,
+`std.crypto.random`), compile them with `themis-build --host-bindings
+std/host-bindings.json` at artifact 0.6.0, and run under `themis-run
+--memory-limit 16MiB` and/or the direct env contract:
+`res_native_default_allocation`, `res_native_explicit_allocate_error`,
+`res_native_region_codes`, `res_native_arena_credit`,
+`res_native_collections_alloc_error`, `res_native_fs_read_alloc_error`,
+`res_native_random_alloc_error`, `res_native_host_buffer_quota_error`,
+`res_native_host_buffer_credit` and `res_native_implicit_text_fail_fast`. The
+implicit fixture (`tests/runtime-resources/fixtures/implicit_text.themis`) is
+compiled with `themis-build --lib` and linked with a small generated launcher
+because an `Allocator` value can only be a function parameter while
+`themis_main` is nullary. Host-runtime crate tests (`cargo test -p
+themis-host-runtime --test resources --test host_runtime --test network --test
+network_closure --lib`) add direct evidence for checked statuses, ledger
+credit/refusal, host-buffer `-11`, arena/output-sink accounting and env parsing
+(7 unit tests + 84 integration tests). The task/thread and CPU bullets above
+remain R2.
 
 ### 10.3 Test rules and environment gating
 
@@ -1244,27 +1293,37 @@ land; the suite count in release records increases by one for this suite.
 
 ## 11. Staged deliverables
 
-**R0 (this design and wrapper slice; current).** This note plus
-`compiler/crates/runner` and its tests. Exit: wrapper flags, policy, detection,
-environment, config, spawn/pass-through, signals, watchdog and record are
-implemented and tested; no host-runtime, LLVM, host-binding or std change.
-Known limits: the runtime does not yet read the contract; explicit allocator
-errors and implicit fail-fast for memory are not in the host runtime.
+**R0 (design and wrapper slice; implemented and committed before R1).** This
+note plus `compiler/crates/runner` and its tests. Wrapper flags, policy,
+detection, environment, config, spawn/pass-through, signals, watchdog and
+record are implemented and tested. No host-runtime, LLVM, host-binding or std
+change was made in R0.
 
-**R1 (native memory quota and error split, after GO).**
-- Budget module and ledger in `host-runtime`; `rt_alloc` implicit fail-fast;
-  `themis_rt_alloc_checked` explicit status path; free/arena/host-buffer/output
-  sink/finish crediting; env parsing and runtime-side policy/detection;
-  startup config errors; task/thread admission;
-- ABI artifact 0.6.0 row and host-bindings updates; `std.mem.allocator` and
-  `std.mem.region` rebinding and status mapping; host-buffer resource status
-  and stdlib mapping (coordinated with the zero-copy work);
-- native tests in `tests/runtime-resources`: explicit STD-E-MEM-01/03/04
-  success/failure paths, arena and host-buffer credits, implicit fail-fast
-  exit 70 with diagnostic and no abort/segfault, low-cap stress, default
-  comparison, existing stdlib/native suites green;
-- exit: `cargo test` and the native suites pass; `tests/runtime-resources`
-  records the R1 cases; wrapper remains green.
+**R1 (native memory quota and error split; implemented in the first
+host-runtime slot after GO).**
+- Budget module and ledger in `host-runtime` (`src/resources.rs`); `rt_alloc`
+  implicit fail-fast; `themis_rt_alloc_checked` explicit status path;
+  free/arena/host-buffer/output-sink/finish crediting; env parsing and
+  runtime-side policy/detection; startup config errors;
+- ABI 0.6.0 (69 published symbols) binding layer verified;
+  `_themis_rt_alloc_checked` and the four direct-into names present in
+  `HOST_SYMBOLS`; all five `rt_alloc_raw` bindings rebound to
+  `_themis_rt_alloc_checked` (std.mem.allocator, std.mem.region,
+  std.core.collections, std.fs.file, std.crypto.random) with the minimal
+  `gt 0`/`le 0` pointer and free-guard edits, keeping STD-E-COR-02/FS-04/CRY-03;
+  allocation-backed host-buffer producers return `-11` (`HOST-E-RESOURCE`);
+  the stdlib read mappings of `-11` to `STD-E-MEM-01` and the four direct-into
+  reads are owned by the zero-copy rebase;
+- native tests in `tests/runtime-resources`: explicit
+  STD-E-MEM-01/02/03/04 paths, arena and host-buffer credits, producer `-11`
+  refusal, implicit `text_concat` fail-fast exit 70 with diagnostic and
+  preserved stdout, and the default policy; 26 checks pass. Host-runtime crate
+  tests for budget/ledger/env/checked statuses pass;
+- remaining for R2 (moved out of R1 with lead agreement): task/thread
+  admission, CPU budget/rate enforcement, low-cap stress, swap-exclusion
+  stress; zero-copy's direct-into functions/bindings remain an expected
+  `host_runtime_archive_exports_exact_abi_names` gap (65 of 69 symbols until
+  that slot) and are not an R1 regression.
 
 **R2 (CPU budget/rate, VM and post, coverage hardening).**
 - CPU checkpoint and monitor enforcement, `cpu_rate_percent` throttling,
@@ -1288,9 +1347,11 @@ errors and implicit fail-fast for memory are not in the host runtime.
 
 ### 12.1 Non-claims
 
-- Host-runtime accounting, explicit-allocator status mapping, implicit
-  fail-fast and CPU budget enforcement are **not implemented** in this slice.
-  Only `themis-run` and its policy/detection/environment/record layer are.
+- Host-runtime memory accounting, explicit-allocator status mapping, implicit
+  memory fail-fast and the five stdlib allocator rebindings are implemented in
+  R1. CPU budget/rate enforcement, task/thread admission, VM/post/dist
+  enforcement and the four direct-into zero-copy functions are **not**
+  implemented in this slice.
 - The default budget and worker cap are policy upper bounds and starting
   points, not a guarantee of 85 percent utilisation, and not a guarantee
   against every swap or OOM event. Swap is excluded from detection, not
@@ -1306,12 +1367,17 @@ errors and implicit fail-fast for memory are not in the host runtime.
   cooperative.
 - The memory watchdog samples the direct child only; descendants and child
   processes started by the application are outside the parent quota.
-- The wrapper does not make an uncooperative runtime obey the memory budget
-  below the watchdog threshold; before R1, native applications are bounded only
-  by the watchdog (`B + grace`) and the OS.
-- `std.mem` behaves exactly as today until R1: a host 0 from `rt_alloc` is
-  mapped to `STD-E-MEM-01`/`-03` and the process is not failed fast. Existing
-  allocator tests are not evidence for the new quota behaviour.
+- The wrapper does not make allocations outside the runtime tracker obey the
+  memory budget below the watchdog threshold: Rust `Vec`/`String` growth inside
+  the runtime, VM, post and distributed interpreters and unaccounted internals
+  are still bounded only by the wrapper (`B + grace`) and the OS.
+- `std.mem.allocator` and `std.mem.region` now consume the closed checked
+  statuses (`ptr gt 0` success; `-3` maps to `STD-E-MEM-03` in the region
+  module, other non-positive statuses to `STD-E-MEM-01`; alignment/size
+  prechecks keep `STD-E-MEM-02`/`-01`). The three non-`std.mem` modules keep
+  their existing quota/OS failure codes on `ptr le 0`/`buf gt 0`. The four
+  direct-into zero-copy reads and the stdlib read mappings of `-11` are not yet
+  in this slice.
 - No Windows, no non-macOS/non-Linux detection, no cgroup creation, no
   per-cgroup isolation, no OS-level memory locking or `mlock`, no NUMA or
   affinity policy (the scheduler design owns best-effort affinity/priority).
@@ -1326,14 +1392,14 @@ errors and implicit fail-fast for memory are not in the host runtime.
 
 | Decision | Proposed default | Owner to confirm |
 |---|---|---|
-| ABI row/count in the published 0.6.0 batch | **resolved (final)**: 69 published symbols (61 -> 69): four direct-into + `_themis_rt_alloc_checked` + three output-sink symbols; `spec/abi` rows/count owned by selfhost/lead; contract of section 5.2 matches the published checked row | selfhost/zero-copy/lead; R1 binding layer uses 69 |
-| Allocator bindings in the stdlib | **resolved (option A)**: first host-runtime slot rebinds all five `rt_alloc_raw` bindings (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random) to `_themis_rt_alloc_checked` and makes the minimal `gt 0` check/free-guard edits in the three non-`std.mem` modules, keeping STD-E-COR-02/FS-04/CRY-03; zero-copy-dev leaves those bindings/checks to this slot | lead (authorized); R1 executes |
-| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved**: `HOST-E-RESOURCE = -11` confirmed non-colliding; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; allocation-backed producers return it on quota/OS failure | zero-copy/stdlib (confirmed); R1 sets it in the allocation-backed producers |
-| Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | depend on the runner library (no new crate) or split later | lead and host-runtime owner |
+| ABI row/count in the published 0.6.0 batch | **resolved (final)**: 69 published symbols (61 -> 69): four direct-into + `_themis_rt_alloc_checked` + three output-sink symbols; published in `spec/abi` by selfhost/lead, `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0/count 69; contract of section 5.2 matches | selfhost/zero-copy/lead (done); R1 verified the 69-entry binding layer |
+| Allocator bindings in the stdlib | **resolved (option A, implemented in R1)**: all five `rt_alloc_raw` bindings (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random) rebound to `_themis_rt_alloc_checked`; minimal `gt 0`/`le 0` pointer and free-guard edits in the three non-`std.mem` modules, keeping STD-E-COR-02/FS-04/CRY-03; zero-copy-dev leaves those bindings/checks to the host-runtime slot | lead (authorized); R1 done |
+| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved and partly implemented**: `HOST-E-RESOURCE = -11` confirmed non-colliding; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; R1 returns `-11` from the allocation-backed host-buffer producers; the stdlib read mappings and direct-into reads land in zero-copy's rebase | zero-copy/stdlib (confirmed); R1 sets `-11` in producers |
+| Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | **resolved for R1**: kept `host-runtime` std-only/self-contained with a local probe/policy in `resources.rs`, because `themis-build` and the host-binding archive test compile `lib.rs` directly with `rustc` and no dependencies; sharing a helper crate remains a later refactor | host-runtime owner (R1 decision); lead informed |
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
-| Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | fail fast with `RES-E-ALLOCATION-FAILED` for generated-code misuse; checked callers get negative statuses (-1/-2/-3) | host-runtime and ABI owners |
+| Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | **implemented in R1**: fail fast with `RES-E-ALLOCATION-FAILED` and exit 70 for generated-code misuse; checked callers get negative statuses (-1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator), never exit | host-runtime and ABI owners (done) |
 | CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | 50 ms monitor, checkpoints as in 5.4, one-second `RLIMIT_CPU` | runtime and wrapper owners |
-| Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | as drafted; calibrate in R1/R2 | lead and evidence owners |
+| Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | as drafted; R1 implements memory minimum/reserve and the env formulas; calibrate in R2 | lead and evidence owners |
 | Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
 | Whether to add the `RES-E-*` resource family to the diagnostics registry (new `resource` category) | not required for R1; driver diagnostics first | diagnostics and release owners |
 | Process isolation or a global budget allocator for unaccounted allocations | study in R2; do not claim in R1 | lead and runtime owner |

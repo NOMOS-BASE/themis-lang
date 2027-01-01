@@ -6,7 +6,7 @@
     {
       "module_id": "std.mem.allocator",
       "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
+      "host_symbol": "themis_rt_alloc_checked",
       "signature": {
         "params": [
           "i64",
@@ -56,7 +56,7 @@
     {
       "module_id": "std.mem.region",
       "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
+      "host_symbol": "themis_rt_alloc_checked",
       "signature": {
         "params": [
           "i64",
@@ -69,7 +69,7 @@
     {
       "module_id": "std.core.collections",
       "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
+      "host_symbol": "themis_rt_alloc_checked",
       "signature": {
         "params": [
           "i64",
@@ -355,7 +355,7 @@
     {
       "module_id": "std.fs.file",
       "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
+      "host_symbol": "themis_rt_alloc_checked",
       "signature": {
         "params": [
           "i64",
@@ -618,7 +618,7 @@
     {
       "module_id": "std.crypto.random",
       "function": "rt_alloc_raw",
-      "host_symbol": "themis_rt_alloc",
+      "host_symbol": "themis_rt_alloc_checked",
       "signature": {
         "params": [
           "i64",

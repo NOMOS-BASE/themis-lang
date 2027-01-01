@@ -165,7 +165,7 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   export version 1 fn file_read (grant c: capability filesystem_cap requires read, handle: Int, heap: Int, length: Int) -> Result <Int, Text> effects filesystem, memory_mutate do
     let length_ok: Bool = length gt 0
     let buf: Int = if length_ok then rt_alloc_raw(heap, length, 1) else 0
-    let buf_ok: Bool = buf ne 0
+    let buf_ok: Bool = buf gt 0
     let status: Int = if buf_ok then rt_fs_read_raw(handle, buf, length) else 0 sub 4
     let released: Unit = if buf_ok then rt_free_raw(heap, buf, length, 1) else unit
     ret if length_ok and buf_ok then (if status lt 0 then err(fs_error_code(status)) else ok(status)) else err("STD-E-FS-04")

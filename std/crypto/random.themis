@@ -93,7 +93,7 @@ module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows d
   export version 1 fn rand_bytes (source: Int, heap: Int, length: Int) -> Result <Int, Text> effects random, memory_mutate do
     let length_ok: Bool = length gt 0
     let buf: Int = if length_ok then rt_alloc_raw(heap, length, 1) else 0
-    let buf_ok: Bool = buf ne 0
+    let buf_ok: Bool = buf gt 0
     let status: Int = if length_ok then (if buf_ok then rt_random_raw(source, buf, length) else 0 sub 2) else 0 sub 2
     let released: Unit = if buf_ok then rt_free_raw(heap, buf, length, 1) else unit
     ret if length_ok and buf_ok then (if status lt 0 then err(random_error_code(status)) else ok(status)) else err("STD-E-CRY-03")

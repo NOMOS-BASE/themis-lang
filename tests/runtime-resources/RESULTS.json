@@ -1,12 +1,12 @@
 {
-  "checks": 16,
+  "checks": 26,
   "failed": 0,
-  "passed": 16,
+  "passed": 26,
   "results": [
     {
       "expected": "policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB",
       "name": "res_default_policy_auto",
-      "observed": "jobs=8 tasks=72 threads=10 memory=4828790784 rate=85 policy=auto",
+      "observed": "jobs=8 tasks=72 threads=10 memory=6569672704 rate=85 policy=auto",
       "pass": true,
       "problems": []
     },
@@ -76,14 +76,14 @@
     {
       "expected": "96 MiB allocation under 32 MiB budget is killed with exit 70 and RES-E-MEMORY-QUOTA",
       "name": "res_watchdog_memory",
-      "observed": "exit 70 in 0.05s",
+      "observed": "exit 70 in 0.06s",
       "pass": true,
       "problems": []
     },
     {
       "expected": "busy loop under 100ms CPU budget is stopped with exit 71 and RES-E-CPU-BUDGET",
       "name": "res_cpu_backstop",
-      "observed": "exit 71 in 1.02s",
+      "observed": "exit 71 in 1.04s",
       "pass": true,
       "problems": []
     },
@@ -111,7 +111,77 @@
     {
       "expected": "1024GiB request is clamped with RES-W-MEMORY-CLAMPED and effective memory below the request",
       "name": "res_memory_clamp_warning",
-      "observed": "memory=5215043584 warning present",
+      "observed": "memory=6470041600 warning present",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "8MiB default-heap alloc/release completes under the runtime-detected default and wrapper default",
+      "name": "res_native_default_allocation",
+      "observed": "direct and wrapper defaults exit 0",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "allocate 16MiB under a 16MiB budget returns STD-E-MEM-01; 8MiB alloc+release succeeds; invalid alignment returns STD-E-MEM-02; zero size returns STD-E-MEM-01",
+      "name": "res_native_explicit_allocate_error",
+      "observed": "wrapper and direct-env runs exit 0 with no stderr",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "unknown/dead arena -> STD-E-MEM-03, capacity overrun -> STD-E-MEM-04, bad alignment -> STD-E-MEM-02, checked quota refusal -> STD-E-MEM-01",
+      "name": "res_native_region_codes",
+      "observed": "wrapper and direct-env runs exit 0",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "8MiB in arena1; 8MiB in arena2 refused with STD-E-MEM-01 under 16MiB/14MiB capacity; after arena_destroy(arena1) arena2's 8MiB succeeds",
+      "name": "res_native_arena_credit",
+      "observed": "wrapper and direct-env runs exit 0",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "seq_push under a full 14MiB capacity returns err(STD-E-COR-02) and never frees/uses a negative pointer",
+      "name": "res_native_collections_alloc_error",
+      "observed": "exit 0 under 16MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "file_read under a full 14MiB capacity returns err(STD-E-FS-04) without using/freeing a negative pointer",
+      "name": "res_native_fs_read_alloc_error",
+      "observed": "exit 0 under 16MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "rand_bytes under a full 14MiB capacity returns err(STD-E-CRY-03) without using/freeing a negative pointer",
+      "name": "res_native_random_alloc_error",
+      "observed": "exit 0 under 16MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "fs_read_bytes host-buffer producer at full capacity returns -11 (HOST-E-RESOURCE) without terminating",
+      "name": "res_native_host_buffer_quota_error",
+      "observed": "exit 0 (program observed h == -11) under 16MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "after reading a 5-byte host buffer and releasing it, a full 14MiB allocation succeeds under the 16MiB budget (would fail-fast exit 70 if the 8-byte host buffer was not credited)",
+      "name": "res_native_host_buffer_credit",
+      "observed": "exit 0 under 16MiB",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "text_concat doubling on the default heap under 16MiB exits 70 with RES-E-MEMORY-QUOTA (not SIGABRT/SIGSEGV), preserves prior stdout, and completes under the default budget",
+      "name": "res_native_implicit_text_fail_fast",
+      "observed": "wrapper and direct-env 16MiB runs exit 70 with diagnostic + preserved stdout; default exits 0 with result 268435456",
       "pass": true,
       "problems": []
     }

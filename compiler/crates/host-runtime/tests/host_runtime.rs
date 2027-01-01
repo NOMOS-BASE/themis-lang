@@ -86,6 +86,7 @@ extern "C" {
     fn themis_rt_init(meta_ptr: i64, meta_len: i64) -> i32;
     fn themis_rt_fini(status: i64) -> i32;
     fn themis_rt_alloc(allocator: i64, size: i64, align: i64) -> i64;
+    fn themis_rt_alloc_checked(allocator: i64, size: i64, align: i64) -> i64;
     fn themis_rt_free(allocator: i64, ptr: i64, size: i64, align: i64);
     fn themis_rt_arena_create(scope: i64, size_hint: i64) -> i64;
     fn themis_rt_arena_destroy(handle: i64);
@@ -184,12 +185,17 @@ fn alloc_default_heap_supports_valid_alignments() {
 #[test]
 fn alloc_rejects_invalid_arguments() {
     let _g = serial();
-    assert_eq!(unsafe { themis_rt_alloc(0, 8, 3) }, 0);
-    assert_eq!(unsafe { themis_rt_alloc(0, 8, 16) }, 0);
-    assert_eq!(unsafe { themis_rt_alloc(0, 0, 8) }, 0);
-    assert_eq!(unsafe { themis_rt_alloc(0, -1, 8) }, 0);
-    assert_eq!(unsafe { themis_rt_alloc(0, i64::MAX, 8) }, 0);
-    assert_eq!(unsafe { themis_rt_alloc(0, 8, 0) }, 0);
+    // ABI 0.6.0: invalid arguments on the explicit checked path return the
+    // closed status -1; an unknown allocator handle returns -3. The implicit
+    // generated path fails fast instead of returning 0 (tested out of process
+    // by tests/runtime-resources and the native fixtures).
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, 8, 3) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, 8, 16) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, 0, 8) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, -1, 8) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, i64::MAX, 8) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(0, 8, 0) }, -1);
+    assert_eq!(unsafe { themis_rt_alloc_checked(999_999, 8, 8) }, -3);
     unsafe { themis_rt_free(0, 0, 8, 8) };
     unsafe { themis_rt_free(0, 0, -1, 3) };
 }
@@ -208,7 +214,7 @@ fn arena_create_alloc_destroy_lifecycle() {
     assert_ne!(ptr, 0);
     unsafe { themis_rt_free(region, ptr, 16, 8) };
     unsafe { themis_rt_arena_destroy(region) };
-    assert_eq!(unsafe { themis_rt_alloc(region, 16, 8) }, 0);
+    assert_eq!(unsafe { themis_rt_alloc_checked(region, 16, 8) }, -3);
     unsafe { themis_rt_arena_destroy(region) };
     unsafe { themis_rt_arena_destroy(generation) };
     unsafe { themis_rt_arena_destroy(999_999) };

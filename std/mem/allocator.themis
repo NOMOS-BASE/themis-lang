@@ -66,7 +66,7 @@ module mem_allocator id "std.mem.allocator" generation 1 aliasing tree_borrows d
     let alignment_ok: Bool = alignment_valid(align)
     let size_ok: Bool = size gt 0
     let ptr: Int = if alignment_ok then (if size_ok then rt_alloc_raw(heap, size, align) else 0) else 0
-    ret if not alignment_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if ptr eq 0 then err("STD-E-MEM-01") else ok(ptr)
+    ret if not alignment_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if ptr gt 0 then ok(ptr) else err("STD-E-MEM-01")
   end
 
   // Release a block previously returned by `allocate` with the same arguments.

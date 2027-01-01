@@ -10,12 +10,17 @@ use std::process::Command;
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
-    let host_runtime_src = manifest_dir
-        .join("..")
-        .join("host-runtime")
-        .join("src")
-        .join("lib.rs");
-    println!("cargo:rerun-if-changed={}", host_runtime_src.display());
+    let host_runtime_dir = manifest_dir.join("..").join("host-runtime").join("src");
+    let host_runtime_src = host_runtime_dir.join("lib.rs");
+    // The archive is compiled directly with rustc, so Cargo does not track the
+    // sibling modules on its own; list every module compiled into the crate or
+    // an edit to resources.rs/macos.rs alone would leave a stale archive.
+    for name in ["lib.rs", "macos.rs", "resources.rs", "scheduler.rs", "tls.rs"] {
+        println!(
+            "cargo:rerun-if-changed={}",
+            host_runtime_dir.join(name).display()
+        );
+    }
     println!("cargo:rerun-if-changed=build.rs");
 
     let archive = out_dir.join("libthemis_host_runtime.a");

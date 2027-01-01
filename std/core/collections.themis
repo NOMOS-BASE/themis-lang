@@ -78,8 +78,8 @@ module collections id "std.core.collections" generation 1 aliasing tree_borrows 
     let new_len: Int = s.len add 1
     let size: Int = new_len mul 8
     let ptr: Int = if slot_ok then rt_alloc_raw(heap, size, 8) else 0
-    let freed: Unit = if (ptr ne 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
-    ret if not slot_ok then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, e0: if s.len eq 0 then value else s.e0, e1: if s.len eq 1 then value else s.e1, e2: if s.len eq 2 then value else s.e2, e3: if s.len eq 3 then value else s.e3 })
+    let freed: Unit = if (ptr gt 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret if not slot_ok then err("STD-E-COR-04") else if ptr le 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, e0: if s.len eq 0 then value else s.e0, e1: if s.len eq 1 then value else s.e1, e2: if s.len eq 2 then value else s.e2, e3: if s.len eq 3 then value else s.e3 })
   end
   export version 1 fn seq_range_check (s: sequence, start: Int, stop: Int) -> Result <Int, Text> effects none do
     let valid: Bool = (start ge 0) and (stop ge start) and (stop le s.len)
@@ -110,8 +110,8 @@ module collections id "std.core.collections" generation 1 aliasing tree_borrows 
     let new_len: Int = if present then m.len else m.len add 1
     let size: Int = new_len mul 8
     let ptr: Int = if has_room then rt_alloc_raw(heap, size, 8) else 0
-    let freed: Unit = if (ptr ne 0) and (m.ptr ne 0) then rt_free_raw(heap, m.ptr, m.len mul 8, 8) else unit
-    ret if not has_room then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (m.len eq 0) then key else m.k0, k1: if (not present) and (m.len eq 1) then key else m.k1, k2: if (not present) and (m.len eq 2) then key else m.k2, k3: if (not present) and (m.len eq 3) then key else m.k3, v0: if at0 then value else if (not present) and (m.len eq 0) then value else m.v0, v1: if at1 then value else if (not present) and (m.len eq 1) then value else m.v1, v2: if at2 then value else if (not present) and (m.len eq 2) then value else m.v2, v3: if at3 then value else if (not present) and (m.len eq 3) then value else m.v3 })
+    let freed: Unit = if (ptr gt 0) and (m.ptr ne 0) then rt_free_raw(heap, m.ptr, m.len mul 8, 8) else unit
+    ret if not has_room then err("STD-E-COR-04") else if ptr le 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (m.len eq 0) then key else m.k0, k1: if (not present) and (m.len eq 1) then key else m.k1, k2: if (not present) and (m.len eq 2) then key else m.k2, k3: if (not present) and (m.len eq 3) then key else m.k3, v0: if at0 then value else if (not present) and (m.len eq 0) then value else m.v0, v1: if at1 then value else if (not present) and (m.len eq 1) then value else m.v1, v2: if at2 then value else if (not present) and (m.len eq 2) then value else m.v2, v3: if at3 then value else if (not present) and (m.len eq 3) then value else m.v3 })
   end
   export version 1 fn map_lookup (m: map, key: Text) -> Result <Int, Text> effects none do
     let at0: Bool = (m.len gt 0) and (m.k0 eq key)
@@ -148,8 +148,8 @@ module collections id "std.core.collections" generation 1 aliasing tree_borrows 
     let new_len: Int = if present then s.len else s.len add 1
     let size: Int = new_len mul 8
     let ptr: Int = if has_room then rt_alloc_raw(heap, size, 8) else 0
-    let freed: Unit = if (ptr ne 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
-    ret if not has_room then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (s.len eq 0) then key else s.k0, k1: if (not present) and (s.len eq 1) then key else s.k1, k2: if (not present) and (s.len eq 2) then key else s.k2, k3: if (not present) and (s.len eq 3) then key else s.k3 })
+    let freed: Unit = if (ptr gt 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret if not has_room then err("STD-E-COR-04") else if ptr le 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (s.len eq 0) then key else s.k0, k1: if (not present) and (s.len eq 1) then key else s.k1, k2: if (not present) and (s.len eq 2) then key else s.k2, k3: if (not present) and (s.len eq 3) then key else s.k3 })
   end
   export version 1 fn set_get (s: set, key: Text) -> Result <Text, Text> effects none do
     let at0: Bool = (s.len gt 0) and (s.k0 eq key)

@@ -9,17 +9,18 @@ python3 tests/runtime-resources/run_runtime_resources_suite.py
 ## Result
 
 ```
-ALL 16 CHECKS PASS
+ALL 26 CHECKS PASS
 ```
 
-- Wrapper: `themis-run` and the probe fixture `themis-run-probe` (package `themis-runner`, std-only), built release by this runner from `compiler/Cargo.toml`.
-- Scope of this record: the implemented wrapper slice of `docs/design/runtime-resource-manager.md` (policy, detection, flags/env/config precedence, environment translation, pass-through, exit mapping, signals, run record, memory watchdog, CPU backstop). The native host-runtime memory-quota cases (explicit `STD-E-MEM-01/03/04`, arena/host-buffer credits, implicit fail-fast exit 70) are R1 in that design and are added to this suite after the host-runtime change lands; this record does not claim them.
-- Cases are Python-driven checks recorded below; the wrapper's own 35 unit and 16 black-box Rust tests are run with `cargo test -p themis-runner` and are not duplicated here.
-- `FEATURE-MAP.md` maps the owner requirement to these checks and the planned R1 cases; the runner fails when a check is missing from the map.
+- Binaries: `themis-run` and the probe fixture `themis-run-probe` (package `themis-runner`, std-only) and `themis-build` (package `themis-llvm`), built release by this runner from `compiler/Cargo.toml`.
+- Scope of this record: the implemented wrapper slice and the R1 native memory-quota slice of `docs/design/runtime-resource-manager.md`. Wrapper checks cover policy, detection, flags/env/config precedence, environment translation, pass-through, exit mapping, signals, run record, memory watchdog and CPU backstop. Native R1 checks build real Themis fixtures with `themis-build` against `std/host-bindings.json` artifact 0.6.0 and link the host runtime: explicit `STD-E-MEM-01/02/03/04` paths, arena credits, host-buffer producer `HOST-E-RESOURCE` (`-11`) and release credit, implicit `text_concat` fail-fast exit 70 with preserved stdout, and the default policy.
+- Cases are Python-driven checks recorded below; the wrapper's own 35 unit and 16 black-box Rust tests run with `cargo test -p themis-runner`, and the host-runtime tests (7 unit + 84 integration, including `--test resources`) run with `cargo test -p themis-host-runtime`; they are not duplicated here.
+- CPU budget/rate enforcement at runtime checkpoints, task/thread admission, low-cap stress and VM/post/dist quota are R2/R3 and are not claimed by this record. The stdlib read mappings of `-11` to `STD-E-MEM-01` and the four direct-into zero-copy functions land in the zero-copy rebase; the expected `host_runtime_archive_exports_exact_abi_names` gap (65 of 69 symbols) is noted in `FEATURE-MAP.md`.
+- `FEATURE-MAP.md` maps the owner requirement to these checks; the runner fails when a check is missing from the map.
 
 | check | expected | observed | status |
 | --- | --- | --- | --- |
-| `res_default_policy_auto` | policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB | jobs=8 tasks=72 threads=10 memory=4828790784 rate=85 policy=auto | pass |
+| `res_default_policy_auto` | policy auto; jobs 1..=256; threads=jobs+2; tasks=jobs+max(64,4*jobs); rate 85; budget 0; memory>=16MiB | jobs=8 tasks=72 threads=10 memory=6569672704 rate=85 policy=auto | pass |
 | `res_explicit_flags_env_contract` | nine effective env values; program args --jobs 9 pass through | jobs=2 tasks=8 threads=4 memory=67108864 budget=5000000 rate=50 policy=explicit args=['--jobs', '9'] | pass |
 | `res_scheduler_aliases` | THEMIS_RUNTIME_WORKERS=2 THEMIS_RUNTIME_TASK_QUEUE=8 THEMIS_RUNTIME_TASK_MEMORY=96MiB | THEMIS_RUNTIME_WORKERS=2 THEMIS_RUNTIME_TASK_QUEUE=8 THEMIS_RUNTIME_TASK_MEMORY=96MiB | pass |
 | `res_flag_validation` | 13 validation cases exit 2 with their RES-E-* code | 13/13 validations matched | pass |
@@ -29,9 +30,19 @@ ALL 16 CHECKS PASS
 | `res_report_schema` | themis.runtime_resources.v1 schema 1.0 fields, failure record, unwritable report exit 1 | schema and failure record checked | pass |
 | `res_app_signal_mapping` | child SIGABRT exits 134 with RES-E-APP-SIGNAL and SIGABRT | exit 134 | pass |
 | `res_sigint_forwarding` | wrapper exits 130 after forwarding SIGINT | exit 130 | pass |
-| `res_watchdog_memory` | 96 MiB allocation under 32 MiB budget is killed with exit 70 and RES-E-MEMORY-QUOTA | exit 70 in 0.05s | pass |
-| `res_cpu_backstop` | busy loop under 100ms CPU budget is stopped with exit 71 and RES-E-CPU-BUDGET | exit 71 in 1.02s | pass |
+| `res_watchdog_memory` | 96 MiB allocation under 32 MiB budget is killed with exit 70 and RES-E-MEMORY-QUOTA | exit 70 in 0.06s | pass |
+| `res_cpu_backstop` | busy loop under 100ms CPU budget is stopped with exit 71 and RES-E-CPU-BUDGET | exit 71 in 1.04s | pass |
 | `res_env_sanitization` | stale THEMIS_RESOURCE_* removed; unrelated environment preserved | stale removed, THEMIS_KEEP_ME=kept | pass |
 | `res_spawn_error` | missing program exits 127 with RES-E-SPAWN | exit 127 | pass |
 | `res_help_and_version` | --help lists flags and 85 percent default; --version prints themis-run 0.0.1 | help and version checked | pass |
-| `res_memory_clamp_warning` | 1024GiB request is clamped with RES-W-MEMORY-CLAMPED and effective memory below the request | memory=5215043584 warning present | pass |
+| `res_memory_clamp_warning` | 1024GiB request is clamped with RES-W-MEMORY-CLAMPED and effective memory below the request | memory=6470041600 warning present | pass |
+| `res_native_default_allocation` | 8MiB default-heap alloc/release completes under the runtime-detected default and wrapper default | direct and wrapper defaults exit 0 | pass |
+| `res_native_explicit_allocate_error` | allocate 16MiB under a 16MiB budget returns STD-E-MEM-01; 8MiB alloc+release succeeds; invalid alignment returns STD-E-MEM-02; zero size returns STD-E-MEM-01 | wrapper and direct-env runs exit 0 with no stderr | pass |
+| `res_native_region_codes` | unknown/dead arena -> STD-E-MEM-03, capacity overrun -> STD-E-MEM-04, bad alignment -> STD-E-MEM-02, checked quota refusal -> STD-E-MEM-01 | wrapper and direct-env runs exit 0 | pass |
+| `res_native_arena_credit` | 8MiB in arena1; 8MiB in arena2 refused with STD-E-MEM-01 under 16MiB/14MiB capacity; after arena_destroy(arena1) arena2's 8MiB succeeds | wrapper and direct-env runs exit 0 | pass |
+| `res_native_collections_alloc_error` | seq_push under a full 14MiB capacity returns err(STD-E-COR-02) and never frees/uses a negative pointer | exit 0 under 16MiB | pass |
+| `res_native_fs_read_alloc_error` | file_read under a full 14MiB capacity returns err(STD-E-FS-04) without using/freeing a negative pointer | exit 0 under 16MiB | pass |
+| `res_native_random_alloc_error` | rand_bytes under a full 14MiB capacity returns err(STD-E-CRY-03) without using/freeing a negative pointer | exit 0 under 16MiB | pass |
+| `res_native_host_buffer_quota_error` | fs_read_bytes host-buffer producer at full capacity returns -11 (HOST-E-RESOURCE) without terminating | exit 0 (program observed h == -11) under 16MiB | pass |
+| `res_native_host_buffer_credit` | after reading a 5-byte host buffer and releasing it, a full 14MiB allocation succeeds under the 16MiB budget (would fail-fast exit 70 if the 8-byte host buffer was not credited) | exit 0 under 16MiB | pass |
+| `res_native_implicit_text_fail_fast` | text_concat doubling on the default heap under 16MiB exits 70 with RES-E-MEMORY-QUOTA (not SIGABRT/SIGSEGV), preserves prior stdout, and completes under the default budget | wrapper and direct-env 16MiB runs exit 70 with diagnostic + preserved stdout; default exits 0 with result 268435456 | pass |

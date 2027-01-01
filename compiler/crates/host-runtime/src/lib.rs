@@ -27,8 +27,19 @@
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod macos;
+/// Runtime resource manager (memory quota, explicit checked allocation and
+/// implicit fail-fast). See docs/design/runtime-resource-manager.md.
+pub mod resources;
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod tls;
+mod scheduler;
+
+pub use scheduler::{
+    default_queue_capacity, parse_size_bytes, scheduler_configure, scheduler_is_initialized,
+    scheduler_stats, scheduler_worker_reports, workers_for_cpus, AffinityMode, AffinityStatus,
+    ConfigSource, PriorityStatus, SchedulerConfig, SchedulerConfigError, SchedulerStats,
+    WorkerPriority, WorkerReport, FIXED_THREADS, MAX_QUEUE_CAPACITY, MAX_WORKERS, MIN_WORKERS,
+};
 
 use std::alloc::{alloc as raw_alloc, dealloc as raw_dealloc, Layout};
 use std::collections::HashMap;
@@ -39,7 +50,6 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
-use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Capability class identifiers provisioned from `entry_grants`.
@@ -247,12 +257,12 @@ struct ArenaData {
 
 struct TaskData {
     completion: Arc<TaskCompletion>,
-    thread: Option<JoinHandle<()>>,
 }
 
-/// Completion cell shared with a running child thread. The child records its
-/// status once and wakes every joiner; a joiner that took the OS thread handle
-/// joins it before reading the status.
+/// Completion cell shared with a queued or running child job. The worker or
+/// helping joiner that executes the body records its status once and wakes
+/// every joiner; later joins read the recorded status without touching a
+/// scheduler deque.
 struct TaskCompletion {
     status: Mutex<Option<i64>>,
     ready: Condvar,
@@ -285,6 +295,11 @@ impl TaskCompletion {
             guard = self.ready.wait(guard).unwrap_or_else(|e| e.into_inner());
         }
     }
+
+    /// Non-blocking status query used by the scheduler's join helper loop.
+    fn try_status(&self) -> Option<i64> {
+        *self.status.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 #[derive(Default)]
@@ -297,16 +312,15 @@ struct ScopeData {
 
 /// Child entry point convention for `themis_rt_task_spawn`: a C-ABI function
 /// taking the opaque `env_ptr` and returning the child status (0 success,
-/// nonzero failure). The body runs on its own host thread. The `C-unwind`
-/// entry ABI is call-compatible with C/LLVM-generated Themis functions and
-/// lets a Rust child panic be caught and reported as a failure status instead
-/// of aborting the process.
-type TaskEntry = unsafe extern "C-unwind" fn(i64) -> i64;
+/// nonzero failure). The body runs on a pool worker or on a helping joiner
+/// thread; `spawn` itself never executes it inline. The `C-unwind` entry ABI
+/// is call-compatible with C/LLVM-generated Themis functions and lets a Rust
+/// child panic be caught and reported as a failure status instead of aborting
+/// the process.
+pub(crate) type TaskEntry = unsafe extern "C-unwind" fn(i64) -> i64;
 
 /// `themis_rt_task_join` status for an invalid or unknown handle.
 const TASK_STATUS_INVALID: i64 = -1;
-/// `themis_rt_task_join` status when a child body panics.
-const TASK_STATUS_PANIC: i64 = -2;
 
 impl Runtime {
     fn new() -> Self {
@@ -404,6 +418,9 @@ pub fn clear_module_registry_for_test() {
 /// is a no-op success. Always returns 0; the extern wrapper rejects null
 /// pointers with a positive length and negative lengths with 1.
 pub fn init_runtime(meta: &[u8]) -> i32 {
+    // The resource policy is read before any runtime allocation: an invalid
+    // contract or a budget below the minimum terminates here with exit 2/70.
+    resources::init();
     if !meta.is_empty() {
         let mut rt = state();
         let bytes = meta.to_vec();
@@ -540,6 +557,11 @@ pub fn output_open_path(path: &[u8]) -> i64 {
         return -1;
     }
     let path = Path::new(OsStr::from_bytes(path));
+    // Charge the fixed sink capacity before creating/truncating the file so a
+    // refused open cannot destroy an existing output file.
+    if !resources::try_charge(OUTPUT_SINK_BUFFER_BYTES as u64, true) {
+        return -1;
+    }
     let file = match OpenOptions::new()
         .write(true)
         .create(true)
@@ -547,7 +569,10 @@ pub fn output_open_path(path: &[u8]) -> i64 {
         .open(path)
     {
         Ok(file) => file,
-        Err(_) => return -1,
+        Err(_) => {
+            resources::release(OUTPUT_SINK_BUFFER_BYTES as u64);
+            return -1;
+        }
     };
     let sink = OutputSink {
         writer: Arc::new(Mutex::new(BufWriter::with_capacity(
@@ -597,6 +622,7 @@ pub fn output_close(handle: i64) -> i32 {
             None => return 1,
         }
     };
+    resources::release(OUTPUT_SINK_BUFFER_BYTES as u64);
     let mut writer = match sink.writer.lock() {
         Ok(guard) => guard,
         Err(_) => return 1,
@@ -655,9 +681,15 @@ pub fn finish_runtime(status: i64) -> i32 {
             .collect();
         for handle in release_handles {
             match rt.handles.remove(&handle) {
-                Some(HandleEntry::Arena(data)) => dealloc_arena(data),
+                Some(HandleEntry::Arena(data)) => {
+                    dealloc_arena(data);
+                    resources::release_allocator(handle);
+                }
                 Some(HandleEntry::HostBuf(data)) => released_buffers.push(data),
-                Some(HandleEntry::Output(data)) => output_sinks.push(data),
+                Some(HandleEntry::Output(data)) => {
+                    resources::release(OUTPUT_SINK_BUFFER_BYTES as u64);
+                    output_sinks.push(data);
+                }
                 Some(HandleEntry::File(_))
                 | Some(HandleEntry::Dir(_))
                 | Some(HandleEntry::DirEntry(_))
@@ -677,80 +709,176 @@ pub fn finish_runtime(status: i64) -> i32 {
             let _ = writer.flush();
         }
     }
+    crate::scheduler::log_summary_if_enabled();
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
     (status & 0xFF) as i32
 }
 
-/// `themis_rt_alloc`: allocates from the default heap (`allocator == 0`) or a
-/// live arena handle. Returns 0 for invalid size/alignment, unknown allocator,
-/// or allocation failure. Size must be > 0 and align a power of two in 1..=8.
+/// `themis_rt_alloc`: the **implicit/generated** allocation path (ABI 0.6.0).
+/// Allocates from the default heap (`allocator == 0`) or a live arena handle.
+/// Returns a valid pointer or performs the implicit fail-fast: a clean
+/// `themis-runtime: RES-E-MEMORY-QUOTA: ...` (or `RES-E-ALLOCATION-FAILED`)
+/// diagnostic and exit 70. Generated code never receives 0. Explicit callers
+/// use [`rt_alloc_checked`].
 pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
     let align = match valid_align(align) {
         Some(a) => a,
-        None => return 0,
+        None => {
+            resources::fail_fast_invalid("unsupported alignment (power of two in 1..=8 required)")
+        }
     };
     if size <= 0 {
-        return 0;
+        resources::fail_fast_invalid("non-positive allocation size");
     }
-    let size = match usize::try_from(size) {
+    let size_usize = match usize::try_from(size) {
         Ok(s) => s,
-        Err(_) => return 0,
+        Err(_) => resources::fail_fast_invalid("allocation size does not fit usize"),
     };
-    let layout = match Layout::from_size_align(size, align) {
+    let layout = match Layout::from_size_align(size_usize, align) {
         Ok(l) => l,
-        Err(_) => return 0,
+        Err(_) => resources::fail_fast_invalid("allocation layout is invalid"),
     };
+    let charge = size_usize as u64;
     if allocator == 0 {
+        if !resources::try_charge(charge, false) {
+            let snap = resources::snapshot();
+            resources::fail_fast_memory(
+                charge,
+                snap.accounted_bytes,
+                snap.capacity_bytes,
+                snap.limit_bytes,
+            );
+        }
         let ptr = unsafe { raw_alloc(layout) };
         if ptr.is_null() {
-            0
-        } else {
-            record_alloc(size);
+            resources::release(charge);
+            resources::fail_fast_invalid("OS allocation failed after the budget check");
+        }
+        resources::record(ptr as usize, size_usize, align, 0);
+        record_alloc(size_usize);
+        return ptr as usize as i64;
+    }
+    // Arena allocations are made under the runtime lock, as before, so an
+    // arena cannot be destroyed between the liveness check and the allocation.
+    let mut rt = state();
+    let pointer = match rt.handles.get_mut(&allocator) {
+        Some(HandleEntry::Arena(data)) => {
+            if !resources::try_charge(charge, false) {
+                // Process exit path; the diagnostic path takes no runtime lock.
+                let snap = resources::snapshot();
+                resources::fail_fast_memory(
+                    charge,
+                    snap.accounted_bytes,
+                    snap.capacity_bytes,
+                    snap.limit_bytes,
+                );
+            }
+            let ptr = unsafe { raw_alloc(layout) };
+            if ptr.is_null() {
+                resources::release(charge);
+                resources::fail_fast_invalid("OS allocation failed after the budget check");
+            }
+            data.allocations.push((ptr as usize, layout));
+            // Record before releasing the handle lock so a concurrent
+            // arena_destroy cannot credit the arena between push and record.
+            resources::record(ptr as usize, size_usize, align, allocator);
+            record_alloc(size_usize);
             ptr as usize as i64
         }
-    } else {
-        let mut rt = state();
-        match rt.handles.get_mut(&allocator) {
-            Some(HandleEntry::Arena(data)) => {
-                let ptr = unsafe { raw_alloc(layout) };
-                if ptr.is_null() {
-                    return 0;
-                }
-                data.allocations.push((ptr as usize, layout));
-                record_alloc(size);
-                ptr as usize as i64
-            }
-            _ => 0,
+        _ => {
+            drop(rt);
+            resources::fail_fast_invalid("unknown or dead allocator handle");
         }
+    };
+    drop(rt);
+    pointer
+}
+
+/// `themis_rt_alloc_checked`: the **explicit** allocation path (ABI 0.6.0).
+/// Returns a positive pointer on success, or a negative closed status:
+/// `-1` invalid arguments (non-positive size, unsupported alignment/layout),
+/// `-2` quota refused or OS allocation failed, `-3` unknown or dead allocator
+/// handle. `0` is never returned and the call never terminates the process.
+pub fn rt_alloc_checked(allocator: i64, size: i64, align: i64) -> i64 {
+    let align = match valid_align(align) {
+        Some(a) => a,
+        None => return resources::ALLOC_STATUS_INVALID,
+    };
+    if size <= 0 {
+        return resources::ALLOC_STATUS_INVALID;
     }
+    let size_usize = match usize::try_from(size) {
+        Ok(s) => s,
+        Err(_) => return resources::ALLOC_STATUS_INVALID,
+    };
+    let layout = match Layout::from_size_align(size_usize, align) {
+        Ok(l) => l,
+        Err(_) => return resources::ALLOC_STATUS_INVALID,
+    };
+    let charge = size_usize as u64;
+    if allocator == 0 {
+        if !resources::try_charge(charge, true) {
+            return resources::ALLOC_STATUS_EXHAUSTED;
+        }
+        let ptr = unsafe { raw_alloc(layout) };
+        if ptr.is_null() {
+            resources::release(charge);
+            return resources::ALLOC_STATUS_EXHAUSTED;
+        }
+        resources::record(ptr as usize, size_usize, align, 0);
+        record_alloc(size_usize);
+        return ptr as usize as i64;
+    }
+    let mut rt = state();
+    let pointer = match rt.handles.get_mut(&allocator) {
+        Some(HandleEntry::Arena(data)) => {
+            if !resources::try_charge(charge, true) {
+                return resources::ALLOC_STATUS_EXHAUSTED;
+            }
+            let ptr = unsafe { raw_alloc(layout) };
+            if ptr.is_null() {
+                resources::release(charge);
+                return resources::ALLOC_STATUS_EXHAUSTED;
+            }
+            data.allocations.push((ptr as usize, layout));
+            // Ledger the block while the handle lock is held so arena_destroy
+            // cannot miss it and credit the arena without this allocation.
+            resources::record(ptr as usize, size_usize, align, allocator);
+            record_alloc(size_usize);
+            ptr as usize as i64
+        }
+        _ => return resources::ALLOC_STATUS_DEAD_ALLOCATOR,
+    };
+    drop(rt);
+    pointer
 }
 
 /// `themis_rt_free`: frees default-heap memory when `allocator == 0`. Arena
 /// allocations are released wholesale at arena destroy, so this is a no-op for
 /// arena and unknown handles. Invalid pointer, size or alignment is a no-op.
-pub fn rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
-    if ptr == 0 {
+/// The recorded ledger entry supplies the exact size/alignment and credits the
+/// quota; the caller's size/alignment arguments are accepted for ABI
+/// compatibility.
+pub fn rt_free(allocator: i64, ptr: i64, _size: i64, _align: i64) {
+    if ptr == 0 || allocator != 0 {
         return;
     }
-    let align = match valid_align(align) {
-        Some(a) => a,
-        None => return,
+    let Some(record) = resources::take(ptr as usize) else {
+        return;
     };
-    if size <= 0 {
+    if record.allocator != 0 {
+        // A default-heap free never releases an arena-owned block: put the
+        // entry back for arena destroy and leave the block alone.
+        resources::record(ptr as usize, record.size, record.align, record.allocator);
         return;
     }
-    let size = match usize::try_from(size) {
-        Ok(s) => s,
+    let layout = match Layout::from_size_align(record.size, record.align) {
+        Ok(layout) => layout,
         Err(_) => return,
     };
-    let layout = match Layout::from_size_align(size, align) {
-        Ok(l) => l,
-        Err(_) => return,
-    };
-    if allocator == 0 {
-        unsafe { raw_dealloc(ptr as usize as *mut u8, layout) };
-    }
+    unsafe { raw_dealloc(ptr as usize as *mut u8, layout) };
+    resources::release(record.size as u64);
 }
 
 /// `themis_rt_arena_create`: creates an arena handle for scope 1 (region) or
@@ -781,6 +909,7 @@ pub fn arena_destroy(handle: i64) {
     }
     if let Some(HandleEntry::Arena(data)) = rt.handles.remove(&handle) {
         dealloc_arena(data);
+        resources::release_allocator(handle);
     }
 }
 
@@ -1011,16 +1140,17 @@ pub fn log_write_record(sink: i64, severity: i64, payload: &[u8]) -> i32 {
     0
 }
 
-/// `themis_rt_task_spawn`: launches one child task body on its own host
-/// thread under a positive task scope, auto-creating the scope. `fn_ptr` is a
+/// `themis_rt_task_spawn`: submits one child task body to the bounded worker
+/// pool under a positive task scope, auto-creating the scope. `fn_ptr` is a
 /// C-ABI code pointer with signature `(env_ptr: i64) -> i64` (the child
 /// returns 0 on success and a nonzero failure status); `env_ptr` is passed to
 /// the body unchanged. Returns the positive task handle immediately, or 0 on
 /// refusal: non-positive scope, already-cancelled scope, non-positive
-/// `fn_ptr` (ABI UB-10; valid code addresses are positive), or a failed thread
-/// launch. The child body is still executed when
-/// the scope is later cancelled; cancellation is cooperative through
-/// `task_checkpoint` and does not preempt a running child.
+/// `fn_ptr` (ABI UB-10; valid code addresses are positive), a full queue or
+/// memory admission budget, or a pool with no started worker. The child body
+/// runs on a pool worker or on a joining thread that helps while waiting; it
+/// is not executed inline by `task_spawn`. Cancellation is cooperative
+/// through `task_checkpoint` and does not preempt a running or queued child.
 pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     if scope <= 0 || fn_ptr <= 0 {
         return 0;
@@ -1031,31 +1161,16 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     }
     let handle = rt.alloc_handle();
     let completion = Arc::new(TaskCompletion::new());
-    let child_completion = Arc::clone(&completion);
     // The ABI fixes `fn` as an 8-byte code pointer; `fn_ptr` is nonzero here.
     let entry: TaskEntry = unsafe { std::mem::transmute(fn_ptr as usize as *const ()) };
-    let thread = std::thread::Builder::new()
-        .name(format!("themis-task-{handle}"))
-        .spawn(move || {
-            // Catch unwinding so a panicking child is reported as a failure
-            // status instead of tearing down the host runtime process.
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-                entry(env_ptr)
-            }));
-            child_completion.finish(result.unwrap_or(TASK_STATUS_PANIC));
-        });
-    let thread = match thread {
-        Ok(thread) => thread,
-        Err(_) => return 0,
-    };
+    if scheduler::submit(handle, entry, env_ptr, Arc::clone(&completion)).is_err() {
+        return 0;
+    }
     let scope_data = rt.scopes.entry(scope).or_default();
     scope_data.tasks.push(handle);
     rt.handles.insert(
         handle,
-        HandleEntry::Task(TaskData {
-            completion,
-            thread: Some(thread),
-        }),
+        HandleEntry::Task(TaskData { completion }),
     );
     handle
 }
@@ -1063,22 +1178,19 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
 /// `themis_rt_task_join`: waits for a child task to finish and returns its
 /// status. Status convention: 0 success; a nonzero child status is propagated
 /// unchanged; -1 for an invalid or unknown handle; -2 when the child body
-/// panicked. Idempotent and safe for concurrent joiners: the first joiner
-/// joins the OS thread, later joiners wait on the shared completion cell.
+/// panicked. Idempotent and safe for concurrent joiners: the status lives in
+/// the shared completion cell, and a joining worker or helper executes queued
+/// jobs (target-first) while it waits so nested spawn/join cannot exhaust the
+/// pool. The runtime `STATE` lock is never held while waiting.
 pub fn task_join(handle: i64) -> i64 {
-    let (completion, thread) = {
-        let mut rt = state();
-        match rt.handles.get_mut(&handle) {
-            Some(HandleEntry::Task(task)) => (Arc::clone(&task.completion), task.thread.take()),
+    let completion = {
+        let rt = state();
+        match rt.handles.get(&handle) {
+            Some(HandleEntry::Task(task)) => Arc::clone(&task.completion),
             _ => return TASK_STATUS_INVALID,
         }
     };
-    if let Some(thread) = thread {
-        if thread.join().is_err() {
-            completion.finish(TASK_STATUS_PANIC);
-        }
-    }
-    completion.wait()
+    scheduler::join(handle, &completion)
 }
 
 /// `themis_rt_task_cancel`: cancels a positive task scope, auto-creating it.
@@ -1499,6 +1611,12 @@ pub extern "C" fn themis_rt_alloc(allocator: i64, size: i64, align: i64) -> i64 
     rt_alloc(allocator, size, align)
 }
 
+/// `themis_rt_alloc_checked` wrapper (ABI 0.6.0 explicit checked allocation).
+#[no_mangle]
+pub extern "C" fn themis_rt_alloc_checked(allocator: i64, size: i64, align: i64) -> i64 {
+    rt_alloc_checked(allocator, size, align)
+}
+
 /// `themis_rt_free` wrapper.
 #[no_mangle]
 pub extern "C" fn themis_rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
@@ -1802,6 +1920,12 @@ pub fn process_init(argc: i64, argv: i64) -> i32 {
     #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
     {
         let _ = (argc, argv);
+        // Targets without the macOS process snapshot still recognize the
+        // runtime flags so `--themis-runtime-*` configuration behaves alike.
+        let args: Vec<Vec<u8>> = std::env::args_os()
+            .map(|arg| arg.as_bytes().to_vec())
+            .collect();
+        let _ = scheduler::record_argv_flags(&args);
         0
     }
 }

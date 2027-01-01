@@ -21,24 +21,31 @@ runner checks that every check name below appears in this file.
 | Wrapper memory watchdog on the direct child; clean status 70 and `RES-E-MEMORY-QUOTA` | 6.1, 7 | `res_watchdog_memory`; crate test `watchdog_terminates_a_memory_hog_with_clean_status` | wrapper implemented |
 | CPU budget backstop: `RLIMIT_CPU`/SIGXCPU maps to exit 71 and `RES-E-CPU-BUDGET` | 5.4, 6.1, 7 | `res_cpu_backstop`; crate test `watchdog_terminates_a_cpu_hog_with_clean_status` | wrapper implemented (runtime checkpoints R2) |
 | Spawn errors: missing program exit 127 with `RES-E-SPAWN` | 3.5 | `res_spawn_error`; crate test `missing_program_is_a_spawn_error` | wrapper implemented |
-| Memory quota accounting for default heap, arenas and host buffers (charge before allocate, credit on free/arena destroy/buffer release/finish) | 4.1, 4.2, 4.4 | R1 native cases: `res_native_explicit_allocate_error`, `res_native_arena_credit`, `res_native_host_buffer_credit`, `res_native_host_buffer_quota_error` | planned after GO |
-| Explicit allocator APIs return `STD-E-MEM-01`/`-02`/`-03`/`-04` instead of terminating | 4.3, 5.1, 5.2 | R1 native cases: `res_native_explicit_allocate_error`, `res_native_region_codes`; crate tests `policy::tests::*` | planned after GO |
-| Allocator bindings in the stdlib: all five `rt_alloc_raw` bindings rebound to `_themis_rt_alloc_checked` (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random); negative statuses never used/freed, existing Result codes kept (STD-E-COR-02, STD-E-FS-04, STD-E-CRY-03) | 4.3, 5.2, 9.1 | R1 native cases: `res_native_collections_alloc_error`, `res_native_fs_read_alloc_error`, `res_native_random_alloc_error` | planned after GO (lead option A authorized) |
-| ABI 0.6.0 closed set is 69 published symbols (61 + 4 direct-into + alloc_checked + 3 output-sink); binding layer `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0 and count 69 | 5.2, 9.1 | wrapper checks unaffected; R1 binding-layer change verified by `cargo test -p themis-llvm` / stdlib harness | planned after GO |
-| Implicit allocations fail fast with clean diagnostic and exit 70/71, no abort/segfault, output before failure preserved | 5.3, 6.4 | R1 native cases: `res_native_implicit_text_fail_fast`, `res_native_implicit_alloc_fail_fast`, `res_native_cpu_budget_fail_fast`; wrapper `res_runtime_fail_fast_statuses` exercises the status pass-through with the probe | status pass-through now; runtime fail-fast planned after GO |
-| Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | R1/R2 native cases: `res_native_task_admission` | planned after GO and scheduler work |
+| Memory quota accounting for default heap, arenas and host buffers (charge before allocate, credit on free/arena destroy/buffer release/finish) | 4.1, 4.2, 4.4 | `res_native_default_allocation`, `res_native_arena_credit`, `res_native_host_buffer_credit`, `res_native_host_buffer_quota_error`; host-runtime crate test `memory_budget_ledger_and_checked_allocator_statuses` (`tests/resources.rs`, includes arena/host-buffer/output-sink credits and `-11` refusal) | implemented in R1 |
+| Explicit allocator APIs return `STD-E-MEM-01`/`-02`/`-03`/`-04` instead of terminating | 4.3, 5.1, 5.2 | `res_native_explicit_allocate_error`, `res_native_region_codes`, `res_native_arena_credit`; host-runtime crate test `memory_budget_ledger_and_checked_allocator_statuses` (`ALLOC_STATUS_INVALID`/`EXHAUSTED`/`DEAD_ALLOCATOR`) | implemented in R1 |
+| Allocator bindings in the stdlib: all five `rt_alloc_raw` bindings rebound to `_themis_rt_alloc_checked` (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random); negative statuses never used/freed, existing Result codes kept (STD-E-COR-02, STD-E-FS-04, STD-E-CRY-03) | 4.3, 5.2, 9.1 | `res_native_collections_alloc_error`, `res_native_fs_read_alloc_error`, `res_native_random_alloc_error`; `res_native_explicit_allocate_error` and `res_native_region_codes` cover `std.mem.allocator`/`std.mem.region` | implemented in R1 (lead option A) |
+| ABI 0.6.0 closed set is 69 published symbols (61 + 4 direct-into + alloc_checked + 3 output-sink); binding layer `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0 and count 69 | 5.2, 9.1 | native fixtures compile with `--host-bindings std/host-bindings.json` at artifact 0.6.0; binding layer verified by `cargo test -p themis-llvm` and the stdlib harness | implemented in R1 (A landed 69/0.6.0; five bindings rebound here) |
+| Implicit allocations fail fast with clean diagnostic and exit 70/71, no abort/segfault, output before failure preserved | 5.3, 6.4 | `res_native_implicit_text_fail_fast` (both wrapper 16MiB and direct-env launch; prior stdout preserved; no signal status); wrapper `res_runtime_fail_fast_statuses` exercises status pass-through with the probe | R1 text_concat fail-fast implemented; invalid-argument implicit fail-fast and CPU budget fail-fast remain R2 |
+| Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | R2 native cases: `res_native_task_admission`; scheduler suite `tests/runtime-tasks` | R2; scheduler-dev owns worker/queue/task admission |
 | Safe no-crash and no-swap layers; declared residual unaccounted allocations | 6, 6.4 | wrapper status checks plus R1/R2 stress cases `res_native_low_cap_stress`, `res_native_swap_excluded` | wrapper now; runtime planned |
 | Native/VM/post/dist integration with the same environment contract | 9 | wrapper checks above; R2/R3 cases `res_vm_quota`, `res_post_quota`, `res_dist_invocation_quota` | planned |
 | Help and version | 3.1 | `res_help_and_version` | wrapper implemented |
 
 ## Not covered by this suite at this record
 
-- Native host-runtime memory accounting, explicit allocator error paths and
-  implicit fail-fast are R1 of the design and are not implemented; the wrapper
-  tests use the probe fixture, not a compiled Themis application.
+- CPU budget/rate enforcement at runtime checkpoints, task/thread admission,
+  low-cap stress, swap exclusion and the scheduler worker/queue integration are
+  R2 and remain scheduled after the scheduler slot; the wrapper CPU backstop is
+  covered by `res_cpu_backstop`.
 - VM, `themis-post-run` and distributed evaluator quota enforcement are R2/R3.
+- The stdlib read error mappings of `-11` to `STD-E-MEM-01` are owned by the
+  zero-copy workstream and land in its rebase; the R1 checks here prove the
+  runtime producer status and the allocator bindings/error codes.
 - The wrapper watchdog samples only the direct child; descendants are not
   covered.
 - The declared residuals of design section 6.4 (unaccounted Rust allocation
   abort, OS OOM SIGKILL, stack overflow, non-preemptive CPU budget) are not
   clean-exit claims and have no pass/fail assertion here.
+- `host_runtime_archive_exports_exact_abi_names` still reports the four
+  not-yet-implemented direct-into zero-copy symbols until the zero-copy slot
+  adds them; it is an expected remaining failure, not an R1 regression.

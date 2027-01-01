@@ -1,0 +1,25 @@
+module res id "qa.res.res" generation 1 aliasing tree_borrows do
+// Native R1 implicit-allocation fixture: text_concat doubles an 8-byte text 25
+// times through the default heap inside a lexical region. Allocations are
+// generated code and call the implicit `_themis_rt_alloc` path; under a 16 MiB
+// budget the runtime must fail fast with RES-E-MEMORY-QUOTA and exit 70.
+//
+// The entry takes an allocator parameter because an Allocator value can only
+// be a function parameter; the suite links this library object with a small C
+// launcher that passes the host default heap handle 0 (the same convention as
+// the stdlib QA harness). It is compiled with `themis-build --lib` and linked
+// against the host-runtime archive, not through `themis_main` (whose entry
+// signature is nullary and cannot obtain an Allocator value).
+  fn grow (allocator heap: Allocator, n: Int, acc: Text) -> Int effects memory_mutate do
+    region rr alloc heap do
+      let next: Text = text_concat(acc, acc, heap)
+      ret if n le 0 then text_len(next) else grow(heap, n sub 1, next)
+    end
+  end
+
+  export version 1 fn res_run (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rr alloc heap do
+      ret grow(heap, 24, "ABCDEFGH")
+    end
+  end
+end
