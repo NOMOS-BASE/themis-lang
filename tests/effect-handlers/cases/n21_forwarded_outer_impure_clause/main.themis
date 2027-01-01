@@ -1,0 +1,19 @@
+module m id "themis.post.effect.n21" generation 1 aliasing tree_borrows do
+  effect Outer do
+    fn outer_op() -> Int effects none
+  end
+  effect Inner do
+    fn inner_op() -> Int effects none
+  end
+  fn spawn_and_join() -> Int effects none do
+    detached task helper do
+      sleep_ms(5)
+      ret unit
+    end
+    ret join_tasks()
+  end
+  fn main() -> Int effects none do
+    let result = handler (handler (perform outer_op() add perform inner_op()) with { return x -> x, inner_op() -> resume(1) add resume(2) }) with { return x -> x, outer_op() -> resume(spawn_and_join()) }
+    ret result
+  end
+end

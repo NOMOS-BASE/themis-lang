@@ -55,6 +55,31 @@ pub struct EffectInfo {
     pub ops: Vec<OpDecl>,
 }
 
+/// Resolution of one `perform` site found by [`ModuleIndex::resolve_performs`].
+///
+/// The runtime uses this to implement the forwarded-operation replay-safety
+/// rule: a handled body or return clause that can forward an operation to an
+/// *enclosing* handler can only be replay-safe when the enclosing frame's
+/// matching clause is itself replay-pure (transitively for operations that
+/// clause forwards).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PerformTarget {
+    /// Handled by a `handler` expression nested inside the walked expression.
+    /// Nested handlers are checked by `replay_safe` (their clauses must be
+    /// replay-pure), so a forwarded operation inside them is not a new risk.
+    Nested,
+    /// Handled by the handler frame whose own operation clause names were
+    /// passed to `resolve_performs`.
+    Own,
+    /// Handled by an enclosing handler frame. `index` is the position in the
+    /// nearest-first `enclosing` slice passed to `resolve_performs` (`0` is
+    /// the nearest enclosing frame).
+    Enclosing { index: usize, op: String },
+    /// No nested, own or enclosing handler claims the operation; it would be
+    /// `POST-RUN-UNHANDLED-PERFORM` at runtime.
+    Unhandled { op: String },
+}
+
 /// Executable top-level functions and declared effects of one module.
 #[derive(Clone, Debug)]
 pub struct ModuleIndex {
@@ -443,6 +468,287 @@ impl ModuleIndex {
             ));
         }
         Ok(())
+    }
+
+    // ------------------------------------------------------------------
+    // Forwarded-operation resolution
+    // ------------------------------------------------------------------
+
+    /// Resolve every `perform` reachable from `expr` to the handler that would
+    /// claim it, for the forwarded-operation replay-safety rule.
+    ///
+    /// `own_ops` are the operation clause names of the handler frame being
+    /// checked (active while its body is evaluated; pass an empty set for a
+    /// `return` clause, during which that frame is off the handler stack).
+    /// `enclosing` lists the enclosing handler frames' clause names in
+    /// **nearest-first** order. Direct calls to module functions are walked
+    /// transitively (recursion is bounded with an in-progress set), nested
+    /// `handler` expressions push their clause names only for their body (a
+    /// handler frame is off the stack while its own clauses run), and `perform`
+    /// arguments are visited before the operation they belong to.
+    pub fn resolve_performs(
+        &self,
+        expr: &Expr,
+        own_ops: &HashSet<String>,
+        enclosing: &[HashSet<String>],
+    ) -> Vec<PerformTarget> {
+        let mut out = Vec::new();
+        let mut nested: Vec<HashSet<String>> = Vec::new();
+        let mut in_progress: HashSet<String> = HashSet::new();
+        self.walk_performs_expr(
+            expr,
+            own_ops,
+            enclosing,
+            &mut nested,
+            &mut in_progress,
+            &mut out,
+        );
+        out
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk_performs_expr(
+        &self,
+        expr: &Expr,
+        own_ops: &HashSet<String>,
+        enclosing: &[HashSet<String>],
+        nested: &mut Vec<HashSet<String>>,
+        in_progress: &mut HashSet<String>,
+        out: &mut Vec<PerformTarget>,
+    ) {
+        if let Some(ext) = &expr.ext {
+            match ext {
+                ExprExt::Panic { operand, .. } | ExprExt::Propagate { operand } => {
+                    self.walk_performs_expr(operand, own_ops, enclosing, nested, in_progress, out);
+                }
+                ExprExt::Attenuate { .. } => {}
+                ExprExt::ConvertTo { operand, .. } => {
+                    self.walk_performs_expr(operand, own_ops, enclosing, nested, in_progress, out);
+                }
+            }
+        }
+        match &expr.kind {
+            ExprKind::Int { .. }
+            | ExprKind::Float { .. }
+            | ExprKind::String { .. }
+            | ExprKind::Bool(_)
+            | ExprKind::Unit
+            | ExprKind::Ident(_)
+            | ExprKind::Alloc { .. }
+            | ExprKind::Load { .. } => {}
+            ExprKind::BinOp { lhs, rhs, .. } => {
+                self.walk_performs_expr(lhs, own_ops, enclosing, nested, in_progress, out);
+                self.walk_performs_expr(rhs, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Not { expr }
+            | ExprKind::Move { expr }
+            | ExprKind::Paren { inner: expr }
+            | ExprKind::Atomic { inner: expr }
+            | ExprKind::Declassify { expr }
+            | ExprKind::Field { base: expr, .. } => {
+                self.walk_performs_expr(expr, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Borrow { target, .. } => {
+                self.walk_performs_expr(target, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Tuple(items) | ExprKind::ArrayLit(items) => {
+                for item in items {
+                    self.walk_performs_expr(item, own_ops, enclosing, nested, in_progress, out);
+                }
+            }
+            ExprKind::RecordLit(fields) => {
+                for field in fields {
+                    self.walk_performs_expr(
+                        &field.value,
+                        own_ops,
+                        enclosing,
+                        nested,
+                        in_progress,
+                        out,
+                    );
+                }
+            }
+            ExprKind::If {
+                cond,
+                then_branch,
+                else_branch,
+            } => {
+                self.walk_performs_expr(cond, own_ops, enclosing, nested, in_progress, out);
+                self.walk_performs_expr(then_branch, own_ops, enclosing, nested, in_progress, out);
+                self.walk_performs_expr(else_branch, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                self.walk_performs_expr(scrutinee, own_ops, enclosing, nested, in_progress, out);
+                for arm in arms {
+                    self.walk_performs_expr(
+                        &arm.body,
+                        own_ops,
+                        enclosing,
+                        nested,
+                        in_progress,
+                        out,
+                    );
+                }
+            }
+            ExprKind::Store { value, .. } => {
+                self.walk_performs_expr(value, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Cas {
+                expected, desired, ..
+            } => {
+                self.walk_performs_expr(expected, own_ops, enclosing, nested, in_progress, out);
+                self.walk_performs_expr(desired, own_ops, enclosing, nested, in_progress, out);
+            }
+            ExprKind::Dispatch { args, .. } => {
+                for arg in args {
+                    self.walk_performs_expr(arg, own_ops, enclosing, nested, in_progress, out);
+                }
+            }
+            ExprKind::Call { callee, args } => {
+                // A direct call to a module function is walked transitively: a
+                // replay-pure body may call helpers, and a helper's `perform`
+                // is forwarded to the same dynamic handler stack. A cycle is
+                // cut by the in-progress set; the function's first visit
+                // already collected its operations.
+                match &callee.kind {
+                    ExprKind::Ident(ident) if self.fns.contains_key(&ident.name) => {
+                        if in_progress.insert(ident.name.clone()) {
+                            if let Some(function) = self.function(&ident.name) {
+                                let body = function.body.clone();
+                                self.walk_performs_stmts(
+                                    &body,
+                                    own_ops,
+                                    enclosing,
+                                    nested,
+                                    in_progress,
+                                    out,
+                                );
+                            }
+                            in_progress.remove(&ident.name);
+                        }
+                    }
+                    _ => {
+                        self.walk_performs_expr(
+                            callee,
+                            own_ops,
+                            enclosing,
+                            nested,
+                            in_progress,
+                            out,
+                        );
+                    }
+                }
+                for arg in args {
+                    self.walk_performs_expr(arg, own_ops, enclosing, nested, in_progress, out);
+                }
+            }
+            ExprKind::Handler { body, clauses } => {
+                let ops: HashSet<String> = clauses
+                    .iter()
+                    .filter_map(|clause| match clause {
+                        HandlerClause::Op { op, .. } => Some(op.name.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                nested.push(ops);
+                self.walk_performs_expr(body, own_ops, enclosing, nested, in_progress, out);
+                nested.pop();
+                // The handler frame is off the dynamic stack while its clauses
+                // run, so clause bodies do not see this handler's clauses.
+                for clause in clauses {
+                    match clause {
+                        HandlerClause::Return { body, .. } => {
+                            self.walk_performs_expr(
+                                body,
+                                own_ops,
+                                enclosing,
+                                nested,
+                                in_progress,
+                                out,
+                            );
+                        }
+                        HandlerClause::Op { body, .. } => {
+                            self.walk_performs_expr(
+                                body,
+                                own_ops,
+                                enclosing,
+                                nested,
+                                in_progress,
+                                out,
+                            );
+                        }
+                    }
+                }
+            }
+            ExprKind::Perform { op, args, .. } => {
+                for arg in args {
+                    self.walk_performs_expr(arg, own_ops, enclosing, nested, in_progress, out);
+                }
+                let mut target: Option<PerformTarget> = None;
+                for ops in nested.iter().rev() {
+                    if ops.contains(&op.name) {
+                        target = Some(PerformTarget::Nested);
+                        break;
+                    }
+                }
+                if target.is_none() {
+                    if own_ops.contains(&op.name) {
+                        target = Some(PerformTarget::Own);
+                    } else {
+                        for (index, ops) in enclosing.iter().enumerate() {
+                            if ops.contains(&op.name) {
+                                target = Some(PerformTarget::Enclosing {
+                                    index,
+                                    op: op.name.clone(),
+                                });
+                                break;
+                            }
+                        }
+                    }
+                }
+                out.push(target.unwrap_or(PerformTarget::Unhandled {
+                    op: op.name.clone(),
+                }));
+            }
+            ExprKind::Resume { value } => {
+                self.walk_performs_expr(value, own_ops, enclosing, nested, in_progress, out);
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk_performs_stmts(
+        &self,
+        stmts: &[Stmt],
+        own_ops: &HashSet<String>,
+        enclosing: &[HashSet<String>],
+        nested: &mut Vec<HashSet<String>>,
+        in_progress: &mut HashSet<String>,
+        out: &mut Vec<PerformTarget>,
+    ) {
+        for stmt in stmts {
+            match stmt {
+                Stmt::Let { value, .. } => {
+                    self.walk_performs_expr(value, own_ops, enclosing, nested, in_progress, out)
+                }
+                Stmt::Assign { value, .. } => {
+                    self.walk_performs_expr(value, own_ops, enclosing, nested, in_progress, out)
+                }
+                Stmt::Ret { value, .. } => {
+                    self.walk_performs_expr(value, own_ops, enclosing, nested, in_progress, out)
+                }
+                Stmt::Expr { expr, .. } => {
+                    self.walk_performs_expr(expr, own_ops, enclosing, nested, in_progress, out)
+                }
+                Stmt::DetachedTask { body, .. }
+                | Stmt::Scope { body, .. }
+                | Stmt::Task { body, .. }
+                | Stmt::Region { body, .. } => {
+                    self.walk_performs_stmts(body, own_ops, enclosing, nested, in_progress, out);
+                }
+                Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
+            }
+        }
     }
 
     // ------------------------------------------------------------------

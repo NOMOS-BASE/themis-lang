@@ -1,7 +1,7 @@
 {
-  "cases": 39,
+  "cases": 42,
   "failed": 0,
-  "passed": 39,
+  "passed": 42,
   "report_schema_version": "0.1.0",
   "results": [
     {
@@ -153,6 +153,14 @@
       "kind": "positive",
       "name": "e19_resume_in_clause_helper",
       "observed": "result=6 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=44",
+      "kind": "positive",
+      "name": "e20_forwarded_outer_pure_clause",
+      "observed": "result=44 stats={\"handler_frames\": 5, \"handler_dispatches\": 6, \"handler_aborts\": 0, \"resumes\": 8, \"replay_runs\": 8, \"replay_recorded_returns\": 3, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
       "pass": true,
       "problems": []
     },
@@ -313,6 +321,22 @@
       "kind": "negative",
       "name": "n20_unhandled_inside_nested_handler",
       "observed": "phase=run error=POST-RUN-UNHANDLED-PERFORM",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n21_forwarded_outer_impure_clause",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n22_forwarded_chain_impure_clause",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
       "pass": true,
       "problems": []
     }

@@ -9,11 +9,12 @@ python3 tests/effect-handlers/run_effect_handlers_suite.py
 ## Result
 
 ```
-ALL 39 CASES PASS
+ALL 42 CASES PASS
 ```
 
 - Runtime: `themis-post-run` (package `themis-post`, std-only, `#![forbid(unsafe_code)]`), built release by the runner from `compiler/Cargo.toml` together with `themis-parse`.
-- Report schema: `0.1.0` (`themis-post-run --json`). Fixtures: 39 cases (19 positive, 20 negative) under `cases/`.
+- Report schema: `0.1.0` (`themis-post-run --json`). Fixtures: 42 cases (20 positive, 22 negative) under `cases/`.
+- `FEATURE-MAP.md` maps the section 5 requirements of `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the runner checks that every case name appears there.
 - Every fixture is checked with `themis-parse --json --check` and executed with `themis-post-run --json [--max-* limit ARGS] main.themis`; expected values come from each `cases/<name>/expected.json`.
 - Positive cases assert the native-JSON result and lower bounds on real handler evidence counters (`handler_frames`, `handler_dispatches`, `handler_aborts`, `resumes`, `replay_runs`, `replay_recorded_returns`); `e17` also asserts the spawned helper task completed, was joined and ran on a distinct real thread identity.
 - Negative cases assert nonzero exit, `ok:false`, the exact `POST-RUN-*` code, message fragments, null result and the parser diagnostic for the parse-negative case (`n19`).
@@ -41,6 +42,7 @@ ALL 39 CASES PASS
 | `e17_clause_spawns_task` | positive | result=6 | result=6 stats={"handler_frames": 1, "handler_dispatches": 1, "handler_aborts": 0, "resumes": 1, "replay_runs": 1, "replay_recorded_returns": 0, "tasks_spawned": 1, "tasks_joined": 1} | pass |
 | `e18_multishot_two_operations` | positive | result=42 | result=42 stats={"handler_frames": 1, "handler_dispatches": 3, "handler_aborts": 0, "resumes": 4, "replay_runs": 4, "replay_recorded_returns": 2, "tasks_spawned": 0, "tasks_joined": 0} | pass |
 | `e19_resume_in_clause_helper` | positive | result=6 | result=6 stats={"handler_frames": 1, "handler_dispatches": 1, "handler_aborts": 0, "resumes": 1, "replay_runs": 1, "replay_recorded_returns": 0, "tasks_spawned": 0, "tasks_joined": 0} | pass |
+| `e20_forwarded_outer_pure_clause` | positive | result=44 | result=44 stats={"handler_frames": 5, "handler_dispatches": 6, "handler_aborts": 0, "resumes": 8, "replay_runs": 8, "replay_recorded_returns": 3, "tasks_spawned": 0, "tasks_joined": 0} | pass |
 | `n01_unhandled_perform` | negative | POST-RUN-UNHANDLED-PERFORM | phase=run error=POST-RUN-UNHANDLED-PERFORM | pass |
 | `n02_replay_unsafe_detached_transitive` | negative | POST-RUN-REPLAY-UNSAFE | phase=run error=POST-RUN-REPLAY-UNSAFE | pass |
 | `n03_replay_unsafe_join_tasks` | negative | POST-RUN-REPLAY-UNSAFE | phase=run error=POST-RUN-REPLAY-UNSAFE | pass |
@@ -61,3 +63,5 @@ ALL 39 CASES PASS
 | `n18_type_error_in_handler` | negative | POST-RUN-TYPE | phase=run error=POST-RUN-TYPE | pass |
 | `n19_parse_two_return_clauses` | negative | SYN-UNEXPECTED-TOKEN | phase=parse error=None | pass |
 | `n20_unhandled_inside_nested_handler` | negative | POST-RUN-UNHANDLED-PERFORM | phase=run error=POST-RUN-UNHANDLED-PERFORM | pass |
+| `n21_forwarded_outer_impure_clause` | negative | POST-RUN-REPLAY-UNSAFE | phase=run error=POST-RUN-REPLAY-UNSAFE | pass |
+| `n22_forwarded_chain_impure_clause` | negative | POST-RUN-REPLAY-UNSAFE | phase=run error=POST-RUN-REPLAY-UNSAFE | pass |

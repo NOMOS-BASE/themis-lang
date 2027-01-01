@@ -14,6 +14,7 @@ ALL 28 CASES PASS
 
 - Runtime: `themis-post-run` (package `themis-post`, std-only, `#![forbid(unsafe_code)]`), built release by the runner from `compiler/Cargo.toml` together with `themis-parse`.
 - Report schema: `0.1.0` (`themis-post-run --json`). Fixtures: 28 cases (14 positive, 14 negative) under `cases/`.
+- `FEATURE-MAP.md` maps the section 7 requirements of `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the runner checks that every case name appears there.
 - Every fixture is checked with `themis-parse --json --check` and executed with `themis-post-run --json [--max-* limit ARGS] main.themis`; expected values come from each `cases/<name>/expected.json`.
 - Positive cases assert the native-JSON result, task-record facts (name, parent, state, result, joined, logical thread), lower bounds on real task/handler evidence counters, distinct real OS thread identities between `main_thread` and every task (and among tasks), overlapping `[started_us, finished_us]` task intervals for concurrent cases, minimum per-task durations and minimum total elapsed time where recorded.
 - Negative cases assert nonzero exit, `ok:false`, the exact `POST-RUN-*` code, message fragments, null result and the failed task records (state, error code, joined) where a task failed.

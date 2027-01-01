@@ -214,6 +214,19 @@ of handling the operation.
   containing handlers, `perform` for operations handled by an enclosing handler,
   and `perform` for operations handled by a nested handler. The dynamic handler
   stack resolves each operation to the innermost frame with a matching clause.
+- An operation performed inside a handled body that the frame itself does not
+  claim is **forwarded** to the innermost enclosing handler with a matching
+  clause. Replaying the body re-executes that forwarded dispatch, so forwarding
+  is accepted only through replay-pure enclosing clauses (§4.4). With a
+  replay-pure enclosing clause the inner replay re-dispatches only pure work and
+  preserves the deep-handler value (`e20_forwarded_outer_pure_clause`: the
+  forwarded `outer_op` resumes 7, the inner `inner_op` resumes 10 and 20 to give
+  17 + 27 = 44). With an impure enclosing clause — one that spawns a detached
+  task, directly or through a helper — the inner handler is refused before its
+  body runs (`n21_forwarded_outer_impure_clause`: `POST-RUN-REPLAY-UNSAFE`, zero
+  tasks spawned, zero dispatches, zero resumes). A replay-pure enclosing clause
+  that forwards further out to an impure clause does not launder the side
+  effect; the chain is checked transitively (`n22_forwarded_chain_impure_clause`).
 - A handler frame is per-thread and per-evaluation. A `perform`/`resume` cannot
   cross a thread: a detached task starts with an empty handler stack and an
   empty resume stack, so a task that performs an operation with no handler in
@@ -256,6 +269,50 @@ pass/call function values. Handler clauses may spawn and join tasks (they are
 not replayed) and may read enclosing bindings; handler clauses cannot assign
 because clause bodies are expressions and the subset has no expression-level
 assignment.
+
+**Forwarded operations.** A `perform` in the handled body that this frame does
+not claim is claimed by an enclosing handler and would be dispatched to that
+enclosing clause again on every replay. The runtime therefore resolves every
+`perform` reachable from the handled body and from the `return` clause to the
+handler that would claim it (`resolve_performs`, then
+`check_forwarded_perform_replay_safe` in `eval_handler`). The walk follows
+direct calls to module functions transitively (recursion is cut by an
+in-progress set), enters nested `handler` expressions (their clause names are in
+scope only while their body is evaluated, not while their own clauses run), and
+resolves each `perform` against the innermost candidate first:
+
+- `Own`: claimed by this frame. Replay answers trace entries itself
+  (recorded returns, the resumed index, or a live dispatch beyond the prefix),
+  so the frame's own clauses stay exempt as above.
+- `Nested`: claimed by a nested `handler` expression inside the handled body.
+  `replay_safe` on that nested expression already requires its body and its
+  clauses to be replay-pure, so re-dispatching it on an outer replay cannot
+  duplicate observable work.
+- `Enclosing`: claimed by an enclosing frame. Its matching clause must be
+  **effect-safe**: the clause body passes `replay_safe`, and every operation
+  that clause forwards to a frame further out is itself claimed by an
+  effect-safe clause (checked recursively with a visited set; a cycle of
+  replay-pure clauses is safe, and any impure clause in a chain is caught on its
+  own visit). This is the transitive rule.
+- `Unhandled`: no handler claims the operation; it fails with
+  `POST-RUN-UNHANDLED-PERFORM` and cannot duplicate effects.
+
+If an enclosing clause is not effect-safe, the handler raises
+`POST-RUN-REPLAY-UNSAFE` before its body runs. No body or `return`-clause code
+executes, so the forwarded dispatch cannot repeat the enclosing clause's side
+effects (for example, spawning a detached task through a helper on each inner
+resume). The `return` clause is checked with this frame's own clauses excluded,
+because a frame is off the dynamic handler stack while its `return` clause runs;
+its operations can only be claimed by enclosing handlers or be unhandled.
+
+This is a **conservative refusal**: the replay implementation has no
+continuation-capture or outer-frame replay-window mechanism that would run an
+impure forwarded clause exactly once while resuming an inner handler. The
+unsafe case is refused with a diagnostic instead of being silently re-dispatched
+or approximated. Programs that forward to replay-pure enclosing clauses remain
+supported and keep deep-handler values; programs that forward to an enclosing
+clause with side effects must move the side effect out of the replayed dispatch
+or handle the operation in the inner frame.
 
 Because the body is deterministic under this predicate, replay cannot diverge;
 the `POST-RUN-REPLAY-DIVERGED` check (trace entry name/effect/argument mismatch
@@ -473,10 +530,17 @@ Error code families:
   modules with effect declarations or detached tasks with explicit
   "unsupported post-V1 construct in V1 TIR lowering" errors; the runtime
   interprets the parser AST.
-- **Replay-based handlers require replay-pure bodies** (§4.4, enforced). A body
-  that spawns/joins tasks or uses function values/indirect calls is refused for
-  any handler, even a handler whose clauses never resume. There is no
-  continuation-capture implementation that would lift this restriction.
+- **Replay-based handlers require replay-pure bodies and replay-pure forwarded
+  clauses** (§4.4, enforced). A body that spawns/joins tasks or uses function
+  values/indirect calls is refused for any handler, even a handler whose clauses
+  never resume. An operation that the handled body forwards to an enclosing
+  handler is accepted only when that handler's matching clause is replay-pure
+  (transitively over operations that clause forwards). If the enclosing clause
+  spawns/joins tasks — directly or through a helper — the handler is refused
+  with `POST-RUN-REPLAY-UNSAFE` before its body runs instead of repeating the
+  forwarded dispatch on every replay. There is no continuation-capture or
+  outer-frame replay-window implementation that would let an impure forwarded
+  clause run exactly once.
 - **No mutable handler-local state construct beyond the enclosing function's
   bindings.** Handler clause bodies are expressions: they cannot assign
   variables, and there are no local `let` blocks inside clauses. Cross-operation
@@ -534,17 +598,23 @@ python3 tests/detached-tasks/run_detached_tasks_suite.py
 
 Recorded results are in `tests/effect-handlers/RESULTS.md` /
 `tests/effect-handlers/RESULTS.json` and `tests/detached-tasks/RESULTS.md` /
-`tests/detached-tasks/RESULTS.json`. Recorded on this tree: effect suite
-`ALL 39 CASES PASS` (19 positive, 20 negative); detached suite
-`ALL 28 CASES PASS` (14 positive, 14 negative); `cargo test -p themis-post`
-passes 12 tests, including one asserting that `secret`/`refine` type
-annotations and a `dependent fn` marker are inert at runtime while `declassify`
-is `POST-RUN-UNSUPPORTED`. The effect suite covers resume transforms, multi-shot
-nondeterminism, abortive clauses, return clauses, nested handlers, operation
-arguments, recorded-return replay, repeated-operation traces, conditional
-replay, qualified effects, clause lexical capture/helpers, `resume` through a
-helper called by a clause, outer-handler dispatch from clauses, handler-inside-
-task, and negative effect-structure/replay-safety/limit/resume cases. The
+`tests/detached-tasks/RESULTS.json`; `tests/effect-handlers/FEATURE-MAP.md` and
+`tests/detached-tasks/FEATURE-MAP.md` map the specification requirements to the
+cases and crate tests, and each runner fails when a case is missing from its
+map. Recorded on this tree: effect suite `ALL 42 CASES PASS` (20 positive,
+22 negative); detached suite `ALL 28 CASES PASS` (14 positive, 14 negative);
+`cargo test -p themis-post` passes 13 tests, including one asserting that
+`secret`/`refine` type annotations and a `dependent fn` marker are inert at
+runtime while `declassify` is `POST-RUN-UNSUPPORTED`, and one asserting the
+forwarded-operation replay-safety rule. The effect suite covers resume
+transforms, multi-shot nondeterminism, abortive clauses, return clauses, nested
+handlers, operation arguments, recorded-return replay, repeated-operation
+traces, conditional replay, qualified effects, clause lexical capture/helpers,
+`resume` through a helper called by a clause, outer-handler dispatch from
+clauses, forwarded operations to enclosing handlers (replay-pure clause keeps
+the deep-handler value `e20`; impure enclosing clause `n21` and a transitive
+impure chain `n22` are refused before the body runs with zero tasks), handler-
+inside-task, and negative effect-structure/replay-safety/limit/resume cases. The
 detached suite covers real concurrent execution (overlapping OS threads),
 shared captured state, `join_tasks`, exit-time join, nested tasks, spawn-
 environment capture (including a late binding being unbound in the task),
@@ -553,13 +623,13 @@ bodies that must return Unit, same-block redeclaration, per-thread limits and
 handler use inside a task.
 
 Static-tier survey (informational, not a suite gate): on this tree
-`themis-check --json` is clean on 32 of the 67 fixtures. The other 35 are
-accounted for by the conservative/partial static tier of §2.1: 28 fixtures use
+`themis-check --json` is clean on 33 of the 70 fixtures. The other 37 are
+accounted for by the conservative/partial static tier of §2.1: 30 fixtures use
 the runtime builtins (`TYP-UNKNOWN-NAME`; this includes negative fixtures that
-intentionally carry runtime-only errors); 5 pure-effect fixtures do arithmetic
-on opaque handler-clause parameters (`TYP-OPERATOR-MISMATCH`); and negative
-fixtures whose static diagnostic agrees with the runtime rule (n08 immutable
-assignment, n12 unknown late binding, n13 duplicate `let`, n14 non-unit task
-return; n08/n12/n14 also use builtins) plus the parse-negative n19. The runners
-therefore gate on `themis-parse` acceptance plus `themis-post-run` behaviour,
-not on `themis-check` diagnostics.
+intentionally carry runtime-only errors, and the forwarded-operation negatives
+`n21`/`n22`, whose helper spawns a task); 5 pure-effect fixtures draw
+`TYP-OPERATOR-MISMATCH` from arithmetic on opaque handler-clause parameters;
+and negative fixtures whose static diagnostic agrees with the runtime rule
+(n08 immutable assignment, n13 duplicate `let`, n19 parse-negative; n08 and
+n12/n14 also use builtins). The runners therefore gate on `themis-parse`
+acceptance plus `themis-post-run` behaviour, not on `themis-check` diagnostics.

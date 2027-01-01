@@ -221,6 +221,99 @@ fn program_exit_joins_outstanding_tasks() {
 }
 
 #[test]
+fn forwarded_operation_replay_safety() {
+    // A forwarded operation (an operation performed in the handled body that
+    // is claimed by an enclosing handler) is re-dispatched on inner replay.
+    // With a replay-pure enclosing clause this is harmless and preserves the
+    // deep-handler value.
+    let pure = run(&module(
+        r#"
+  effect Outer do
+    fn outer_op() -> Int effects none
+  end
+  effect Inner do
+    fn inner_op() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let result = handler (handler (perform outer_op() add perform inner_op()) with { return x -> x, inner_op() -> resume(10) add resume(20) }) with { return x -> x, outer_op() -> resume(7) }
+    ret result
+  end
+"#,
+    ));
+    assert!(pure.ok, "error: {:?}", pure.error);
+    assert_eq!(pure.result, Some(Value::Int(44)));
+
+    // When the enclosing clause is not replay-pure (it spawns a detached task
+    // through a helper), the inner handler is refused before its body runs so
+    // the forwarded dispatch cannot repeat the spawn.
+    let impure = run(&module(
+        r#"
+  effect Outer do
+    fn outer_op() -> Int effects none
+  end
+  effect Inner do
+    fn inner_op() -> Int effects none
+  end
+  fn spawn_and_join() -> Int effects none do
+    detached task helper do
+      sleep_ms(5)
+      ret unit
+    end
+    ret join_tasks()
+  end
+  fn main() -> Int effects none do
+    let result = handler (handler (perform outer_op() add perform inner_op()) with { return x -> x, inner_op() -> resume(1) add resume(2) }) with { return x -> x, outer_op() -> resume(spawn_and_join()) }
+    ret result
+  end
+"#,
+    ));
+    assert!(!impure.ok);
+    let error = impure.error.expect("error");
+    assert_eq!(error.code, "POST-RUN-REPLAY-UNSAFE");
+    assert!(error.message.contains("outer_op"));
+    assert!(
+        impure.tasks.is_empty(),
+        "the refused handler must not spawn tasks"
+    );
+    assert_eq!(impure.stats.tasks_spawned, 0);
+    assert_eq!(impure.stats.handler_dispatches, 0);
+    assert_eq!(impure.stats.resumes, 0);
+
+    // The check is transitive: a replay-pure middle clause that forwards to an
+    // impure outer clause does not launder the side effect.
+    let chain = run(&module(
+        r#"
+  effect Outer do
+    fn outer_op() -> Int effects none
+  end
+  effect Mid do
+    fn mid_op() -> Int effects none
+  end
+  effect Inner do
+    fn inner_op() -> Int effects none
+  end
+  fn spawn_and_join() -> Int effects none do
+    detached task helper do
+      sleep_ms(5)
+      ret unit
+    end
+    ret join_tasks()
+  end
+  fn main() -> Int effects none do
+    let result = handler (handler (handler (perform mid_op() add perform inner_op()) with { return x -> x, inner_op() -> resume(1) }) with { return x -> x, mid_op() -> resume(perform outer_op()) }) with { return x -> x, outer_op() -> resume(spawn_and_join()) }
+    ret result
+  end
+"#,
+    ));
+    assert!(!chain.ok);
+    let error = chain.error.expect("error");
+    assert_eq!(error.code, "POST-RUN-REPLAY-UNSAFE");
+    assert!(error.message.contains("mid_op"));
+    assert!(chain.tasks.is_empty());
+    assert_eq!(chain.stats.handler_dispatches, 0);
+}
+
+#[test]
 fn type_annotations_are_ignored_and_declassify_is_rejected() {
     // The runtime does not interpret type annotations: secret/refine wrappers
     // and refinement predicates are inert and a dependent fn marker has no

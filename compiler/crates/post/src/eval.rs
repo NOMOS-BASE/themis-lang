@@ -57,8 +57,8 @@ use crate::report::{
     micros_since, Limits, Options, RunError, RunReport, SharedStats, Stats, TaskSnapshot,
 };
 use crate::syntax::{
-    is_builtin, ModuleIndex, BUILTIN_JOIN_TASKS, BUILTIN_SLEEP_MS, BUILTIN_THREAD_ID,
-    BUILTIN_YIELD_NOW,
+    is_builtin, ModuleIndex, PerformTarget, BUILTIN_JOIN_TASKS, BUILTIN_SLEEP_MS,
+    BUILTIN_THREAD_ID, BUILTIN_YIELD_NOW,
 };
 use crate::value::{lock, Env, Value};
 
@@ -762,6 +762,7 @@ impl Interp {
                 span,
             )));
         }
+        self.check_forwarded_perform_replay_safe(body, clauses, span)?;
         let id = self.shared.next_frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
         let frame = Rc::new(RefCell::new(HandlerFrame {
             id,
@@ -777,6 +778,153 @@ impl Interp {
         let outcome = self.drive_handler_body(&frame);
         self.handler_depth.set(depth);
         outcome
+    }
+
+    /// Forwarded-operation replay-safety check (part of the replay-purity
+    /// precondition).
+    ///
+    /// Replaying a handled body re-executes operations that escape the frame
+    /// and are claimed by an enclosing handler. Those operations are
+    /// *forwarded*; the enclosing frame's matching clause runs again on every
+    /// replay. That is observationally harmless only while the enclosing
+    /// clause is itself replay-pure (and any operation that clause forwards is
+    /// again claimed by a replay-pure clause). Before the handler body runs,
+    /// every `perform` reachable from the body and the `return` clause is
+    /// resolved to its dynamic handler:
+    ///
+    /// - resolved to this frame (`Own`): replay answers trace entries itself,
+    ///   so the frame's own clauses stay exempt (as before);
+    /// - resolved to a nested handler (`Nested`): `handler_replay_safe` already
+    ///   requires nested handler clauses to be replay-pure;
+    /// - resolved to an enclosing frame (`Enclosing`): its matching clause must
+    ///   pass `clause_effect_safe`;
+    /// - unhandled: it would fail at runtime with `POST-RUN-UNHANDLED-PERFORM`,
+    ///   so no side effect can be duplicated.
+    ///
+    /// If an enclosing clause is not replay-pure, the handler is refused with
+    /// `POST-RUN-REPLAY-UNSAFE` before its body runs instead of silently
+    /// repeating the forwarded dispatch (for example spawning a detached task
+    /// on every inner replay).
+    fn check_forwarded_perform_replay_safe(
+        &self,
+        body: &Expr,
+        clauses: &[HandlerClause],
+        span: &Span,
+    ) -> Result<(), RunError> {
+        let stack: Vec<Rc<RefCell<HandlerFrame>>> = self.handler_stack.borrow().clone();
+        if stack.is_empty() {
+            return Ok(());
+        }
+        let enclosing: Vec<HashSet<String>> = stack
+            .iter()
+            .rev()
+            .map(|frame| clause_op_names(&frame.borrow().clauses))
+            .collect();
+        let own_ops = clause_op_names(clauses);
+        let body_sites = self
+            .shared
+            .index
+            .resolve_performs(body, &own_ops, &enclosing);
+        self.check_forwarded_sites("handled body", &body_sites, &stack, span)?;
+        // A `return` clause runs while its own frame is off the handler stack,
+        // so its operations resolve against enclosing frames only.
+        let no_own: HashSet<String> = HashSet::new();
+        for clause in clauses {
+            if let HandlerClause::Return { body, .. } = clause {
+                let sites = self
+                    .shared
+                    .index
+                    .resolve_performs(body, &no_own, &enclosing);
+                self.check_forwarded_sites("return clause", &sites, &stack, span)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn check_forwarded_sites(
+        &self,
+        where_: &str,
+        sites: &[PerformTarget],
+        stack: &[Rc<RefCell<HandlerFrame>>],
+        span: &Span,
+    ) -> Result<(), RunError> {
+        for site in sites {
+            if let PerformTarget::Enclosing { index, op } = site {
+                let g_pos = stack.len() - 1 - *index;
+                let mut visiting: HashSet<(u64, String)> = HashSet::new();
+                if !self.clause_effect_safe(stack, g_pos, op, &mut visiting) {
+                    let frame = stack[g_pos].borrow();
+                    return Err(RunError::at(
+                        "POST-RUN-REPLAY-UNSAFE",
+                        format!(
+                            "the {where_} can forward operation `{op}` to the clause of enclosing handler frame #{}; that clause is not replay-pure (it can spawn/join tasks, use function values or indirect calls, or forward further to a clause that can). Re-executing the body on `resume` would repeat the forwarded dispatch, so the handler is refused instead of duplicating side effects (see docs/design/post-v1-runtime-semantics.md, replay-purity precondition)",
+                            frame.id
+                        ),
+                        span,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// True when re-running `op_name`'s clause of the enclosing frame at
+    /// `stack[g_pos]` cannot duplicate observable work: its body is
+    /// replay-pure and every operation that clause forwards to a frame further
+    /// out is claimed by a clause that is itself effect-safe. Cycles are
+    /// treated as safe once revisited; any impure clause in a cycle is caught
+    /// on its own visit.
+    fn clause_effect_safe(
+        &self,
+        stack: &[Rc<RefCell<HandlerFrame>>],
+        g_pos: usize,
+        op_name: &str,
+        visiting: &mut HashSet<(u64, String)>,
+    ) -> bool {
+        let frame = stack[g_pos].clone();
+        let gid = frame.borrow().id;
+        let key = (gid, op_name.to_string());
+        if !visiting.insert(key.clone()) {
+            return true;
+        }
+        let clause_body = frame
+            .borrow()
+            .clauses
+            .iter()
+            .find_map(|clause| match clause {
+                HandlerClause::Op { op, body, .. } if op.name == op_name => Some(body.clone()),
+                _ => None,
+            });
+        let safe = match clause_body {
+            None => true,
+            Some(clause_body) => {
+                if !self.shared.index.replay_safe(&clause_body) {
+                    false
+                } else {
+                    // While this clause runs, its own frame is off the stack;
+                    // operations it performs are claimed by frames further out.
+                    let enclosing: Vec<HashSet<String>> = stack[..g_pos]
+                        .iter()
+                        .rev()
+                        .map(|frame| clause_op_names(&frame.borrow().clauses))
+                        .collect();
+                    let no_own: HashSet<String> = HashSet::new();
+                    let sites =
+                        self.shared
+                            .index
+                            .resolve_performs(&clause_body, &no_own, &enclosing);
+                    sites.iter().all(|site| match site {
+                        PerformTarget::Enclosing { index, op } => {
+                            let h_pos = g_pos - 1 - *index;
+                            self.clause_effect_safe(stack, h_pos, op, visiting)
+                        }
+                        _ => true,
+                    })
+                }
+            }
+        };
+        visiting.remove(&key);
+        safe
     }
 
     /// Run the handler's body once (a fresh run, or a replay run when called
@@ -1387,6 +1535,17 @@ impl Interp {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Operation clause names of one handler expression.
+fn clause_op_names(clauses: &[HandlerClause]) -> HashSet<String> {
+    clauses
+        .iter()
+        .filter_map(|clause| match clause {
+            HandlerClause::Op { op, .. } => Some(op.name.clone()),
+            _ => None,
+        })
+        .collect()
+}
 
 fn value_equality(lhs: &Value, rhs: &Value) -> Option<bool> {
     match (lhs, rhs) {

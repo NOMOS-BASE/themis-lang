@@ -83,6 +83,20 @@ def strict_equal(left, right) -> bool:
     return False
 
 
+
+def check_feature_map(case_names: list[str]) -> list[str]:
+    """Every tracked case must be mapped in FEATURE-MAP.md so the suite's
+    requirement coverage cannot drift from its fixtures."""
+    path = HERE / "FEATURE-MAP.md"
+    if not path.exists():
+        return ["FEATURE-MAP.md is missing"]
+    text = path.read_text(encoding="utf-8")
+    return [
+        "FEATURE-MAP.md does not mention case `%s`" % name
+        for name in case_names
+        if name not in text
+    ]
+
 def describe_case(name: str, expected: dict) -> str:
     kind = expected.get("kind", "positive")
     if kind == "positive":
@@ -380,6 +394,7 @@ def write_results(results: list[dict], total: int, passed: int) -> None:
             sum(1 for item in results if item["kind"] == "positive"),
             sum(1 for item in results if item["kind"] == "negative"),
         ),
+        "- `FEATURE-MAP.md` maps the section 7 requirements of `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the runner checks that every case name appears there.",
         "- Every fixture is checked with `themis-parse --json --check` and executed with `themis-post-run --json [--max-* limit ARGS] main.themis`; expected values come from each `cases/<name>/expected.json`.",
         "- Positive cases assert the native-JSON result, task-record facts (name, parent, state, result, joined, logical thread), lower bounds on real task/handler evidence counters, distinct real OS thread identities between `main_thread` and every task (and among tasks), overlapping `[started_us, finished_us]` task intervals for concurrent cases, minimum per-task durations and minimum total elapsed time where recorded.",
         "- Negative cases assert nonzero exit, `ok:false`, the exact `POST-RUN-*` code, message fragments, null result and the failed task records (state, error code, joined) where a task failed.",
@@ -413,7 +428,12 @@ def main(argv: list[str]) -> int:
         return 2
     case_dirs = sorted(path for path in CASES.iterdir() if path.is_dir() and (path / "expected.json").exists())
     if not case_dirs:
-        print("FAIL: no effect-handler cases found", file=sys.stderr)
+        print("FAIL: no detached-task cases found", file=sys.stderr)
+        return 2
+    map_problems = check_feature_map([path.name for path in case_dirs])
+    if map_problems:
+        for problem in map_problems:
+            print("FAIL: %s" % problem, file=sys.stderr)
         return 2
     print("building release binaries %s ..." % ", ".join(BINARIES), flush=True)
     started = time.monotonic()

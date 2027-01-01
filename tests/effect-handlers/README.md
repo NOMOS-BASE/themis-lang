@@ -6,8 +6,11 @@ Post-V1 runtime conformance fixtures for user-defined effect declarations,
 - `run_effect_handlers_suite.py` builds `themis-post-run` (and `themis-parse`),
   parses every fixture, runs it with `--json`, and checks the run report against
   `cases/<name>/expected.json`.
-- `cases/<name>/main.themis` + `expected.json`: 19 positive cases and 20
+- `cases/<name>/main.themis` + `expected.json`: 20 positive cases and 22
   negative cases (see `RESULTS.md` for the full table).
+- `FEATURE-MAP.md`: maps the section 5 requirements of
+  `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the
+  runner fails when a case is missing from the map.
 - `RESULTS.md` / `RESULTS.json`: recorded result of the suite
   (`python3 tests/effect-handlers/run_effect_handlers_suite.py --write-results`).
 

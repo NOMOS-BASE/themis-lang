@@ -9,6 +9,9 @@ propagation.
   `cases/<name>/expected.json`.
 - `cases/<name>/main.themis` + `expected.json`: 14 positive cases (`d*`) and 14
   negative cases (`n*`); see `RESULTS.md` for the full table.
+- `FEATURE-MAP.md`: maps the section 7 requirements of
+  `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the
+  runner fails when a case is missing from the map.
 - `RESULTS.json` / `RESULTS.md`: recorded result of the suite
   (`python3 tests/detached-tasks/run_detached_tasks_suite.py --write-results`).
 

@@ -1,0 +1,12 @@
+module m id "themis.post.effect.e20" generation 1 aliasing tree_borrows do
+  effect Outer do
+    fn outer_op() -> Int effects none
+  end
+  effect Inner do
+    fn inner_op() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let result = handler (handler (perform outer_op() add perform inner_op()) with { return x -> x, inner_op() -> resume(10) add resume(20) }) with { return x -> x, outer_op() -> resume(7) }
+    ret result
+  end
+end

@@ -81,6 +81,20 @@ def strict_equal(left, right) -> bool:
     return False
 
 
+
+def check_feature_map(case_names: list[str]) -> list[str]:
+    """Every tracked case must be mapped in FEATURE-MAP.md so the suite's
+    requirement coverage cannot drift from its fixtures."""
+    path = HERE / "FEATURE-MAP.md"
+    if not path.exists():
+        return ["FEATURE-MAP.md is missing"]
+    text = path.read_text(encoding="utf-8")
+    return [
+        "FEATURE-MAP.md does not mention case `%s`" % name
+        for name in case_names
+        if name not in text
+    ]
+
 def describe_case(name: str, expected: dict) -> str:
     kind = expected.get("kind", "positive")
     if kind == "positive":
@@ -378,6 +392,7 @@ def write_results(results: list[dict], total: int, passed: int) -> None:
             sum(1 for item in results if item["kind"] == "positive"),
             sum(1 for item in results if item["kind"] == "negative"),
         ),
+        "- `FEATURE-MAP.md` maps the section 5 requirements of `spec/language/themis-post-v1-extensions.md` to cases and crate tests; the runner checks that every case name appears there.",
         "- Every fixture is checked with `themis-parse --json --check` and executed with `themis-post-run --json [--max-* limit ARGS] main.themis`; expected values come from each `cases/<name>/expected.json`.",
         "- Positive cases assert the native-JSON result and lower bounds on real handler evidence counters (`handler_frames`, `handler_dispatches`, `handler_aborts`, `resumes`, `replay_runs`, `replay_recorded_returns`); `e17` also asserts the spawned helper task completed, was joined and ran on a distinct real thread identity.",
         "- Negative cases assert nonzero exit, `ok:false`, the exact `POST-RUN-*` code, message fragments, null result and the parser diagnostic for the parse-negative case (`n19`).",
@@ -412,6 +427,11 @@ def main(argv: list[str]) -> int:
     case_dirs = sorted(path for path in CASES.iterdir() if path.is_dir() and (path / "expected.json").exists())
     if not case_dirs:
         print("FAIL: no effect-handler cases found", file=sys.stderr)
+        return 2
+    map_problems = check_feature_map([path.name for path in case_dirs])
+    if map_problems:
+        for problem in map_problems:
+            print("FAIL: %s" % problem, file=sys.stderr)
         return 2
     print("building release binaries %s ..." % ", ".join(BINARIES), flush=True)
     started = time.monotonic()

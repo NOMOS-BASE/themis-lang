@@ -1,0 +1,16 @@
+{
+  "description": "Transitive forwarded-operation check: the inner body forwards mid_op to the Mid handler, whose replay-pure clause forwards outer_op to the Outer handler, whose clause spawns a detached task. The chain is walked transitively and the inner handler is refused with POST-RUN-REPLAY-UNSAFE before its body runs (no task spawned).",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "error_contains": [
+    "forwarded",
+    "mid_op",
+    "replay-pure"
+  ],
+  "kind": "negative",
+  "min_stats": {
+    "handler_dispatches": 0,
+    "resumes": 0,
+    "tasks_spawned": 0
+  },
+  "tasks": []
+}

@@ -1,0 +1,13 @@
+{
+  "description": "Forwarded operation with a replay-pure enclosing clause: the inner handled body performs outer_op (claimed by the enclosing handler, whose clause is replay-pure) before inner_op. Inner replay re-dispatches only pure work; the deep-handler value is preserved: resume(10) gives 7+10=17, resume(20) gives 7+20=27, the inner clause returns 17+27=44. The runtime counters reflect the replay re-dispatch (frames 5, dispatches 6, resumes 8) while the result matches deep-handler semantics.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_aborts": 0,
+    "handler_dispatches": 2,
+    "handler_frames": 2,
+    "replay_recorded_returns": 1,
+    "replay_runs": 3,
+    "resumes": 3
+  },
+  "result": 44
+}

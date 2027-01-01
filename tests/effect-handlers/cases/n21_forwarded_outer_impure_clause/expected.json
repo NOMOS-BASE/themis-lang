@@ -1,0 +1,19 @@
+{
+  "description": "Forwarded operation whose enclosing clause spawns a detached task (via helper spawn_and_join): inner replay would re-dispatch outer_op to the enclosing clause and repeat the spawn. The runtime resolves the forwarded perform before running the inner body and refuses the inner handler with POST-RUN-REPLAY-UNSAFE, so nothing in the body executes and no task is spawned (tasks_spawned 0, handler_dispatches 0); the previous behaviour re-dispatched the outer clause and spawned three helper tasks.",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "error_contains": [
+    "forwarded",
+    "outer_op",
+    "replay-pure"
+  ],
+  "kind": "negative",
+  "min_stats": {
+    "handler_dispatches": 0,
+    "handler_frames": 1,
+    "replay_runs": 0,
+    "resumes": 0,
+    "tasks_joined": 0,
+    "tasks_spawned": 0
+  },
+  "tasks": []
+}
