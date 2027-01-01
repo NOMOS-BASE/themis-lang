@@ -1,6 +1,6 @@
 # Self-containment audit toolkit: recorded run
 
-- Date: 1 January 2027
+- Date: 2 January 2027 (chain verifier added; sections 1-5 recorded on 1 January 2027)
 - Host: macOS 27.3.1 (Darwin 27.3.0), Apple silicon `arm64`; Python 3; `/usr/bin/codesign`
 - Commands are run from the repository root. Artifacts are generated and are not committed; `<out-dir>` is a temporary output directory.
 - No timestamps, elapsed times or temporary host paths are recorded. The artifact hashes are content hashes and are reproducible from the commands below.
@@ -97,6 +97,7 @@ This validates the harness path against a real generated target. It does not val
 - The generator still depends on the C bootstrap driver, the Rust host runtime, stage0 `themis-build` and clang. The first self-contained artifact (`C1`) has not been produced; `C1`/`C2`/`C3` fixed-point evidence does not exist.
 - No clean VM has been run. `PATH` stripping is not isolation; absolute paths, shebang interpreters (the harness self-test's fake compiler deliberately uses `/bin/cp` and `/bin/sh`) and direct syscalls can bypass it.
 - This record is not full R9 acceptance and not an independent audit. The language corpus, self-compile, standard-library and import suites are out of scope here.
+- The chain verifier's real run is blocked on the source-compile CLI: `macho_emit` does not implement `compile <source> -o <output>`; a probe run fails closed with `COMPILE-FAIL`. No real C1/C2/C3 artifacts or fixed point exist.
 
 ## 5. Reproduce
 
@@ -105,6 +106,23 @@ python3 scripts/audit-selfcontained.py self-test
 python3 scripts/audit-selfcontained.py audit --artifact <artifact> --scan-source <compiler-source> --tamper-exec --json
 python3 scripts/audit-selfcontained.py scan --source selfhost/backend --json
 python3 scripts/audit-selfcontained.py compile-run --compiler <candidate> --fixture <tir-or-source> --expect-exit 42 --json
+python3 scripts/run_selfcontained_chain.py self-test
+python3 scripts/run_selfcontained_chain.py run --stage0 <stage0> --c0 <C0> --source <compiler-source> --fixture examples/hello.themis --output-dir <dir> --report chain.json
 ```
 
 See [`README.md`](README.md) for the full command reference, allowlists and limits, and [`docs/design/self-contained-compiler.md`](../../docs/design/self-contained-compiler.md) for the R9 plan that consumes this evidence.
+
+
+## 6. Chain verifier: mock self-test (not C1/C2/C3 evidence)
+
+```sh
+python3 scripts/run_selfcontained_chain.py self-test
+```
+
+Result: `SUMMARY: 24 passed, 0 failed`; exit 0; final line `MOCK SELF-TEST ONLY: not C1/C2/C3 or release evidence.`
+
+The self-test builds a self-contained signed arm64 Mach-O mock compiler from stdlib bytes in the verifier. It exits 42 with no arguments; with exactly `compile <source> -o <out>` it copies its own file to the output using raw open/read/write/close syscalls. A shell C0 copies that mock, so the green chain is C0 (script, non-gating seed audit) -> C1 mock -> C2 mock -> C3 mock. C1/C2/C3 have SHA-256 `52b095ec1a1bef0e3366654cd859e5bcfb5b3f8ac6f7fe90d1ece20c5b4f5221` (16,640 bytes each) and are byte-identical. C0's audit is recorded non-gating and fails (it is a shell seed); stage0's audit is likewise non-gating. Fixtures compiled by all four stages are the mock executable, audited strictly, run with exit 42 and empty output, and kept under `apps/`. The report labels `evidence_class: mock-self-test`, `mock: true`, `release_evidence: false`. The self-test also covers expected-hash mismatch, unsigned C1, forbidden-dylib C1, source-scan token, clang-by-PATH seed failure, fixture output mismatch, no-stage0 self-reproduction shape and report determinism.
+
+The real chain probe with the current prototype emitter (`macho_emit`) produced `COMPILE-FAIL`: the emitter exits 0 for the argument form but does not create the chain's `out.bin`. The emitter CLI is `<out.macho> [message] [exit-code]` / `--tir <tir.json> <out.macho>`, not the compile contract. No real C0/C1/C2/C3 chain has been run.
+
+**This section is plumbing evidence only. It is not evidence that C1/C2/C3 exist, that a Themis compiler reproduces itself, or that the self-contained compiler target is met. A clean VM has not been run; see the clean-VM recipe in the README.**
