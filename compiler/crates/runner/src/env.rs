@@ -27,11 +27,13 @@ pub const ENV_TOTAL_CORES: &str = "THEMIS_RESOURCE_TOTAL_CORES";
 pub const ENV_USABLE_CORES: &str = "THEMIS_RESOURCE_USABLE_CORES";
 pub const ENV_POLICY: &str = "THEMIS_RESOURCE_POLICY";
 
-/// Environment names from the task scheduler design (`docs/design/runtime-task-scheduler.md`)
-/// for the overlapping knobs. The wrapper writes both the canonical
-/// `THEMIS_RESOURCE_*` contract and these aliases so a scheduler reading its
-/// own names sees the wrapper's decision. `THEMIS_RUNTIME_TASK_MEMORY` is a
-/// scheduler-owned sub-budget, distinct from the runtime-wide
+/// Transitional aliases for the task scheduler design
+/// (`docs/design/runtime-task-scheduler.md`) for the overlapping knobs.
+/// `THEMIS_RESOURCE_*` is the canonical contract and the scheduler consumes
+/// those names; these aliases are optional compatibility values that the
+/// wrapper still writes and may be removed once the scheduler reads the
+/// canonical names. `THEMIS_RUNTIME_TASK_MEMORY` is a scheduler-owned
+/// sub-budget, distinct from the runtime-wide
 /// `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`.
 pub const ALIAS_WORKERS: &str = "THEMIS_RUNTIME_WORKERS";
 pub const ALIAS_TASK_QUEUE: &str = "THEMIS_RUNTIME_TASK_QUEUE";

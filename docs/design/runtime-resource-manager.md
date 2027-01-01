@@ -316,17 +316,19 @@ THEMIS_RESOURCE_TOTAL_CORES=10
 THEMIS_RESOURCE_USABLE_CORES=10
 ```
 
-For the knobs shared with the task scheduler design
-([runtime-task-scheduler.md](runtime-task-scheduler.md), section 4.5), the
-wrapper also writes its three `THEMIS_RUNTIME_*` aliases after removing stale
-values: `THEMIS_RUNTIME_WORKERS = jobs`, `THEMIS_RUNTIME_TASK_QUEUE =
+**Decision (lead): `THEMIS_RESOURCE_*` is the canonical contract.** The task
+scheduler consumes these names (worker/jobs, memory, tasks/queue, threads and
+CPU rate); the scheduler design's parallel `THEMIS_RUNTIME_*` names are not a
+second source of truth. For the transition the wrapper still writes three
+`THEMIS_RUNTIME_*` aliases after removing stale values:
+`THEMIS_RUNTIME_WORKERS = jobs`, `THEMIS_RUNTIME_TASK_QUEUE =
 max(1, max_tasks - jobs)`, and `THEMIS_RUNTIME_TASK_MEMORY = '<floor(B / MiB)>MiB'`.
-The last is a scheduler-owned sub-budget (worker stacks, queue slots, task
-estimates); it is the whole runtime budget rounded down and is not a second
-independent pool. The canonical `THEMIS_RESOURCE_*` values stay authoritative
-for the runtime-wide limit and for CPU and thread counts. Reconciling the two
-name families into one before the host-runtime change lands is an open decision
-in section 12; writing both now keeps the wrapper compatible with either.
+They are optional compatibility values, not required by this design, and may be
+removed once the scheduler reads the canonical names. The memory alias is a
+scheduler-owned sub-budget (worker stacks, queue slots, task estimates); it is
+the whole runtime budget rounded down and is not a second independent pool. The
+canonical `THEMIS_RESOURCE_*` values stay authoritative for the runtime-wide
+limit and for CPU and thread counts.
 
 ### 3.3 Configuration file (`--resource-config`)
 
@@ -556,23 +558,39 @@ existing symbol the implicit contract:
 | Symbol | Callers | Contract on quota/exhaustion |
 |---|---|---|
 | `_themis_rt_alloc(allocator, size, align) -> i64` | Generated code (text/bytes/alloc/region helpers); implicit path only after rebinding | Never returns 0: returns a valid pointer or performs the implicit fail-fast (diagnostic + exit 70). Invalid size/alignment and unknown allocator are programming errors for generated code and also fail fast with `RES-E-ALLOCATION-FAILED` rather than returning 0, because generated code cannot handle 0 |
-| `_themis_rt_alloc_checked(allocator, size, align, status_ptr) -> i64` (new) | `std.mem.allocator.allocate`, `std.mem.region.arena_allocate`, host-buffer producers, explicit runtime callers | Returns 0 on any failure and writes an `i32` status: 0 ok, 1 invalid arguments, 2 quota or OS exhaustion, 3 unknown/dead allocator handle. Never terminates the process. A non-zero pointer implies status 0 |
+| `_themis_rt_alloc_checked(allocator, size, align) -> i64` (new) | `std.mem.allocator.allocate`, `std.mem.region.arena_allocate`, host-buffer producers, explicit runtime callers | Positive return is the allocated pointer. A negative return is a closed status: `-1` invalid arguments (size <= 0, unsupported alignment, layout error), `-2` quota refused or OS allocation failed, `-3` unknown or dead allocator handle. `0` is never returned and is treated as failure by callers. Never terminates the process |
 
-`std.mem.allocator` and `std.mem.region` bind `rt_alloc_raw` to
-`_themis_rt_alloc_checked` and map the status: quota/exhaustion -> `STD-E-MEM-01`;
-unknown/dead allocator -> `STD-E-MEM-03` in `std.mem.region` and `STD-E-MEM-01`
-in `std.mem.allocator` (an invalid handle there is an allocation failure, not
-a use-after-release code); invalid arguments -> the existing stdlib checks
-already report `STD-E-MEM-02`/`STD-E-MEM-01` before the call, and the host
-status is a defensive fallback. `rt_free` and `arena_destroy` keep their
-existing signatures; no checked free is needed because release cannot fail on
-a live block and unknown pointers are no-ops.
+The checked symbol keeps the three-`i64`-parameter, `i64`-result shape of the
+existing allocator row, so the `rt_alloc_raw` intrinsic in
+`std.mem.allocator` and `std.mem.region` keeps its signature and only its host
+binding changes from `themis_rt_alloc` to `themis_rt_alloc_checked` (the Themis
+binding table requires the declared signature to match; an out-pointer status
+parameter would have required a pointer surface the language does not have).
+Negative statuses follow the convention of the other host rows.
+`std.mem.allocator` maps any non-positive return to `STD-E-MEM-01` (the
+stdlib's own prechecks already report `STD-E-MEM-02` for an invalid alignment
+and `STD-E-MEM-01` for a non-positive size before the call, so the host
+negative statuses are the defensive fallback); `std.mem.region` maps a positive
+return to `ok(ptr)`, `-3` to `STD-E-MEM-03` and every other non-positive return
+to `STD-E-MEM-01`. `rt_free` and `arena_destroy` keep their existing
+signatures; no checked free is needed because release cannot fail on a live
+block and unknown pointers are no-ops.
 
-This is an additive ABI change: the ABI artifact version moves from 0.5.0 to
-0.6.0 (host-bindings artifact version follows), a new row is added to the
-closed host symbol set of THEMIS-ABI-001 section 3.4, and the stdlib binding
-table and `std/mem` modules are updated in the same change. The full list of
-files is in section 9.1; none is edited by this note.
+**ABI 0.6.0 status and the final symbol count.** ABI artifact 0.6.0 is
+already published with the four direct-into zero-copy read symbols
+(`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,
+`_themis_rt_net_resolve_addr_into`, `_themis_rt_fs_dir_name_into`), which moved
+the closed host symbol set from 61 to 65 symbols. `_themis_rt_alloc_checked` is
+the **fifth additive symbol in the same 0.6.0 batch**: with it the closed host
+runtime symbol set of THEMIS-ABI-001 section 3.4 has **66 symbols (61 -> 66)**.
+`spec/abi/themis-abi-arm64.md` is owned by the zero-copy/lead workstream and is
+not edited by this note; the 66-symbol row and count wording belongs in the
+same 0.6.0 revision history entry as the four direct-into symbols. The
+host-bindings artifact version is already 0.6.0; `std/host-bindings.json`,
+`compiler/crates/llvm/src/host_bindings.rs` and the stdlib binding table add
+the checked-row binding for `std.mem.allocator` and `std.mem.region` in the
+same change. The full list of files is in section 9.1; none is edited by this
+note.
 
 Alternatives considered:
 
@@ -589,6 +607,10 @@ Alternatives considered:
   calls.** Saves a symbol but makes the same C-ABI function behave differently
   by hidden state, which is fragile across FFI and host calls that allocate
   internally. Rejected.
+- **A status out-pointer as a fourth parameter.** Avoids negative statuses but
+  would change the intrinsic signature and require a pointer surface the
+  Themis binding model does not have for `rt_alloc_raw`. Rejected in favour of
+  negative statuses on the same three-parameter shape.
 - **Let the OS allocator fail (abort) and catch it with a signal handler or
   `catch_unwind`.** Rust allocator failure aborts and is not unwind-safe; a C
   signal handler cannot produce a clean Rust-level error. Rejected; the
@@ -944,15 +966,20 @@ output-sink work and lead go-ahead:
    checks to `task_checkpoint` and the task/blocking host paths; add a small
    monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
    pressure. CPU fail-fast exits 71.
-5. **ABI and stdlib:** ABI artifact 0.5.0 to 0.6.0; new row in
-   THEMIS-ABI-001 section 3.4; `std/host-bindings.json` and
-   `compiler/crates/llvm/src/host_bindings.rs` artifact version follow; rebind
-   `std.mem.allocator` and `std.mem.region` to `themis_rt_alloc_checked`; map
-   the statuses as in section 4.3; update THEMIS-STDLIB-001 section 3.3
-   wording if needed (the codes themselves do not change); add a host status
-   for host-buffer resource failure and map it in `std.fs.*`/`std.net.*`
-   (coordinate with the zero-copy work, which also edits host-buffer symbols
-   and stdlib callers).
+5. **ABI and stdlib:** ABI 0.6.0 is already published with the four
+   direct-into symbols (61 -> 65); this change adds `_themis_rt_alloc_checked`
+   as the fifth additive symbol in the same 0.6.0 batch, bringing the closed
+   host symbol set to 66 (section 5.2). `spec/abi` is owned by zero-copy/lead
+   and is not edited here; the 0.6.0 row/count belongs there with the
+   direct-into rows. `std/host-bindings.json` and
+   `compiler/crates/llvm/src/host_bindings.rs` are already at artifact 0.6.0
+   and gain the checked binding; rebind `std.mem.allocator` and
+   `std.mem.region` to `themis_rt_alloc_checked`; map the statuses as in
+   section 4.3; update THEMIS-STDLIB-001 section 3.3 wording if needed (the
+   codes themselves do not change); add the `-11` host resource status for
+   host-buffer producers and map it in `std.fs.*`/`std.net.*` (coordinate with
+   the zero-copy work, which owns the 0.6.0 direct-into symbols and stdlib
+   callers).
 6. **Emitter:** no change is required for the implicit path if
    `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
    calling it. A defensive null check could be added later, but the contract
@@ -1029,17 +1056,18 @@ The registry is not an application runtime and has no part in this design.
   stacks/slots and `task_spawn` admission. This design owns the runtime-wide
   memory budget, CPU budget/rate, explicit allocator status and the wrapper.
   They share the worker formula (same table and constants) and the queue
-  default (`max(64, 4 * workers)`). The wrapper exports `jobs`, `max_tasks` and
-  `memory` under both name families (section 3.2) so the scheduler can read
-  its `THEMIS_RUNTIME_*` aliases. The scheduler budget is a sub-budget of the
+  default (`max(64, 4 * workers)`). **Decision (lead):** `THEMIS_RESOURCE_*`
+  is canonical and the scheduler consumes these names; the `THEMIS_RUNTIME_*`
+  values the wrapper still writes are optional transitional aliases (section
+  3.2) and are not required. The scheduler budget is a sub-budget of the
   runtime budget; its fixed stack/queue reserve sits inside the runtime's
   overhead reserve and the 85 percent headroom, so the two views are
   conservative rather than additive. If both enforce a worker count and a
   memory admission limit, the lower admitted concurrency wins; the scheduler's
   own configuration flags (`--themis-runtime-*` argv) remain for direct
   launches, while the wrapper's flags are the recommended `themis-run`
-  interface. Final unification of the two environment names is an open
-  decision.
+  interface. Removing the transitional aliases after the scheduler reads the
+  canonical names is a cleanup decision, not a blocking open question.
 - **Zero-copy host buffers** ([zero-copy-host-buffers.md](zero-copy-host-buffers.md))
   changes how host buffers are produced and consumed. This design charges the
   capacity of whatever host buffer is allocated and credits it on release or
@@ -1237,18 +1265,19 @@ errors and implicit fail-fast for memory are not in the host runtime.
 - The run record is not build provenance and is not reproducible; it does not
   change `themis.build_provenance.v1`, package provenance, TIR or the ABI.
 - `themis-resources`/`themis-runner` shared use by host runtime, VM, post and
-  dist, and the final environment-name unification, are proposals; no
-  dependency exists yet.
+  dist are proposals; no dependency exists yet. The environment-name decision
+  is fixed (`THEMIS_RESOURCE_*` canonical; `THEMIS_RUNTIME_*` aliases
+  transitional only).
 
 ### 12.2 Open decisions
 
 | Decision | Proposed default | Owner to confirm |
 |---|---|---|
-| ABI artifact version for the checked allocation symbol (`0.5.0` -> `0.6.0`) and the new host row; who updates ABI/stdlib/host bindings after GO | yes, additive bump with `themis_rt_alloc_checked` | ABI and stdlib owners, lead |
-| Negative host status for host-buffer resource failure (`-11`?) and stdlib mapping to `STD-E-MEM-01` | new code, mapped in stdlib | zero-copy/stdlib owners |
+| ABI row/count for the checked allocation symbol in the already-published 0.6.0 batch: 66 symbols (61 -> 66), fifth additive symbol; `spec/abi` is owned by zero-copy/lead | decided: 0.6.0, 66 symbols, `_themis_rt_alloc_checked` fifth; zero-copy/lead add the row and count wording; this design does not edit spec/abi | zero-copy/lead |
+| Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | agreed in principle (`-11`); confirm the exact ABI row and stdlib mapping with zero-copy work | zero-copy/stdlib owners |
 | Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | depend on the runner library (no new crate) or split later | lead and host-runtime owner |
-| Final environment names: canonical `THEMIS_RESOURCE_*` plus scheduler aliases, or unify with `THEMIS_RUNTIME_*` | keep canonical `THEMIS_RESOURCE_*`; aliases for now | scheduler owner and lead |
-| Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | fail fast with `RES-E-ALLOCATION-FAILED` for generated-code misuse; checked callers get statuses | host-runtime and ABI owners |
+| Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
+| Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | fail fast with `RES-E-ALLOCATION-FAILED` for generated-code misuse; checked callers get negative statuses (-1/-2/-3) | host-runtime and ABI owners |
 | CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | 50 ms monitor, checkpoints as in 5.4, one-second `RLIMIT_CPU` | runtime and wrapper owners |
 | Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | as drafted; calibrate in R1/R2 | lead and evidence owners |
 | Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
