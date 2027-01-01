@@ -55,6 +55,14 @@ stdlib read mappings of `-11` to `STD-E-MEM-01` and 9 read bindings
 rebindings and producer `-11` behavior; its evidence lives in
 `tests/stdlib`/`tests/zero-copy`.
 
+The task-30 CPU-budget contract is enforced at the wrapper boundary: when the
+effective absolute budget is `0` (no cap) the wrapper writes
+`THEMIS_RESOURCE_CPU_BUDGET_US=auto` (all nine contract variables remain
+present), and ambient `THEMIS_RESOURCE_CPU_BUDGET_US=0` or a negative value is
+rejected as `RES-E-CPU-BUDGET-FORMAT` exit 2. The host runtime rejects explicit
+`0` and accepts absent/`auto`/empty as no-cap. The run record still reports the
+numeric `cpu_budget_us: 0` for no cap.
+
 R2/R3 items not claimed by this record: low-cap and swap-exclusion stress, VM /
 `themis-post-run` / distributed quota enforcement, and the unaccounted-Rust-
 allocation residual. CPU budget/rate and task/thread admission are implemented

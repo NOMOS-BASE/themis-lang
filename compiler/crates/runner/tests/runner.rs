@@ -160,7 +160,12 @@ fn default_policy_is_auto_and_bounded() {
             .min(4096)
     );
     assert_eq!(rate, 85);
-    assert_eq!(env_value(&text, "THEMIS_RESOURCE_CPU_BUDGET_US"), Some("0"));
+    // No absolute CPU budget is rendered as `auto`; the runtime rejects an
+    // explicit 0 (task-30 contract).
+    assert_eq!(
+        env_value(&text, "THEMIS_RESOURCE_CPU_BUDGET_US"),
+        Some("auto")
+    );
     assert!(memory >= 16 * 1024 * 1024);
     let detected = detect();
     if detected.detection == "os" {

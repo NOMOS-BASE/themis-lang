@@ -218,6 +218,14 @@ class Suite:
         self.work = Path(tempfile.mkdtemp(prefix="themis-runtime-perf-"))
         self.bench: Path | None = None
         self.no_build = no_build
+        # Snapshot the measured tree before any build/output file is written so
+        # the baseline records the state of the source tree, not the untracked
+        # RESULTS/BASELINE files produced at the end of the run.
+        self.git_revision = run_checked(["git", "rev-parse", "HEAD"], timeout=30).stdout.strip()
+        self.git_dirty_lines = [
+            line for line in run_checked(["git", "status", "--porcelain"], timeout=30).stdout.splitlines()
+            if line.strip()
+        ]
 
     def check(self, name: str, ok: bool, detail: str) -> None:
         self.results.append({"name": name, "ok": bool(ok), "detail": detail})
@@ -944,9 +952,8 @@ class Suite:
         (HERE / "RESULTS.md").write_text("\n".join(lines))
 
     def write_baseline(self) -> None:
-        revision = run_checked(["git", "rev-parse", "HEAD"], timeout=30).stdout.strip()
-        status_proc = run_checked(["git", "status", "--porcelain"], timeout=30)
-        dirty_lines = [line for line in status_proc.stdout.splitlines() if line.strip()]
+        revision = self.git_revision
+        dirty_lines = self.git_dirty_lines
         host = {
             "platform": sys.platform,
             "machine": platform.machine(),
