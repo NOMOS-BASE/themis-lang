@@ -1,0 +1,7 @@
+module m id "selfhost.corpus.neg.bad_field_assign" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = 1
+    x.y = 2
+    ret x
+  end
+end

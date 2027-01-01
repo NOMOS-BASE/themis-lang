@@ -1,0 +1,9 @@
+module m id "selfhost.corpus.arena_alloc" generation 1 aliasing tree_borrows do
+  export version 1 fn probe (allocator heap: Allocator) -> Int effects memory_mutate do
+    arena rb alloc heap do
+      let x: Int = alloc heap Int
+      let y: Int = alloc heap Int
+      ret 42
+    end
+  end
+end

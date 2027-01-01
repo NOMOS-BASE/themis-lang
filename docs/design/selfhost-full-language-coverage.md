@@ -1,0 +1,371 @@
+# Self-hosted compiler: full-language coverage matrix and staged plan
+
+**Status:** Working coverage record after rounds R1 and R2. Not a full V1 self-hosted compiler.
+**Date:** 1 January 2027
+**Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
+(105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
+const, field assignment, panic, effect lists, arena/alloc, let inference, tuple/array constructors
+and more corpus/negatives; see the R1 and R2 landing records below.
+**Authority for "full V1 language":** `spec/language/themis-language-design-spec.md` section 19.1
+(DR-LDS-O14 closed V1 supported subset), `spec/grammar/themis-grammar-v1.ebnf` (grammar v1.3,
+including the post-V1 syntax surface), `spec/tir/themis-tir-schema.md` (TIR 0.0.9) and
+`spec/architecture/themis-architecture-spec.md` section 6.1/18.
+**Stage0 stays:** Rust `themis-lower` / `themis-build` / `tir-check` / LLVM / host runtime remain
+the trusted seed and the backend; this record tracks only the Themis-authored front end and its
+corpus. Self-compilation keeps working by writing all new compiler code inside the current SB-0.1
+fragment until a richer fragment can itself be self-compiled.
+**Related records:** [selfhost bootstrap design](selfhost-bootstrap.md),
+[THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md),
+[tests/selfhost/RESULTS.md](../../tests/selfhost/RESULTS.md) and
+[tests/selfhost/corpus/RESULTS.md](../../tests/selfhost/corpus/RESULTS.md).
+
+Status legend: **yes** = implemented and exercised by tests; **partial** = implemented for a
+declared fragment, gap stated; **no** = rejected or not implemented; **blocked** = stage0
+lowering/typeck/backend cannot currently accept or execute it, so selfhost support would be
+TIR-only or impossible until stage0 changes (out of this task's write scope).
+
+## 0. Baseline snapshot (SB-0.1, before R1)
+
+`selfhost/compiler.themis` is a single Themis module (SB-0.1) exporting
+`compile_program(Text, Allocator) -> Text`, wrapped by the C I/O shim `selfhost/launcher.c`.
+SB-0.1 supports: module header with fixed generation/aliasing; `record` declarations; `fn` with
+`Int/Bool/Text/Unit/Allocator/Option<Int|Text>` and record types; `allocator` parameter modifier;
+`effects none|memory_mutate`; `let`/`let mut`/whole-variable assignment/`ret`/terminal `region`;
+Int/Bool/Text/Unit literals; identifiers; parentheses; `not`; `or`/`and`; one comparison;
+`add/sub/mul/div/rem`; calls; `if`; Option-only `match some/none`; record literals/field access;
+`text_len/text_byte_at/text_slice/text_concat/byte_text/int_and/or/xor/shl/shr/not`; `//`
+comments; `u{HEX}` string escapes. TIR is canonical 0.0.9 and passes `tir-check`; stage1 and
+stage2 TIR for the compiler source are byte-identical. No type/borrow checker; syntax errors use
+`ERROR: <msg> at <offset>`, not registered diagnostics.
+
+## 1. Module, items and declarations
+
+| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+|---|---|---|---|---|
+| `module NAME id "ID" generation N aliasing tree_borrows do ... end` | grammar `module_decl` | yes | keep; test module ids | stage0 accepts only tree_borrows aliasing |
+| `termination abort` | `termination_clause` | no (planned R3) | not in R2; planned R3. `unwind` remains TIR-only/native-blocked. | `unwind` is rejected by native backend (`LLVM-E-UNSUPPORTED`) |
+| `termination unwind` | same | no (planned R5) | TIR-only if backend stays; declare blocked for native. | backend rejects |
+| `fn` (private) | `fn_decl` | yes (R1/R2) | general types, effect lists and record params; R2 adds multi-effect lists, const refs, tuple/array constructor expressions. Params remain value/record/allocator; no effect polymorphism. |  |
+| `export version N fn` | `export_decl` | yes | version 1 only; exports verified by tests/selfhost corpus. | version other than 1 rejected by stage0 typeck |
+| `export version N const` | `export_decl` | no (planned R3+) | const declarations are private in R2; exported const not implemented. |  |
+| `export version N capability` | `export_decl` | no | with capability support | entry grants metadata |
+| `record` | `record_decl` | yes (R1) | record declarations without generics/lifetimes; field assignment R2 single-level. |  |
+| `enum` + variants with payload types | `enum_decl` | yes (R1) | enum declaration, symbol `enum#N`, enum type, variant constructors, `variant` instruction, `variant_payload` binders in match. | stage0 builds/runs enums with payload |
+| `const NAME: type = expr budget N` | `const_decl` | yes (R2, bounded) | bounded const evaluator: Int/Bool/Text literals; `not`/`and`/`or`; i64 add/sub/mul/div/rem; i64 comparisons; text/bool eq/ne; parentheses. Emits declaration (`<module>/const#N`, value JSON) and `const_ref`; const names usable as expressions. Float const expressions rejected (stage0 also rejects them). | stage0 evaluates and emits `const_ref`; native builds/runs |
+| `low_level do ... end` (low-level module items) | `low_level_decl` | no (planned R4) | module/function `low_level` flag; TIR `low_level`; unsupported boundary. | stage0 supports low_level TIR |
+| `capability NAME CLASS?` | `capability_decl` | no (planned R3) | parse; TIR declaration; classes closed set. | stdlib modules use capabilities |
+| `grant NAME at boundary B audit?` | `grant_decl` | no (planned R3) | entry_grants metadata + `capability_grant` lowering. | stage0 supports; exact metadata shape needed |
+| `trait NAME do ... end` signatures | `trait_decl` | no (planned R4) | parse; TIR trait declaration; checking boundary. | typeck/coherence stays stage0-owned |
+| `impl [special] [generics] Trait for Type do ... end` | `impl_decl` | no (planned R4) | parse; TIR impl methods; monomorphization needed for call selection. |  |
+| `effect NAME do ... end` (post-V1) | `effect_decl` | no (planned R5) | syntax only; TIR/lowering unsupported in stage0 for user effects. | post-V1 extension, not V1 |
+| `dependent fn` (post-V1) | `fn_decl` | no (planned R5) | parse marker; lowering unsupported. | out of V1 |
+| `dependent` array size IDENT (post-V1) | `array_type` | no (planned R5) | parse alias only. | out of V1 |
+| `refine T where expr` (post-V1) | `type` | no (planned R5) | parse; stage0 lowering likely rejects. | out of V1 |
+| `secret T` / `declassify` (post-V1) | `type`/`unary` | no (planned R5) | parse; stage0 lowering likely rejects. | out of V1 |
+| `handler`/`perform`/`resume` (post-V1) | atoms | no (planned R5) | out of V1; separate post runtime. | out of V1 |
+| `detached task` (post-V1) | stmt | no (planned R5) | parse; not V1. | out of V1 |
+| `impl special` (post-V1) | `impl_decl` | no (planned R5) | parse; out of V1. | out of V1 |
+
+## 2. Types
+
+| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+|---|---|---|---|---|
+| `Int` | base | yes | keep | i64 |
+| `Bool` | base | yes | keep |  |
+| `Text` | base | yes | keep |  |
+| `Unit` | base | yes | keep |  |
+| `Allocator` | base | yes | keep |  |
+| `Float` | base | yes (R1) | parse, f64 const literal, f64 binops/comparisons | stage0 builds/runs Float (probe) |
+| `Bytes` | base | yes (R1) | type + bytes builtins + `bytes_eq` | stage0 builds library (probe) |
+| `Region` | base | no (planned R3) | type code, region params, Region checks not implemented. |  |
+| `Result<O,E>` | base generic | yes (R1) | `res(O)(E)` code; ok/err constructors; ok/err match. | stage0 builds/runs Result |
+| `Option<T>` | base generic | yes (R1) | general `opt(T)` for any element type (old exact Int/Text path retained for SB-0.1 projection). | general `opt(T)`; any element type |
+| named record | IDENT | yes | named record types; fields must be given in declaration order in record literals. |  |
+| named enum | IDENT | yes (R1) | code `enum:NAME`; enum type JSON. |  |
+| `tuple_type` `(T,T,...)` | base | partial (R1/R2) | tuple type `(T,T)` and literal `(a,b)` emit `tuple`; no tuple destructuring/pattern (stage0 grammar rejects) and no element-read instruction. | tuple TIR type/instruction |
+| `record { ... }` anonymous | base | no (planned R4) | parse/TIR structural record. | rare |
+| `array T N` | base | partial (R1/R2) | type `arr(T)(N)`; `array(...)` literal emits `array_literal` with element type and fixed size, size mismatch rejected; no index/read instruction exists in TIR/V1, so elements cannot be read. | array TIR literal supported natively; elements not readable |
+| `array T IDENT` dependent (post-V1) | base | no (planned R5) | parse only. | out of V1 |
+| `slice T` | base | no (planned R3) | borrow/slice semantics; stage0 typeck support. |  |
+| `linear T` | type prefix | no (planned R3) | parse/emit linear flag; linearity checks stay stage0. |  |
+| `atomic T` | type prefix | no (planned R3) | parse/emit atomic type; atomic ops. |  |
+| `borrow r [mut] T` | type | no (planned R3) | parse/emit borrow type; borrow checker stays stage0. |  |
+| `fn (T) -> T` | type | no (planned R4) | function values; `fn_ref`/`call_indirect`. | stage0 backend supports fn_ref/call_indirect |
+| `capability NAME` | type | no (planned R3) | capability type + grant params. |  |
+| `Result`/`Option` propagation types | — | no (planned R3) | with propagate/convert_to and conversion relations. |  |
+| `secret T`, `refine`, dependent fn (post-V1) | type | no (planned R5) | parse only. | out of V1 |
+
+## 3. Statements
+
+| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+|---|---|---|---|---|
+| `let name: T = e` | `let_stmt` | partial (R2) | annotation optional: unannotated `let` infers from the expression type; an expression without an inferred type is rejected (`TYP: cannot infer let type`). `if` without expected type infers from the then branch. `let mut` works; unannotated `let mut` not covered by a corpus test. | stage0 infers unannotated lets |
+| `let mut name: T = e` | `let_stmt` | yes | mutable binding; assignment (whole variable and single-level field) supported. |  |
+| `name = e` (whole variable) | `assign_stmt` | yes | whole-variable assignment. |  |
+| `obj.field = e` | `assign_stmt` lvalue | partial (R2, single-level) | record rebuild: read field, emit `record_literal`, rebind base. Single-level record paths only; nested paths are rejected by the selfhost front end. Tested: `field_assign` exit 13 (`bump` + local record mutation). | stage0 fixed in 22e55cb (recursive field rebuild); selfhost single-level |
+| `ret e` | `ret_stmt` | yes | return with expected type; main/export semantics via stage0. |  |
+| `region r alloc a do ... end` | `region_stmt` | yes | generalise allocator name R2; multiple/non-terminal regions R2 | native region/arena supported |
+| `arena r alloc a do ... end` | `arena_stmt` | partial (R2) | parses as region `kind: arena`, allocator `heap` only; `tests/selfhost/corpus/arena_alloc_lib.themis` builds/runs via library export + C driver (`probe` 42). | backend supports arena destroy |
+| `scope NAME fail_fast | collect_all timeout N unit cancel TOKEN do task ... join end` | no (planned R3) | parse/emit scope/task/join; TIR task ops. | verify stage0 native support for task_spawn/task_join |
+| `task NAME do ... end` | `task_stmt` | no | inside scope |  |
+| `detached task` (post-V1) | stmt | no (planned R5) | parse; not V1. | out of V1 |
+| `load "path"` | `load_stmt` | no (planned R4) | TIR `unsupported_construct` fill or load; probe needed. |  |
+| `unload NAME` | `unload_stmt` | no (planned R4) | TIR `unsupported_construct` marker; probe backend. |  |
+| `checkpoint TOKEN` | `checkpoint_stmt` | no (planned R3) | TIR checkpoint/cancel. |  |
+| expression statement (e.g. `panic ...`, calls) | `expr_stmt` | yes (R2) | general expression statement: parse expression with expected `unit`; `panic`, calls and `if` statements supported. Tested: `panic_expr` exit 42. | panic probe via tests/errors |
+| `move x`, `borrow r x`, `borrow r mut x` expressions | unary | no (planned R3) | TIR move/borrow. |  |
+| `declassify` (post-V1) | unary | no (planned R5) | parse only. | out of V1 |
+
+## 4. Expressions and operators
+
+| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+|---|---|---|---|---|
+| `INT` | atom | yes (R1) | `pattern_kind: int`, `value: N`. | native supported |
+| `FLOAT` `d.d` | atom | yes (R1) | decimal `d.d` literal, f64 arithmetic/comparisons; f64 const JSON strings. | stage0 builds/runs |
+| `STRING` | atom | partial (R1, TIR only) | `pattern_kind: text`; native backend rejects text switch arms, so executable tests avoid it. | blocked native |
+| `true`, `false`, `unit` | atoms | yes | bool/unit literals. |  |
+| `none` | atom | yes (R1) | with failure path + convert. | probe shape |
+| `IDENT` | atom | yes (R1/R2) | locals/params, enum zero-payload variants, const refs (R2), record fields, nullary builtins. |  |
+| `( expr )` | atom | yes (R1/R2) | parenthesized expression; tuple-aware in R2 (tuple literal when expected tuple type). |  |
+| tuple literal `(a, b)` | atom | yes (R2 construction) | tuple type `(T,T)`, literal `(a, b)` emits `tuple`; no destructuring or element access (stage0 grammar/TIR limit). | no destructuring, so limited |
+| record literal `{ f: e }` | atom | yes | fields must be declaration order; no spread; R2 field assignment uses record rebuild. |  |
+| `array(e1, e2, ...)` | atom | yes (R2 construction) | `array T N` type; `array(...)` literal emits `array_literal` with `element_type`, `elements`, `size`; wrong count rejected (`TYP: array literal type or size mismatch`); no index/read instruction. | no index/read instruction |
+| `if c then a else b` | atom | partial (R2) | expected type may be supplied (from annotation/parameter) or omitted: the then-branch type is used for the else branch and join block. `if` is also usable as an expression statement. |  |
+| `match e { arms }` | atom | partial (R1/R2) | general matcher: wildcard, ident catch-all, INT, bool, STRING (TIR only), enum variants with payload binders/`_`, record fields, ok/err, some/none; err/none failure paths + conversion relation. Flat patterns only (no nested/literal subpatterns, no tuple patterns). | text match arms unsupported by native backend (TIR valid) |
+| `not e` | unary | yes | unary not on Bool; also in const eval. |  |
+| `move e` | unary | no (planned R3) | TIR move. |  |
+| `borrow r [mut] e` | unary | no (planned R3) | TIR borrow. |  |
+| `e propagate` | postfix | no (planned R3) | TIR propagate + conversion relation; needs declared relation (trait/impl). | probe: ERR-CONVERSION-MISSING without relation |
+| `.field` | postfix | yes | record fields; field assignment R2 (single-level). |  |
+| `f(args)` | postfix | yes (R1/R2) | functions, builtins, constructors (`ok/err/some`, enum variants), tuple-aware parenthesized args. |  |
+| `ok(e)`, `err(e)`, `some(e)` | call form | yes (R1) | result/option constructors with expected type. | TIR ok/err/some |
+| OR / AND | binary | yes | Bool only; also const eval. |  |
+| comparisons `eq ne lt le gt ge` | binary | yes (R1/R2) | Int/Text/Bool via binop; f64 comparisons; Bytes `eq/ne` emits `bytes_eq`; const evaluator supports i64 comparisons and text/bool eq/ne. |  |
+| `add sub mul div rem` | binary | yes (R1/R2) | Int, f64 arithmetic, i64 const folding; i64 overflow checks only add/sub/mul. |  |
+| `alloc IDENT type` | atom | yes (R2, heap) | `alloc heap T` inside arena/region: TIR `alloc` with `allocator: heap`, region name, type; tested by `arena_alloc_lib` (TIR + C driver export `probe` 42). Allocation region binding and non-heap allocators not supported. |  |
+| `attenuate NAME { rights }` | atom | no (planned R3) | TIR capability_derive. |  |
+| `convert_to TYPE (expr)` | atom | no (planned R3) | TIR convert + conversion relation. |  |
+| `panic CLASS expr` | atom | yes (R2) | panic expression/statement; closed classes invariant_violation/resource_exhaustion/explicit_abort; emits `panic` TIR and `external_condition` runtime check (`panic_record`, termination abort, program point); tested invariant_violation (`panic_expr` 42); stage0 native builds/runs dead-branch explicit_abort/resource_exhaustion probes. | backend supports panic |
+| `atomic(expr)` | atom | no (planned R3) | TIR atomic. |  |
+| `atomic TIER load/store/cas place` | atom | no (planned R3) | TIR load_atomic/store_atomic/cas. |  |
+| `dispatch IDENT(args)` | atom | no (planned R4) | TIR dispatch; needs export table/dispatch metadata. | backend supports dispatch; probe needed |
+| `handler`/`perform`/`resume` (post-V1) | atom | no (planned R5) | out of V1; separate post runtime. | out of V1 |
+
+## 5. Patterns
+
+| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+|---|---|---|---|---|
+| `_` wildcard | pattern | yes (R1) | arm `pattern_kind: wildcard`. | native supported |
+| `IDENT` catch-all | pattern | yes (R1) | arm `pattern_kind: ident`, `value: name`; binds scrutinee. |  |
+| `INT` | pattern | yes (R1) | `pattern_kind: int`, `value: N`. | native supported |
+| `STRING` | pattern | partial (R1, TIR only) | `pattern_kind: text`; native backend rejects text switch arms, so executable tests avoid it. | blocked native |
+| `true`/`false` | pattern | yes (R1) | `pattern_kind: bool`, `value`. | native supported |
+| `none` | pattern | yes (R1) | with failure path + convert. |  |
+| `Variant(pat, ...)` / zero-payload `Variant` | pattern | yes (R1) | `pattern_kind: variant`, `payload_count`, `variant`; binders via `variant_payload`; wildcard payloads omitted. | native supported |
+| `Record { field: pat, ... }` | pattern | partial (R1) | flat record patterns with ident/wildcard fields via `scrutinee_field`; nested patterns/subpatterns not implemented. | native supported |
+| `ok(pat)` / `err(pat)` | pattern | yes (R1) | `pattern_kind: ok/err`, binding; err arm failure path + convert + conversion relation. | native supported |
+| `some(pat)` | pattern | yes (R1) | general path supports same arms and wildcard fallback; exact two-arm shape keeps SB-0.1 path. |  |
+| tuple pattern `(a, b)` | grammar has no tuple pattern; stage0 rejects | blocked | stage0 grammar/parser rejects tuple patterns; out of V1 grammar despite tuple type. | out of V1 grammar (despite tuple type) |
+
+## 6. TIR, backend and non-self-hosted boundary
+
+- Backend (`compiler/crates/llvm/src/emit.rs`) handles: `const`, `const_ref`, `let`, `binop`, `unary`,
+  `call`, `fn_ref`, `call_indirect`, `dispatch`, `tuple`, `record_literal`, `array_literal`,
+  `variant`, `field`, `borrow`, `atomic`, `load_atomic`, `store_atomic`, `cas`, `none`, `ok`, `err`,
+  `some`, `payload`, `variant_payload`, `scrutinee_field`, `region_alloc`, `alloc`, text/bytes ops,
+  `bytes_eq`, `int_bitwise`, capability ops, `convert`, `propagate`, `panic`. Terminators:
+  `return`, `br`, `cond_br`, `switch`, `unreachable`.
+- R2 front-end additions emit: `const` declarations and `const_ref`; field-assignment record
+  rebuilds (`field` + `record_literal` + `let`); `panic` with an `external_condition` runtime-check
+  record and `termination: abort`; multi-effect lists and matching coverage; `region kind: arena`
+  and `alloc` (`allocator: heap`); unannotated `let`/`if` inferred types; `tuple` and
+  `array_literal` instructions; general expression statements.
+- Known native backend limits found by probes: text match arms (`text match arms: no host string
+  compare in closed runtime set`), param-typed functions, termination `unwind`; tuple/array values
+  have no element-read instruction; `propagate`/`convert_to` need a declared conversion relation
+  (trait/impl) in stage0. Field assignment is now lowered by stage0 as immutable record rebuild
+  (`22e55cb`); the selfhost front end supports single-level record paths.
+- Not self-hosted (unchanged): Rust `themis-lower`/`themis-build`/`tir-check`/LLVM/host runtime/
+  linker; the C launcher performs file I/O only. The self-hosted front end targets TIR 0.0.9;
+  stage0 backend turns TIR into native code. Diagnostics remain bootstrap `ERROR:` strings until
+  later stages.
+
+## 7. Staged plan
+
+| Stage | Scope (target) | Status | Exit evidence |
+|---|---|---|---|
+| **R0** (baseline) | SB-0.1 compiler; 9-program corpus; stage1==stage2 TIR; stage2==stage3 object; 105/105 runner checks | complete | `tests/selfhost/RESULTS.*` baseline |
+| **R1** | General type encoding; enums with payloads; Result/Option constructors; Float; Bytes; general patterns; match block ordering | complete; see §9 | 7 positive + 3 negative corpus; `run_full_corpus.py` 83/83 at R1; canonical suite 189/189 at R1 |
+| **R2** | `const` bounded evaluation; `let`/`if` inference; multi-effect lists + coverage; `arena`/`alloc`; field assignment (single-level); panic + runtime-check record; general expression statements; tuple/array constructors; negatives | complete; see §10 | 13 positive (11 native executables + 2 library programs with C drivers) + 8 negatives; self-compile fixed point; see R2 record |
+| **R3** | Capabilities/grants (`capability`, `grant`, grant params, `entry_grants`, `attenuate`, `capability_grant`/`derive`/`revoke`); `propagate`/`convert_to` with conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`; `scope`/`task`/`cancel`/`checkpoint`; `fn` values/`call_indirect`; termination; `move`/`borrow` parse | planned | corpus with stdlib-shaped modules; stage0 builds/runs where native supports |
+| **R4** | Generics + traits/impls + monomorphization (bounded: explicit generic params, impl method selection for local types, no specialization); `low_level`; `dispatch`/`load`/`unload`; `fn` types; const forward refs; forward type declarations; nested record patterns; full match forms | planned | corpus; matrix updated; gaps stated |
+| **R5** | Post-V1 syntax surface (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, `detached task`, `impl special`) to the extent stage0 typeck/TIR/backend supports; else parse-only with honest rejection; full stdlib compile attempt and gap report | planned | separate post-V1 rows; no full-language claim until complete |
+| **R6** (beyond R5) | Type/borrow checker for the selfhost front end; registered diagnostics with codes and spans; source spans/source maps; then a genuine full-language self-compile and fixed point | planned | required before any full compiler claim |
+
+**Non-goals / unchanged boundary for all stages:** stage0 Rust backend/LLVM/host runtime/linker;
+TIR schema/validator; diagnostics registry (bootstrap `ERROR:` until R6); full-language claim
+until R5/R6 exit with every row yes/partial-with-declared-boundary and the self-hosted compiler
+can compile itself through its own richer front end (requires SB-0.1 self-compile to keep working
+meanwhile).
+
+## 8. Round log
+
+- **R0 (baseline, commit `dab85a7`):** SB-0.1 compiler, 9-program corpus, 105/105, deterministic
+  RESULTS, stage1==stage2 TIR 3,754,809 bytes, stage2==stage3 object.
+- **R1 (complete; see §9):** Result/ok/err + match, enums with payloads, Float, general Option,
+  Bytes library, general patterns, match block ordering; 7 positive + 3 negative corpus; R1
+  runner and canonical integration; 189/189 canonical suite, 83/83 R1 at landing.
+- **R2 (complete; see §10):** const declarations + bounded evaluator; let/if inference;
+  multi-effect lists + coverage; arena/alloc; single-level field assignment; panic + runtime-check
+  record; general expression statements; tuple/array constructors; 7 new positive corpus programs
+  + 5 new negatives; R2 record in §10.
+
+## 9. R1 landing record (1 January 2027)
+
+**Commits:** `58f0db8` (compiler extension, corpus, R1 runner, matrix) and `697d945` (R1 runner
+prints JSON with `--no-write`); canonical suite integration and RESULTS are recorded at
+`697d945` with a working tree that also carries other tasks' uncommitted work (dirty=true), so a
+final re-anchor on a clean tree is still required by the lead/release process.
+
+**Landed and tested in R1 (verified by `tests/selfhost/corpus/run_full_corpus.py` 83/83 and the
+canonical `tests/selfhost/run_selfhost_suite.py` 189/189, which invokes the R1 runner):**
+
+- **General type encoding** in the selfhost front end: `opt(T)`, `res(O)(E)`, `enum:NAME`,
+  `f64`, `bytes`, `arr(T)(N)`, `tup(T)(U)` internal codes; TIR type JSON for option, result,
+  f64, bytes, arrays, tuples and named enums. Records keep named aliases.
+- **Enums**: `enum NAME { variants with optional payload type lists }`; declarations with
+  `symbol_id <module>/enum#N`; variant constructors `Variant(args...)` and zero-payload bare
+  variants; `variant` TIR instruction; `variant_payload` binders in matches. Pre-scan registers
+  enums and variant tables so later functions can use them (declarations must still precede
+  signatures in R1; forward type declarations are R4).
+- **Result and Option constructors**: `ok(e)`, `err(e)`, `some(e)`, `none` with expected-type
+  driven emission (`ok`/`err`/`some`/`none` TIR instructions; `none` has no value field).
+- **General pattern matching** in a new general emitter: wildcard `_`; identifier catch-all
+  (binds the scrutinee value); `INT`; `true`/`false`; `STRING` (TIR emission only — native
+  backend rejects text switch arms); enum variants with payload binders and `_` wildcards;
+  record patterns with ident/wildcard fields (`scrutinee_field`); `ok`/`err`; `some`/`none`.
+  `err`/`none` arms emit the conversion node, conversion relation and failure-path record.
+  Exact Option `some(ident) ... none ...` shape keeps the SB-0.1 emitter path; other Option
+  shapes use the general emitter. Nested patterns, literal subpatterns, record-pattern nesting
+  and tuple patterns are not in R1.
+- **Float**: `Float` type (`f64`), decimal literals `d.d` (no exponent, no underscores in R1),
+  f64 add/sub/mul/div/rem and comparisons; f64 const values are JSON strings as in stage0.
+  Overflow checks remain only for i64 add/sub/mul.
+- **Bytes**: `Bytes` type; `bytes_from_text`, `text_from_bytes`, `bytes_len`, `bytes_get`,
+  `bytes_slice`, `bytes_concat`; `eq`/`ne` on bytes emit `bytes_eq`; `Option<Bytes>` matching
+  works through the general Option type. Bytes programs are library modules (allocator
+  parameter), tested with a generated C driver that calls the export with heap handle 0.
+- **Match block ordering fix**: parent/arm blocks are inserted after previously completed
+  blocks; the general matcher allocates the join block before arm blocks, so its block-id
+  order is a declared producer-chosen difference from stage0. R1 programs are verified by
+  behavior, `tir-check`, and byte-identical stage1/stage2 TIR — not by the SB-0.1 structural
+  projection, which remains the nine-program SB-0.1 differential check.
+- **R1 corpus**: six native executable programs (`result_ok_err` 43, `enums` 44,
+  `patterns_themis` 35, `patterns_catchall` 42, `float_arith` 42, `option_general` 42), one
+  Bytes library program (`bytes_lib` 42, C driver), and three negative programs
+  (`bad_enum_syntax`, `bad_pattern_syntax`, `unknown_type`) rejected by stage1 and by the
+  stage0 checker. Canonical suite check count: 189 = 105 SB-0.1 checks + 83 R1 checks + 1 R1
+  gate check.
+- **Recorded hashes** (clean-tree re-anchor pending; current record at revision `697d945`,
+  dirty=true): stage0-lowered selfhost TIR 5,370,744 bytes sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`;
+  stage1 object `7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba`;
+  stage1 self TIR == stage2 self TIR 5,596,306 bytes sha256
+  `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b`;
+  stage2 object == stage3 object `c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c`.
+  These hashes differ from the SB-0.1 record because stage0 moved (`4b1c0b3` reverse-postorder
+  block emission, `f6bce6a` tir-lower capability fix) and the selfhost compiler source grew.
+
+**Not landed in R1 (next rounds; rows above remain no/partial):** `const` declarations and
+evaluation; `let` without annotation; `panic` expression/runtime-check record and general
+expression statements; effects lists beyond `none`/`memory_mutate`; `arena`, `alloc`; tuple and
+array expression literals (type syntax/type JSON only in R1 — no constructor, no element read);
+`move`/`borrow`/`linear`/`atomic`/`slice`/`Region`; capabilities, grants, attenuation,
+`capability_grant`/`derive`/`revoke` and `entry_grants` metadata; `propagate`/`convert_to` and
+declared conversion relations; traits/impls/generics/monomorphization; `low_level`; `scope`,
+`task`, `cancel`, `checkpoint`; `dispatch`, `load`, `unload`; function values/call_indirect;
+`termination`; post-V1 syntax (`secret`/`declassify`, `refine`, dependent arrays/fn, user
+effects/handlers/perform/resume, `detached task`, `impl special`). The compiler also still has no
+type checker, no registered diagnostics (bootstrap `ERROR:` strings only), no ownership/borrow
+checking and no source spans/source maps. Full V1 self-hosting is **not** claimed.
+
+## 10. R2 landing record (1 January 2027)
+
+**Commits:** the R2 landing commit adds `selfhost/compiler.themis` R2 support, the R1/R2 corpus,
+the full-language runner and this public matrix; tracked RESULTS and final revision references
+are recorded in the follow-up docs commit. Recorded at revision
+`f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1` with `working_tree_dirty: true` because other tasks
+still carry uncommitted work; a clean-tree re-anchor is required at final freeze. Results:
+[`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md) (**156 of 156**
+checks) and [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md) (**262 of 262**
+checks = 105 SB-0.1 + 156 corpus + 1 gate).
+
+**R2 fixed-point artifacts:** stage0-lowered selfhost TIR 6,882,429 bytes sha256
+`dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37`; stage1 object
+`35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be`; stage1 self TIR == stage2
+self TIR 7,162,329 bytes sha256
+`9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b`; stage2 object == stage3
+object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.
+
+**Landed and tested in R2:**
+
+- **`const` declarations and bounded evaluation**: `const NAME: type = expr budget N`; evaluator
+  for Int/Bool/Text literals, `not`/`and`/`or`, i64 arithmetic and comparisons, text/bool `eq`/`ne`,
+  parentheses; emits a `const` declaration (`<module>/const#N`, `value` JSON) and `const_ref`
+  expressions; const names resolve through the environment table. Float const expressions are
+  rejected (stage0 rejects them too).
+- **Field assignment (single-level)**: `obj.field = value` for a bound record parameter or local;
+  reads the current field, rebuilds the record (`record_literal`), and rebinds the base; nested
+  paths are rejected. `tests/selfhost/corpus/field_assign.themis` covers parameter and local
+  mutation (stage0/stage1 exit 13).
+- **`let`/`if` type inference**: unannotated `let` infers from the expression type; `if` without
+  an expected type uses the then-branch type for the else branch and join; uninferable `let`
+  rejects with `TYP: cannot infer let type`.
+- **Panic and expression statements**: `panic CLASS expr` is an expression/statement with the
+  closed class set and emits `panic` TIR plus an `external_condition` runtime check
+  (`panic_record`, termination `abort`, program point); general expression statements parse an
+  expression with expected `unit`; `panic_expr.themis` exits 42.
+- **Multi-effect lists and coverage**: `effects none` or a comma list of closed V1 effect names;
+  coverage matches stage0 (`effects: present`, `obligations: proven`, `regions: absent`; arena
+  regions add `memory_mutate` and `regions: present`); `effects_clock.themis` exits 42.
+- **Arena and `alloc`**: `arena NAME alloc heap do ... end` emits region `kind: arena`; `alloc
+  heap T` emits `alloc` with `allocator: heap`, region name and type; `arena_alloc_lib.themis` is a
+  library export `probe` tested with a generated C driver (exit 42).
+- **Tuple and array constructors**: tuple type `(T, U)` and literal `(a, b)` emit `tuple`;
+  `array T N` and `array(e1, e2, ...)` emit `array_literal` with element type, element ids and
+  size; wrong size/type is rejected (`bad_array_size`); no element-read instruction exists in
+  TIR/V1.
+- **Self-compile robustness**: `parse_items` batch-parses 16 items per frame and `pre_loop` uses
+  256-token batches, keeping stage1's recursive-descent stack bounded for the larger R2 compiler
+  source. Stage1 and stage2 TIR remain byte-identical; stage2 and stage3 objects are byte-identical.
+- **Corpus**: R2 adds six native executables (`field_assign` 13, `const_eval` 42, `panic_expr` 42,
+  `effects_clock` 42, `let_infer` 42, `tuple_array` 40), one arena library (`arena_alloc_lib` 42,
+  C driver) and five negatives (`bad_array_size`, `bad_const_type`, `bad_effect`,
+  `bad_field_assign`, `bad_panic_class`). Totals: 13 positive (11 native executables + 2 library
+  programs with generated C drivers: `bytes_lib`, `arena_alloc_lib`) and 8 negatives; the
+  full-language corpus runner invokes all of them, including the R1 programs.
+
+**Not landed in R2 (next rounds; rows above remain no/partial):** `termination abort`; `Region`
+type/region parameters; exported `const`; nested field assignment and nested record patterns;
+`move`/`borrow`/`linear`/`atomic`/`slice`; capabilities, grants, attenuation and
+`entry_grants`; `propagate`/`convert_to` and conversion relations; traits/impls/generics;
+`low_level`; `scope`/`task`/`cancel`/`checkpoint`; `dispatch`/`load`/`unload`; function
+values/`call_indirect`; post-V1 syntax. The selfhost compiler still has **no type checker, no
+borrow checker, no registered diagnostics (bootstrap `ERROR:` strings only) and no spans/source
+maps**; those are required (R6) before any full V1 self-hosting claim.
+
+## 11. Beyond R5: what a full compiler claim requires
+
+1. **Selfhost type and borrow checker.** The stage0 Rust type/borrow checker remains authoritative
+   for the trusted seed; a selfhost front end that claims full-language coverage must check the
+   constructs it accepts (types, mutability, field assignment bases, effects, capability grants,
+   linear/atomic/borrow rules) rather than emitting TIR unchecked.
+2. **Registered diagnostics.** Errors must carry registered diagnostic codes and spans
+   (source spans/source maps), not only bootstrap `ERROR:` strings; the diagnostics registry and
+   emitter must be shared with the rest of the toolchain.
+3. **Full self-compile.** The richer front end must compile its own source (not only the SB-0.1
+   fragment) with stage1==stage2 TIR and stage2==stage3 object byte-identical.
+4. **Clean-tree re-anchor.** Re-run the canonical selfhost suite and the full-language corpus
+   runner on a clean tree and update recorded revisions/hashes/counts.
+
+Until all four are real, this record claims only the declared SB-0.1 subset plus the landed
+R1/R2 extensions, verified by the corpus and fixed-point checks.

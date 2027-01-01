@@ -724,8 +724,8 @@ promotion and is not a release. The owning release process must bump the artifac
 update cross-references when re-anchoring.
 
 **R1 scope added to the self-hosted front end** (the full construct matrix and remaining
-gaps are tracked in the working selfhost coverage matrix outside the published docs; the
-declared gaps are listed at the end of this section): `Float` (`f64`) decimal literals `d.d`, f64 arithmetic
+gaps are tracked in [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md);
+the declared gaps are listed at the end of this section): `Float` (`f64`) decimal literals `d.d`, f64 arithmetic
 and comparisons; `Bytes` type, `bytes_from_text`, `text_from_bytes`, `bytes_len`, `bytes_get`,
 `bytes_slice`, `bytes_concat`, and `bytes_eq` for `eq`/`ne`; `Result<O, E>` with `ok`/`err`
 constructors and general `Option<T>` with `some`/`none`; user `enum` declarations with payload
@@ -750,12 +750,13 @@ SB-0.1 structural projection, which remains the nine-program SB-0.1 differential
   exit 1, no output) and by the stage0 checker. Results:
   `tests/selfhost/corpus/RESULTS.json` and `RESULTS.md`.
 - Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` invokes the R1 gate with
-  `--no-write --json` and merges its checks (`r1::` prefix and one `r1_full_corpus_suite`
-  check): pass, **189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 R1 gate check.
-  Generated at revision `22e55cbcec079bb6d6bd910e8238a091a8652ee4` (189/189) and the R1
-  gate record at `e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (83/83), both with
-  `working_tree_dirty: true` because other tasks still carry uncommitted changes; the
-  release owner must re-anchor these records on a clean tree. Results:
+  `--no-write --json` and merges its checks (`full::` prefix and one
+  `full_language_corpus_suite` gate check): at R1 landing this was pass, **189 of 189
+  checks** = 105 SB-0.1 checks + 83 R1 checks + 1 gate check, generated at revision
+  `22e55cbcec079bb6d6bd910e8238a091a8652ee4` (189/189) and the R1 gate record at
+  `e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (83/83), both with `working_tree_dirty: true`
+  because other tasks still carry uncommitted changes. The R2 record below supersedes these
+  counts; the release owner must re-anchor final records on a clean tree. Results:
   `tests/selfhost/RESULTS.json` and `RESULTS.md`.
 - Fixed-point artifacts at the R1 working record: stage0-lowered selfhost TIR 5,370,744 bytes
   sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`; stage1 object
@@ -775,5 +776,67 @@ attenuation and `entry_grants`; `propagate`/`convert_to` with conversion relatio
 traits/impls/generics and monomorphization; `low_level`; `scope`/`task`/`cancel`/`checkpoint`;
 `dispatch`/`load`/`unload`; function values/`call_indirect`; `termination`; post-V1 syntax
 (`secret`, `declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume,
+`detached task`, `impl special`); type/borrow checking; registered diagnostics; source spans
+and source maps. Full V1 language self-hosting is not claimed.
+
+### 8.1 R2 extension working addendum (not a published version)
+
+**Status:** Working-tree record of the R2 extension; the published artifact version remains
+0.1.0 and sections 1-7 remain the 0.1.0 SB-0.1 record. R1 and R2 are technical records for a
+future promotion; the owning release process must bump the artifact version and update
+cross-references when re-anchoring. Construct-by-construct status:
+[`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).
+
+**R2 scope added to the self-hosted front end:** `const NAME: type = expr budget N` with a
+bounded constant evaluator (Int/Bool/Text literals, `not`/`and`/`or`, i64 arithmetic and
+comparisons, text/bool `eq`/`ne`, parentheses; `const` declaration with `value` JSON and
+`const_ref` expressions; Float const expressions are rejected); single-level record field
+assignment (`obj.field = value`, lowered as field read + `record_literal` rebuild + base
+rebind; nested paths are rejected); unannotated `let` inference from the expression type and
+`if` inference from the then branch when no expected type is supplied; `panic CLASS expr`
+expression/statement for the closed class set with a `panic` instruction and
+`external_condition` runtime-check record (`panic_record`, `termination: abort`, program
+point); general expression statements parsed with expected type `unit`; multi-effect lists
+(`none` or comma-separated closed V1 effect names) with stage0-matching coverage; `arena NAME
+alloc heap do ... end` region kind `arena` and `alloc heap T` instructions; tuple type
+`(T, T)`/literal `(a, b)` and `array T N`/`array(e1, e2, ...)` constructors (no element read
+or tuple destructuring exists in TIR/V1); and stack-depth batching in `parse_items`/`pre_loop`
+so stage1 can compile the larger R2 compiler source without exhausting the native stack.
+
+**R2 evidence and recorded run (working tree, 1 January 2027):**
+
+- Full-language gate: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass,
+  **156 checks**; 13 positive programs (11 native executables: R1's
+  `result_ok_err` 43, `enums` 44, `patterns_themis` 35, `patterns_catchall` 42,
+  `float_arith` 42, `option_general` 42 and R2's `field_assign` 13, `const_eval` 42,
+  `panic_expr` 42, `effects_clock` 42, `let_infer` 42, `tuple_array` 40; two library
+  programs: `bytes_lib` 42 and `arena_alloc_lib` 42, each with a generated C driver) and
+  eight negative programs (R1's `bad_enum_syntax`, `bad_pattern_syntax`, `unknown_type`;
+  R2's `bad_array_size`, `bad_const_type`, `bad_effect`, `bad_field_assign`,
+  `bad_panic_class`) rejected by stage1 (`ERROR:` + exit 1, no output) and by the stage0
+  checker. Results: `tests/selfhost/corpus/RESULTS.json` and `RESULTS.md`.
+- Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` invokes the
+  full-language gate with `--no-write --json` and merges its checks (`full::` prefix and one
+  `full_language_corpus_suite` check): pass, **262 of 262 checks** = 105 SB-0.1
+  checks + 156 corpus checks + 1 gate check, recorded at revision
+  `e800381b80277fd860ccf198c01b5f7eb98c9a8f` with `working_tree_dirty: true` (other tasks' uncommitted work); the
+  release owner must re-anchor final records on a clean tree. Results:
+  `tests/selfhost/RESULTS.json` and `RESULTS.md`.
+- Fixed-point artifacts at the R2 working record: stage0-lowered selfhost TIR
+  6,882,429 bytes sha256 `dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37`; stage1 object
+  `35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be`; stage1 self TIR == stage2 self TIR 7,162,329 bytes sha256
+  `9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b`; stage2 object == stage3 object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.
+- The compiler source remains in SB-0.1 (so the Themis-authored compiler still compiles its
+  own source); the R1/R2 features are accepted from user source and emitted as TIR. The
+  stage0 Rust seed, LLVM backend, host runtime, `tir-check` and launcher remain unchanged and
+  are not self-hosted.
+
+**R2 declared gaps (not full V1 self-hosting):** `termination abort`; `Region` type/region
+parameters; exported `const`; nested field assignment and nested record patterns; `move`,
+`borrow`, `linear`, `atomic`, `slice`; capabilities, grants, attenuation and `entry_grants`;
+`propagate`/`convert_to` with conversion relations; traits/impls/generics and
+monomorphization; `low_level`; `scope`/`task`/`cancel`/`checkpoint`;
+`dispatch`/`load`/`unload`; function values/`call_indirect`; post-V1 syntax (`secret`,
+`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume,
 `detached task`, `impl special`); type/borrow checking; registered diagnostics; source spans
 and source maps. Full V1 language self-hosting is not claimed.

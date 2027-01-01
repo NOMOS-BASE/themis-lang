@@ -1,0 +1,15 @@
+module m id "selfhost.corpus.field_assign" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn bump (p: pt) -> Int effects none do
+    p.x = p.x add 5
+    ret p.x add p.y
+  end
+  fn local (p: pt) -> Int effects none do
+    let mut q: pt = p
+    q.x = 5
+    ret q.x add q.y
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret bump({ x: 1, y: 2 }) add local({ x: 1, y: 2 }) sub 2
+  end
+end

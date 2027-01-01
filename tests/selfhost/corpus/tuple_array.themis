@@ -1,0 +1,16 @@
+module m id "selfhost.corpus.tuple_array" generation 1 aliasing tree_borrows do
+  fn mk (a: Int, b: Int) -> (Int, Int) effects none do
+    ret (a, b)
+  end
+  fn arr (x: Int) -> array Int 2 effects none do
+    ret array(x, x add 1)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let t = mk(40, 2)
+    let a: array Int 2 = arr(1)
+    let b = array(1, 2)
+    let u = 40
+    let w = if true then u else 0
+    ret w
+  end
+end

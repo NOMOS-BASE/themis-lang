@@ -1,0 +1,8 @@
+module m id "selfhost.corpus.neg.bad_effect" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects teleport do
+    ret 1
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret f()
+  end
+end

@@ -7,8 +7,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   // docs/design/selfhost-bootstrap.md.
 
   record pstate { src: Text, pos: Int, heap: Allocator }
-  record estate { instr: Text, blocks: Text, cur: Text, params: Text, nval: Int, nblk: Int, last: Text, ty: Text, rgn: Text, r0: Text, eff: Text, fn_id: Text, res: Text, num: Int }
-  record mstate { env: Text, recs: Text, recfields: Text, decls: Text, exports: Text, funcs: Text, checks: Text, rels: Text, check_ids: Text, fns: Text, mname: Text, mid: Text, nrel: Int, npath: Int, nfn: Int, ncheck: Int, nrec: Int, nenum: Int, err: Text }
+  record estate { instr: Text, blocks: Text, cur: Text, params: Text, nval: Int, nblk: Int, last: Text, ty: Text, rgn: Text, rkind: Text, r0: Text, eff: Text, fn_id: Text, res: Text, num: Int }
+  record mstate { env: Text, recs: Text, recfields: Text, decls: Text, exports: Text, funcs: Text, checks: Text, rels: Text, check_ids: Text, fns: Text, mname: Text, mid: Text, nrel: Int, npath: Int, nfn: Int, ncheck: Int, nrec: Int, nenum: Int, nconst: Int, err: Text }
   record st { p: pstate, e: estate, m: mstate }
 
   // ---- byte and text helpers ----
@@ -156,109 +156,115 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret st_p(s, { src: s.p.src, pos: n, heap: s.p.heap })
   end
   fn set_res (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: t, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: t, num: s.e.num })
   end
   fn set_num (s: st, n: Int) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: n })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: n })
   end
   fn set_ty (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: t, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: t, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_region (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: t, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: t, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+  end
+  fn set_rkind (s: st, t: Text) -> st effects none do
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: t, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_last (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: t, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: t, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_val (s: st, vid: Text, ty: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: vid, ty: ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: vid, ty: ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn append_instr (s: st, frag: Text) -> st effects memory_mutate do
-    ret st_e(s, { instr: if s.e.instr eq "" then frag else c4(s.e.instr, ",", frag, "", s.p.heap), blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: if s.e.instr eq "" then frag else c4(s.e.instr, ",", frag, "", s.p.heap), blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn append_block (s: st, frag: Text) -> st effects memory_mutate do
-    ret st_e(s, { instr: s.e.instr, blocks: if s.e.blocks eq "" then frag else c4(s.e.blocks, ",", frag, "", s.p.heap), cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: if s.e.blocks eq "" then frag else c4(s.e.blocks, ",", frag, "", s.p.heap), cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_blocks (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: t, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: t, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_cur (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: t, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: t, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_cur_state (s: st, cur: Text, instr: Text, params: Text) -> st effects none do
-    ret st_e(s, { instr: instr, blocks: s.e.blocks, cur: cur, params: params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: instr, blocks: s.e.blocks, cur: cur, params: params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_para (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: t, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: t, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_nval (s: st, n: Int) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: n, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: n, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_nblk (s: st, n: Int) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: n, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: n, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_r0 (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: t, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: t, eff: s.e.eff, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn set_env (s: st, t: Text) -> st effects none do
-    ret st_m(s, { env: t, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: t, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn set_err (s: st, t: Text) -> st effects none do
-    ret if s.m.err eq "" then st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: t }) else s
+    ret if s.m.err eq "" then st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: t }) else s
   end
   fn set_check_ids (s: st, t: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: t, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: t, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn set_ncheck (s: st, n: Int) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: n, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: n, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn set_module (s: st, name: Text, idv: Text) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: name, mid: idv, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: name, mid: idv, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_decl (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: if s.m.decls eq "" then entry else c4(s.m.decls, ",", entry, "", s.p.heap), exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: if s.m.decls eq "" then entry else c4(s.m.decls, ",", entry, "", s.p.heap), exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_export (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: if s.m.exports eq "" then entry else c4(s.m.exports, ",", entry, "", s.p.heap), funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: if s.m.exports eq "" then entry else c4(s.m.exports, ",", entry, "", s.p.heap), funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_func (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: if s.m.funcs eq "" then entry else c4(s.m.funcs, ",", entry, "", s.p.heap), checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: if s.m.funcs eq "" then entry else c4(s.m.funcs, ",", entry, "", s.p.heap), checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_checks (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_rels (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_fn (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: c4(s.m.fns, entry, "", "", s.p.heap), mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: c4(s.m.fns, entry, "", "", s.p.heap), mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_rec (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: c4(s.m.recs, entry, "", "", s.p.heap), recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: c4(s.m.recs, entry, "", "", s.p.heap), recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_recfield (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: c4(s.m.recfields, entry, "", "", s.p.heap), decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: c4(s.m.recfields, entry, "", "", s.p.heap), decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_check (s: st, entry: Text, cid: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: if s.m.check_ids eq "" then c2("u{1}", c2(cid, "u{1}", s.p.heap), s.p.heap) else c4(s.m.check_ids, ",u{1}", cid, "u{1}", s.p.heap), fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck add 1, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: if s.m.checks eq "" then entry else c4(s.m.checks, ",", entry, "", s.p.heap), rels: s.m.rels, check_ids: if s.m.check_ids eq "" then c2("u{1}", c2(cid, "u{1}", s.p.heap), s.p.heap) else c4(s.m.check_ids, ",u{1}", cid, "u{1}", s.p.heap), fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck add 1, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_rel (s: st, entry: Text) -> st effects memory_mutate do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: if s.m.rels eq "" then entry else c4(s.m.rels, ",", entry, "", s.p.heap), check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn add_path (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath add 1, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath add 1, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn inc_nfn (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn add 1, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn add 1, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   fn inc_nrec (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec add 1, nenum: s.m.nenum, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec add 1, nenum: s.m.nenum, nconst: s.m.nconst, err: s.m.err })
   end
   // ---- end helpers ----
 
   // ---- low-level source scanning ----
   fn inc_nenum (s: st) -> st effects none do
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum add 1, err: s.m.err })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum add 1, nconst: s.m.nconst, err: s.m.err })
+  end
+  fn inc_nconst (s: st) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst add 1, err: s.m.err })
   end
   fn match_at (src: Text, i: Int, lit: Text, k: Int, n: Int) -> Bool effects none do
     ret if k ge n then true else if byte_at(src, i add k) eq byte_at(lit, k) then match_at(src, i, lit, k add 1, n) else false
@@ -474,17 +480,16 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret set_res(s, c5("arr(", elem, ")(", size, ")", s.p.heap))
   end
   fn parse_tuple_type (s0: st) -> st effects memory_mutate do
-    let mut s: st = skip_ws(s0)
+    let mut s: st = expect_char(s0, 40)
     ret parse_tuple_elems(s, "tup", 0)
   end
   fn parse_tuple_elems (s0: st, acc: Text, k: Int) -> st effects memory_mutate do
-    let mut s: st = s0
-    s = expect_char(s, 40)
+    let mut s: st = skip_ws(s0)
     s = parse_type(s)
     let elem: Text = s.e.res
     let acc2: Text = c4(acc, "(", elem, ")", s.p.heap)
     s = skip_ws(s)
-    ret if s.m.err ne "" then s else if (byte_at(s.p.src, s.p.pos) eq 44) and (k ge 0) then parse_tuple_elems(set_pos(s, s.p.pos add 1), acc2, k add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then set_pos(set_res(s, acc2), s.p.pos add 1) else if k ge 0 then set_err(s, "SYN: expected tuple type separator") else s
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 44 then parse_tuple_elems(set_pos(s, s.p.pos add 1), acc2, k add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then set_pos(set_res(s, acc2), s.p.pos add 1) else set_err(s, "SYN: expected tuple type separator")
   end
   fn parse_named_type (s0: st) -> st effects memory_mutate do
     let mut s: st = read_ident(s0)
@@ -510,7 +515,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret if k ge lim then s else if s.p.pos ge text_len(s.p.src) then s else pre_step(pre_one(s), k add 1, lim)
   end
   fn pre_loop (s0: st) -> st effects memory_mutate do
-    let s1: st = pre_step(s0, 0, 128)
+    let s1: st = pre_step(s0, 0, 256)
     ret if s1.p.pos ge text_len(s1.p.src) then s1 else pre_loop(s1)
   end
   fn scan_rec_fields (s0: st, rname: Text, ffd: Text, recat: Text, k: Int) -> st effects memory_mutate do
@@ -604,6 +609,24 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
     ret scan_sparams(s2, pt2, k add 1)
   end
+  fn is_effect_name (name: Text) -> Bool effects none do
+    ret (name eq "memory_mutate") or (name eq "filesystem") or (name eq "network") or (name eq "process_control") or (name eq "clock") or (name eq "random") or (name eq "logging") or (name eq "device") or (name eq "environment") or (name eq "task_control") or (name eq "cancel")
+  end
+  fn parse_effects (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if at_kw(s, "none") then set_res(set_pos(s, s.p.pos add 4), "[]") else parse_effect_list(s, "")
+  end
+  fn parse_effect_list (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let name: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let s1: st = if is_effect_name(name) then s else set_err(s, c5("TYP: unsupported effect ", name, " at ", int_text(s.p.pos, heap), "", heap))
+    let item: Text = c3("u{1}", name, "u{1}", heap)
+    let acc2: Text = if acc eq "" then item else c4(acc, ",", item, "", heap)
+    s = skip_ws(s1)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 44 then parse_effect_list(set_pos(s, s.p.pos add 1), acc2) else set_res(s, c3("[", acc2, "]", heap))
+  end
   fn scan_fn_sig (s0: st) -> st effects memory_mutate do
     let mut s: st = read_ident(s0)
     let fname: Text = s.e.res
@@ -614,9 +637,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = parse_type(s)
     let rty: Text = s.e.res
     s = eat(s, "effects")
-    s = skip_ws(s)
-    let s2: st = if at_kw(s, "none") then set_pos(s, s.p.pos add 4) else if at_kw(s, "memory_mutate") then set_pos(s, s.p.pos add 13) else set_err(s, "TYP: unsupported effects")
-    s = eat(s2, "do")
+    s = parse_effects(s)
+    s = eat(s, "do")
     let heap: Allocator = s.p.heap
     let fid: Text = c2("f", int_text(s.m.nfn, heap), heap)
     s = inc_nfn(s)
@@ -892,15 +914,97 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let raw: Text = s.e.res
     ret emit_const(s, "text", c3("u{1}", esc(raw, s.p.heap), "u{1}", s.p.heap))
   end
+  fn tup_nth (code: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret tup_nth_at(code, 3, text_len(code), k, heap)
+  end
+  fn tup_nth_at (code: Text, i: Int, n: Int, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let close: Int = paren_close(code, i, n, 0)
+    ret if (i ge n) or (close lt 0) then "" else if k eq 0 then sl(code, i add 1, close, heap) else tup_nth_at(code, close add 1, n, k sub 1, heap)
+  end
+  fn emit_tuple (s0: st, typecode: Text, vidsq: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, vid, typecode)
+    let tj: Text = type_json(typecode, s.m.recs, heap)
+    let a: Text = c5("{u{1}elementsu{1}:[", vidsq, "],u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}tupleu{1},u{1}typeu{1}:", heap)
+    ret append_instr(s, q(c3(a, tj, "}", heap), heap))
+  end
   fn atom_paren (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = expect_char(s0, 40)
-    s = parse_expr(s, ety)
-    ret expect_char(s, 41)
+    let heap: Allocator = s.p.heap
+    let want: Text = if prefix_is(ety, "tup(") then tup_nth(ety, 0, heap) else ""
+    s = parse_expr(s, want)
+    let t0: Text = s.e.ty
+    let q0: Text = c3("u{1}", s.e.last, "u{1}", heap)
+    let acc0: Text = c4("tup(", t0, ")", "", heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then tuple_items(set_pos(s, s.p.pos add 1), ety, acc0, q0, 1) else expect_char(s, 41)
+  end
+  fn tuple_items (s0: st, ety: Text, acc: Text, vidsq: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    let want: Text = if prefix_is(ety, "tup(") then tup_nth(ety, k, heap) else ""
+    s = parse_expr(s, want)
+    let tc: Text = s.e.ty
+    let acc2: Text = c4(acc, "(", tc, ")", heap)
+    let q2: Text = c4(vidsq, ",u{1}", s.e.last, "u{1}", heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then tuple_items(set_pos(s, s.p.pos add 1), ety, acc2, q2, k add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then emit_tuple(set_pos(s, s.p.pos add 1), acc2, q2) else err_pos(s, "SYN: expected tuple separator")
+  end
+  fn emit_array_lit (s0: st, ety: Text, ec: Text, vidsq: Text, count: Int) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let size: Text = int_text(count, heap)
+    let acode: Text = c5("arr(", ec, ")(", size, ")", heap)
+    let okc: Bool = (ec ne "") and (count gt 0) and (if prefix_is(ety, "arr(") then (arr_elem(ety, heap) eq ec) and (arr_size(ety) eq count) else true)
+    let s1: st = if okc then s else set_err(s, "TYP: array literal type or size mismatch")
+    let vid: Text = c2("v", int_text(s1.e.nval, heap), heap)
+    s = set_nval(s1, s1.e.nval add 1)
+    s = set_val(s, vid, acode)
+    let ej: Text = type_json(ec, s.m.recs, heap)
+    let tj: Text = type_json(acode, s.m.recs, heap)
+    let a: Text = c7("{u{1}element_typeu{1}:", ej, ",u{1}elementsu{1}:[", vidsq, "],u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}array_literalu{1},u{1}sizeu{1}:", heap)
+    let b: Text = c5(a, size, ",u{1}typeu{1}:", tj, "}", heap)
+    ret append_instr(s, q(b, heap))
+  end
+  fn atom_array (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 5)
+    s = expect_char(s, 40)
+    ret if byte_at(s.p.src, s.p.pos) eq 41 then emit_array_lit(set_pos(s, s.p.pos add 1), ety, "", "", 0) else array_item(s, ety, "", "", 0)
+  end
+  fn array_item (s0: st, ety: Text, ec: Text, vidsq: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    let want: Text = if prefix_is(ety, "arr(") then arr_elem(ety, heap) else ""
+    s = parse_expr(s, want)
+    let c1: Text = s.e.ty
+    let ec2: Text = if ec eq "" then c1 else ec
+    let q2: Text = if k eq 0 then c3("u{1}", s.e.last, "u{1}", heap) else c4(vidsq, ",u{1}", s.e.last, "u{1}", heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then array_item(set_pos(s, s.p.pos add 1), ety, ec2, q2, k add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then emit_array_lit(set_pos(s, s.p.pos add 1), ety, ec2, q2, k add 1) else err_pos(s, "SYN: expected array separator")
   end
   fn atom_word (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
-    ret if at_kw(s, "true") then emit_const(set_pos(s, s.p.pos add 4), "bool", "true") else if at_kw(s, "false") then emit_const(set_pos(s, s.p.pos add 5), "bool", "false") else if at_kw(s, "unit") then emit_const(set_pos(s, s.p.pos add 4), "unit", "null") else if at_kw(s, "none") then (if prefix_is(ety, "opt(") then emit_none(set_pos(s, s.p.pos add 4), ety) else set_err(s, "TYP: none needs an Option type")) else if at_kw(s, "if") then emit_if(s, ety) else if at_kw(s, "match") then emit_match(s, ety) else atom_ident(s, ety)
+    ret if at_kw(s, "true") then emit_const(set_pos(s, s.p.pos add 4), "bool", "true") else if at_kw(s, "false") then emit_const(set_pos(s, s.p.pos add 5), "bool", "false") else if at_kw(s, "unit") then emit_const(set_pos(s, s.p.pos add 4), "unit", "null") else if at_kw(s, "none") then (if prefix_is(ety, "opt(") then emit_none(set_pos(s, s.p.pos add 4), ety) else set_err(s, "TYP: none needs an Option type")) else if at_kw(s, "if") then emit_if(s, ety) else if at_kw(s, "match") then emit_match(s, ety) else if at_kw(s, "panic") then emit_panic(s, ety) else if at_kw(s, "alloc") then emit_alloc(s, ety) else if at_kw(s, "array") then atom_array(s, ety) else atom_ident(s, ety)
+  end
+  fn emit_alloc (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = eat(s0, "alloc")
+    s = read_ident(s)
+    let allocn: Text = s.e.res
+    s = parse_type(s)
+    let code: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let rgn0: Text = s.e.rgn
+    let s1: st = if (allocn eq "heap") and (rgn0 ne "") then s else set_err(s, "EFFECT: alloc requires region/arena alloc heap")
+    let vid: Text = c2("v", int_text(s1.e.nval, heap), heap)
+    s = set_nval(s1, s1.e.nval add 1)
+    s = set_val(s, vid, code)
+    let tj: Text = type_json(code, s.m.recs, heap)
+    let a: Text = c5("{u{1}allocatoru{1}:u{1}heapu{1},u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}allocu{1},u{1}regionu{1}:u{1}", rgn0, "u{1},u{1}typeu{1}:", heap)
+    ret append_instr(s, q(c3(a, tj, "}", heap), heap))
   end
   fn atom_ident (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = read_ident(s0)
@@ -914,7 +1018,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let heap: Allocator = s.p.heap
     let def: Text = env_lookup(s.m.env, name, heap)
     let vinfo: Text = tbl_get(s.m.recfields, c2("variant:", name, heap), heap)
-    ret if def ne "" then set_val(s, before_bar(def, heap), after_bar(def, heap)) else if vinfo ne "" then ident_variant(s, name, vinfo) else set_err(s, c5("TYP: unknown name ", name, " at ", int_text(s.p.pos, heap), "", heap))
+    let cdef: Text = tbl_get(s.m.recfields, c2("const:", name, heap), heap)
+    ret if def ne "" then set_val(s, before_bar(def, heap), after_bar(def, heap)) else if vinfo ne "" then ident_variant(s, name, vinfo) else if cdef ne "" then emit_const_ref(s, before_bar(cdef, heap), after_bar(cdef, heap)) else set_err(s, c5("TYP: unknown name ", name, " at ", int_text(s.p.pos, heap), "", heap))
   end
   fn ident_variant (s0: st, name: Text, vinfo: Text) -> st effects memory_mutate do
     let mut s: st = s0
@@ -995,17 +1100,18 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = finish_block(set_cur_state(s, pcur, pinstr, pparams), cbr)
     s = set_cur_state(s, b_then, "", "[]")
     s = parse_expr(s, ety)
+    let bty: Text = if ety eq "" then s.e.ty else ety
     s = finish_block(s, br_term(b_join, s.e.last, heap))
     s = set_cur_state(s, b_else, "", "[]")
     s = eat(s, "else")
-    s = parse_expr(s, ety)
+    s = parse_expr(s, bty)
     s = finish_block(s, br_term(b_join, s.e.last, heap))
     let jvid: Text = c2("v", int_text(s.e.nval, heap), heap)
     s = set_nval(s, s.e.nval add 1)
-    let tj: Text = type_json(ety, s.m.recs, heap)
+    let tj: Text = type_json(bty, s.m.recs, heap)
     let jparams: Text = c5("[{u{1}idu{1}:u{1}", jvid, "u{1},u{1}typeu{1}:", tj, "}]", heap)
     s = set_cur_state(s, b_join, "", jparams)
-    ret set_val(s, jvid, ety)
+    ret set_val(s, jvid, bty)
   end
   fn emit_match (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = eat(s0, "match")
@@ -1397,6 +1503,210 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
     ret parse_variant_args(s2, name, ec, ptys, aq2, k add 1)
   end
+  fn add_panic_check (s0: st, cls: Text, operand: Text, vid: Text, cid: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let pp: Text = c8("{u{1}blocku{1}:u{1}", s.e.cur, "u{1},u{1}functionu{1}:u{1}", s.e.fn_id, "u{1},u{1}instructionu{1}:u{1}", vid, "u{1}}", "", heap)
+    let inp: Text = c4("[{u{1}roleu{1}:u{1}operandu{1},u{1}valueu{1}:u{1}", operand, "u{1}}]", "", heap)
+    let a: Text = c5("{u{1}check_idu{1}:u{1}", c2(cid, "u{1}", heap), ",u{1}check_kindu{1}:u{1}external_conditionu{1},u{1}conditionu{1}:u{1}panic ", cls, " at source siteu{1},u{1}evidence_refu{1}:{u{1}artifactu{1}:u{1}themis-tir-loweru{1},u{1}sectionu{1}:u{1}panic ", heap)
+    let b: Text = c5(a, cls, "u{1}},u{1}failure_behavioru{1}:u{1}panic_recordu{1},u{1}inputsu{1}:", inp, ",u{1}mandatoryu{1}:true,u{1}policy_selectedu{1}:false,u{1}program_pointu{1}:", heap)
+    let frag: Text = c4(b, pp, ",u{1}removable_underu{1}:null}", "", heap)
+    ret add_check(s, q(frag, heap), cid)
+  end
+  fn emit_panic (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = eat(s0, "panic")
+    s = read_ident(s)
+    let cls: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let good: Bool = (cls eq "invariant_violation") or (cls eq "resource_exhaustion") or (cls eq "explicit_abort")
+    let s1: st = if good then parse_expr(s, "") else set_err(s, "TYP: unknown panic class")
+    let operand: Text = s1.e.last
+    let vid: Text = c2("v", int_text(s1.e.nval, heap), heap)
+    s = set_nval(s1, s1.e.nval add 1)
+    let pathid: Text = c3("p.panic.", int_text(s.m.npath, heap), "", heap)
+    s = add_path(s)
+    let cid: Text = check_cid(s, heap)
+    s = add_panic_check(s, cls, operand, vid, cid)
+    let a: Text = c7("{u{1}classu{1}:u{1}", cls, "u{1},u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}panicu{1},u{1}operandu{1}:u{1}", operand, "u{1},u{1}path_idu{1}:u{1}", heap)
+    let b: Text = c7(a, pathid, "u{1},u{1}runtime_check_idu{1}:u{1}", cid, "u{1},u{1}terminationu{1}:u{1}abortu{1},u{1}typeu{1}:{u{1}kindu{1}:u{1}unitu{1}}}", "", "", heap)
+    s = append_instr(s, q(b, heap))
+    ret set_val(s, vid, "unit")
+  end
+  fn ce_int_val (t: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    ret if (text_len(t) gt 0) and (byte_at(t, 0) eq 45) then 0 sub scan_int(t, 1, text_len(t), 0) else scan_int(t, 0, text_len(t), 0)
+  end
+  fn ce_mk_int (s0: st, n: Int) -> st effects memory_mutate do
+    let s: st = s0
+    ret set_ty(set_res(s, int_text(n, s.p.heap)), "i64")
+  end
+  fn ce_mk_bool (s0: st, b: Bool) -> st effects none do
+    let s: st = s0
+    ret set_ty(set_res(s, if b then "true" else "false"), "bool")
+  end
+  fn ce_expr (s0: st) -> st effects memory_mutate do
+    ret ce_or(s0)
+  end
+  fn ce_or (s0: st) -> st effects memory_mutate do
+    let s1: st = ce_and(s0)
+    ret ce_or_tail(s1)
+  end
+  fn ce_or_tail (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "or") then ce_or_step(set_pos(s, s.p.pos add 2)) else s
+  end
+  fn ce_or_step (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let lv: Text = s.e.res
+    let lty: Text = s.e.ty
+    s = ce_and(s)
+    let rv: Text = s.e.res
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "bool") and (rt eq "bool") then ce_mk_bool(s, (lv eq "true") or (rv eq "true")) else set_err(s, "TYP: const or requires Bool")
+    ret ce_or_tail(s1)
+  end
+  fn ce_and (s0: st) -> st effects memory_mutate do
+    let s1: st = ce_cmp(s0)
+    ret ce_and_tail(s1)
+  end
+  fn ce_and_tail (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "and") then ce_and_step(set_pos(s, s.p.pos add 3)) else s
+  end
+  fn ce_and_step (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let lv: Text = s.e.res
+    let lty: Text = s.e.ty
+    s = ce_cmp(s)
+    let rv: Text = s.e.res
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "bool") and (rt eq "bool") then ce_mk_bool(s, (lv eq "true") and (rv eq "true")) else set_err(s, "TYP: const and requires Bool")
+    ret ce_and_tail(s1)
+  end
+  fn ce_cmp (s0: st) -> st effects memory_mutate do
+    let s1: st = ce_add(s0)
+    ret ce_cmp_tail(s1)
+  end
+  fn ce_cmp_tail (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "eq") then ce_cmp_step(set_pos(s, s.p.pos add 2), "eq") else if at_kw(s, "ne") then ce_cmp_step(set_pos(s, s.p.pos add 2), "ne") else if at_kw(s, "lt") then ce_cmp_step(set_pos(s, s.p.pos add 2), "lt") else if at_kw(s, "le") then ce_cmp_step(set_pos(s, s.p.pos add 2), "le") else if at_kw(s, "gt") then ce_cmp_step(set_pos(s, s.p.pos add 2), "gt") else if at_kw(s, "ge") then ce_cmp_step(set_pos(s, s.p.pos add 2), "ge") else s
+  end
+  fn ce_cmp_step (s0: st, op: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let lv: Text = s.e.res
+    let lty: Text = s.e.ty
+    s = ce_add(s)
+    let rv: Text = s.e.res
+    let rt: Text = s.e.ty
+    ret if (lty eq "i64") and (rt eq "i64") then ce_cmp_int(s, op, ce_int_val(lv, s.p.heap), ce_int_val(rv, s.p.heap)) else if (lty eq "text") and (rt eq "text") and ((op eq "eq") or (op eq "ne")) then ce_cmp_text(s, op, lv, rv) else if (lty eq "bool") and (rt eq "bool") and ((op eq "eq") or (op eq "ne")) then ce_cmp_bool(s, op, lv, rv) else set_err(s, "TYP: unsupported const comparison")
+  end
+  fn ce_cmp_int (s0: st, op: Text, a: Int, b: Int) -> st effects none do
+    ret ce_mk_bool(s0, if op eq "eq" then a eq b else if op eq "ne" then a ne b else if op eq "lt" then a lt b else if op eq "le" then a le b else if op eq "gt" then a gt b else a ge b)
+  end
+  fn ce_cmp_text (s0: st, op: Text, a: Text, b: Text) -> st effects none do
+    ret ce_mk_bool(s0, if op eq "eq" then a eq b else a ne b)
+  end
+  fn ce_cmp_bool (s0: st, op: Text, a: Text, b: Text) -> st effects none do
+    ret ce_mk_bool(s0, if op eq "eq" then a eq b else a ne b)
+  end
+  fn ce_add (s0: st) -> st effects memory_mutate do
+    let s1: st = ce_mul(s0)
+    ret ce_add_tail(s1)
+  end
+  fn ce_add_tail (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "add") then ce_add_step(set_pos(s, s.p.pos add 3), "add") else if at_kw(s, "sub") then ce_add_step(set_pos(s, s.p.pos add 3), "sub") else s
+  end
+  fn ce_add_step (s0: st, op: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let lv: Text = s.e.res
+    let lty: Text = s.e.ty
+    s = ce_mul(s)
+    let rv: Text = s.e.res
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "i64") and (rt eq "i64") then ce_mk_int(s, if op eq "add" then ce_int_val(lv, s.p.heap) add ce_int_val(rv, s.p.heap) else ce_int_val(lv, s.p.heap) sub ce_int_val(rv, s.p.heap)) else set_err(s, "TYP: const arithmetic requires Int")
+    ret ce_add_tail(s1)
+  end
+  fn ce_mul (s0: st) -> st effects memory_mutate do
+    let s1: st = ce_unary(s0)
+    ret ce_mul_tail(s1)
+  end
+  fn ce_mul_tail (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if at_kw(s, "mul") then ce_mul_step(set_pos(s, s.p.pos add 3), "mul") else if at_kw(s, "div") then ce_mul_step(set_pos(s, s.p.pos add 3), "div") else if at_kw(s, "rem") then ce_mul_step(set_pos(s, s.p.pos add 3), "rem") else s
+  end
+  fn ce_mul_step (s0: st, op: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let lv: Text = s.e.res
+    let lty: Text = s.e.ty
+    s = ce_unary(s)
+    let rv: Text = s.e.res
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "i64") and (rt eq "i64") then ce_mk_int(s, if op eq "mul" then ce_int_val(lv, s.p.heap) mul ce_int_val(rv, s.p.heap) else if op eq "div" then ce_int_val(lv, s.p.heap) div ce_int_val(rv, s.p.heap) else ce_int_val(lv, s.p.heap) rem ce_int_val(rv, s.p.heap)) else set_err(s, "TYP: const arithmetic requires Int")
+    ret ce_mul_tail(s1)
+  end
+  fn ce_unary (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "not") then ce_not(set_pos(s, s.p.pos add 3)) else ce_atom(s)
+  end
+  fn ce_not (s0: st) -> st effects memory_mutate do
+    let mut s: st = ce_unary(s0)
+    ret if s.e.ty eq "bool" then ce_mk_bool(s, not (s.e.res eq "true")) else set_err(s, "TYP: const not requires Bool")
+  end
+  fn ce_atom (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let b: Int = byte_at(s.p.src, s.p.pos)
+    ret if s.m.err ne "" then s else if is_digit_b(b) then ce_atom_int(s) else if b eq 34 then ce_atom_text(s) else if at_kw(s, "true") then ce_mk_bool(set_pos(s, s.p.pos add 4), true) else if at_kw(s, "false") then ce_mk_bool(set_pos(s, s.p.pos add 5), false) else if b eq 40 then ce_atom_paren(s) else err_pos(s, "TYP: const expression expected")
+  end
+  fn ce_atom_int (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_int(s0)
+    ret ce_mk_int(s, s.e.num)
+  end
+  fn ce_atom_text (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_string(s0)
+    let s1: st = set_res(s, s.e.res)
+    ret set_ty(s1, "text")
+  end
+  fn ce_atom_paren (s0: st) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 40)
+    s = ce_expr(s)
+    ret expect_char(s, 41)
+  end
+  fn emit_const_ref (s0: st, sym: Text, code: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let vid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, vid, code)
+    let tj: Text = type_json(code, s.m.recs, heap)
+    let a: Text = c5("{u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}const_refu{1},u{1}symbolu{1}:u{1}", sym, "u{1},u{1}typeu{1}:", heap)
+    ret append_instr(s, q(c3(a, tj, "}", heap), heap))
+  end
+  fn parse_const (s0: st) -> st effects memory_mutate do
+    let mut s: st = eat(s0, "const")
+    s = read_ident(s)
+    let name: Text = s.e.res
+    s = expect_char(s, 58)
+    s = parse_type(s)
+    let code: Text = s.e.res
+    s = expect_char(s, 61)
+    s = ce_expr(s)
+    let raw: Text = s.e.res
+    let vt: Text = s.e.ty
+    let heap: Allocator = s.p.heap
+    let s1: st = if vt eq code then s else set_err(s, c5("TYP: const value type mismatch for ", name, " at ", int_text(s.p.pos, heap), "", heap))
+    s = eat(s1, "budget")
+    s = read_int(s)
+    let bud: Text = int_text(s.e.num, heap)
+    let tj: Text = type_json(code, s.m.recs, heap)
+    let valjson: Text = if code eq "text" then c3("u{1}", esc(raw, heap), "u{1}", heap) else if code eq "bool" then raw else int_text(ce_int_val(raw, heap), heap)
+    let sym: Text = c4(s.m.mid, "/const#", int_text(s.m.nconst, heap), "", heap)
+    let a: Text = c5("{u{1}budgetu{1}:", bud, ",u{1}kindu{1}:u{1}constu{1},u{1}nameu{1}:u{1}", name, "u{1},u{1}symbol_idu{1}:u{1}", heap)
+    let b: Text = c7(a, s.m.mid, "/const#", int_text(s.m.nconst, heap), "u{1},u{1}typeu{1}:", tj, ",u{1}valueu{1}:", heap)
+    let frag: Text = c3(b, valjson, "}", heap)
+    s = add_decl(s, q(frag, heap))
+    s = add_recfield(s, c4("const:", name, "=", c4(sym, "|", code, ";", heap), heap))
+    ret inc_nconst(s)
+  end
   // ---- predeclared builtins (text/bytes primitives and int bitwise ops) ----
   fn is_builtin (name: Text) -> Bool effects none do
     ret (name eq "text_len") or (name eq "text_byte_at") or (name eq "text_slice") or (name eq "text_concat") or (name eq "byte_text") or (name eq "bytes_len") or (name eq "bytes_get") or (name eq "bytes_slice") or (name eq "bytes_concat") or (name eq "bytes_from_text") or (name eq "text_from_bytes") or (name eq "int_and") or (name eq "int_or") or (name eq "int_xor") or (name eq "int_shl") or (name eq "int_shr") or (name eq "int_not")
@@ -1604,10 +1914,30 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret append_instr(s, q(c9("{u{1}idu{1}:u{1}", vid, "u{1},u{1}kindu{1}:u{1}int_bitwiseu{1},u{1}opu{1}:u{1}", op, "u{1},u{1}operandsu{1}:[u{1}", a0, "u{1},u{1}", b0, "u{1}],u{1}typeu{1}:{u{1}kindu{1}:u{1}i64u{1}}}", s.p.heap), s.p.heap))
   end
 
+  fn skip_sp (src: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if is_space_b(byte_at(src, i)) then skip_sp(src, i add 1, n) else i
+  end
+  fn assign_scan (src: Text, i: Int, n: Int) -> Bool effects none do
+    ret if i ge n then false else if not is_ident_start(byte_at(src, i)) then false else assign_scan_tail(src, scan_ident_end(src, i add 1, n), n)
+  end
+  fn assign_scan_tail (src: Text, i: Int, n: Int) -> Bool effects none do
+    let j: Int = skip_sp(src, i, n)
+    ret if j ge n then false else if byte_at(src, j) eq 46 then assign_scan_field(src, skip_sp(src, j add 1, n), n) else byte_at(src, j) eq 61
+  end
+  fn assign_scan_field (src: Text, i: Int, n: Int) -> Bool effects none do
+    let j: Int = skip_sp(src, i, n)
+    ret if (j lt n) and is_ident_start(byte_at(src, j)) then assign_scan_tail(src, scan_ident_end(src, j add 1, n), n) else false
+  end
+  fn stmt_is_assignment (s: st) -> Bool effects none do
+    ret assign_scan(s.p.src, s.p.pos, text_len(s.p.src))
+  end
+  fn parse_expr_stmt (s0: st) -> st effects memory_mutate do
+    ret parse_expr(s0, "unit")
+  end
   // ---- statement parsing ----
   fn parse_stmts (s0: st, rty: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "let") then parse_stmts(parse_let(s), rty) else if at_kw(s, "ret") then parse_ret(s, rty) else if at_kw(s, "region") then parse_region(s, rty) else if is_ident_start(byte_at(s.p.src, s.p.pos)) then parse_stmts(parse_assign(s), rty) else err_pos(s, "SYN: unexpected statement")
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "let") then parse_stmts(parse_let(s), rty) else if at_kw(s, "ret") then parse_ret(s, rty) else if (at_kw(s, "region")) or (at_kw(s, "arena")) then parse_region(s, rty) else if is_ident_start(byte_at(s.p.src, s.p.pos)) then (if stmt_is_assignment(s) then parse_stmts(parse_assign(s), rty) else parse_stmts(parse_expr_stmt(s), rty)) else parse_stmts(parse_expr_stmt(s), rty)
   end
   fn parse_let (s0: st) -> st effects memory_mutate do
     let mut s: st = eat(s0, "let")
@@ -1615,18 +1945,25 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s1: st = if at_kw(s, "mut") then set_pos(s, s.p.pos add 3) else s
     s = read_ident(s1)
     let name: Text = s.e.res
-    s = expect_char(s, 58)
-    s = parse_type(s)
-    let code: Text = s.e.res
-    s = expect_char(s, 61)
-    s = parse_expr(s, code)
-    s = emit_let(s, name, code, s.e.last)
-    ret set_env(s, env_bind(s.m.env, name, c3(s.e.last, "|", code, s.p.heap), s.p.heap))
+    s = skip_ws(s)
+    let annotated: Bool = byte_at(s.p.src, s.p.pos) eq 58
+    let s2: st = if annotated then parse_type(set_pos(s, s.p.pos add 1)) else s
+    let dcode: Text = if annotated then s2.e.res else ""
+    let s3: st = expect_char(s2, 61)
+    let s4: st = if s3.m.err ne "" then s3 else parse_expr(s3, dcode)
+    let code: Text = if dcode eq "" then s4.e.ty else dcode
+    let s5: st = if (s4.m.err eq "") and (code eq "") then set_err(s4, "TYP: cannot infer let type; add an annotation") else s4
+    let s6: st = if s5.m.err ne "" then s5 else emit_let(s5, name, code, s5.e.last)
+    ret if s6.m.err ne "" then s6 else set_env(s6, env_bind(s6.m.env, name, c3(s6.e.last, "|", code, s6.p.heap), s6.p.heap))
   end
   fn parse_assign (s0: st) -> st effects memory_mutate do
     let mut s: st = read_ident(s0)
     let name: Text = s.e.res
     s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 46 then parse_field_assign(s, name) else parse_plain_assign(s, name)
+  end
+  fn parse_plain_assign (s0: st, name: Text) -> st effects memory_mutate do
+    let mut s: st = s0
     let s1: st = if byte_at(s.p.src, s.p.pos) eq 61 then set_pos(s, s.p.pos add 1) else set_err(s, "SYN: expected assignment")
     let def: Text = env_lookup(s1.m.env, name, s1.p.heap)
     let code: Text = after_bar(def, s1.p.heap)
@@ -1634,13 +1971,81 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s3: st = if s2.m.err ne "" then s2 else emit_let(s2, name, code, s2.e.last)
     ret if s3.m.err ne "" then s3 else set_env(s3, env_bind(s3.m.env, name, c3(s3.e.last, "|", code, s3.p.heap), s3.p.heap))
   end
+  fn parse_field_assign (s0: st, name: Text) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 46)
+    s = read_ident(s)
+    let fname: Text = s.e.res
+    s = skip_ws(s)
+    let heap: Allocator = s.p.heap
+    let s1: st = if byte_at(s.p.src, s.p.pos) eq 46 then set_err(s, "TYP: nested field assignment is not supported in this subset") else if byte_at(s.p.src, s.p.pos) eq 61 then set_pos(s, s.p.pos add 1) else set_err(s, "SYN: expected assignment")
+    let def: Text = env_lookup(s1.m.env, name, heap)
+    let basevid: Text = before_bar(def, heap)
+    let bty: Text = after_bar(def, heap)
+    let fs: Text = tbl_get(s1.m.recfields, bty, heap)
+    let fc: Text = field_code(fs, fname, heap)
+    let s2: st = if (def eq "") or (fs eq "") or (fc eq "") then set_err(s1, "TYP: field assignment requires a bound record and a known field") else parse_expr(s1, fc)
+    ret if s2.m.err ne "" then s2 else rebuild_record(s2, name, basevid, bty, fs, fname, s2.e.last, "", 0, pipe_count(fs))
+  end
+  fn pipe_count (fs: Text) -> Int effects none do
+    ret if fs eq "" then 0 else pipe_count_tail(fs, 0, text_len(fs))
+  end
+  fn pipe_count_tail (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then 1 else if byte_at(t, i) eq 124 then pipe_count_tail(t, i add 1, n) add 1 else pipe_count_tail(t, i add 1, n)
+  end
+  fn pair_at (fs: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(fs)
+    let c: Int = pipe_pos(fs, 0, n)
+    ret if fs eq "" then "" else if k eq 0 then sl(fs, 0, c, heap) else pair_at(sl(fs, c add 1, n, heap), k sub 1, heap)
+  end
+  fn pipe_pos (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(t, i) eq 124 then i else pipe_pos(t, i add 1, n)
+  end
+  fn pair_name (p: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(p, 0, colon_pos(p, 0, text_len(p)), heap)
+  end
+  fn pair_code (p: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(p, colon_pos(p, 0, text_len(p)) add 1, text_len(p), heap)
+  end
+  fn colon_pos (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(t, i) eq 58 then i else colon_pos(t, i add 1, n)
+  end
+  fn rebuild_record (s0: st, name: Text, basevid: Text, bty: Text, fs: Text, target: Text, newvid: Text, acc: Text, k: Int, total: Int) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if k ge total then rebuild_record_done(s, name, basevid, bty, acc) else rebuild_record_item(s, name, basevid, bty, fs, target, newvid, acc, k, total)
+  end
+  fn rebuild_record_item (s0: st, name: Text, basevid: Text, bty: Text, fs: Text, target: Text, newvid: Text, acc: Text, k: Int, total: Int) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let pair: Text = pair_at(fs, k, heap)
+    let fname: Text = pair_name(pair, heap)
+    let fc: Text = pair_code(pair, heap)
+    let s1: st = if fname eq target then s else emit_field(s, basevid, fname, fc)
+    let val: Text = if fname eq target then newvid else s1.e.last
+    let entry: Text = c7("{u{1}nameu{1}:u{1}", fname, "u{1},u{1}valueu{1}:u{1}", val, "u{1}}", "", "", heap)
+    let acc2: Text = if acc eq "" then entry else c4(acc, ",", entry, "", heap)
+    ret rebuild_record(s1, name, basevid, bty, fs, target, newvid, acc2, k add 1, total)
+  end
+  fn rebuild_record_done (s0: st, name: Text, basevid: Text, bty: Text, vals: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let recvid: Text = c2("v", int_text(s.e.nval, heap), heap)
+    s = set_nval(s, s.e.nval add 1)
+    s = set_val(s, recvid, bty)
+    let tj: Text = type_json(bty, s.m.recs, heap)
+    let frag: Text = c9("{u{1}fieldsu{1}:[", vals, "],u{1}idu{1}:u{1}", recvid, "u{1},u{1}kindu{1}:u{1}record_literalu{1},u{1}typeu{1}:", tj, "}", "", "", heap)
+    s = append_instr(s, q(frag, heap))
+    s = emit_let(s, name, bty, recvid)
+    ret set_env(s, env_bind(s.m.env, name, c3(s.e.last, "|", bty, heap), heap))
+  end
   fn parse_ret (s0: st, rty: Text) -> st effects memory_mutate do
     let mut s: st = eat(s0, "ret")
     s = parse_expr(s, rty)
     ret finish_block(s, c4("{u{1}kindu{1}:u{1}returnu{1},u{1}valueu{1}:u{1}", s.e.last, "u{1}}", "", s.p.heap))
   end
   fn parse_region (s0: st, rty: Text) -> st effects memory_mutate do
-    let mut s: st = eat(s0, "region")
+    let isar: Bool = at_kw(s0, "arena")
+    let mut s: st = if isar then eat(s0, "arena") else eat(s0, "region")
     s = read_ident(s)
     let rname: Text = s.e.res
     s = eat(s, "alloc")
@@ -1656,6 +2061,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = finish_block(s, c6("{u{1}argsu{1}:[],u{1}kindu{1}:u{1}bru{1},u{1}targetu{1}:u{1}", b1, "u{1}}", "", "", "", heap))
     s = set_r0(s, s.e.blocks)
     s = set_blocks(s, "")
+    s = set_rkind(s, if isar then "arena" else "region_alloc")
     s = set_region(s, rname)
     s = set_cur_state(s, b1, "", "[]")
     s = parse_stmts(s, rty)
@@ -1663,9 +2069,29 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
 
   // ---- module item parsing ----
-  fn parse_items (s0: st) -> st effects memory_mutate do
+  fn parse_items_step (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if s.m.err ne "" then s else if at_kw(s, "record") then parse_items(parse_record(s)) else if at_kw(s, "enum") then parse_items(parse_enum(s)) else if at_kw(s, "export") then parse_items(parse_export(s)) else if at_kw(s, "fn") then parse_items(parse_fn(s, false)) else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else err_pos(s, "SYN: unexpected item")
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then s else if at_kw(s, "record") then parse_record(s) else if at_kw(s, "enum") then parse_enum(s) else if at_kw(s, "const") then parse_const(s) else if at_kw(s, "export") then parse_export(s) else if at_kw(s, "fn") then parse_fn(s, false) else err_pos(s, "SYN: unexpected item")
+  end
+  fn parse_items (s0: st) -> st effects memory_mutate do
+    let mut s: st = s0
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    s = parse_items_step(s)
+    ret if s.m.err ne "" then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else parse_items(s)
   end
   fn parse_export (s0: st) -> st effects memory_mutate do
     let mut s: st = eat(s0, "export")
@@ -1790,11 +2216,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = parse_type(s)
     let rty: Text = s.e.res
     s = eat(s, "effects")
-    s = skip_ws(s)
-    let effn: Bool = at_kw(s, "memory_mutate")
-    let s1: st = if at_kw(s, "none") then set_pos(s, s.p.pos add 4) else if effn then set_pos(s, s.p.pos add 13) else set_err(s, "TYP: unsupported effects")
-    s = eat(s1, "do")
-    let eff: Text = if effn then q("[u{1}memory_mutateu{1}]", heap) else "[]"
+    s = parse_effects(s)
+    let eff: Text = s.e.res
+    s = eat(s, "do")
     let fidx: Int = s.m.nfn
     let fid: Text = c2("f", int_text(fidx, heap), heap)
     s = inc_nfn(s)
@@ -1823,7 +2247,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let sig: Text = c5("{u{1}paramsu{1}:[", sigt, "],u{1}resultu{1}:", type_json(rty, s.m.recs, heap2), "}", heap2)
     let blocks0: Text = if hasreg then s.e.r0 else s.e.blocks
     let reg0: Text = c7("{u{1}blocksu{1}:[", blocks0, "],u{1}coverageu{1}:", rcov, ",u{1}idu{1}:u{1}r0u{1},u{1}kindu{1}:u{1}function_bodyu{1}}", "", "", heap2)
-    let reg1: Text = c7("{u{1}allocatoru{1}:u{1}heapu{1},u{1}blocksu{1}:[", s.e.blocks, "],u{1}coverageu{1}:", rcov, ",u{1}idu{1}:u{1}r1u{1},u{1}kindu{1}:u{1}region_allocu{1},u{1}nameu{1}:u{1}", s.e.rgn, "u{1}}", heap2)
+    let reg1a: Text = c5("{u{1}allocatoru{1}:u{1}heapu{1},u{1}blocksu{1}:[", s.e.blocks, "],u{1}coverageu{1}:", rcov, ",u{1}idu{1}:u{1}r1u{1},u{1}kindu{1}:u{1}", heap2)
+    let reg1: Text = c5(reg1a, s.e.rkind, "u{1},u{1}nameu{1}:u{1}", s.e.rgn, "u{1}}", heap2)
     let regions: Text = if hasreg then c5("[", reg0, ",", reg1, "]", heap2) else c3("[", reg0, "]", heap2)
     let fa: Text = c7("{u{1}argumentsu{1}:[", argt, "],u{1}coverageu{1}:", cov, ",u{1}display_nameu{1}:u{1}", fname, "u{1},u{1}effectsu{1}:", heap2)
     let fb: Text = c9(fa, eff, ",u{1}entry_blocku{1}:u{1}b0u{1},u{1}generic_paramsu{1}:[],u{1}idu{1}:u{1}", fid, "u{1},u{1}regionsu{1}:", regions, ",u{1}runtime_check_idsu{1}:[", s.m.check_ids, "],u{1}signatureu{1}:", heap2)
@@ -1872,22 +2297,22 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   // ---- state constructors and late helpers ----
   fn init_state (source: Text, allocator heap: Allocator) -> st effects none do
     let p: pstate = { src: source, pos: 0, heap: heap }
-    let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, err: "" }
+    let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
+    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, err: "" }
     ret { p: p, e: e, m: m }
   end
   fn reset_main (s0: st) -> st effects none do
     let p: pstate = { src: s0.p.src, pos: 0, heap: s0.p.heap }
-    let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, err: "" }
+    let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
+    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, err: "" }
     ret { p: p, e: e, m: m }
   end
 
   fn set_fn_id (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: s.e.eff, fn_id: t, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: s.e.eff, fn_id: t, res: s.e.res, num: s.e.num })
   end
   fn set_effects (s: st, t: Text) -> st effects none do
-    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, r0: s.e.r0, eff: t, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
+    ret st_e(s, { instr: s.e.instr, blocks: s.e.blocks, cur: s.e.cur, params: s.e.params, nval: s.e.nval, nblk: s.e.nblk, last: s.e.last, ty: s.e.ty, rgn: s.e.rgn, rkind: s.e.rkind, r0: s.e.r0, eff: t, fn_id: s.e.fn_id, res: s.e.res, num: s.e.num })
   end
   fn pre_scan (s0: st) -> st effects memory_mutate do
     ret pre_loop(s0)

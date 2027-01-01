@@ -1,0 +1,6 @@
+module m id "selfhost.corpus.neg.bad_array_size" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: array Int 3 = array(1, 2)
+    ret 42
+  end
+end

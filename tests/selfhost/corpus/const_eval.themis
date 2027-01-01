@@ -1,0 +1,9 @@
+module m id "selfhost.corpus.const_eval" generation 1 aliasing tree_borrows do
+  const answer: Int = 40 add 2 budget 10
+  const flag: Bool = true and (not false) budget 5
+  const tag: Text = "hi" budget 5
+  const cmp: Bool = 2 lt 3 budget 5
+  export version 1 fn themis_main () -> Int effects none do
+    ret if flag and cmp and (tag eq "hi") then answer else 1
+  end
+end

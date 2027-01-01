@@ -1,0 +1,11 @@
+module m id "selfhost.corpus.let_infer" generation 1 aliasing tree_borrows do
+  fn plus (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x = 40
+    let y = plus(x, 2)
+    let z = if y gt 0 then y else 0
+    ret z
+  end
+end

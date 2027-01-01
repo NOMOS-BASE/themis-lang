@@ -33,8 +33,9 @@ wall-clock time is printed to standard output only. A repeated run from an
 identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
 files; `--json` prints the same deterministic record on stdout.
 
-The canonical run currently records **189 of 189 checks**: 105 SB-0.1 checks, the 83 R1
-full-corpus checks, and the R1 gate. The R1 gate alone records **83 of 83** in
+The canonical run currently records **262 of 262 checks**: 105 SB-0.1 checks,
+the 156 R1 + R2 full-language corpus checks, and one corpus gate. The
+full-language gate alone records **156 checks** in
 `tests/selfhost/corpus/RESULTS.*`. Tracked records are deterministic (no timestamps or
 elapsed times); elapsed time is printed to stdout only. A clean-tree re-anchor is required
 after all tasks' commits land because other tasks' uncommitted changes make the working-tree
@@ -59,25 +60,26 @@ that is removed at the end; no tracked file other than `RESULTS.json` /
   `themis-build --tir`) emits **byte-identical** TIR to stage1 for every
   corpus program and its executable also exits with the declared status;
 - a declared structural projection of stage0 TIR equals stage1 TIR for every
-  corpus program (record fields, exports, function names, signatures, effects,
-  visibility and ordered instruction summaries, with producer-chosen details
-  normalised; see the runner docstring);
+  SB-0.1 corpus program (record fields, exports, function names, signatures,
+  effects, visibility and ordered instruction summaries, with producer-chosen
+  details normalised; see the runner docstring);
 - the compiler compiles its own source: stage1's TIR for
   `selfhost/compiler.themis` passes `tir-check`, stage2 compiles the same
   source to byte-identical TIR, and the stage3 object rebuilt from stage2's
   TIR is byte-identical to the stage2 object;
 - the negative program `examples/invalid.themis` is rejected by stage1 with a
   diagnostic and no output file;
-- the **R1 full corpus** is invoked from this suite via
+- the **full-language corpus (R1 + R2)** is invoked from this suite via
   `tests/selfhost/corpus/run_full_corpus.py --no-write --json` and its checks are
-  merged with an `r1::` prefix (plus one `r1_full_corpus_suite` gate check). The
-  R1 corpus has seven positive programs (six native executables and one Bytes
-  library linked with a generated C driver) and three negative programs; the R1
-  gate and its tracked record live under `tests/selfhost/corpus/`.
+  merged with a `full::` prefix (plus one `full_language_corpus_suite` gate
+  check). The corpus has 13 positive programs (11 native executables and two
+  library programs linked with generated C drivers: `bytes_lib` and
+  `arena_alloc_lib`) and 8 negative programs; the gate and its tracked record
+  live under `tests/selfhost/corpus/`.
 
 The compiler's own build uses a raised declared recursion budget written to the
 TIR metadata (4000000 frames instead of the default 1024) because the compiler
-recursively parses a ~74 KB module. This is a declared bootstrap build setting;
+recursively parses a ~146 KB module. This is a declared bootstrap build setting;
 programs emitted by the compiler keep the default budget.
 
 ## Files
@@ -86,10 +88,10 @@ programs emitted by the compiler keep the default budget.
 |---|---|
 | `run_selfhost_suite.py` | Suite runner and gate (exit 0 only when all checks pass). |
 | `programs/*.themis` | Corpus programs in the SB-0.1 subset (nine-program baseline with `examples/`). |
-| `corpus/*.themis`, `corpus/negative/*.themis` | R1 full-language corpus: six native programs, one Bytes library, three negatives. |
-| `corpus/run_full_corpus.py` | Deterministic R1 gate; builds its own stage0 -> stage1 -> stage2 -> stage3 and checks canonical TIR, exits, byte-identical stage1/stage2 TIR and stage2/stage3 object identity. |
-| `corpus/RESULTS.json`, `corpus/RESULTS.md` | Recorded R1 baseline (83 of 83 checks). |
-| `RESULTS.json`, `RESULTS.md` | Deterministic canonical record from the last default run: 189 of 189 checks (105 SB-0.1 + 83 R1 + 1 R1 gate); no timestamp or elapsed time in tracked bytes. |
+| `corpus/*.themis`, `corpus/negative/*.themis` | R1 + R2 full-language corpus: 11 native programs, two library programs (`bytes_lib`, `arena_alloc_lib`), eight negatives. |
+| `corpus/run_full_corpus.py` | Deterministic full-language gate; builds its own stage0 -> stage1 -> stage2 -> stage3 and checks canonical TIR, exits, byte-identical stage1/stage2 TIR and stage2/stage3 object identity. |
+| `corpus/RESULTS.json`, `corpus/RESULTS.md` | Recorded R1 + R2 baseline (see the file for the current check count). |
+| `RESULTS.json`, `RESULTS.md` | Deterministic canonical record from the last default run: 105 SB-0.1 checks + full-language corpus checks + one gate check (see the file for the current count); no timestamp or elapsed time in tracked bytes. |
 
 The independent gate `scripts/selfhost-bootstrap.sh` builds stage1, stage2 and
 stage3 only and checks the fixed-point equations; it is the shell counterpart

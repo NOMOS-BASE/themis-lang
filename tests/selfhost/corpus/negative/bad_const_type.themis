@@ -1,0 +1,6 @@
+module m id "selfhost.corpus.neg.bad_const_type" generation 1 aliasing tree_borrows do
+  const x: Int = "hi" budget 5
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

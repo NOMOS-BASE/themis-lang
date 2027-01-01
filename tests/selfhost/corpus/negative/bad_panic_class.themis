@@ -1,0 +1,9 @@
+module m id "selfhost.corpus.neg.bad_panic_class" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    if x lt 0 then panic fourth_class x else unit
+    ret x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret f(1)
+  end
+end

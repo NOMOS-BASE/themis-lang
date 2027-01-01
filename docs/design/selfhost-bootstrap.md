@@ -1,13 +1,15 @@
-# Self-hosted compiler bootstrap (SB-0.1 + R1 full-language extension)
+# Self-hosted compiler bootstrap (SB-0.1 + R1/R2 full-language extension)
 
 **Status:** Implemented experiment and bootstrap gate, not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
 **Scope:** Themis-authored compiler front end for the declared bootstrap subset SB-0.1 plus
-the R1 full-language extension (Result, enums with payloads, general pattern matching, Float,
-general Option, Bytes), built and checked by the existing Rust compiler (stage0), with a
-stage0 -> stage1 -> stage2 -> stage3 fixed point for the compiler's own source. The R1
-extension is recorded in section 9; the full V1 language is not yet self-hosted (section 9
-lists every remaining gap).
+the R1/R2 full-language extensions (Result, enums with payloads, general pattern matching,
+Float, general Option, Bytes, field assignment, const evaluation, panic, effect lists,
+arena/alloc, let inference, tuple/array constructors), built and checked by the existing Rust
+compiler (stage0), with a stage0 -> stage1 -> stage2 -> stage3 fixed point for the compiler's
+own source. R1 is recorded in section 9 and R2 in section 10; the full V1 language is not yet
+self-hosted. The construct-by-construct status is published in
+[`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 **Decision context:** DR-ARCH-D11 fixes the V1 compiler as Rust and non-self-hosted; self-hosting
 is a post-V1 step under a written gate. This document records a bounded bootstrap experiment.
 It changes no decision, gate, specification or V1 claim.
@@ -233,11 +235,11 @@ built once from `compiler/crates/host-runtime/src/lib.rs` with `rustc --crate-ty
 
 ## 6. Recorded results (1 January 2027)
 
-> **R1 note.** This section records the SB-0.1 baseline at revision `e4e4882` (105 checks,
-> 9-program corpus, the artifact hashes then current). The R1 extension in section 9 supersedes
-> these counts and hashes for the current working tree: the canonical suite is now 189 checks
-> (105 SB-0.1 + 83 R1 + 1 R1 gate) and the compiler self-TIR is 5,596,306 bytes. Section 6 is
-> kept as the recorded SB-0.1 baseline history.
+> **R1/R2 note.** This section records the SB-0.1 baseline at revision `e4e4882` (105 checks,
+> 9-program corpus, the artifact hashes then current). It is kept as the recorded SB-0.1
+> baseline history. R1 is recorded in section 9 (at R1 landing the canonical suite was 189
+> checks = 105 SB-0.1 + 83 R1 + 1 gate and the compiler self-TIR was 5,596,306 bytes); R2 is
+> recorded in section 10 and supersedes these counts and hashes for the current working tree.
 
 Command:
 
@@ -330,7 +332,8 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 | [`selfhost/launcher.c`](../../selfhost/launcher.c) | C I/O shim: source file -> exported `Text` call -> TIR file. |
 | [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py) | Bootstrap gate and corpus runner; writes `RESULTS.json`/`RESULTS.md`. |
 | [`tests/selfhost/programs/`](../../tests/selfhost/programs) | SB-0.1 corpus programs (nine-program baseline with `examples/`). |
-| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1 full-language corpus (7 positive, 3 negative) and deterministic R1 runner/results. |
+| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2 full-language corpus (13 positive, 8 negative) and deterministic full-language runner/results. |
+| [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md) | Published construct-by-construct coverage matrix, staged plan and R1/R2 landing records. |
 | [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json), [`RESULTS.md`](../../tests/selfhost/RESULTS.md) | Recorded baseline and exact commands. |
 | [`tests/selfhost/README.md`](../../tests/selfhost/README.md) | Suite usage and check list. |
 | [`scripts/selfhost-bootstrap.sh`](../../scripts/selfhost-bootstrap.sh) | Standalone stage0->stage1->stage2->stage3 bootstrap and equality gate. |
@@ -341,7 +344,7 @@ Related: [DR-ARCH-D11](../decisions/DR-ARCH-D11.md) (V1 host language and staged
 (normative companion artifact, owned separately; read with this note).
 
 
-## 9. R1 full-language extension (current working record, 1 January 2027)
+## 9. R1 full-language extension (landed 1 January 2027)
 
 **Status:** R1 landed and tested; this is an incremental extension of the declared bootstrap
 subset, not full V1 self-hosting. Commits `58f0db8` (compiler, corpus, R1 runner, coverage
@@ -351,8 +354,8 @@ integration). The tracked records were generated at revision
 `e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (R1 gate, 83/83), both with `working_tree_dirty:
 true` because other tasks still carry uncommitted work; the lead/release process must
 re-anchor on a clean tree. The full construct inventory and every remaining gap are tracked in the selfhost full-language coverage matrix
-(a working tracking record outside the published docs; its content is summarised in this
-section and in section 9.4).
+now published in [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md)
+(after the fact; see section 10 for the R2 record and the current matrix).
 
 ### 9.1 What R1 adds to the self-hosted front end
 
@@ -406,11 +409,12 @@ section and in section 9.4).
 - **R1 gate result: pass, 83 of 83 checks**, recorded in
   [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json) and
   [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md).
-- **Canonical suite** `python3 tests/selfhost/run_selfhost_suite.py` now invokes the R1 runner
-  with `--no-write --json` and merges its checks with an `r1::` prefix:
-  **pass, 189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 `r1_full_corpus_suite`
-  gate. Its tracked record is [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json)
-  / [`RESULTS.md`](../../tests/selfhost/RESULTS.md).
+- **Canonical suite** `python3 tests/selfhost/run_selfhost_suite.py` invokes the corpus runner
+  with `--no-write --json` and merges its checks (currently with a `full::` prefix and one
+  `full_language_corpus_suite` gate check; the R1 landing used `r1::`/`r1_full_corpus_suite`):
+  at R1 landing **pass, 189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 gate. Its
+  tracked record is [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) /
+  [`RESULTS.md`](../../tests/selfhost/RESULTS.md); current R2 counts are in section 10.2.
 - **R1 corpus** (expected exits in parentheses): `result_ok_err` (43), `enums` (44),
   `patterns_themis` (35), `patterns_catchall` (42), `float_arith` (42), `option_general` (42)
   as native executables, and `bytes_lib` (42) as a Bytes library with a C driver; negatives
@@ -446,3 +450,78 @@ function values and `call_indirect`; `termination`; and all post-V1 syntax (`sec
 `detached task`, `impl special`). The self-hosted compiler also still has no type checker,
 ownership/borrow checker, registered diagnostics (bootstrap `ERROR:` strings only) or source
 spans/source maps. **Full V1 self-hosting is not claimed.**
+
+## 10. R2 full-language extension (landed 1 January 2027)
+
+**Status:** R2 landed and tested; it extends the R1 working record. It remains an incremental
+extension of the declared bootstrap subset, not full V1 self-hosting. The full
+construct-by-construct matrix, staged plan and R1/R2 landing records are published in
+[`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
+
+### 10.1 What R2 adds to the self-hosted front end
+
+- **`const` declarations and bounded evaluation**: `const NAME: type = expr budget N`; evaluator
+  for Int/Bool/Text literals, `not`/`and`/`or`, i64 arithmetic/comparisons, text/bool `eq`/`ne`,
+  parentheses; emits a `const` declaration (`<module>/const#N`, `value` JSON) and `const_ref`
+  expressions. Float const expressions are rejected (stage0 rejects them too).
+- **Field assignment (single-level)**: `obj.field = value` for a bound record parameter or
+  local; reads the current field, rebuilds the record (`record_literal`), and rebinds the base;
+  nested paths are rejected. Stage0 lowers record field assignment as immutable record rebuild
+  (`22e55cb`); the selfhost front end supports the single-level form.
+- **`let`/`if` inference**: unannotated `let` infers from the expression type; `if` without an
+  expected type uses the then-branch type for else/join; uninferable `let` rejects with
+  `TYP: cannot infer let type`.
+- **Panic and expression statements**: `panic CLASS expr` is an expression/statement with the
+  closed class set and emits `panic` TIR plus an `external_condition` runtime check
+  (`panic_record`, termination `abort`, program point); general expression statements parse an
+  expression with expected type `unit`.
+- **Multi-effect lists and coverage**: `effects none` or a comma list of closed V1 effect names;
+  coverage matches stage0 (`effects: present`, `obligations: proven`, `regions: absent`; arena
+  regions add `memory_mutate` and `regions: present`).
+- **Arena and `alloc`**: `arena NAME alloc heap do ... end` emits region `kind: arena`; `alloc
+  heap T` emits `alloc` with `allocator: heap`, region name and type. Arena programs are library
+  modules linked with a generated C driver.
+- **Tuple and array constructors**: tuple type `(T, U)` and literal `(a, b)` emit `tuple`;
+  `array T N` and `array(e1, e2, ...)` emit `array_literal` with element type, element ids and
+  size; wrong size/type is rejected; no element-read instruction exists in TIR/V1.
+- **Self-compile robustness**: `parse_items` batch-parses 16 items per frame and `pre_loop` uses
+  256-token batches, keeping stage1's recursive-descent stack bounded for the larger R2 source.
+
+### 10.2 R2 corpus and gates
+
+- [`tests/selfhost/corpus/run_full_corpus.py`](../../tests/selfhost/corpus/run_full_corpus.py)
+  is the deterministic full-language (R1 + R2) gate.
+- **R2 gate result: pass, 156 checks**, recorded in
+  [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json) and
+  [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md).
+- **Canonical suite** `python3 tests/selfhost/run_selfhost_suite.py` invokes the full-language
+  runner with `--no-write --json` and merges its checks with a `full::` prefix:
+  **pass, 262 of 262 checks** = 105 SB-0.1 checks + 156 corpus checks +
+  1 `full_language_corpus_suite` gate. Its tracked record is
+  [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) /
+  [`RESULTS.md`](../../tests/selfhost/RESULTS.md).
+- **R2 corpus additions** (expected exits in parentheses): native executables `field_assign`
+  (13), `const_eval` (42), `panic_expr` (42), `effects_clock` (42), `let_infer` (42),
+  `tuple_array` (40); arena library `arena_alloc_lib` (42) with a generated C driver; negatives
+  `bad_array_size`, `bad_const_type`, `bad_effect`, `bad_field_assign`, `bad_panic_class`,
+  rejected by stage1 (`ERROR:` + exit 1, no output) and by the stage0 checker. The R1 corpus
+  (`result_ok_err` 43, `enums` 44, `patterns_themis` 35, `patterns_catchall` 42, `float_arith`
+  42, `option_general` 42, `bytes_lib` 42 library, negatives `bad_enum_syntax`,
+  `bad_pattern_syntax`, `unknown_type`) remains in the same gate.
+- **Recorded hashes** (clean-tree re-anchor pending; tracked records at revision
+  `e800381b80277fd860ccf198c01b5f7eb98c9a8f`, dirty=true because other tasks carry uncommitted work): stage0-lowered selfhost
+  TIR 6,882,429 bytes sha256 `dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37`; stage1 object
+  `35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be`; stage1 self TIR == stage2 self TIR 7,162,329 bytes sha256
+  `9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b`; stage2 object == stage3 object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.
+
+### 10.3 What R2 does not do (R3-R5 and R6 rows)
+
+Still outside the self-hosted compiler after R2: `termination abort`; `Region` type and region
+parameters; exported `const`; nested field assignment and nested record patterns;
+`move`/`borrow`/`linear`/`atomic`/`slice`; capabilities, grants, attenuation,
+`capability_grant`/`derive`/`revoke` and `entry_grants` metadata; `propagate`/`convert_to` with
+declared conversion relations; traits/impls/generics and monomorphization; `low_level`;
+`scope`/`task`/`cancel`/`checkpoint`; `dispatch`/`load`/`unload`; function values and
+`call_indirect`; post-V1 syntax. The self-hosted compiler also still has **no type checker, no
+ownership/borrow checker, no registered diagnostics (bootstrap `ERROR:` strings only) and no
+source spans/source maps**; those are required (R6) before any full V1 self-hosting claim.
