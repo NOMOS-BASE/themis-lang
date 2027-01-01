@@ -10,7 +10,7 @@
 //!
 //! See `docs/design/runtime-resource-manager.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -62,6 +62,7 @@ struct Budget {
     refusals_explicit: u64,
     refusals_implicit: u64,
     ledger: HashMap<usize, AllocRecord>,
+    by_allocator: HashMap<i64, HashSet<usize>>,
 }
 
 impl Budget {
@@ -73,6 +74,7 @@ impl Budget {
             refusals_explicit: 0,
             refusals_implicit: 0,
             ledger: HashMap::new(),
+            by_allocator: HashMap::new(),
         }
     }
 
@@ -563,30 +565,41 @@ pub fn release(size: u64) {
 
 /// Record a successful allocation so the free path can credit the exact size.
 pub fn record(ptr: usize, size: usize, align: usize, allocator: i64) {
-    budget().ledger.insert(
+    let mut guard = budget();
+    if let Some(old) = guard.ledger.insert(
         ptr,
         AllocRecord {
             size,
             align,
             allocator,
         },
-    );
+    ) {
+        if let Some(set) = guard.by_allocator.get_mut(&old.allocator) {
+            set.remove(&ptr);
+        }
+    }
+    guard.by_allocator.entry(allocator).or_default().insert(ptr);
 }
 
 /// Remove a recorded allocation (default-heap free).
 pub fn take(ptr: usize) -> Option<AllocRecord> {
-    budget().ledger.remove(&ptr)
+    let mut guard = budget();
+    let record = guard.ledger.remove(&ptr)?;
+    let mut empty = false;
+    if let Some(set) = guard.by_allocator.get_mut(&record.allocator) {
+        set.remove(&ptr);
+        empty = set.is_empty();
+    }
+    if empty {
+        guard.by_allocator.remove(&record.allocator);
+    }
+    Some(record)
 }
 
 /// Remove and credit every ledger entry owned by `allocator` (arena destroy).
 pub fn release_allocator(allocator: i64) {
     let mut guard = budget();
-    let keys: Vec<usize> = guard
-        .ledger
-        .iter()
-        .filter(|(_, record)| record.allocator == allocator)
-        .map(|(ptr, _)| *ptr)
-        .collect();
+    let keys: HashSet<usize> = guard.by_allocator.remove(&allocator).unwrap_or_default();
     let mut total = 0u64;
     for ptr in keys {
         if let Some(record) = guard.ledger.remove(&ptr) {
@@ -599,7 +612,7 @@ pub fn release_allocator(allocator: i64) {
 /// Forget a recorded allocation without crediting (used only if an allocation
 /// was never charged, which does not happen in R1).
 pub fn forget(ptr: usize) -> Option<AllocRecord> {
-    budget().ledger.remove(&ptr)
+    take(ptr)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
