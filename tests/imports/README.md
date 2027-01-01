@@ -8,7 +8,7 @@ which remain unchanged and keep passing.
 
 The implementation is a prototype toward the next release; see
 `docs/design/module-import-resolution.md` for the design and
-`internal/imports-slice-notes.md` for the exact slice, limits and next stages.
+[`docs/design/module-import-resolution.md`](../../docs/design/module-import-resolution.md) and this README for the exact slice, limits and next stages.
 
 ## Run
 

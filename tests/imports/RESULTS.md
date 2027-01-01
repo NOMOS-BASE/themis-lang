@@ -2,9 +2,9 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `0839673` (+ in-tree import-slice changes; see `internal/imports-slice-notes.md`)
+- Base commit: `035f87c`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T14:55:27Z
+- Recorded (UTC): 2027-01-01T15:04:19Z
 - Cases: 36/36 passed
 
 | Case | Kind | Result | Evidence |
@@ -52,4 +52,4 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 - `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.
 - `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.
 
-Not run here: full conformance, mutation, stdlib, selfhost and release gates; see `internal/imports-slice-notes.md` for stage limits.
+Not run here: full conformance, mutation, stdlib, selfhost and release gates.

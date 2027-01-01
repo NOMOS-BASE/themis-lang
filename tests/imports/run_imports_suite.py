@@ -376,7 +376,7 @@ def write_results(results, profile, bin_dir):
         "Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`."
     )
     lines.append("")
-    lines.append(f"- Base commit: `{commit}` (+ in-tree import-slice changes; see `internal/imports-slice-notes.md`)")
+    lines.append(f"- Base commit: `{commit}`")
     lines.append(f"- Binary profile: `{profile}` (`{os.path.relpath(bin_dir, ROOT)}`)")
     lines.append(f"- Recorded (UTC): {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}")
     lines.append(f"- Cases: {passed}/{len(results)} passed")
@@ -395,7 +395,7 @@ def write_results(results, profile, bin_dir):
     lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.")
     lines.append("- `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.")
     lines.append("")
-    lines.append("Not run here: full conformance, mutation, stdlib, selfhost and release gates; see `internal/imports-slice-notes.md` for stage limits.")
+    lines.append("Not run here: full conformance, mutation, stdlib, selfhost and release gates.")
     lines.append("")
     path = os.path.join(SCRIPT_DIR, "RESULTS.md")
     with open(path, "w", encoding="utf-8") as handle:
