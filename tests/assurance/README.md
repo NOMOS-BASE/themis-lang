@@ -77,7 +77,7 @@ tests/assurance/README.md                     this file
 - A29-A35: tracked E14 V1 full-rule-coverage campaign report validates and
   its declared operator set, equivalent-mutant policy, counts, score formula,
   three-class scope and duration match DR-ASR-D15 revision 3 Annex A (pinned
-  report hash `f8dbebd3...` and measured revision `a6a24bf2...`); real campaign
+  report hash `a75449db...` and measured revision `a46ea4c0...`); real campaign
   class payloads of all three V1 classes validate as E0a mutation evidence
   records and aggregate to 129/129 (57 verifier, 42 TCTL, 30 mapping mutants);
   score formula numerator or denominator mismatch rejected; equivalent
