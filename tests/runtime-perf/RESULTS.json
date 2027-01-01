@@ -1,7 +1,7 @@
 {
-  "checks": 19,
+  "checks": 21,
   "failed": 0,
-  "passed": 19,
+  "passed": 21,
   "results": [
     {
       "detail": "5 release binaries present",
@@ -41,6 +41,16 @@
     {
       "detail": "default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical",
       "name": "perf_stage0_build_flags_and_report",
+      "ok": true
+    },
+    {
+      "detail": "default auto policy arms the self-process RSS watchdog at the effective 85% limit (interval 50 ms)",
+      "name": "perf_stage0_default_watchdog_report",
+      "ok": true
+    },
+    {
+      "detail": "themis-lower/themis-build/themis-check under --memory-limit 64MiB exit 70 with RES-E-COMPILER-MEMORY (no signal)",
+      "name": "perf_stage0_watchdog_low_cap",
       "ok": true
     },
     {

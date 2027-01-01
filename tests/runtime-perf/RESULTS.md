@@ -9,7 +9,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-bas
 ## Result
 
 ```
-ALL 19 CHECKS PASS
+ALL 21 CHECKS PASS
 ```
 
 This file and `RESULTS.json` contain only deterministic checks (schema, counters, artifact identity, policy arithmetic and validation). Timings and peak RSS are deliberately excluded; they live in the clearly labelled non-normative `BASELINE.json` / `BASELINE.md`. The baseline is environment-dependent run evidence and is not part of any artifact or provenance hash.
@@ -24,6 +24,8 @@ This file and `RESULTS.json` contain only deterministic checks (schema, counters
 | `perf_selfhost_stage1_launcher_linked` | pass | stage1 executable built |
 | `perf_selfhost_stage1_compile` | pass | exit 0; bytes=22917571; sha256=adfd1b669eafcbb6 |
 | `perf_stage0_build_flags_and_report` | pass | default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical |
+| `perf_stage0_default_watchdog_report` | pass | default auto policy arms the self-process RSS watchdog at the effective 85% limit (interval 50 ms) |
+| `perf_stage0_watchdog_low_cap` | pass | themis-lower/themis-build/themis-check under --memory-limit 64MiB exit 70 with RES-E-COMPILER-MEMORY (no signal) |
 | `perf_exec_bridge_spawn_floor` | pass | 30 isolated spawns of the tiny Themis executable exited 0 |
 | `perf_stage0_lower_check_tir_flags` | pass | themis-lower/themis-check/tir-check flags and reports verified |
 | `perf_stage0_flags_validation` | pass | 12/12 usage errors exit 2 with their RES-E code |
