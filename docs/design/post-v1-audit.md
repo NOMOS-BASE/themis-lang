@@ -3,7 +3,12 @@
 Status: non-normative independent audit record.
 
 Auditor: independent audit agent (not an author of the post-V1 implementation);
-task-14. Write scope: this file only.
+independent audit assignment. Write scope: this file only.
+
+Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
+R4 measured state, the O-01 to O-07 statuses and the automatic
+`capability_revoke` residual limit where stated. Sections 0 to 7 remain the
+original R4 record.
 
 Measured audit revision: `af62366d46f7ed1c8d1acb3de4c7f948033bd84a` (R4, clean
 working tree), 1 January 2027.
@@ -12,9 +17,10 @@ Code revision of record: `a90e368d345a9c755f71f9451a709a7983ae4895` (R1). Pin
 revision: `cf29734b683d7de0989e35f903b06ab6cb3d43a5` (R2). Evidence revision:
 `b363053e8f367dd9fef5c0c03f2a838203be0663` (R3). R2, R3 and R4 change
 documentation, pins and result records only; no compiler, runtime, test or
-specification-production code differs between R1 and R4. Commits after R4 are
-documentation and governance rows only and do not change the measured code,
-test or evidence content.
+specification-production code differs between R1 and R4. At the time of the
+R4 audit, later commits were expected to be documentation and governance rows
+only; the re-audit addendum in section 8 records the post-R4 code, test and
+evidence changes and supersedes that expectation.
 
 ## 0. Scope and method
 
@@ -502,7 +508,7 @@ code or in the claims.
 | O-03 | minor (determinism) | `tests/selfhost/RESULTS.json` and `RESULTS.md` include a generated UTC timestamp and elapsed seconds, so rerunning the self-host suite changes the tracked bytes even when every check and artifact hash is unchanged. Most other suites are byte-deterministic. | Document the timestamps as run metadata or omit them from the tracked record for reproducible evidence. |
 | O-04 | minor (documentation precision) | LSP `document_analysis` reads an unopened `file:` URI from disk up to 4 MiB regardless of workspace root containment; THEMIS-LSP-001 states that open documents outside roots are included and that unopened request documents over 4 MiB are not read, but does not explicitly say that unopened request URIs are exempt from root containment. This is the trusted-editor request model, not a demonstrated containment defect (C37 covers workspace/symbol discovery). | Add one sentence to THEMIS-LSP-001 section 10 and `docs/design/lsp-symbols.md` stating the unopened request-URI policy explicitly. |
 | O-05 | minor (hardening) | Registry and distributed `write_response` errors are discarded (`let _ =`) and the response write timeout is the remaining time from the request-read deadline set in `read_request`. A large or slow response that finishes near the deadline could truncate silently. The specifications bound the request read and do not claim a response write contract, so this is not a claim mismatch. | Consider a separate response-write deadline and error observation; the B1 blocking-mode fix itself is verified. |
-| O-06 | nit (documentation hygiene) | Tracked design records cite process task identifiers (task-5, task-7, task-8, task-10, task-12) and the syntax design record's verification section mentions a transient failure during concurrent authoring. These are working-record details, not user-facing claims. | Optionally remove process task identifiers and transient-run narrative from public design records. |
+| O-06 | nit (documentation hygiene) | Tracked design records cited process task identifiers and the syntax design record's verification section mentioned a transient failure during concurrent authoring. These are working-record details, not user-facing claims. | Closed after R4: process task identifiers were removed from the tracked design records; the addendum records the closure. |
 | O-07 | release-owner action | This audit record must be added to the documentation hub (`docs/README.md` design-record table), the GATE-16 evidence-artifact list / WP-41 row in `docs/plan/build-plan.md`, and optionally the `mkdocs.yml` navigation (which predates the post-V1 documents and does not list them). The auditor's write scope permits only this file. | Open at R4; the release owner confirmed the audit-record rows and link will be added in the follow-up documentation/governance commit after R4. No claim in this audit depends on them. |
 
 ## 6. Residual limitations (declared, not closed by this audit)
@@ -578,3 +584,271 @@ regression in the implementation.
 At release set 0.3.0, revision `af62366d46f7ed1c8d1acb3de4c7f948033bd84a`, the
 owner objective is verified within the declared scope, and the release may
 proceed with the declared limitations in section 6.
+
+## 8. Re-audit addendum (post-R4 expansion round)
+
+Status: interim independent re-audit record, not the final freeze measurement.
+
+Snapshot: HEAD `2df98ea92f5ec51e2b6d2a2178e57ce2e8f47079` at the time this
+addendum was finalized. HEAD moved during the re-audit: the R2 self-host
+extension landed in `791d00d` with evidence and documentation commits
+`6219404`, `5941bee` and `e898c4f`, and the docs-only release sweep `2df98ea`
+followed; all code, test, evidence and result sources are identical between
+`e898c4f` and `2df98ea`, which changes release documentation only. The working
+tree was not clean at the snapshot: `tests/stdlib/RESULTS.*`,
+`tests/bench/RESULTS.json` and `tests/post-v1/RESULTS.*` were being
+re-recorded by their owners. In the working tree, `tests/post-v1/RESULTS.*`
+show a default-mode re-record at `e898c4f` (97/97 checks, suites not re-run,
+12 tracked updates pending), while the committed record still shows the
+`c391302` with-suites run at 99/99. The tracked self-host R2 results still
+record the earlier `f470a09` tree with `working_tree_dirty: true`. No final
+release revision or clean-tree claim is pinned in this addendum; the release
+owner will perform the final clean re-records, full conformance and gate
+re-records at freeze.
+
+Scope of the re-audit: the post-R4 commits and working-tree changes listed in
+section 8.1, the five areas requested for focused review (conservative
+capability revocation, record field assignment lowering, LLVM reverse-postorder
+block layout, forwarded-handler replay safety and client transport deadlines),
+the closed O-01 to O-07 and n4/n5 findings, the standard-library closure, the
+R1 and R2 self-host extensions and the refreshed post-V1 closure evidence. The
+auditor did not run the full 28-suite conformance campaign or the mutation
+campaign; both remain for the release freeze. Dynamic checks were targeted and
+read-only: cargo tests, no-write suite modes and temporary-directory probes.
+Only this file was written.
+
+### 8.1 Changes since the R4 audit
+
+| Area | Commits / state at snapshot | What the re-audit checked |
+|---|---|---|
+| O-01 to O-07 and n4/n5 | `dab85a7`, `072c82a`, `43c0725`, `b545ef3`, `e4e4882`, `bfff4fd`, `d0d9600`, `942b0ad`, `3a110f6` | Each finding closure and its evidence (section 8.5) |
+| Automatic lexical capability revocation | `3abf1ea`, `f6bce6a`, `fb0b12e`, `e2fbb21`, `d42aed9`; LLVM test updated in the same series | Policy, scope boundaries, escape and composite tracking, ordering, tests and docs |
+| LLVM block layout and record field assignment | `4b1c0b3` (RPO layout), `22e55cb` (field assignment rebuild), TCB manifest refresh `ce17560` | Algorithm, TIR/LLVM test coverage, TCB source digests |
+| Forwarded effect-handler replay safety | `cc02c42`, spec/design `7e308cd` | Perform resolution walker, clause replay-purity check, new fixtures and crate test |
+| Client transport and response-write deadlines | `43c0725`, `3c3841c`, wording `f470a09` | Deadline start before connect, per-phase write timeouts, response-write loop and error observation, tests and narrowed claims |
+| Standard-library closure | `1d83367`, `4d86b1b`, `c391302`, `4a310c5` | 363/363 fixtures, real LOAD-02 to LOAD-04 bindings for 7 modules, 20 projection modules, new gap-closure fixtures, harness tests |
+| R1 and R2 self-host extensions | `58f0db8`, `12cd5c0`, `2302fac`, `791d00d`, `6219404`, `5941bee`, `e898c4f`; release docs sweep `2df98ea` | Scope and coverage matrix, corpus/gate counts, artifact hashes, honesty of declared gaps, evidence revision state |
+| Post-V1 closure evidence | `e800381` (PV-6 checks and RESULTS), measured at `c391302` with 19 pending tracked updates; working-tree default re-record at `e898c4f` (97/97, 12 pending) | New PV-6 automatic-revoke checks, 99/99 full record, 97/97 default record and independent no-write runs |
+
+Rust production code changed after R4 in `compiler/crates/tir-lower`,
+`compiler/crates/llvm`, `compiler/crates/post`, `compiler/crates/registry`,
+`compiler/crates/dist` and `compiler/crates/lsp`; the verifier and translator
+production sources did not change (section 8.4).
+
+### 8.2 Focused review of the new code
+
+No blocker or major defect was found in the five requested areas.
+
+**Conservative automatic capability revocation.** The policy implemented in
+`compiler/crates/tir-lower/src/lower.rs` is narrower than the earlier general
+lexical-lifetime wording and is consistent across code, tests, specifications
+and gate/closure text:
+
+- `capability_derive` instructions are recorded in the innermost lexical
+  capability scope (function, region, task or `scope` statement). At scope exit
+  and at `ret`, the scope's derived handles are revoked innermost-first after
+  pending task joins and scope joins, except handles that are escaped,
+  composite-tainted, branch-derived or not auto-revocable.
+- `Ret` builds its escape set through `escape_set` whenever the returned type
+  can carry a capability (`ty_can_carry_capability` covers capability types,
+  records, tuples, enums, options, results, arrays, slices, linear/atomic and
+  borrow types). The walker follows `let`/assignment/`move` aliases, aggregate
+  and call operands, field bases and branch/join block parameters, so returned
+  tuples, `Option` values, records and call-forwarded handles are not revoked
+  (this closes the Round 2 composite-return defect).
+- `mark_composite_handles` and `taint_derives_since` mark handles placed into
+  composites, passed through composite-returning calls or record field rebuilds,
+  and handles derived inside `if`/`match` branches. Branch-derived handles do
+  not dominate the join block and are treated as opaque; a record rebuild
+  (`rebuild_record`, `22e55cb`) taints every capability handle flowing through
+  the rebuilt fields (`d42aed9`).
+- A capability-typed call result is not auto-revoked because its provenance is
+  unknown (it may alias a provisioned root grant or an outer-owned handle).
+  Root grants are never added to the derived list. Transferred handles and
+  composite-carried handles therefore remain live for program lifetime; this
+  is a declared ownership boundary, not a use-after-revoke.
+- The eight targeted `tir-lower` revoked/ownership tests and the LLVM native
+  test pass: direct scope-exit revoke, returned transfer, move/identity-call
+  forwarding, composite return (tuple and `Option` asserted by name), call
+  result, root grant, extracted composite and branch join cases. The LLVM test
+  now expects the automatic revoke in the library assembly and executes an
+  executable with an additional injected mid-scope revoke; it observes before
+  == 1, after == 0 and a clean idempotent automatic revoke at the return.
+- Residual boundaries: no caller-side revocation of a transferred
+  capability-typed call result or of composite-carried handles; derivations in
+  branches are not auto-revoked; no distinct runtime capability value
+  representation and the boundary-grant carrier remain unchanged. These are
+  stated in CHANGELOG, `spec/stdlib/themis-stdlib.md` sections 14.4 and 14.5,
+  `docs/design/post-v1-closure.md` section 10.6 and the post-V1 extensions
+  artifact. No unsound revoke was found on the reviewed paths.
+
+**Record field assignment desugaring.** `22e55cb` lowers `p.x = v` as
+`record_literal` over the old record fields (`field` reads for unchanged
+fields) followed by a `let` rebinding, because TIR has no field-write
+instruction. Nested field steps recurse through `rebuild_record`. The TIR test
+asserts two record literals (initial and rebuilt) and field reads; the LLVM
+native test builds and runs the rebuilt record (exit 7). The TCB manifests
+record the new LLVM source digests. The re-audit found no silent mutation of
+the old value and no capability-revocation interaction defect; the rebuilt
+record taints carried handles as composite.
+
+**LLVM reverse-postorder block layout.** `4b1c0b3` replaces declaration-order
+block emission with a reverse-postorder walk from the entry block. The
+terminator walker covers `br`, both `cond_br` edges, `switch` arms and the
+object-form default edge; unreachable blocks are appended in declaration order
+and the entry block stays first. This fixes the use-before-def when a scope or
+task body defines a value in its own region and a continuation block declared
+earlier in the function region reads it. The new native test
+`test_scope_body_value_used_by_continuation_block` builds and runs a scope that
+reassigns an outer variable and reads it after the scope (exit 1); the
+existing capability and record tests still build and run. The LLVM backend
+still rejects task instructions as unsupported, so this layout affects
+non-task scope/region programs; that native boundary is pre-existing.
+
+**Forwarded effect-handler replay safety.** `cc02c42` adds
+`check_forwarded_perform_replay_safe` before a handler body runs. The
+`resolve_performs` walker in `compiler/crates/post/src/syntax.rs` resolves
+every perform reachable from the handled body and return clause (following
+direct calls transitively, bounded by an in-progress set, and nested handler
+frames) to own, nested, enclosing or unhandled targets. Every forwarded target
+resolved to an enclosing frame must have a clause that is replay-pure,
+transitively over operations that clause forwards; an impure forwarded clause
+is refused with `POST-RUN-REPLAY-UNSAFE` before the body runs, so no task,
+dispatch or resume is executed. Pure forwarding still keeps the deep-handler
+value. The new fixtures `e20_forwarded_outer_pure_clause`,
+`n21_forwarded_outer_impure_clause` and `n22_forwarded_chain_impure_clause`
+pass; the independent suite run records 42/42 cases (20 positive, 22 negative)
+and `themis-post` has 13 tests. The specification and runtime design record
+the rule and the residual replay-safety limits. No remaining duplicate-side-
+effect path was found in the reviewed walker.
+
+**Client transport and response-write deadlines.** `3c3841c` starts the client
+deadline before `connect_timeout` and re-arms the blocking write timeout from
+the remaining budget before the head and before the body; `43c0725` gives the
+server response its own `--response-timeout-ms` deadline with a
+remaining-budget write loop (`write_all_until`) and reports failures on standard
+error. The earlier wording that the client transport deadline bounds all of
+connect, write and read with one absolute wall-clock deadline was narrowed in
+`f470a09`: the connect uses the remaining budget, each write phase sets its
+blocking socket timeout from the remaining budget, and the response read is
+absolute; a blocking write phase can still overshoot by up to one write timeout
+when a peer stops reading a large body. This residual is now declared rather
+than overclaimed. Registry 32 and dist 37 crate tests (including the
+`write_timeout` and `cancel_helper` integration tests) pass; raw socket probes
+confirm B1/M1/B2 still hold on the rebuilt release binaries.
+
+### 8.3 O-01 to O-07 and n4/n5 closure status
+
+| Finding | Status after re-audit | Evidence |
+|---|---|---|
+| O-01 | Closed | `docs/design/selfhost-bootstrap.md` no longer carries the contradictory dirty-tree parenthetical; the clean R4 sentence is retained. |
+| O-02 | Closed | `tests/ifc/RESULTS.json` (19), `tests/refinement/RESULTS.json` (41) and `tests/specialization/RESULTS.json` (10) exist, are deterministic (no timestamp or elapsed fields) and match the tracked case directories; `RESULTS.md` files reference them. |
+| O-03 | Closed | Tracked self-host records no longer contain `generated_utc` or `elapsed_seconds`; the records state deterministic output and print elapsed only to stdout. The remaining revision/dirty state is an evidence re-anchoring action (RA-05), not the determinism finding. |
+| O-04 | Closed | THEMIS-LSP-001 section 10 and `docs/design/lsp-symbols.md` now state explicitly that an unopened `file:` URI supplied to a `textDocument/*` request is a trusted-editor request not required to lie under a configured root, while root containment and symlink skipping apply to `workspace/symbol` discovery. |
+| O-05 | Closed | Registry and dist have a separate `--response-timeout-ms` (default 5000, range 1 to 3600000), `write_response` uses a deadline loop, failures are reported on stderr, `tests/registry/tests/write_timeout.rs` and `tests/dist/tests/write_timeout.rs` pass, and the manual, getting-started, CHANGELOG, README and specifications document the flag. |
+| O-06 | Closed | Process task identifiers are removed from tracked design records and suite records; the addendum also removes them from the original audit row and header. `grep` over tracked docs, specs and tests finds no remaining `task-<n>` identifiers. Working notes under the untracked review area are out of scope. |
+| O-07 | Closed | This audit record is listed in `docs/README.md` (design records), `docs/plan/build-plan.md` (GATE-16 evidence and WP-41 row), `mkdocs.yml` navigation and `README.md` evidence text. |
+| n4 | Closed | LSP workspace cache keys use a versioned SHA-256 plus UTF-8 length fingerprint (`072c82a`) with vector/determinism/same-length-change tests; LSP 71 crate tests pass and the 38-case suite passes. |
+| n5 | Closed | The dist cancel helper is detached on the success path with a bounded 250 ms wait; `dist_cluster_cancel_after_ms` and `tests/dist/tests/cancel_helper.rs` pass within the 37 dist crate tests. |
+
+Round 2 review items: R2-1 (composite returns revoked) is fixed by the escape
+and composite tainting described in section 8.2; R2-2 (transferred/call-result
+handles never revoked by the receiver) is resolved by choosing and declaring
+the program-lifetime boundary in CHANGELOG, the stdlib specification and the
+closure record; R2-3 is mostly fixed in the current 0.3.0 docs but retains the
+pending items RA-02 and RA-04; R2-4 is fixed by `3c3841c` and the narrowed
+wording in `f470a09`; R2-5 is resolved by declaring composite capabilities
+outside ownership tracking without a static rejection; R2-6 is resolved for
+determinism by `e4e4882` and the R2 records, with the remaining evidence
+re-anchoring tracked as RA-05.
+
+### 8.4 Dynamic verification at the re-audit snapshot
+
+All results below were observed by the auditor. No full 28-suite conformance
+run and no mutation campaign were repeated; the post-R4 Rust changes in the
+verifier and translator production sources are empty (`git diff a90e368d..HEAD
+-- compiler/crates/verify/src compiler/crates/translator/src` is empty), so the
+E14 campaign at `a90e368d` still targets unchanged production rules; the
+release owner will confirm applicability and pins at freeze.
+
+| Check | Result |
+|---|---|
+| Full `cargo test --quiet` (Rust sources unchanged through the re-audit commits) | 143 test binaries, 1995 passed, 0 failed, 0 ignored, exit 0 |
+| `cargo fmt --all -- --check` | exit 0, clean |
+| `check-docs.py` and `--self-test` | 12/12 rules passed; 38/38 self-tests passed |
+| Targeted crate tests: tir-lower / post / registry / dist / lsp | 145 / 13 / 32 / 37 / 71 passed, 0 failed (matches the documented 145, 13, 32, 37, 71) |
+| targeted LLVM native tests: capability derive/revoke, scope continuation, record field assignment | 3/3 pass; each builds and executes a real executable |
+| Suites independently re-run: effect handlers / detached tasks / LSP / IFC / refinement / specialization / assurance | 42/42, 28/28, 38/38, 19/19, 41/41, 10/10, 35/35; all exit 0; tracked results unchanged by these runs |
+| Independent standard-library run in `--json` no-write mode | exit 0, status `complete`, 363/363 fixtures, 27 modules, 53 conformance IDs; new revoke, task, os, crypto and real-binding fixtures pass; tracked results unchanged by this run |
+| Standard-library harness tests and runner self-test | 52 crate tests passed (28 unit, 24 integration); 62/62 self-tests passed |
+| Post-V1 closure `--json` (no-write, default) at `e800381` | 97/97 checks, 15 cargo runs, 0 failed, 0 gaps; includes the new PV-6 automatic-revoke and composite-ownership checks |
+| Post-V1 closure `--with-suites --json` (no-write) at the snapshot | Independent re-run completed at head `2df98ea` with 6 tracked working-tree updates pending (this audit record and owner result re-records): exit 0, status `complete`, 7/7 items, 99/99 checks, 15 cargo runs / 164 tests passed, 2 suites re-run (standard library 363/363, runtime evolution 58/58) with tracked results unchanged by the run, 0 gaps |
+| Raw registry probes on current release binaries | 7/7: B1 delayed request and segmented head 200; M1 hostile Host/Origin 403, missing Host 400, text/plain mutation 400; B2 30,000-deep body 400 with nesting-depth message and server alive 200 |
+| Tracked result changes caused by the auditor | None. The tracked `tests/selfhost` result updates were committed by their owner during the session (`6219404`), and the pending `tests/stdlib`, `tests/bench` and `tests/post-v1` result updates were made by their owners; no auditor run in this table wrote a tracked file |
+
+### 8.5 New findings at the re-audit snapshot
+
+| ID | Severity | Finding | Status at snapshot |
+|---|---|---|---|
+| RA-01 | high (documentation integrity) | Before the R2 landing, tracked `docs/design/selfhost-bootstrap.md` and `spec/selfhost/themis-selfhost-bootstrap.md` contained literal `__R2_*__` placeholder tokens, and the tracked R1/R2 self-host records were dirty. | Resolved for the placeholders in `791d00d`/`6219404`/`5941bee`/`e898c4f` (grep finds none). The clean-tree re-anchor remains RA-05. |
+| RA-02 | medium (evidence consistency) | `tests/post-v1/RESULTS.json` at HEAD records the refreshed run at measured head `c3913022...` with 19 tracked updates pending, 99/99 checks (with suites), 15 cargo runs / 164 tests and 363/363 standard-library fixtures. During the re-audit the working-tree copy was re-recorded in default mode at `e898c4f` (97/97 checks, suites not re-run, 12 tracked updates pending) and is not committed. `docs/design/post-v1-closure.md` still states measured revision `cf29734b...`, 14 runs / 156 tests and 358 of 358 fixtures in about ten places. | Open; requires committing a consistent post-v1 record, a closure-doc sweep to the refreshed measured state and a clean freeze re-run. |
+| RA-03 | medium (carried counts) | Current release docs still state 1967 passing tests across 140 test binaries in CHANGELOG line 51, `docs/landing.md` line 30, the technical-roadmap WP-37 row and build-plan GATE-16 lines 1036 and 1048; the independent run records 143 binaries / 1995 passed. | Open; update all current-release occurrences at freeze (keep historical 0.2.x counts). |
+| RA-04 | medium (current gate wording) | The GATE-15 re-record at `a90e368d` in `docs/plan/build-plan.md` line 1028 still lists "no automatic `capability_revoke` emission" unqualified; the technical-roadmap GATE-15 row combines the old limitation with an "automatic lexical revocation since implemented" parenthetical. README line 39 is already corrected. | Open; update the current GATE-15 limitation wording only (historical gate rows stay). |
+| RA-05 | medium (evidence re-anchor) | Self-host R1 records are dirty at `22e55cb`/`e2fbb21`, and the docs state clean re-anchoring is pending. For R2, the tracked `tests/selfhost` records are at `f470a09` with `working_tree_dirty: true` (262/262 and 156/156), while the specification at `2df98ea` says the canonical suite was recorded at `e800381` dirty=true and the design attributes the recorded hashes to `e800381` dirty=true. Both are dirty runs and the docs say a clean-tree re-anchor is pending. | Open at freeze: rerun the self-host suite and R1/R2 gates on a clean tree and update revisions, hashes and dirty flags together. Not a code defect. |
+| RA-06 | low (claim precision) | Client transport deadline and write-phase wording overclaimed the absolute write bound before `f470a09`. | Resolved by `f470a09`; the specs and design records now state the per-phase write timeout and the possible one-write-timeout overshoot. |
+| RA-07 | info (fact check) | The lead summary described "six" real compiled-TIR LOAD modules; the tracked fixtures, README and design records correctly say **seven** real-binding modules (`std.core.types`, `std.agent.policy`, `std.agent.tool`, `std.mem.region`, `std.sync.task`, `std.log.trace`, `std.proto.websocket`, 21 fixtures) and 20 projection modules. | No code/doc change needed; external summaries should say seven. |
+| RA-08 | low (record correction) | The R4 statement that later commits would be documentation/governance only is no longer true; post-R4 commits changed code, tests and evidence. | Superseded by this addendum and the header note. |
+
+No new blocker or major finding was found in the new code. RA-02 to RA-05 are
+documentation and evidence synchronization actions that must be completed
+before the final freeze; none changes a test result or the scope of a claim.
+
+### 8.6 Updated residual limitations
+
+The R4 residual list in section 6 is retained except where superseded below:
+
+- **Capability revocation (supersedes the R4 "no automatic emission"
+  limit).** Automatic lexical `capability_revoke` is now emitted for
+  straight-line non-composite `attenuate`-derived handles at function, region,
+  task or `scope` exit after pending joins. Handles returned or forwarded
+  through calls, capability-typed call results, branch-derived handles,
+  composite-embedded or composite-extracted handles and provisioned root grants
+  stay live for program lifetime and are outside automatic ownership tracking.
+  There is no distinct runtime capability value representation; the
+  boundary-grant carrier remains a recorded limit. No source `revoke` operator
+  exists.
+- **Self-host (extends R4).** SB-0.1 plus the R1 and R2 front-end extensions
+  (R1: Result, enums, general patterns, Float, general Option, Bytes; R2:
+  const, field assignment, panic, effect lists, arena/alloc, let inference,
+  tuple/array constructors) is self-hosted; full V1 is not. The compiler still
+  has no type checker, borrow/ownership checker, registered diagnostics or
+  source maps; `termination`, `Region`, traits/impls, generics, `low_level`,
+  `dispatch`/`load`/`unload`, `fn` types and the post-V1 surface remain
+  R3-R5/R6 gaps in the coverage matrix. Stage0 and the backend stay trusted.
+- **Standard library (extends R4).** 363/363 fixtures pass. LOAD-02 to LOAD-04
+  run real compiled TIR functions for 7 modules and the recorded scalar
+  projection for the other 20; the genuine boundary is the VM value model and
+  instruction set (no Result, record, enum, capability, atomic, float or
+  host-call value/instruction), and LOAD-01/LOAD-05 remain real object/verifier
+  evidence. Projection is declared, not presented as VM or native execution of
+  rich-typed bodies.
+- **Existing limits retained:** TLS 1.2/explicit anchors/macOS arm64 only;
+  `byte_text` outside DB-1.0; host-buffer whole-value copy and handles below
+  2^32; cooperative task cancellation/deadline; capability class runtime-only
+  in Agent SDK modules; process-isolated nullary bridge; RC11 and `LOAD-01`
+  depth/fragment limits; application-code mutation out of scope; no real-model
+  benchmark baseline; single native platform; registry/distributed loopback
+  limits; LSP subset limits.
+
+### 8.7 Re-audit conclusion
+
+At the snapshot, the post-R4 code changes are verified for the focused areas
+with no remaining blocker or major defect; O-01 to O-07 and n4/n5 are closed;
+the standard-library closure, the R1/R2 self-host extensions, the post-V1
+PV-6 evidence and the regression fixes pass targeted dynamic checks. The
+release is not yet signed off by this addendum: RA-02 to RA-05 require the
+documentation/evidence synchronization and clean-tree re-records at the final
+freeze, and the full 28-suite conformance, full cargo test and mutation
+applicability check remain to be run at the final release revision. A final
+clean measurement should be appended or replace this snapshot section when the
+release tree is frozen.

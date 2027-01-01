@@ -246,7 +246,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
+    "detail": "cargo build succeeded"
   },
   "fixture_results": [
     {
@@ -4634,6 +4634,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "22e55cbcec079bb6d6bd910e8238a091a8652ee4",
+  "commit": "2df98ea92f5ec51e2b6d2a2178e57ce2e8f47079",
   "date": "2027-01-01"
 }

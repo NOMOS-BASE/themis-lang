@@ -6,7 +6,7 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1` (working tree dirty: True)
+- Repository revision: `2df98ea92f5ec51e2b6d2a2178e57ce2e8f47079` (working tree dirty: True)
 - Suite status: **pass** -- 262 of 262 checks passed, 0 failed
 - Bootstrap tier: SB-0.1 + R1/R2 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
