@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.9",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.8",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.9, canonical_form_version 0.0.9). Every object rejects unknown fields. The model has 22 type kinds, 47 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Nine primitive instruction kinds implement the predeclared functions of THEMIS-LANG-LDS-001 4.5: text_len, text_byte_at, text_slice, text_concat, bytes_len, bytes_get, bytes_slice, bytes_concat (the index and slice primitives carry option result types; the allocating primitives carry allocator and region) and int_bitwise with the closed op set xor, and, or, not, shl, shr over 64-bit two's-complement wrapping patterns and a modulo-64 shift count. Module metadata carries the optional recursion_budget {limit, source} record of the runtime recursion depth budget of THEMIS-LANG-LDS-001 4.6. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions, the payload instruction that reads a Result or Option payload into an arm block, and the propagate and convert instructions carrying conversion_relation_id and a mandatory failure-path path_id; capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids and mandatory records on err and none arms, runtime_check_ids linking functions and panic sites to module runtime_checks records, per-function coverage markers with required effects, capabilities and regions markers and optional obligations markers (proven, absent, partial), per-function low_level markers, and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path; switch arms carry ok(binding), err(binding), some(binding) and none Result/Option patterns that must match their scrutinee type, and nested Result/Option sub-patterns are recursive. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.10",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.10",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.10, canonical_form_version 0.0.10). Every object rejects unknown fields. The model has 22 type kinds, 54 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds, 3 export kinds and 5 import-contract export kinds. Nine primitive instruction kinds implement the predeclared functions of THEMIS-LANG-LDS-001 4.5: text_len, text_byte_at, text_slice, text_concat, bytes_len, bytes_get, bytes_slice, bytes_concat (the index and slice primitives carry option result types; the allocating primitives carry allocator and region) and int_bitwise with the closed op set xor, and, or, not, shl, shr over 64-bit two's-complement wrapping patterns and a modulo-64 shift count. Module metadata carries the optional recursion_budget {limit, source} record of the runtime recursion depth budget of THEMIS-LANG-LDS-001 4.6. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions, the payload instruction that reads a Result or Option payload into an arm block, and the propagate and convert instructions carrying conversion_relation_id and a mandatory failure-path path_id; capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids and mandatory records on err and none arms, runtime_check_ids linking functions and panic sites to module runtime_checks records, per-function coverage markers with required effects, capabilities and regions markers and optional obligations markers (proven, absent, partial), per-function low_level markers, and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path; switch arms carry ok(binding), err(binding), some(binding) and none Result/Option patterns that must match their scrutinee type, and nested Result/Option sub-patterns are recursive. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1. Schema 0.0.10 adds the optional module.imports contract table (module_id, interface_hash, abi_profile_version and sorted exports of kind fn, const, capability, record and enum), optional external module_id on named enum, record and capability types (each must resolve to an import contract entry of the same kind), and the dispatch_external instruction (module_id, export_name, export_version, arguments and type checked against the imported fn contract). Documents declaring 0.0.7 to 0.0.9 remain accepted by the validators; module.imports, external module_id and dispatch_external require 0.0.10. V1 no-import documents keep emitting the 0.0.9 tuple; only import-using per-module TIR emits 0.0.10.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,22 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.9"
+      "enum": [
+        "0.0.7",
+        "0.0.8",
+        "0.0.9",
+        "0.0.10"
+      ],
+      "$comment": "Current publication tuple 0.0.10; validators accept the additive compatibility window 0.0.7 to 0.0.10. module.imports, external module_id and dispatch_external are rejected in 0.0.7-0.0.9 documents (TIR-21)."
     },
     "canonical_form_version": {
-      "const": "0.0.9"
+      "enum": [
+        "0.0.7",
+        "0.0.8",
+        "0.0.9",
+        "0.0.10"
+      ],
+      "$comment": "Equals the document tir_schema_version in every published tuple; hashes are bound to the document tuple."
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -193,9 +205,12 @@
               }
             }
           }
+        },
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string"
         }
       },
-      "$comment": "Structural record type with ordered named fields; record types are not nominal. Optional name and args preserve a record alias for printing and specialization identities; fields remains the structural authority and must equal the declaration fields after substituting args."
+      "$comment": "Structural record type with ordered named fields; record types are not nominal. Optional name and args preserve a record alias for printing and specialization identities; fields remains the structural authority and must equal the declaration fields after substituting args. Optional module_id (schema 0.0.10) makes a named record alias refer to an imported record; it must appear in module.imports and its export contract."
     },
     "type_enum": {
       "type": "object",
@@ -217,9 +232,12 @@
           "items": {
             "$ref": "#/$defs/type"
           }
+        },
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string"
         }
       },
-      "$comment": "Nominal enum type application; args are empty for a non-generic enum."
+      "$comment": "Nominal enum type application; args are empty for a non-generic enum. Optional module_id (schema 0.0.10) refers to an imported enum; it must appear in module.imports and its export contract."
     },
     "type_tuple": {
       "type": "object",
@@ -1930,6 +1948,9 @@
         },
         {
           "$ref": "#/$defs/dispatch_instruction"
+        },
+        {
+          "$ref": "#/$defs/dispatch_external_instruction"
         },
         {
           "$ref": "#/$defs/region_alloc_instruction"
@@ -3650,7 +3671,12 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.9"
+          "enum": [
+            "0.0.7",
+            "0.0.8",
+            "0.0.9",
+            "0.0.10"
+          ]
         },
         "exports": {
           "type": "array",
@@ -3728,9 +3754,15 @@
           "items": {
             "$ref": "#/$defs/conversion_relation"
           }
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/import_entry"
+          }
         }
       },
-      "$comment": "aliasing is the single declared aliasing model name (V1: tree_borrows)."
+      "$comment": "aliasing is the single declared aliasing model name (V1: tree_borrows). Optional imports (schema 0.0.10) is the sorted provider contract table; it is rejected in 0.0.7-0.0.9 documents (TIR-21)."
     },
     "type_region": {
       "type": "object",
@@ -3771,9 +3803,12 @@
         },
         "name": {
           "$ref": "#/$defs/ident"
+        },
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string"
         }
       },
-      "$comment": "Capability type capability NAME; NAME resolves a capability declaration; a capability value is linear by construction."
+      "$comment": "Capability type capability NAME; NAME resolves a capability declaration; a capability value is linear by construction. Optional module_id (schema 0.0.10) refers to an imported capability; it must appear in module.imports and its export contract."
     },
     "type_result": {
       "type": "object",
@@ -4662,6 +4697,179 @@
         }
       },
       "$comment": "n is an i64 value; allocator and region follow the text_slice rule; type is an option type whose element is text; the result is some(t) with t a fresh one-byte Text whose byte value is n for 0 <= n <= 255 and none otherwise (TIR schema 1.6.5)."
+    },
+    "interface_hash": {
+      "type": "object",
+      "required": [
+        "canonicalization_version",
+        "hash_algorithm",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "hash_algorithm": {
+          "const": "sha-256"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "import_export_entry": {
+      "type": "object",
+      "required": [
+        "kind",
+        "export_name",
+        "export_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "fn",
+            "const",
+            "capability",
+            "record",
+            "enum"
+          ]
+        },
+        "export_name": {
+          "$ref": "#/$defs/ident"
+        },
+        "export_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "signature": {
+          "$ref": "#/$defs/signature"
+        },
+        "effects": {
+          "$ref": "#/$defs/effect_list"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "class": {
+          "enum": [
+            "filesystem",
+            "network",
+            "process_control",
+            "ffi",
+            "device"
+          ]
+        }
+      },
+      "$comment": "Contract export entry of module.imports (schema 0.0.10). fn requires signature and may carry effects; const requires type; capability may carry class; record and enum carry only kind, export_name and export_version.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fn"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "signature"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "const"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "type"
+            ]
+          }
+        }
+      ]
+    },
+    "import_entry": {
+      "type": "object",
+      "required": [
+        "module_id",
+        "interface_hash",
+        "abi_profile_version",
+        "exports"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "interface_hash": {
+          "$ref": "#/$defs/interface_hash"
+        },
+        "abi_profile_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/import_export_entry"
+          }
+        }
+      },
+      "$comment": "One module.imports entry (schema 0.0.10). The table is sorted by module_id without duplicates; exports are sorted by (export_name, kind) without duplicates. The interface_hash is the provider themis.module_interface.v1 digest (jcs-rfc8785-1, sha-256)."
+    },
+    "dispatch_external_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "module_id",
+        "export_name",
+        "export_version",
+        "arguments",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "dispatch_external"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "export_name": {
+          "$ref": "#/$defs/ident"
+        },
+        "export_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "External call edge (schema 0.0.10). module_id must name a module.imports entry and export_name a fn export contract in that entry; export_version must match; arguments count/types equal the contract signature params and type equals its result. The instruction is rejected in 0.0.7-0.0.9 documents."
     }
   }
 }

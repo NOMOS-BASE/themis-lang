@@ -6,7 +6,8 @@ THEMIS-TRANSLATION-SPEC-001) driven through the released `themis-translate`
 binary and a small QA probe under `probe/`.
 
 The runner starts from the tracked TIR fixture `spec/tir/fixtures/TIR-01.json`
-(`tir_schema_version` 0.0.8) and the tracked evidence mock
+(`tir_schema_version` 0.0.9, the frozen V1 tuple under the published 0.0.10
+schema artifact) and the tracked evidence mock
 `fixtures/evidence-mock.json` (the seed evidence package aligned to TIR-01
 through the probe). It mutates reports and evidence per case and asserts the
 JSON output of `themis-translate generate`, `validate`, `tctl`,

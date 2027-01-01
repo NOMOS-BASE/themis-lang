@@ -16,7 +16,7 @@ pub struct CheckedDocument {
 }
 
 pub fn is_negative_fixture_name(name: &str) -> bool {
-    name.starts_with("TIR-N")
+    name.starts_with("TIR-N") || name.starts_with("TIR-EXT-N")
 }
 
 pub fn whole_file_range(file: &str, bytes: &[u8]) -> Span {

@@ -446,7 +446,10 @@ fn negative_fixture_classification() {
     assert!(is_negative_fixture_name("TIR-N01.json"));
     assert!(is_negative_fixture_name("TIR-N02.json"));
     assert!(is_negative_fixture_name("TIR-N14.json"));
+    assert!(is_negative_fixture_name("TIR-EXT-N01.json"));
+    assert!(is_negative_fixture_name("TIR-EXT-N14.json"));
     assert!(!is_negative_fixture_name("TIR-01.json"));
+    assert!(!is_negative_fixture_name("TIR-EXT-01.json"));
     assert!(!is_negative_fixture_name("TIR-28.json"));
     assert!(!is_negative_fixture_name("expected-tir-hashes.json"));
 }

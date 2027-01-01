@@ -2,14 +2,17 @@
 
 ## Recorded run
 
-- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.9 plus
-  the stage 2b external-reference fixtures (TIR 0.0.10)
+- Date: 2027-01-02 (Asia/Ho_Chi_Minh), published TIR schema artifact 0.0.10
+  (schema 0.0.10, canonical form 0.0.10) with the V1 no-import emission tuple
+  kept at 0.0.9 and the stage 2b/3a external-reference fixtures on 0.0.10
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
 - Fixture count: 61 (`find tests/tir -name expected.json | wc -l` = 61)
 - Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
-  run time (`schema=0.0.9 canonical=0.0.9` on this run). A missing or
-  unreadable schema artifact or missing header line aborts the run with a
-  `FAIL:` message.
+  run time. On this run: published `schema=0.0.10 canonical=0.0.10`;
+  no-import V1 emission `0.0.9`; import-using emission `0.0.10`. V1
+  source-lowering fixtures must emit `0.0.9`/`0.0.9`; external-reference
+  fixtures must carry the `0.0.10` tuple. A missing or unreadable schema
+  artifact or missing header line aborts the run with a `FAIL:` message.
 
 ## Group summary
 
@@ -37,8 +40,12 @@ imports/exports and an unsupported interface-hash algorithm. The runner
 validates each with `tir-check --document` twice (exit code, byte-identical
 output), checks the digest record and `--json` digest equality on the positive
 fixture and the exact TIR code set on negatives. V1 fixtures remain on the
-0.0.9 tuple read from `spec/tir/themis-tir-schema.md`; the spec artifact itself
-still publishes 0.0.9 and is a release-doc pin to sweep for 0.0.10.
+0.0.9 emission tuple; the published spec artifact is now schema/canonical
+0.0.10. The 15 external documents are mirrored in the published spec corpus as
+`TIR-EXT-01.json` and `TIR-EXT-N01.json` to `TIR-EXT-N14.json` alongside the
+frozen 49 positive and 32 negative V1 fixtures (50 positive, 46 negative
+total), and `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures` reports
+50 verified, 46 negative rejected, 0 failures.
 
 ## TIR 0.0.9 re-baseline
 

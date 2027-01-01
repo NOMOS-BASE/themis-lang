@@ -85,8 +85,22 @@ NEGATIVE_CODES = {
     "TIR-N30.json": "TIR-22",
     "TIR-N31.json": "TIR-22",
     "TIR-N32.json": "TIR-20",
+    "TIR-EXT-N01.json": "TIR-22",
+    "TIR-EXT-N02.json": "TIR-21",
+    "TIR-EXT-N03.json": "TIR-21",
+    "TIR-EXT-N04.json": "TIR-22",
+    "TIR-EXT-N05.json": "TIR-22",
+    "TIR-EXT-N06.json": "TIR-21",
+    "TIR-EXT-N07.json": "TIR-22",
+    "TIR-EXT-N08.json": "TIR-21",
+    "TIR-EXT-N09.json": "TIR-21",
+    "TIR-EXT-N10.json": "TIR-21",
+    "TIR-EXT-N11.json": "TIR-22",
+    "TIR-EXT-N12.json": "TIR-22",
+    "TIR-EXT-N13.json": "TIR-22",
+    "TIR-EXT-N14.json": "TIR-22",
 }
-POSITIVE_NAMES = ["TIR-%02d.json" % index for index in range(1, 50)]
+POSITIVE_NAMES = ["TIR-%02d.json" % index for index in range(1, 50)] + ["TIR-EXT-01.json"]
 
 
 class CaseFailure(Exception):
@@ -279,12 +293,12 @@ def run_corpus_case() -> tuple[list[str], dict]:
         sys.stderr.write(result.stderr)
         raise CaseFailure("corpus directory run failed: " + result.stderr.strip())
     lines = [line for line in result.stdout.splitlines() if line.strip()]
-    if len(lines) != 81:
-        raise CaseFailure("corpus run printed %d lines, expected 81" % len(lines))
+    if len(lines) != 96:
+        raise CaseFailure("corpus run printed %d lines, expected 96" % len(lines))
     records = []
     for line in lines:
         records.append(parse_json(line, "corpus record"))
-    check(checks, len(records) == 81, "corpus contains 81 fixtures (49 positive, 32 negative)")
+    check(checks, len(records) == 96, "corpus contains 96 fixtures (50 positive, 46 negative)")
     by_name = {record.get("fixture"): record for record in records}
     for name in POSITIVE_NAMES + sorted(NEGATIVE_CODES):
         if name not in by_name:
@@ -302,7 +316,7 @@ def run_corpus_case() -> tuple[list[str], dict]:
             raise CaseFailure("%s does not report exactly the 11 obligation ids" % name)
         if any(status == "absent" for status in obligations.values()):
             raise CaseFailure("%s reports an absent obligation" % name)
-    checks.append("ok: all 81 corpus records carry 11 obligations, no absent, ruleset v3 and agree")
+    checks.append("ok: all 96 corpus records carry 11 obligations, no absent, ruleset v3 and agree")
     for name in POSITIVE_NAMES:
         record = by_name[name]
         if record.get("compiler") != "pass" or record.get("verifier") != "pass":
@@ -341,7 +355,7 @@ def run_fuzz_case() -> tuple[list[str], dict]:
     second_report = parse_json(second.stdout, "fuzz report")
     check(checks, first_report.get("seed") == 1, "fuzz seed is 1")
     check(checks, first_report.get("cases") == 200, "fuzz ran 200 cases")
-    check(checks, first_report.get("corpus_fixtures") == 81, "fuzz corpus has 81 fixtures")
+    check(checks, first_report.get("corpus_fixtures") == 96, "fuzz corpus has 96 fixtures")
     check(checks, first_report.get("crashes") == 0 and first_report.get("hangs") == 0,
           "fuzz reports 0 crashes and 0 hangs")
     check(checks, first_report.get("random", 0) > 0 and first_report.get("mutations", 0) > 0,
@@ -373,6 +387,37 @@ def run_mode_parity_case() -> tuple[list[str], dict]:
           "--claims output is byte-identical to --json output")
     report = parse_json(json_mode.stdout, "parity report")
     check_identity(checks, report, "mode-parity")
+    return checks, {}
+
+
+def run_external_schema_case() -> tuple[list[str], dict]:
+    """V39: published 0.0.10 external-reference documents are accepted/rejected."""
+    checks: list[str] = []
+    positive_path = SPEC_FIXTURES_DIR / "TIR-EXT-01.json"
+    positive = run_verify(["--json", str(positive_path)])
+    if positive.returncode != 0:
+        raise CaseFailure("0.0.10 external fixture rejected: " + positive.stderr.strip()[:200])
+    report = parse_json(positive.stdout, "external positive report")
+    check(checks, report.get("verdict") == "pass", "external positive fixture verdict is pass")
+    check(
+        checks,
+        report.get("tir_hash")
+        == "sha256:88ff4ee4a86ab46df40c0c2ba229469c96731c804d051bfcd37c892755fc291c",
+        "external positive report binds the 0.0.10 document tuple hash",
+    )
+    check_identity(checks, report, "external positive")
+    checks.append(
+        "ok: report identity stays the verifier report tuple (0.0.9) while the 0.0.10 document tuple is bound into tir_hash"
+    )
+    negative_path = SPEC_FIXTURES_DIR / "TIR-EXT-N13.json"
+    negative = run_verify(["--json", str(negative_path)])
+    check(checks, negative.returncode == 1, "external negative fixture exits 1")
+    negative_report = parse_json(negative.stdout, "external negative report")
+    check(
+        checks,
+        negative_report.get("verdict") == "fail(TIR-22)",
+        "external negative verdict is fail(TIR-22)",
+    )
     return checks, {}
 
 
@@ -469,7 +514,7 @@ def main() -> int:
 
     record(
         "V36",
-        "Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass",
+        "Canonical TIR corpus differential: 50 positive, 46 negative, VR-EXH/VR-ABI pass",
         "THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
         run_corpus_case,
     )
@@ -484,6 +529,12 @@ def main() -> int:
         "--claims and --json report modes agree byte-for-byte",
         "THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
         run_mode_parity_case,
+    )
+    record(
+        "V39",
+        "TIR 0.0.10 external-reference fixture is accepted and a malformed external import is rejected",
+        "THEMIS-TIR-SCHEMA-001 1.12; docs/design/verifier-release-record.md",
+        run_external_schema_case,
     )
 
     write_results(results, total, passed, failed)

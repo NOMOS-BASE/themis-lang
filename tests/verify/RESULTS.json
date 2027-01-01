@@ -649,8 +649,8 @@
     },
     {
       "checks": [
-        "ok: corpus contains 81 fixtures (49 positive, 32 negative)",
-        "ok: all 81 corpus records carry 11 obligations, no absent, ruleset v3 and agree",
+        "ok: corpus contains 96 fixtures (50 positive, 46 negative)",
+        "ok: all 96 corpus records carry 11 obligations, no absent, ruleset v3 and agree",
         "ok: every positive fixture is pass and reports VR-EXH=pass VR-ABI=pass",
         "ok: every negative fixture rejects with the recorded stable code on both sides"
       ],
@@ -658,13 +658,13 @@
       "id": "V36",
       "passed": true,
       "spec": "THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
-      "title": "Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass"
+      "title": "Canonical TIR corpus differential: 50 positive, 46 negative, VR-EXH/VR-ABI pass"
     },
     {
       "checks": [
         "ok: fuzz seed is 1",
         "ok: fuzz ran 200 cases",
-        "ok: fuzz corpus has 81 fixtures",
+        "ok: fuzz corpus has 96 fixtures",
         "ok: fuzz reports 0 crashes and 0 hangs",
         "ok: fuzz exercised random bytes and fixture mutations",
         "ok: fuzz counters are deterministic across two runs",
@@ -687,14 +687,29 @@
       "passed": true,
       "spec": "THEMIS-ASSURANCE-SPEC-001 5.2; WP-32",
       "title": "--claims and --json report modes agree byte-for-byte"
+    },
+    {
+      "checks": [
+        "ok: external positive fixture verdict is pass",
+        "ok: external positive report binds the 0.0.10 document tuple hash",
+        "ok: external positive report identity is ruleset v3 / TIR 0.0.9",
+        "ok: report identity stays the verifier report tuple (0.0.9) while the 0.0.10 document tuple is bound into tir_hash",
+        "ok: external negative fixture exits 1",
+        "ok: external negative verdict is fail(TIR-22)"
+      ],
+      "failure": null,
+      "id": "V39",
+      "passed": true,
+      "spec": "THEMIS-TIR-SCHEMA-001 1.12; docs/design/verifier-release-record.md",
+      "title": "TIR 0.0.10 external-reference fixture is accepted and a malformed external import is rejected"
     }
   ],
   "failed": 0,
-  "passed": 38,
+  "passed": 39,
   "ruleset": "themis-verify.obligations.v3",
   "ruleset_version": "0.2.0",
   "suite": "themis-verify conformance",
   "tir_schema_version": "0.0.9",
-  "total": 38,
+  "total": 39,
   "verifier_version": "0.1.0"
 }

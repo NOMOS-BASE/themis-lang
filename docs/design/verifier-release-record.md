@@ -9,15 +9,23 @@ Status: non-normative design and release record.
 - Source commit: the commit that last revised this file; verify with
   `git log -1 -- docs/design/verifier-release-record.md`. The hash cannot be
   embedded before that commit exists.
-- TIR schema version: `0.0.9` (canonical form version `0.0.9`); the report
-  identity fields `tir_schema_version` and `canonical_form_version` carry
-  `0.0.9` (`compiler/crates/verify/src/verify.rs`, constants in
-  `compiler/crates/verify/src/schema.rs`). The independent structural schema
-  check also accepts the `0.0.7` and `0.0.8` tuples in a compatibility window
-  for producer/consumer crates outside WP-10/WP-32 (`ACCEPTED_SCHEMA_VERSIONS`
-  in `compiler/crates/verify/src/schema.rs`); every emitted and hashed report
-  document uses the `0.0.9` tuple (`TIR_SCHEMA_VERSION`,
-  `CANONICAL_FORM_VERSION`).
+- TIR schema version: the published TIR schema artifact is `0.0.10` (schema and
+  canonical form `0.0.10`, 54 instruction kinds). The verifier report identity
+  fields `tir_schema_version` and `canonical_form_version` carry `0.0.9`
+  (`compiler/crates/verify/src/verify.rs`, constants in
+  `compiler/crates/verify/src/schema.rs`): `0.0.9` is the verifier's own
+  report/ruleset tuple, not the input document tuple. The independent
+  structural schema check covers the `0.0.7`-`0.0.9` tuples and accepts the
+  additive compatibility window `0.0.7`, `0.0.8`, `0.0.9` and `0.0.10`
+  (`ACCEPTED_SCHEMA_VERSIONS` in `compiler/crates/verify/src/schema.rs`).
+  Documents declaring `"0.0.10"` (module.imports, external `module_id` types,
+  `dispatch_external`) are structurally validated through the shared
+  `themis-tir` validator bridge; the independent checker owns `0.0.7`-`0.0.9`.
+  Every emitted and hashed report document uses the `0.0.9` report tuple
+  (`TIR_SCHEMA_VERSION`, `CANONICAL_FORM_VERSION`), while the reported
+  `tir_hash` binds the verified document's own tuple (`0.0.9` or `0.0.10`).
+  V1 no-import documents keep emitting `0.0.9`; only import-using per-module
+  TIR emits `0.0.10`.
 - Ruleset: `themis-verify.obligations.v3`, ruleset version `0.2.0`
   (`RULESET`, `RULESET_VERSION` in `compiler/crates/verify/src/verify.rs`;
   the differential record uses the same ruleset identity).
@@ -31,14 +39,19 @@ Status: non-normative design and release record.
   remaining `unknown` trigger is explicitly classified as out-of-subset,
   out-of-fragment, or an internal proof-checker consistency failure (see
   "Explicit out-of-subset and out-of-fragment classification").
-- WP-32 TIR 0.0.9 surface accepted by the structural schema and the obligation
-  rules: `requires` on `grant` capability arguments (non-empty, unique, closed
-  rights in canonical order `read`, `write`, `call`, `attenuate`),
-  `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`,
-  `call_indirect`, plus the allocating one-byte constructor `byte_text`
-  (53 closed instruction kinds; 47 in 0.0.8). The TIR schema
-  still has 22 type kinds, 11 switch pattern kinds, 5 terminator kinds and 7
-  region kinds.
+- TIR surface accepted by the structural schema and the obligation rules:
+  the 0.0.9 V1.1/V1.2 closure surface (`requires` on `grant` capability
+  arguments with non-empty, unique, closed rights in canonical order `read`,
+  `write`, `call`, `attenuate`; `bytes_from_text`, `text_from_bytes`,
+  `bytes_eq`, `fn_ref`, `call_indirect`; the allocating one-byte constructor
+  `byte_text`; 53 closed instruction kinds at 0.0.8/0.0.9) plus the additive
+  0.0.10 external-reference surface: optional `module.imports` contracts,
+  external `module_id` on named enum/record/capability types and
+  `dispatch_external` (54 closed instruction kinds). Obligations treat
+  `dispatch_external` as an external call edge with no local target; full
+  effect/capability obligations for imported calls remain later work. The TIR
+  schema has 22 type kinds, 54 instruction kinds in 0.0.10, 11 switch pattern
+  kinds, 5 terminator kinds and 7 region kinds.
 
 ## Obligation ids and disposition
 
@@ -464,9 +477,14 @@ Limitations of this WP-32 release, by design of the closed declared rule set:
 - The `proven_static` label is emitted per the WP-10 proof-object format v1 and
   requires a checked proof object; no stronger external kernel claim is made.
 - Structural schema checking is independent of `themis_tir::validate_document`
-  but shares the `themis-tir` Value/canonical JSON/hash TCB and the `themis-diag`
-  diagnostic registry; `themis_tir::check_bytes` is called only by the
-  differential harness (`--json`/directory mode and V36).
+  for the 0.0.7-0.0.9 tuples but shares the `themis-tir` Value/canonical
+  JSON/hash TCB and the `themis-diag` diagnostic registry; 0.0.10 documents are
+  structurally validated through the shared `themis-tir` bridge until the
+  independent copy grows the external-reference rules (documented in
+  `compiler/crates/verify/src/schema.rs`). `themis_tir::check_bytes` is called
+  by the differential harness (`--json`/directory mode and V36). Suite case V39
+  exercises the published 0.0.10 external-reference fixture `TIR-EXT-01.json`
+  (pass, 0.0.10 `tir_hash`) and `TIR-EXT-N13.json` (`fail(TIR-22)`).
 - V1-in-scope unknown count after pass 3: zero. Every remaining unknown reason
   is listed in "Exact remaining unknown triggers" and classified as
   out-of-subset, out-of-fragment, or internal proof-checker consistency.

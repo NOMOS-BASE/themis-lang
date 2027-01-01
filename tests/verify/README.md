@@ -2,8 +2,11 @@
 
 Tracked black-box conformance suite for `tir-verify` under ruleset
 `themis-verify.obligations.v3` (ruleset version `0.2.0`, verifier version
-`0.1.0`) over canonical TIR schema `0.0.9` (compatibility window
-`0.0.7`/`0.0.8`/`0.0.9`).
+`0.1.0`) over canonical TIR schema `0.0.9` for its emitted report identity
+(compatibility window `0.0.7`/`0.0.8`/`0.0.9`/`0.0.10`; the published TIR
+schema artifact is 0.0.10, and 0.0.10 external-reference documents are accepted
+structurally through the shared `themis-tir` bridge with `dispatch_external`
+treated as an external call edge).
 
 The suite exercises the released binary only. It never inspects compiler
 internals and never calls `themis_tir::validate_document`; the verifier's own
@@ -112,21 +115,31 @@ Thirty-five fixture cases, V01-V35:
   `EFF-DISPATCH-UNKNOWN`, `CAP-ANALYSIS-INCOMPLETE`) with the function verdict
   `pass`.
 
-Three suite-level cases:
+Four suite-level cases:
 
 - V36: runs `tir-verify spec/tir/fixtures` (directory differential mode) over
-  all 81 canonical fixtures (49 positive `TIR-01`..`TIR-49`, 32 negative
-  `TIR-N01`..`TIR-N32`); every record carries the 11 obligations, none
-  `absent`, compiler and verifier agree, every positive is `pass` with
+  all 96 canonical fixtures (50 positive: `TIR-01`..`TIR-49` on the frozen
+  0.0.9 tuple plus `TIR-EXT-01` on 0.0.10; 46 negative: `TIR-N01`..`TIR-N32`
+  plus `TIR-EXT-N01`..`TIR-EXT-N14`); every record carries the 11 obligations,
+  none `absent`, compiler and verifier agree, every positive is `pass` with
   `VR-EXH=pass` and `VR-ABI=pass`, and every negative rejects with its
   recorded stable code on both sides. TIR-49 (`low_level` module) is `pass`
   for `VR-RGN`, `VR-EFF`, `VR-CAP` and `VR-ERR`; TIR-23/TIR-24
-  (`unsupported_construct`) remain `unknown` for those four.
+  (`unsupported_construct`) remain `unknown` for those four. External 0.0.10
+  negatives reject with `TIR-21` (version-gated constructs, ordering,
+  interface-hash shape) or `TIR-22` (unresolved import/export/version/type);
+  the populated report identity still carries the verifier report tuple 0.0.9.
 - V37: `tir-verify --fuzz 200 --seed 1 --fixtures spec/tir/fixtures` is
-  deterministic in its counters with zero crashes and zero hangs, and emits
-  one canonical JSON line.
+  deterministic in its counters over the 96-fixture corpus with zero crashes
+  and zero hangs, and emits one canonical JSON line.
 - V38: `--claims` output is byte-identical to `--json` output on a passing
   fixture.
+- V39: the published TIR 0.0.10 external-reference fixture `TIR-EXT-01.json`
+  verifies as `pass` with its 0.0.10 `tir_hash`; `TIR-EXT-N13.json` (unknown
+  imported module) is rejected with `fail(TIR-22)`. The report identity stays
+  the verifier report tuple 0.0.9; 0.0.10 documents are structurally validated
+  through the shared `themis-tir` bridge and obligations treat
+  `dispatch_external` as an external call edge with no local target.
 
 ## Observed behaviour and known limitations
 
@@ -134,7 +147,7 @@ Locked by this suite (evidence in `RESULTS.md`):
 
 - `VR-EXH` and `VR-ABI` are defect-checked fragments with proven summary
   claims (`EXH-MATCH-DISCIPLINE`, `ABI-CONTRACT-DISCIPLINE`) instead of
-  `unsupported`; the corpus case V36 asserts `pass` on all 49 positive
+  `unsupported`; the corpus case V36 asserts `pass` on all 50 positive
   fixtures.
 - `VR-EXH`'s closed-coverage, default-disposition, arm-uniqueness and
   pattern-kind rules re-derive facts that `VR-STRUCT` also enforces (TIR-22);

@@ -38,7 +38,7 @@ tests/agent/README.md              this file
 - `spec/agent/themis-agent-api.schema.json`: the closed result key sets per
   operation and the closed `assurance_domain` / `assurance_status` /
   `error_code` enumerations are derived from the schema file, not hardcoded.
-- `spec/tir/fixtures/TIR-01.json`: the canonical TIR 0.0.8 input object.
+- `spec/tir/fixtures/TIR-01.json`: the canonical TIR 0.0.9 input object (V1 tuple frozen at 0.0.9 under the published 0.0.10 schema artifact).
   The request embeds it in JCS canonical bytes because the agent rejects any
   TIR object whose raw request bytes differ from its canonical form.
 

@@ -1,12 +1,14 @@
 # Themis Intermediate Representation (TIR) Schema Companion Artifact
 
 **Document ID:** THEMIS-TIR-SCHEMA-001  
-**Version:** 0.0.9  
+**Version:** 0.0.10  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §7.1, §7.2, §7.3  
-**Date:** 1 January 2027  
+**Date:** 2 January 2027  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §7.1](../architecture/themis-architecture-spec.md))  
-**Schema version:** 0.0.9  
-**Canonical form version:** 0.0.9
+**Schema version:** 0.0.10  
+**Canonical form version:** 0.0.10  
+**No-import V1 emission:** 0.0.9  
+**Import-using emission:** 0.0.10
 
 ## 0. Authority and scope
 
@@ -18,7 +20,7 @@ kept separate from every optimizer normal form
 ([DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)).
 
 The owning specification remains the single normative definition of the TIR schema and
-its canonicalization; this artifact publishes the concrete v0.0.9 schema surface, the
+its canonicalization; this artifact publishes the concrete v0.0.10 schema surface, the
 canonical form, the hashed encoding, the hash input, the digest record and the golden
 fixture corpus. If this artifact and the owning specification differ, the owning
 specification wins.
@@ -74,13 +76,31 @@ include a parser, a compiler or a type checker, and does not include fresh type 
 inference constraints or diagnostics: those belong to the compiler and the diagnostic
 record, never to TIR.
 
+Scope of v0.0.10. This version is the additive MINOR extension of v0.0.9 for the
+module-import prototype (stages 2b/2c/3a; see `docs/module-imports.md`). It keeps every
+v0.0.9 rule and adds: the optional module `imports` contract table (one entry per direct
+import with `module_id`, provider `interface_hash`, `abi_profile_version` and sorted
+contract `exports` of kind `fn`, `const`, `capability`, `record` or `enum`); optional
+external `module_id` on named `enum`, `record` and `capability` types; and the
+`dispatch_external` instruction. The closed instruction kind set grows from 53 to 54
+kinds. The model has 22 type kinds, 54 instruction kinds, 11 switch pattern kinds,
+5 terminator kinds, 7 region kinds, 8 declaration kinds, 3 export kinds and 5
+import-contract export kinds. Compatibility and emission policy: the producer and the
+validators accept the additive window `"0.0.7"`, `"0.0.8"`, `"0.0.9"` and `"0.0.10"`;
+`module.imports`, external `module_id` and `dispatch_external` require `"0.0.10"` and are
+rejected in `"0.0.7"`-`"0.0.9"` documents (TIR-21). V1 documents without imports keep
+emitting the `"0.0.9"` tuple with unchanged bytes and hashes; only import-using per-module
+TIR emits the `"0.0.10"` tuple. This version does **not** include a parser, a compiler or
+a type checker, and does not include fresh type variables, inference constraints or
+diagnostics: those belong to the compiler and the diagnostic record, never to TIR.
+
 Normative keywords MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have the meanings defined
 in [THEMIS-LANG-LDS-001 §0.1](../language/themis-language-design-spec.md). The schema
 is ASCII-only and written in English.
 
 ## 1. Model
 
-The model is the closed-world data model of schema v0.0.9. The JSON Schema in
+The model is the closed-world data model of schema v0.0.10. The JSON Schema in
 [`themis-tir-schema.schema.json`](themis-tir-schema.schema.json) and the structural
 validation in [`scripts/tir_ref.py`](../../scripts/tir_ref.py) enforce the same
 constraints: every object rejects unknown fields.
@@ -89,8 +109,8 @@ constraints: every object rejects unknown fields.
 
 | Field | Type | Rule |
 |---|---|---|
-| `tir_schema_version` | string | MUST be `"0.0.9"` for a 0.0.9 document. The producer and the reference validators accept the additive compatibility window `"0.0.7"`, `"0.0.8"` and `"0.0.9"`; every other required version, including `"0.0.6"`, `"0.0.5"`, `"0.0.4"`, `"0.0.3"`, `"0.0.2"` and `"0.0.1"`, is rejected (TIR-21). |
-| `canonical_form_version` | string | MUST be `"0.0.9"` for a 0.0.9 document (the same compatibility window as `tir_schema_version` applies); see §4 for its independent bump rule. |
+| `tir_schema_version` | string | MUST be `"0.0.10"` for a 0.0.10 document. The producer and the reference validators accept the additive compatibility window `"0.0.7"`, `"0.0.8"`, `"0.0.9"` and `"0.0.10"`; a document declaring `"0.0.7"`, `"0.0.8"` or `"0.0.9"` that carries `module.imports`, an external `module_id` type or `dispatch_external` is rejected (TIR-21); every other version, including `"0.0.6"`, `"0.0.5"`, `"0.0.4"`, `"0.0.3"`, `"0.0.2"` and `"0.0.1"`, is rejected (TIR-21). V1 documents without imports keep emitting the `"0.0.9"` tuple; only import-using per-module TIR emits `"0.0.10"`. |
+| `canonical_form_version` | string | MUST be `"0.0.10"` for a 0.0.10 document (the same compatibility window as `tir_schema_version` applies, and it equals `tir_schema_version` in every published tuple); see §4 for its independent bump rule. |
 | `source_revision` | string | Non-empty shared source-revision identifier; the same identifier is used by the package manifest and lock record ([DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)). |
 | `module` | object | One module, defined in §1.2. |
 
@@ -105,7 +125,7 @@ variable, diagnostic or producer local name may appear in a TIR document.
 | `generation_id` | string | Reserved generation ID placeholder from the first schema version (D-01, D-13); carried opaquely as a non-empty string. |
 | `module_name` | string | Module name, non-empty; kept so the canonical module header is reconstructable. |
 | `aliasing` | string | The single declared aliasing model name (V1: `tree_borrows`), non-empty. |
-| `export_table` | object | `{schema_version, exports}`; `schema_version` MUST be `"0.0.9"` (same compatibility window); `exports` is an array of entries defined below. The table MAY be empty. |
+| `export_table` | object | `{schema_version, exports}`; `schema_version` MUST be `"0.0.10"` for a 0.0.10 document (same compatibility window); `exports` is an array of entries defined below. The table MAY be empty. |
 | `declarations` | array | Source-order declaration records (may be empty only in a module with no declarations; every function requires a `fn` declaration, so a module with functions has at least those). |
 | `metadata` | object | Required metadata block (§1.2.3). |
 | `functions` | array | Non-empty array of functions, defined in §1.4. |
@@ -113,6 +133,7 @@ variable, diagnostic or producer local name may appear in a TIR document.
 | `low_level` | boolean | Optional; `true` declares that the module contains a `low_level` block that crosses the checked-code boundary (THEMIS-LANG-LDS-001 §6.3). Every function of that block stays in `module.functions` with its own `low_level` marker (`true`); `module.low_level` `true` requires at least one function with `low_level` `true`. |
 | `runtime_checks` | array | Optional array of runtime-check records (§1.2.4). |
 | `conversion_relations` | array | Optional array of declared error-conversion relations (§1.2.5); unique identifiers. |
+| `imports` | array | Optional (schema 0.0.10) sorted provider contract table (§1.12); absent in V1 documents and rejected in 0.0.7-0.0.9 documents (TIR-21). |
 
 #### 1.2.1 Export table
 
@@ -213,11 +234,11 @@ Types are closed objects with `kind` from the 22-kind closed set:
 | `allocator` | `{"kind":"allocator"}` | The explicit allocator value type. |
 | `region` | `{"kind":"region"}` | Region handle type (grammar keyword `Region`); a region or arena block handle has this type and a `region`-modifier argument carries it. |
 | `arena` | `{"kind":"arena"}` | Arena handle type of an `arena` block. |
-| `capability` | `{"kind":"capability","name":"<Name>"}` | Capability type `capability NAME`; `name` MUST resolve a `capability` declaration in the module. A capability value is linear by construction and has no `linear` wrapper (DR-LDS-O13). |
+| `capability` | `{"kind":"capability","name":"<Name>","module_id":"<ModuleID>"?}` | Capability type `capability NAME`; without `module_id`, `name` MUST resolve a `capability` declaration in the module; with `module_id` (schema 0.0.10), the type is an external named capability and `name` MUST be a `capability` export contract of that imported module (§1.12). A capability value is linear by construction and has no `linear` wrapper (DR-LDS-O13). |
 | `result` | `{"kind":"result","ok":<ty>,"error":<ty>}` | Builtin `Result <T, E>` nominal type. |
 | `option` | `{"kind":"option","element":<ty>}` | Builtin `Option <T>` nominal type. |
-| `record` | `{"kind":"record","fields":[{"name":<ident>,"type":<ty>}],"name":"<Name>","args":[<ty>]?}` | Structural record type: `fields` is non-empty with unique names; record types are structural and a record pattern name does not impose a nominal constraint. Optional `name` and `args` preserve a record alias (§1.3.1). |
-| `enum` | `{"kind":"enum","name":"<Name>","args":[<ty>]}` | Nominal enum type application; `args` is empty for a non-generic enum and binds the enum generic parameters in declared order otherwise. |
+| `record` | `{"kind":"record","fields":[{"name":<ident>,"type":<ty>}],"name":"<Name>","args":[<ty>]?,"module_id":"<ModuleID>"?}` | Structural record type: `fields` is non-empty with unique names; record types are structural and a record pattern name does not impose a nominal constraint. Optional `name` and `args` preserve a record alias (§1.3.1). With `module_id` (schema 0.0.10) the alias refers to an imported record; `module_id` MUST name a module in `module.imports` whose contract exports `name` with kind `record` (§1.12); `fields` remains the structural form. |
+| `enum` | `{"kind":"enum","name":"<Name>","args":[<ty>],"module_id":"<ModuleID>"?}` | Nominal enum type application; `args` is empty for a non-generic enum and binds the enum generic parameters in declared order otherwise. With `module_id` (schema 0.0.10) the type is an external named enum and `module_id` MUST name a module in `module.imports` whose contract exports `name` with kind `enum` (§1.12). |
 | `tuple` | `{"kind":"tuple","elements":[<ty>]}` | Non-empty ordered element list. |
 | `array` | `{"kind":"array","element":<ty>,"size":u64}` | Fixed-size array; `size` is an integer in `[1, 2^64 - 1]`. |
 | `slice` | `{"kind":"slice","element":<ty>}` | Slice of an element type. |
@@ -371,7 +392,7 @@ is the instruction result type.
 Const values are restricted to these scalar kinds; `const` instructions and `const`
 declarations with any other type kind are rejected.
 
-#### 1.6.2 Instructions (53 kinds)
+#### 1.6.2 Instructions (54 kinds)
 
 | `kind` | Fields | Typing rule |
 |---|---|---|
@@ -393,6 +414,7 @@ declarations with any other type kind are rejected.
 | `store_atomic` | `id`, `tier`, `place`, `value`, `type` | `tier` in `seq`, `relaxed`; `place` is a value id of atomic type `atomic<T>`; `value` has type `T`; `type` is `unit`. |
 | `cas` | `id`, `tier`, `place`, `expected`, `desired`, `type` | `tier` in `seq`, `relaxed`; `place` is a value id of atomic type `atomic<T>`; `expected` and `desired` have type `T`; `type` is `bool`. |
 | `dispatch` | `id`, `callee`, `arguments`, `type` | `callee` is an identifier that MUST equal an `export_name` of an export entry with `kind: "fn"`; `arguments` count and types equal that export `signature.params`; `type` equals its `signature.result`. Dispatch indirection is recorded as its own instruction. |
+| `dispatch_external` | `id`, `module_id`, `export_name`, `export_version`, `arguments`, `type` | External call edge of schema 0.0.10 (§1.12): `module_id` MUST name a `module.imports` entry, `export_name` MUST name a `fn` export contract of that entry, `export_version` MUST equal its contract version, `arguments` count and types equal the contract signature `params`, and `type` equals its `result`. The instruction has no local target and is rejected in 0.0.7-0.0.9 documents (TIR-21). |
 | `region_alloc` | `id`, `region`, `allocator`, `type` | `region` and `allocator` MUST match a region of kind `region_alloc` with the same `name` and `allocator` in the function; `type` is `unit`. Represents `region REGION alloc ALLOC do`. |
 | `variant_payload` | `id`, `scrutinee`, `variant`, `index`, `type`, `name?` | `scrutinee` is a value of an enum type; `variant` names one of its variants; `index` is an integer within the variant payload arity; `type` equals the bound payload type at `index`. Optional `name` (identifier) is the source binder name of that payload position (`stop(n)` carries `n`; `stop(_)` has no `name`); when `name` is present the arm block may reference the id of this instruction. Reading a payload after a `match` variant arm uses this instruction with the scrutinee value. |
 | `scrutinee_field` | `id`, `scrutinee`, `path`, `type` | `scrutinee` is a value of a record type; `path` is a non-empty array of field identifiers; each step MUST select an existing field of the current record type and each non-final step MUST yield a record type (TIR-N19); `type` equals the type of the field selected by the final path step. The arm block uses it for binders of a record pattern. |
@@ -735,13 +757,13 @@ array MUST be strictly ascending by identity (bytewise string order). Because a 
 alias participates in this text rendering (`record#0[i64]` for an aliased generic
 record), re-baselining a record alias preserves the specialization identity text.
 
-### 1.11 Entity coverage matrix of v0.0.9
+### 1.11 Entity coverage matrix of v0.0.10
 
 The entity labels `TIR-01` to `TIR-16` follow the TIR schema draft
 ([`docs/design/tir-schema-draft.md`](../../docs/design/tir-schema-draft.md)); the draft
 is design input only.
 
-| Entity | v0.0.9 status | Notes |
+| Entity | v0.0.10 status | Notes |
 |---|---|---|
 | TIR-01 module and symbol identity | Core | `module_id`, `module_name`, `symbol_id`, `display_name`, `visibility`, source-order declarations and export table. |
 | TIR-02 types and generic instances | Core | 22 type kinds including `region`, `arena`, `capability`, `result` and `option`, generic parameters and bounds, lifetime/region parameter lists, structural records with optional record alias, nominal enums, specialization identities. |
@@ -755,10 +777,65 @@ is design input only.
 | TIR-10 concurrency and synchronization | Core | Structured `scope` region with `policy`, `timeout` and `cancel_token`, `task` regions with `parent_scope`, `task_spawn`, `task_join`, `scope_join`, `cancel` checkpoints with path ids, and the two-tier atomic instructions over `seq` and `relaxed`. |
 | TIR-11 resource acquisition and release | Partial | Linear types, capability grants and lexical `capability_revoke` markers, `alloc`; acquisition/release path facts are additive under D-10. |
 | TIR-12 source maps and provenance | Partial | `source_revision` and `unsupported_construct` canonical source text only. |
-| TIR-13 build and dependency provenance | Partial | `source_revision`, `generation_id`, `export_table`, and the `metadata` budget and cap records with their `source`, including the optional `recursion_budget` record of the recursion depth budget. |
+| TIR-13 build and dependency provenance | Partial | `source_revision`, `generation_id`, `export_table`, and the `metadata` budget and cap records with their `source`, including the optional `recursion_budget` record of the recursion depth budget. In 0.0.10 the optional `module.imports` table records provider module IDs, provider interface hashes and export contracts; `dispatch_external` records an external call edge (there is no runtime loader in the current prototype). |
 | TIR-14 verification claims and evidence references | Partial | `runtime_checks` records and `runtime_check_ids`; obligation coverage markers; claim records stay in the assurance claim schema. |
 | TIR-15 platform and ABI assumptions | Not represented | Additive extension point under D-10. |
 | TIR-16 analysis coverage markers | Core | Required per-function marker triple `{effects, capabilities, regions}` and required per-region marker pair `{effects, capabilities}`, plus the optional `obligations` marker; `incomplete` for `low_level` and `dispatch` functions (§1.8). |
+
+### 1.12 External-reference surface and per-module TIR limits (0.0.10)
+
+`module.imports` (schema 0.0.10, optional) is an array of direct-import contract entries
+sorted by `module_id` in strict ascending bytewise order with no duplicate `module_id`.
+Each entry is exactly `{module_id, interface_hash, abi_profile_version, exports}`:
+
+- `module_id` is a module ID (first character ASCII alphanumeric; remaining characters
+  ASCII alphanumeric, `.`, `_` or `-`).
+- `interface_hash` is exactly `{canonicalization_version: "jcs-rfc8785-1",
+  hash_algorithm: "sha-256", digest}` with a 64-character lowercase hexadecimal digest;
+  it is the provider `themis.module_interface.v1` digest.
+- `abi_profile_version` is a non-empty string.
+- `exports` is an array sorted by `(export_name, kind)` in strict ascending order without
+  duplicates. Each entry has `kind` in the closed set `fn`, `const`, `capability`,
+  `record`, `enum`; `export_name` an identifier; `export_version` an integer `>= 1`.
+  - `fn`: required `signature` (`{params, result}` with type objects) and optional
+    `effects` (closed effect keyword set).
+  - `const`: required `type` (type object).
+  - `capability`: optional `class` from the closed capability class set.
+  - `record` and `enum`: no additional fields.
+
+External named types (schema 0.0.10): a type object of kind `enum`, `record` or
+`capability` MAY carry `module_id`. The record alias `name`/`args` both-or-neither rule of
+§1.3.1 still applies to an external record. An external type requires
+`tir_schema_version` `"0.0.10"` (TIR-21); its `module_id` MUST differ from the current
+module, MUST name a `module.imports` entry, and its `name` MUST appear in that entry's
+`exports` with the same `kind` (TIR-22). External `module_id` is not permitted on other
+type kinds.
+
+`dispatch_external` (schema 0.0.10) is the external call edge:
+`{kind: "dispatch_external", id, module_id, export_name, export_version, arguments, type}`.
+It requires `tir_schema_version` `"0.0.10"` (TIR-21); `module_id` MUST name a
+`module.imports` entry, `export_name` MUST name a `fn` export contract in that entry,
+`export_version` MUST equal the contract `export_version`, the `arguments` count and value
+types MUST equal the contract signature `params` in order, and `type` MUST equal the
+contract signature `result` (TIR-22). The instruction has no local target and does not
+require the `dispatch` coverage-incomplete marker; it is an external call edge only.
+
+Per-module TIR and separate-build limits. The current producer emits a 0.0.10 document
+only for per-module TIR (`themis-build --workspace ... --emit-module-tir <dir>` and
+`--separate`; see `docs/module-imports.md`). The per-module lowerer materializes imported
+records, enums, constants and capabilities as local declarations under deterministic link
+prefixes and rewrites direct cross-module calls to `dispatch_external`; it does not
+currently emit external `module_id` type references, which are nevertheless part of the
+validated 0.0.10 surface for other producers. The supported per-module export surface is
+non-generic exported functions, records, enums, constants and capabilities (including
+imported capability grants and cross-module record/enum values); generic exported
+functions, traits/impls, conversion relations, cross-module function values and provider
+signatures referencing third-module types are rejected with `MOD-ERR-UNSUPPORTED`. The
+LLVM backend materializes imported enum/record declarations locally and rejects an
+external enum layout with `LLVM-E-ABI`. Merged lowering remains the default, `--separate`
+is opt-in, type checking for the per-module path reads only provider interface records,
+and there is no runtime loader or full separate-compilation claim.
+
 
 ## 2. Canonical JSON review projection
 
@@ -771,7 +848,7 @@ canonical TIR. The review projection serializes the model of §1 directly:
 - Strings use JCS escaping: short escapes for control characters, `\u00xx` with
   lowercase hex for the remaining control characters, literal UTF-8 for all other
   characters, no lone surrogates.
-- Numbers: v0.0.9 has JSON integers only (i64 values, array sizes, const budgets,
+- Numbers: v0.0.10 has JSON integers only (i64 values, array sizes, const budgets,
   export versions and similar). Integers serialize as plain decimal digits. Float
   values are canonical decimal strings, so a JSON floating-point literal or a non-finite
   literal is rejected; there is no `1.0` or exponent form in a TIR projection.
@@ -781,10 +858,10 @@ canonical TIR. The review projection serializes the model of §1 directly:
 
 The closed-world JSON Schema for this projection is
 [`spec/tir/themis-tir-schema.schema.json`](themis-tir-schema.schema.json) (JSON Schema
-draft 2020-12, `$id` `urn:themis:tir-schema:0.0.9`, `additionalProperties: false` at
-every object; 22 type kinds, 53 instruction kinds, 11 switch pattern kinds with recursive
+draft 2020-12, `$id` `urn:themis:tir-schema:0.0.10`, `additionalProperties: false` at
+every object; 22 type kinds, 54 instruction kinds, 11 switch pattern kinds with recursive
 nested patterns, 5 terminator kinds, 7 region kinds,
-8 declaration kinds and 3 export kinds; trait method signatures carry named parameters,
+8 declaration kinds, 3 export kinds and 5 import-contract export kinds; trait method signatures carry named parameters,
 arguments carry an optional `modifier`, switch arms carry the Result/Option pattern kinds
 `ok`, `err`, `some` and `none` with an optional `binding`, every `err`/`none` arm carries a
 `failure_path`, `propagate` and `convert` carry a required `path_id`, function coverage
@@ -793,12 +870,16 @@ carries `effects`, `capabilities` and `regions`, and a function carries an optio
 `text_slice`, `text_concat`, `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat` and
 `int_bitwise` with their `option` result types, the six schema 0.0.9 instruction kinds
 `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect` and `byte_text`, the
-optional `requires` right list on a grant capability argument, and the optional
-`recursion_budget` metadata record). Structural rules that JSON Schema cannot express (unique ids, unique argument names, unique
+single schema 0.0.10 instruction kind `dispatch_external`, the optional `requires` right
+list on a grant capability argument, the optional `recursion_budget` metadata record, the
+optional `module.imports` contract table, and optional external `module_id` on named
+`record`, `enum` and `capability` types). The JSON Schema accepts the `0.0.7`-`0.0.10`
+version window; documents declaring `0.0.7`-`0.0.9` that use `module.imports`, an external
+`module_id` or `dispatch_external` are rejected by the structural validators (TIR-21). Structural rules that JSON Schema cannot express (unique ids, unique argument names, unique
 lifetime parameter names, unique cancel tokens and task names, unique runtime check ids and
 path ids with the arm-record/node pairing, unique trait method parameter names, impl generic and lifetime parameter scope,
 record alias resolution and structural field agreement, reference resolution, borrow region
-resolution against declared lifetime parameters and region/arena block handles, capability class/declaration resolution and
+resolution against declared lifetime parameters and region/arena block handles, capability class/declaration resolution, the `module.imports` ordering/uniqueness and interface-hash shape, external `module_id` resolution against the import contracts, and `dispatch_external` contract/version/arity/type agreement and
 the grant audit rule, closed effect keyword set, type agreement, generic parameter binding,
 specialization sort and identity rendering, `switch` exhaustiveness (including the Result
 and Option arm agreement) and record pattern
@@ -844,17 +925,19 @@ domain_separation_tag
 ||| canonical_cbor_bytes
 ```
 
-Byte-exact definitions for v0.0.9:
+Byte-exact definitions for v0.0.10:
 
 - `domain_separation_tag`: the fixed 18-byte ASCII string `themis-tir-hash-v0`
   (hex `7468656d69732d7469722d686173682d7630`). It prevents substitution of this
   digest with any other hash of the project.
 - `length_prefix(s)`: `u32be(len(utf8(s))) || utf8(s)`, a four-byte big-endian
   unsigned byte length of the UTF-8 encoded string followed by the UTF-8 bytes.
-- `tir_schema_version`: the `tir_schema_version` field of the document (`"0.0.9"`).
+- `tir_schema_version`: the `tir_schema_version` field of the document (`"0.0.10"` for a
+  0.0.10 document; a frozen V1 document carries `"0.0.9"` and is hashed under that tuple).
 - `canonicalization_version`: the `canonical_form_version` field of the document
-  (`"0.0.9"`). The hash input field name of D-01 and the `canonical_form_version` field
-  of D-10 name the same version value.
+  (`"0.0.10"` for a 0.0.10 document; `"0.0.9"` for a frozen V1 document). The hash input
+  field name of D-01 and the `canonical_form_version` field of D-10 name the same version
+  value.
 - `source_revision`: the shared source-revision identifier of §1.1.
 - `canonical_cbor_bytes`: the deterministic CBOR encoding of §3.1.
 
@@ -871,7 +954,7 @@ Every recorded `tir_hash` is the object
 
 | Field | Rule |
 |---|---|
-| `canonicalization_version` | Equals the `canonical_form_version` used to hash; `"0.0.9"` for this publication. |
+| `canonicalization_version` | Equals the `canonical_form_version` used to hash; `"0.0.10"` for this publication and for 0.0.10 documents, `"0.0.9"` for the frozen V1 corpus documents. |
 | `hash_algorithm` | Closed set: `sha-256` (default, FIPS 180-4) or `blake3` (allowed alternative). The selected algorithm is named in the record. |
 | `digest` | Lowercase hexadecimal digest of the §3.3 hash input under `hash_algorithm`. SHA-256 digests are 64 lowercase hex characters. |
 
@@ -899,9 +982,11 @@ Two independent version fields follow
   digest record and participates in the hash input.
 - A published canonical form is **immutable**: a correction is a new version, never an
   in-place edit.
-- Every `schema_version` bump forces a hash **re-baseline**: every fixture digest in §5
-  is recomputed under the new version tuple and recorded before publication. Hashes from
-  different version tuples are never compared.
+- Every `schema_version` bump defines a new hash **tuple**: fixtures authored for the new
+  tuple are hashed under it and recorded before publication, and hashes from different
+  version tuples are never compared. The 0.0.10 publication deliberately keeps the frozen
+  V1 0.0.9 corpus at its 0.0.9 bytes and hashes and adds external-reference fixtures
+  under the 0.0.10 tuple; see the migration from 0.0.9 to 0.0.10.
 
 Migration from 0.0.1 to 0.0.2. v0.0.2 is an additive MINOR bump of the schema surface:
 it adds type kinds, declarations, required `metadata`, `effects`, `generic_params`,
@@ -1061,16 +1146,45 @@ consistent with the prior publications 0.0.2 to 0.0.8 under DR-ARCH-D10, the cha
 record is this section, the §7 revision-history row and the language specification
 revision record. Every rule of v0.0.8 other than these additions is unchanged.
 
+Migration from 0.0.9 to 0.0.10. v0.0.10 is an additive MINOR bump of the schema surface
+for the module-import prototype (stages 2b/2c/3a; see `docs/module-imports.md`). It adds
+the optional module `imports` contract table, optional external `module_id` on named
+`enum`, `record` and `capability` types, and the `dispatch_external` instruction
+(54 instruction kinds). It does not change any v0.0.9 rule, field meaning, canonical byte
+or closed-set member for documents that do not use the new surface. Because the version
+tuple is bound into the hash input, the publication version fields are `0.0.10` and new
+0.0.10 documents hash under the tuple (`0.0.10`, `0.0.10`). Compatibility and emission
+policy: the producer and reference validators accept the additive window `"0.0.7"`,
+`"0.0.8"`, `"0.0.9"` and `"0.0.10"`; `module.imports`, external `module_id` and
+`dispatch_external` are rejected in `"0.0.7"`-`"0.0.9"` documents (TIR-21) and unresolved
+import/type/export references are rejected (TIR-22). The producer keeps emitting the
+`"0.0.9"` tuple unchanged for V1 documents without imports: the bytes and digests of the
+frozen TIR-01 to TIR-49 positive and TIR-N01 to TIR-N32 negative corpus are unchanged
+from the 0.0.9 publication. It emits `"0.0.10"` only for import-using per-module TIR
+documents (`--emit-module-tir` / `--separate`). The 0.0.10 corpus adds TIR-EXT-01
+(positive) and TIR-EXT-N01 to TIR-EXT-N14 (negative), hashed/rejected under the 0.0.10
+tuple; see §5. The per-module TIR limits of §1.12 apply: materialized imported
+declarations, no emitted external `module_id` type references by the current lowerer,
+`LLVM-E-ABI` for external enum layout, the bounded export surface and the opt-in
+`--separate` path with merged lowering still the default. No OPEN decision is modified or
+resolved by this bump; the change record is this section, the §7 revision-history row and
+the module-imports documentation.
+
+
 ## 5. Fixtures and expected hashes
 
 Fixtures live under `spec/tir/fixtures/` and are canonical JSON review projection files
-in the exact JCS bytes of §2 (no trailing newline). Each positive fixture has a digest
-record under `tir_schema_version` `0.0.9`, `canonical_form_version` `0.0.9`,
-`hash_algorithm` `sha-256` in
-[`expected-tir-hashes.json`](fixtures/expected-tir-hashes.json). Source revisions in the
-fixtures are synthetic strings of the form `fixture:tir-NN`.
+in the exact JCS bytes of §2 (no trailing newline). The corpus contains two tuples. The
+49 V1 positive fixtures TIR-01 to TIR-49 are frozen at the `0.0.9` tuple
+(`tir_schema_version` `0.0.9`, `canonical_form_version` `0.0.9`); their bytes and digest
+records are unchanged from the 0.0.9 publication. The 0.0.10 external-reference fixture
+TIR-EXT-01 uses the `0.0.10` tuple. All positive fixtures are recorded in
+[`expected-tir-hashes.json`](fixtures/expected-tir-hashes.json) with top-level publication
+tuple `0.0.10` and a per-fixture `canonicalization_version` (`0.0.9` for TIR-01 to TIR-49, `0.0.10` for TIR-EXT-01); `hash_algorithm` is `sha-256`. Source
+revisions in the fixtures are synthetic strings of the form `fixture:tir-NN` or
+`fixture:tir-ext-NN`.
 
-### 5.1 Positive fixtures (49)
+### 5.1 Positive fixtures (50: 49 V1 on 0.0.9 and 1 external-reference on 0.0.10)
 
 | Fixture | Subject | `hash_algorithm` | `digest` |
 |---|---|---|---|
@@ -1123,8 +1237,9 @@ fixtures are synthetic strings of the form `fixture:tir-NN`.
 | [`TIR-47.json`](fixtures/TIR-47.json) | `propagate` and `convert` with a declared conversion relation `text -> bytes` whose target error type differs from the operand error type | `sha-256` | `8d4dc47ac2830c06000b8da2e2ebea677909c82ab464462b20aeca48de4b4fbf` |
 | [`TIR-48.json`](fixtures/TIR-48.json) | `arena` region block handle `rr` used as the borrow region of a borrow type and a `borrow` instruction (no lifetime parameters) | `sha-256` | `0540efed39dbd0b0bfe9fdce52ed697afc435a7a6e2f0dc456e565468d70e33f` |
 | [`TIR-49.json`](fixtures/TIR-49.json) | `low_level` function stays in `module.functions` with `low_level` true and `incomplete` coverage markers; a `dispatch` function carries `incomplete` effects and capabilities | `sha-256` | `ccf42eb773806dbfbd9f0c3fe8f998476aa897f599a384f6f0edfd424f623ee5` |
+| [`TIR-EXT-01.json`](fixtures/TIR-EXT-01.json) | 0.0.10 external references: `module.imports` contract with fn/const/capability/record/enum exports, external `module_id` record/enum/capability types, and `dispatch_external` with contract version/argument/result agreement | `sha-256` | `88ff4ee4a86ab46df40c0c2ba229469c96731c804d051bfcd37c892755fc291c` |
 
-### 5.2 Negative fixtures (32)
+### 5.2 Negative fixtures (46: 32 V1 on 0.0.9 and 14 external-reference on 0.0.10)
 
 | Fixture | Defect | Expected rejection |
 |---|---|---|
@@ -1160,11 +1275,25 @@ fixtures are synthetic strings of the form `fixture:tir-NN`.
 | [`TIR-N30.json`](fixtures/TIR-N30.json) | `some` pattern arm on a `result` scrutinee | Result/Option pattern type-agreement rejection (TIR-22). |
 | [`TIR-N31.json`](fixtures/TIR-N31.json) | `err` switch arm without a `failure_path` record | Failure-branch record rejection (TIR-22). |
 | [`TIR-N32.json`](fixtures/TIR-N32.json) | `dispatch` function with `present` effects and capabilities coverage markers | Coverage incomplete-marker rejection (§1.8). |
+| [`TIR-EXT-N01.json`](fixtures/TIR-EXT-N01.json) | `dispatch_external` result `type` differs from the imported export contract result | External result-type rejection (TIR-22). |
+| [`TIR-EXT-N02.json`](fixtures/TIR-EXT-N02.json) | `dispatch_external` in a document declaring `0.0.9` | Version-gate rejection (TIR-21). |
+| [`TIR-EXT-N03.json`](fixtures/TIR-EXT-N03.json) | `module.imports` `exports` not sorted by `(export_name, kind)` | Import-contract ordering rejection (TIR-21). |
+| [`TIR-EXT-N04.json`](fixtures/TIR-EXT-N04.json) | External `module_id` type and `dispatch_external` without a `module.imports` table | External-reference resolution rejection (TIR-22). |
+| [`TIR-EXT-N05.json`](fixtures/TIR-EXT-N05.json) | External record type not exported by the imported contract | External type export-contract rejection (TIR-22). |
+| [`TIR-EXT-N06.json`](fixtures/TIR-EXT-N06.json) | External `module_id` type in a document declaring `0.0.9` | Version-gate rejection (TIR-21). |
+| [`TIR-EXT-N07.json`](fixtures/TIR-EXT-N07.json) | External type `module_id` naming a module not in `module.imports` | External module-resolution rejection (TIR-22). |
+| [`TIR-EXT-N08.json`](fixtures/TIR-EXT-N08.json) | `module.imports` in a document declaring `0.0.9` | Version-gate rejection (TIR-21). |
+| [`TIR-EXT-N09.json`](fixtures/TIR-EXT-N09.json) | `module.imports` entries not sorted by module ID | Import-table ordering rejection (TIR-21). |
+| [`TIR-EXT-N10.json`](fixtures/TIR-EXT-N10.json) | `interface_hash.hash_algorithm` not `sha-256` | Interface-hash shape rejection (TIR-21). |
+| [`TIR-EXT-N11.json`](fixtures/TIR-EXT-N11.json) | `dispatch_external` export name not in the imported fn contracts | External export-resolution rejection (TIR-22). |
+| [`TIR-EXT-N12.json`](fixtures/TIR-EXT-N12.json) | `dispatch_external` result `type` differs from the imported export contract result | External result-type rejection (TIR-22). |
+| [`TIR-EXT-N13.json`](fixtures/TIR-EXT-N13.json) | `dispatch_external` `module_id` naming a module not in `module.imports` | External module-resolution rejection (TIR-22). |
+| [`TIR-EXT-N14.json`](fixtures/TIR-EXT-N14.json) | `dispatch_external` `export_version` differs from the imported contract version | External version-mismatch rejection (TIR-22). |
 
 The expected file is a canonical JCS document:
 
 ```json
-{"canonicalization_version":"0.0.9","fixtures":{"TIR-01.json":{"canonicalization_version":"0.0.9","digest":"1b37d2f543474b988798781d0bbe6a319c8660ef62926e91cef194f09a767faf","hash_algorithm":"sha-256"}},"hash_algorithm":"sha-256","tir_schema_version":"0.0.9"}
+{"canonicalization_version":"0.0.10","fixtures":{"TIR-01.json":{"canonicalization_version":"0.0.9","digest":"1b37d2f543474b988798781d0bbe6a319c8660ef62926e91cef194f09a767faf","hash_algorithm":"sha-256"},"TIR-EXT-01.json":{"canonicalization_version":"0.0.10","digest":"88ff4ee4a86ab46df40c0c2ba229469c96731c804d051bfcd37c892755fc291c","hash_algorithm":"sha-256"}},"hash_algorithm":"sha-256","tir_schema_version":"0.0.10"}
 ```
 
 The digest values in the tables and in the expected file MUST be the exact output of
@@ -1173,22 +1302,30 @@ re-baseline rules of §4.
 
 ## 6. Conformance and compatibility fixtures
 
-Golden fixture matrix of v0.0.9:
+Golden fixture matrix of v0.0.10:
 
 - **Same-version round trip.** For every positive fixture, the reference tool decodes
   the canonical CBOR bytes, re-encodes them, and compares bytes; any difference fails
   (TIR-18, TIR-CBOR-01). The canonical JSON projection is checked byte-for-byte against
   the JCS encoding of the parsed document.
 - **Hash stability.** For every positive fixture, the recomputed digest record equals
-  the record in `expected-tir-hashes.json` under the same version tuple
-  (TIR-HASH-01, TIR-HASH-02).
+  the record in `expected-tir-hashes.json` under the fixture's own version tuple
+  (TIR-HASH-01, TIR-HASH-02): TIR-01 to TIR-49 under `0.0.9`/`0.0.9`, TIR-EXT-01 under
+  `0.0.10`/`0.0.10`.
 - **Negative fixtures.** Every negative fixture MUST be rejected by the schema-aware
-  validate operation and MUST NOT appear in the expected hash map.
-- **Version gate.** A document that is structurally v0.0.9 but declares
-  `tir_schema_version` or `canonical_form_version` `"0.0.6"`, `"0.0.5"`, `"0.0.4"`,
-  `"0.0.3"`, `"0.0.2"` or `"0.0.1"` is rejected (TIR-21); the additive compatibility
-  window accepts `"0.0.7"`, `"0.0.8"` and `"0.0.9"` and hashes are compared only within
-  the tuple that produced them.
+  validate operation and MUST NOT appear in the expected hash map. The V1 negatives
+  TIR-N01 to TIR-N32 are rejected under the 0.0.9 rules; the 0.0.10 negatives
+  TIR-EXT-N01 to TIR-EXT-N14 exercise import-contract shape/ordering, external
+  `module_id` resolution and `dispatch_external` version/arity/type rules.
+- **External-reference fixtures (0.0.10).** TIR-EXT-01 is a positive canonical 0.0.10
+  document; TIR-EXT-N01 to TIR-EXT-N14 are rejected under the 0.0.10 structural rules and
+  version gates. The V1 0.0.9 corpus bytes and digests are unchanged.
+- **Version gate.** A document that declares `tir_schema_version` or
+  `canonical_form_version` `"0.0.6"`, `"0.0.5"`, `"0.0.4"`, `"0.0.3"`, `"0.0.2"` or
+  `"0.0.1"` is rejected (TIR-21); the additive compatibility window accepts `"0.0.7"`,
+  `"0.0.8"`, `"0.0.9"` and `"0.0.10"`, 0.0.10-only constructs (`module.imports`,
+  external `module_id`, `dispatch_external`) are rejected in `"0.0.7"`-`"0.0.9"` documents,
+  and hashes are compared only within the tuple that produced them.
 
 The fixture set exercises conformance test IDs `TIR-HASH-01`, `TIR-HASH-02`,
 `TIR-CBOR-01`, `TIR-JCS-01`, `TIR-SCHEMA-01`, `TIR-SCHEMA-02`, `TIR-18`, `TIR-19`,
@@ -1215,7 +1352,9 @@ Commands, run from the repository root:
 python3 scripts/tir_ref.py --self-test
 python3 scripts/tir_ref.py verify-dir spec/tir/fixtures
 python3 scripts/tir_ref.py hash spec/tir/fixtures/TIR-01.json
+python3 scripts/tir_ref.py hash spec/tir/fixtures/TIR-EXT-01.json
 python3 scripts/tir_ref.py validate spec/tir/fixtures/TIR-N01.json
+python3 scripts/tir_ref.py validate spec/tir/fixtures/TIR-EXT-01.json
 python3 scripts/check-docs.py
 python3 scripts/check-docs.py --self-test
 ```
@@ -1236,3 +1375,4 @@ record and every negative fixture is rejected; otherwise it exits 1.
 | 0.0.7 | 31 December 2026 | MINOR extension closing the seven TIR representation gaps of the Stage B conformance suites (WP-07, WP-08, WP-09 exit criteria): four Result/Option switch pattern kinds (`ok`, `err`, `some`, `none`; 11 switch pattern kinds) with optional `binding` on `ok`/`err`/`some`, recursive nested Result/Option sub-patterns, scrutinee-type agreement and the `payload` instruction (38 instruction kinds); required `path_id` on `propagate` and `convert` and a required `failure_path` on every `err` and `none` arm, with the arm record and its propagate/convert node sharing one D-16 path id, one `conversion_relation_id` and the node value id; the per-function `coverage` triple `{effects, capabilities, regions}` (region coverage keeps the pair) with `incomplete` required for `low_level` functions (all three markers) and `dispatch` functions (`effects`, `capabilities`); per-function `low_level` marker with `module.low_level` consistency; the `propagate` return rule aligned with DR-LDS-O07/O-08 (`T'` equals `T`, `E'` equals `E` or the declared conversion relation `E -> E'`); borrow region rule admitting the `region_alloc`/`arena` region handle of the same function (DR-LDS-O06); clarifying note that only the closed eleven-name effect set is accepted (no legacy `io`, `state`, `heap`); canonical form version 0.0.7; fixtures TIR-01 to TIR-49 re-baselined and TIR-N01 to TIR-N32 under the 0.0.7 version tuple (new TIR-45 to TIR-49 and TIR-N29 to TIR-N32). | THEMIS-TIR-SCHEMA-001 |
 | 0.0.8 | 31 December 2026 | Additive MINOR extension carrying the V1 language prerequisites of BP-Q-11 into canonical TIR: nine primitive instruction kinds (`text_len`, `text_byte_at`, `text_slice`, `text_concat`, `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat`, `int_bitwise` with closed `op` set `xor`, `and`, `or`, `not`, `shl`, `shr` over 64-bit two's-complement wrapping patterns and a modulo-64 shift count; 47 instruction kinds) typed by the new §1.6.4; the optional metadata field `recursion_budget` `{limit, source}` for the recursion depth budget of [THEMIS-LANG-LDS-001 §4.6] with the depth-exhaustion `resource_quota`/`panic_record` runtime check rule; canonical form version 0.0.8; fixtures TIR-01 to TIR-49 re-baselined and TIR-N01 to TIR-N32 under the 0.0.8 version tuple; the grammar artifact is unchanged. | THEMIS-TIR-SCHEMA-001 |
 | 0.0.9 | 1 January 2027 | Additive MINOR extension for the V1.1/V1.2 closure prerequisites (WP-27): optional `requires` right list on a `grant` capability argument (schema 0.0.8+ reader compatibility window `0.0.7`/`0.0.8`/`0.0.9`); six new instruction kinds `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect` and `byte_text` (53 instruction kinds); `fn` values and indirect calls; canonical form version 0.0.9; all 49 positive fixtures and 32 negative fixtures re-baselined under the 0.0.9 tuple with `expected-tir-hashes.json` recomputed; grammar v1.2 `requires` annotation and LDS section 4.5/8.2 recorded. | THEMIS-TIR-SCHEMA-001 |
+| 0.0.10 | 2 January 2027 | Additive MINOR extension for the module-import prototype (stages 2b/2c/3a): optional `module.imports` provider contract table (`module_id`, `interface_hash` `jcs-rfc8785-1`/`sha-256`, `abi_profile_version`, sorted `exports` of kind `fn`/`const`/`capability`/`record`/`enum`); optional external `module_id` on named `enum`/`record`/`capability` types resolving to an import contract; `dispatch_external` instruction (54 instruction kinds); compatibility window `0.0.7`-`0.0.10` with 0.0.10-only constructs rejected in older tuples; V1 no-import emission stays `0.0.9` with the frozen TIR-01 to TIR-49 and TIR-N01 to TIR-N32 bytes/digests unchanged; new external-reference fixtures TIR-EXT-01 (positive) and TIR-EXT-N01 to TIR-EXT-N14 (negative) under the 0.0.10 tuple with `expected-tir-hashes.json` updated; documented per-module TIR/separate limits (materialized imported declarations, no emitted external `module_id` types, external enum layout `LLVM-E-ABI`, bounded export surface, opt-in `--separate`, merged default). | THEMIS-TIR-SCHEMA-001 |

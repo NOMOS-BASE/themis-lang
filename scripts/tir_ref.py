@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.9.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.10.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,12 +10,16 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.9 mirrored by
+  * the closed-world structural validation of schema v0.0.10 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
     instruction set, the switch terminator with enum, record and
     Result/Option patterns, nested patterns, scrutinee_field, payload,
-    failure-path records and block parameters.
+    failure-path records and block parameters, plus the additive 0.0.10
+    external-reference surface: optional `module.imports` contracts,
+    external `module_id` on named enum/record/capability types and the
+    `dispatch_external` instruction. Documents declaring 0.0.7 to 0.0.9
+    remain accepted; 0.0.10-only constructs are rejected in those tuples.
 
 Usage from the repository root:
 
@@ -34,9 +38,13 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.9"
-CANONICAL_FORM_VERSION = "0.0.9"
-ACCEPTED_SCHEMA_VERSIONS = ("0.0.7", "0.0.8", "0.0.9")
+TIR_SCHEMA_VERSION = "0.0.10"
+CANONICAL_FORM_VERSION = "0.0.10"
+ACCEPTED_SCHEMA_VERSIONS = ("0.0.7", "0.0.8", "0.0.9", "0.0.10")
+INTERFACE_CANONICALIZATION_VERSION = "jcs-rfc8785-1"
+INTERFACE_HASH_ALGORITHM = "sha-256"
+IMPORT_EXPORT_KINDS = frozenset({"fn", "const", "capability", "record", "enum"})
+EXTERNAL_TYPE_KINDS = frozenset({"enum", "record", "capability"})
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -274,6 +282,7 @@ INSTRUCTION_KINDS = frozenset(
         "fn_ref",
         "call_indirect",
         "byte_text",
+        "dispatch_external",
     }
 )
 
@@ -283,7 +292,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.9."""
+    """A document violates the closed-world schema of v0.0.10."""
 
 
 class CborError(Exception):
@@ -602,6 +611,15 @@ def _is_ident(value) -> bool:
     return isinstance(value, str) and bool(IDENT_RE.match(value))
 
 
+def _is_module_id(value) -> bool:
+    if not isinstance(value, str) or not value:
+        return False
+    first = value[0]
+    if not (first.isascii() and first.isalnum()):
+        return False
+    return all(ch.isascii() and (ch.isalnum() or ch in "._-") for ch in value[1:])
+
+
 def validate_type(value, path, errors, records=None):
     """Validate one type object of the closed-world model; return it or None.
 
@@ -620,7 +638,9 @@ def validate_type(value, path, errors, records=None):
         _check_keys(value, ("kind",), path, errors)
         return value
     if kind == "record":
-        if not _check_optional_keys(value, ("kind", "fields"), ("name", "args"), path, errors):
+        if not _check_optional_keys(
+            value, ("kind", "fields"), ("name", "args", "module_id"), path, errors
+        ):
             return value
         has_name = "name" in value
         has_args = "args" in value
@@ -660,7 +680,12 @@ def validate_type(value, path, errors, records=None):
                 else:
                     names.add(field["name"])
                 validate_type(field["type"], fpath + ".type", errors, records)
-        if alias_name is not None and alias_args is not None and records is not None:
+        if (
+            alias_name is not None
+            and alias_args is not None
+            and records is not None
+            and "module_id" not in value
+        ):
             decl = records.get(alias_name)
             if decl is None:
                 errors.append(
@@ -699,7 +724,9 @@ def validate_type(value, path, errors, records=None):
                         )
         return value
     if kind == "enum":
-        if not _check_keys(value, ("kind", "name", "args"), path, errors):
+        if not _check_optional_keys(
+            value, ("kind", "name", "args"), ("module_id",), path, errors
+        ):
             return value
         if not _is_ident(value["name"]):
             errors.append("%s.name: expected identifier" % path)
@@ -762,7 +789,9 @@ def validate_type(value, path, errors, records=None):
         _check_keys(value, ("kind",), path, errors)
         return value
     if kind == "capability":
-        if not _check_keys(value, ("kind", "name"), path, errors):
+        if not _check_optional_keys(
+            value, ("kind", "name"), ("module_id",), path, errors
+        ):
             return value
         if not _is_ident(value["name"]):
             errors.append("%s.name: expected identifier" % path)
@@ -1250,7 +1279,11 @@ def collect_capability_type_names(value, out):
     """Collect capability declaration names referenced by capability types."""
 
     def visit(node):
-        if node.get("kind") == "capability" and isinstance(node.get("name"), str):
+        if (
+            node.get("kind") == "capability"
+            and "module_id" not in node
+            and isinstance(node.get("name"), str)
+        ):
             out.add(node["name"])
 
     _walk_types(value, visit)
@@ -1392,6 +1425,209 @@ def _effects(value, path, errors):
 # ---------------------------------------------------------------------------
 
 
+def _validate_interface_hash(value, path, errors):
+    if not _check_keys(
+        value, ("canonicalization_version", "hash_algorithm", "digest"), path, errors
+    ):
+        return
+    if value["canonicalization_version"] != INTERFACE_CANONICALIZATION_VERSION:
+        errors.append(
+            "%s.canonicalization_version: expected %s"
+            % (path, INTERFACE_CANONICALIZATION_VERSION)
+        )
+    if value["hash_algorithm"] != INTERFACE_HASH_ALGORITHM:
+        errors.append(
+            "%s.hash_algorithm: expected %s" % (path, INTERFACE_HASH_ALGORITHM)
+        )
+    digest = value["digest"]
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in digest)
+    ):
+        errors.append("%s.digest: expected 64 lowercase hexadecimal characters" % path)
+
+
+def validate_module_imports(module, allow_external, records, errors):
+    """Validate the optional 0.0.10 module.imports contract table.
+
+    Returns a map module_id -> export contract entries for dispatch_external
+    and external type reference checks.
+    """
+    table = {}
+    if "imports" not in module:
+        return table
+    value = module["imports"]
+    if not allow_external:
+        errors.append(
+            "document.module.imports: module.imports requires tir_schema_version 0.0.10"
+        )
+    if not isinstance(value, list):
+        errors.append("document.module.imports: expected array")
+        return table
+    previous_module = None
+    for index, entry in enumerate(value):
+        path = "document.module.imports[%d]" % index
+        if not _check_keys(
+            entry, ("module_id", "interface_hash", "abi_profile_version", "exports"), path, errors
+        ):
+            continue
+        module_id = entry["module_id"]
+        if not _is_module_id(module_id):
+            errors.append("%s.module_id: expected module ID" % path)
+            continue
+        if previous_module is not None and module_id <= previous_module:
+            errors.append(
+                "%s.module_id: module.imports must be sorted by module_id without duplicates"
+                % path
+            )
+        previous_module = module_id
+        _validate_interface_hash(
+            entry["interface_hash"], path + ".interface_hash", errors
+        )
+        if not isinstance(entry["abi_profile_version"], str) or not entry["abi_profile_version"]:
+            errors.append("%s.abi_profile_version: expected non-empty string" % path)
+        exports = entry["exports"]
+        if not isinstance(exports, list):
+            errors.append("%s.exports: expected array" % path)
+            continue
+        previous_export = None
+        cleaned = []
+        for export_index, export in enumerate(exports):
+            epath = "%s.exports[%d]" % (path, export_index)
+            if not isinstance(export, dict):
+                errors.append("%s: expected object" % epath)
+                continue
+            kind = export.get("kind")
+            if kind not in IMPORT_EXPORT_KINDS:
+                errors.append("%s.kind: value is not in the closed set" % epath)
+                continue
+            if kind == "fn":
+                keys_ok = _check_optional_keys(
+                    export,
+                    ("kind", "export_name", "export_version", "signature"),
+                    ("effects",),
+                    epath,
+                    errors,
+                )
+            elif kind == "const":
+                keys_ok = _check_keys(
+                    export,
+                    ("kind", "export_name", "export_version", "type"),
+                    epath,
+                    errors,
+                )
+            elif kind == "capability":
+                keys_ok = _check_optional_keys(
+                    export, ("kind", "export_name", "export_version"), ("class",), epath, errors
+                )
+            else:
+                keys_ok = _check_keys(
+                    export, ("kind", "export_name", "export_version"), epath, errors
+                )
+            if not keys_ok:
+                continue
+            export_name = export["export_name"]
+            export_version = export["export_version"]
+            if not _is_ident(export_name):
+                errors.append("%s.export_name: expected identifier" % epath)
+                continue
+            if not _is_int(export_version) or export_version < 1:
+                errors.append("%s.export_version: expected integer >= 1" % epath)
+                continue
+            if previous_export is not None and (export_name, kind) <= previous_export:
+                errors.append(
+                    "%s.export_name: exports must be sorted by export_name and kind without duplicates"
+                    % epath
+                )
+            previous_export = (export_name, kind)
+            if kind == "fn":
+                sig = export["signature"]
+                if not _check_keys(sig, ("params", "result"), epath + ".signature", errors):
+                    continue
+                params = sig["params"]
+                if not isinstance(params, list):
+                    errors.append("%s.signature.params: expected array" % epath)
+                    continue
+                for pindex, param in enumerate(params):
+                    validate_type(
+                        param,
+                        "%s.signature.params[%d]" % (epath, pindex),
+                        errors,
+                        records,
+                    )
+                validate_type(sig["result"], epath + ".signature.result", errors, records)
+                if "effects" in export:
+                    _effects(export["effects"], epath + ".effects", errors)
+            elif kind == "const":
+                validate_type(export["type"], epath + ".type", errors, records)
+            elif kind == "capability":
+                if "class" in export and export["class"] not in CAPABILITY_CLASSES:
+                    errors.append("%s.class: value is not in the closed set" % epath)
+            cleaned.append(export)
+        table[module_id] = cleaned
+    return table
+
+
+def validate_external_references(
+    value, current_module_id, allow_external, imports, errors, path="document.module"
+):
+    """Validate external module_id named types against the import contracts."""
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            validate_external_references(
+                item,
+                current_module_id,
+                allow_external,
+                imports,
+                errors,
+                "%s[%d]" % (path, index),
+            )
+        return
+    if not isinstance(value, dict):
+        return
+    kind = value.get("kind")
+    if kind in EXTERNAL_TYPE_KINDS and "module_id" in value:
+        if not allow_external:
+            errors.append(
+                "%s: external type module_id requires tir_schema_version 0.0.10" % path
+            )
+        module_text = value.get("module_id")
+        if not _is_module_id(module_text):
+            errors.append("%s.module_id: expected module ID" % path)
+            return
+        if module_text == current_module_id:
+            errors.append(
+                "%s.module_id: external type must name an imported module, not the current module"
+                % path
+            )
+            return
+        exports = imports.get(module_text)
+        if exports is None:
+            errors.append(
+                "%s.module_id: external type names undeclared import %s"
+                % (path, module_text)
+            )
+            return
+        name = value.get("name")
+        if not isinstance(name, str) or not name:
+            errors.append("%s.name: external named type requires name" % path)
+            return
+        if not any(
+            entry.get("kind") == kind and entry.get("export_name") == name
+            for entry in exports
+        ):
+            errors.append(
+                "%s.name: external %s %s is not in the export contract of import %s"
+                % (path, kind, name, module_text)
+            )
+        return
+    for key, child in value.items():
+        validate_external_references(
+            child, current_module_id, allow_external, imports, errors, "%s.%s" % (path, key)
+        )
+
+
 def validate_document(document) -> list:
     """Return a list of structural validation errors for a TIR document."""
     errors = []
@@ -1430,7 +1666,7 @@ def validate_document(document) -> list:
             "metadata",
             "functions",
         ),
-        ("termination", "low_level", "runtime_checks", "conversion_relations"),
+        ("termination", "low_level", "runtime_checks", "conversion_relations", "imports"),
         "document.module",
         errors,
     ):
@@ -1565,6 +1801,9 @@ def validate_document(document) -> list:
                 record_name = decl.get("name")
                 if _is_ident(record_name) and record_name not in records_by_name:
                     records_by_name[record_name] = decl
+
+    allow_external = document["tir_schema_version"] == "0.0.10"
+    imports_table = validate_module_imports(module, allow_external, records_by_name, errors)
 
     # -- metadata structure -------------------------------------------------
     metadata = module["metadata"]
@@ -2067,6 +2306,8 @@ def validate_document(document) -> list:
         "runtime_checks": runtime_checks,
         "termination": termination,
         "module_low_level": module.get("low_level") is True,
+        "imports": imports_table,
+        "allow_external": allow_external,
     }
     for check_id, entry in runtime_checks.items():
         point = entry.get("program_point")
@@ -2086,6 +2327,13 @@ def validate_document(document) -> list:
         errors.append(
             "document.module.low_level: true requires at least one function with low_level true"
         )
+    validate_external_references(
+        module,
+        module.get("module_id"),
+        allow_external,
+        imports_table,
+        errors,
+    )
     return errors
 
 
@@ -2960,6 +3208,87 @@ def _validate_function(function, context, errors):
                 get_value(arg, "%s.arguments[%d]" % (instr_path, index), expected)
             if t is not None and not types_equal(t, result):
                 errors.append("%s.type: dispatch type does not match export result" % instr_path)
+        elif kind == "dispatch_external":
+            if not _check_keys(
+                instruction,
+                (
+                    "kind",
+                    "id",
+                    "module_id",
+                    "export_name",
+                    "export_version",
+                    "arguments",
+                    "type",
+                ),
+                instr_path,
+                errors,
+            ):
+                continue
+            if not context.get("allow_external"):
+                errors.append(
+                    "%s.kind: dispatch_external requires tir_schema_version 0.0.10" % instr_path
+                )
+                continue
+            module_id = instruction["module_id"]
+            export_name = instruction["export_name"]
+            export_version = instruction["export_version"]
+            args = instruction["arguments"]
+            if not _is_module_id(module_id):
+                errors.append("%s.module_id: expected module ID" % instr_path)
+                continue
+            if not _is_ident(export_name):
+                errors.append("%s.export_name: expected identifier" % instr_path)
+                continue
+            if not _is_int(export_version) or export_version < 1:
+                errors.append("%s.export_version: expected integer >= 1" % instr_path)
+                continue
+            if not isinstance(args, list):
+                errors.append("%s.arguments: expected array" % instr_path)
+                continue
+            exports = context.get("imports", {}).get(module_id)
+            if exports is None:
+                errors.append(
+                    "%s.module_id: unresolved imported module %s" % (instr_path, module_id)
+                )
+                continue
+            entry = None
+            for candidate in exports:
+                if (
+                    candidate.get("kind") == "fn"
+                    and candidate.get("export_name") == export_name
+                ):
+                    entry = candidate
+                    break
+            if entry is None:
+                errors.append(
+                    "%s.export_name: unresolved imported fn export %s.%s"
+                    % (instr_path, module_id, export_name)
+                )
+                continue
+            if entry.get("export_version") != export_version:
+                errors.append(
+                    "%s.export_version: imported export version %s does not match contract version %s"
+                    % (instr_path, export_version, entry.get("export_version"))
+                )
+            sig = entry.get("signature")
+            if not isinstance(sig, dict):
+                continue
+            params = sig.get("params")
+            result = sig.get("result")
+            if not isinstance(params, list) or not isinstance(result, dict):
+                continue
+            if len(args) != len(params):
+                errors.append(
+                    "%s.arguments: arity does not match imported export signature" % instr_path
+                )
+            for index, arg in enumerate(args):
+                expected = params[index] if index < len(params) else None
+                get_value(arg, "%s.arguments[%d]" % (instr_path, index), expected)
+            if t is not None and not types_equal(t, result):
+                errors.append(
+                    "%s.type: dispatch_external type does not match imported export result"
+                    % instr_path
+                )
         elif kind == "region_alloc":
             if not _check_keys(
                 instruction, ("kind", "id", "region", "allocator", "type"), instr_path, errors
@@ -4290,10 +4619,10 @@ def command_verify_dir(arguments: list) -> int:
     if not isinstance(expected, dict) or "fixtures" not in expected:
         print("ERROR: expected-tir-hashes.json has no fixtures map", file=sys.stderr)
         return 1
-    if expected.get("tir_schema_version") != TIR_SCHEMA_VERSION:
+    if expected.get("tir_schema_version") not in ACCEPTED_SCHEMA_VERSIONS:
         print("ERROR: expected-tir-hashes.json has an unsupported schema version", file=sys.stderr)
         return 1
-    if expected.get("canonicalization_version") != CANONICAL_FORM_VERSION:
+    if expected.get("canonicalization_version") not in ACCEPTED_SCHEMA_VERSIONS:
         print("ERROR: expected-tir-hashes.json has an unsupported canonicalization version", file=sys.stderr)
         return 1
     fixtures = expected["fixtures"]
@@ -4311,9 +4640,10 @@ def command_verify_dir(arguments: list) -> int:
     )
     for name in on_disk:
         path = os.path.join(directory, name)
-        if name.startswith("TIR-N"):
-            if name in listed:
-                failures.append("%s: negative fixture must not have an expected digest" % name)
+        if name not in listed:
+            # Every TIR-*.json file not listed as a positive fixture is a
+            # negative fixture (TIR-N* for the V1 corpus, TIR-EXT-N* for the
+            # 0.0.10 external-reference corpus) and must be rejected.
             try:
                 load_tir_file(path)
             except (CanonicalizationError, ValidationError):
@@ -4322,9 +4652,6 @@ def command_verify_dir(arguments: list) -> int:
                 failures.append("%s: %s" % (name, exc))
             else:
                 failures.append("%s: negative fixture was accepted" % name)
-            continue
-        if name not in listed:
-            failures.append("%s: missing from expected-tir-hashes.json" % name)
             continue
         try:
             document = load_tir_file(path)
@@ -4606,8 +4933,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.9"
-        + b"\x00\x00\x00\x050.0.9"
+        + b"\x00\x00\x00\x060.0.10"
+        + b"\x00\x00\x00\x060.0.10"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )

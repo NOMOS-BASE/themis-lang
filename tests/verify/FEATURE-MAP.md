@@ -5,20 +5,20 @@ Map from verifier obligation classes and rules to the tracked suite cases in
 `compiler/crates/verify/tests/`.
 
 - Suite-only rows are observable through the released `tir-verify` binary and
-  are exercised by `run_verify_suite.py` as cases V01-V38.
+  are exercised by `run_verify_suite.py` as cases V01-V39.
 - Crate-test rows are rules whose negative input is rejected by `VR-STRUCT`
   first (`TIR-21`/`TIR-22`) or which are only reachable through the public
   `evaluate` entry point; they are exercised in
   `compiler/crates/verify/tests/coverage_v3.rs` (plus the existing
   `obligations.rs` tests for the pre-pass-2 rules).
-- V36 covers every pre-v3 rule on the positive side through the 49 canonical
+- V36 covers every pre-v3 rule on the positive side through the 50 canonical
   positive fixtures and checks `VR-EXH=pass` and `VR-ABI=pass` for each.
 
 ## Obligation coverage
 
 | Obligation | Rules added or changed | Suite cases | Crate tests |
 |---|---|---|---|
-| `VR-STRUCT` | TIR 0.0.9 acceptance window, `requires` on grant capability arguments, `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect`, `byte_text` structural rules (53 instruction kinds); unresolved `call`/`dispatch` is TIR-22 | V17, V36, V37, V38 | `coverage_v3.rs` `bytes_eq_is_accepted_and_operand_types_are_checked`, `unresolved_dispatch_is_a_structural_failure`, `unresolved_call_is_a_structural_failure`; `tests/primitive_instructions.rs`; `tests/verify.rs` |
+| `VR-STRUCT` | TIR 0.0.7-0.0.10 acceptance window, `requires` on grant capability arguments, `bytes_from_text`, `text_from_bytes`, `bytes_eq`, `fn_ref`, `call_indirect`, `byte_text` structural rules (53 instruction kinds at 0.0.9) plus the additive 0.0.10 `module.imports`, external `module_id` and `dispatch_external` rules (54 kinds; structurally validated through the shared `themis-tir` bridge); unresolved `call`/`dispatch` is TIR-22 | V17, V36, V37, V38, V39 | `coverage_v3.rs` `bytes_eq_is_accepted_and_operand_types_are_checked`, `unresolved_dispatch_is_a_structural_failure`, `unresolved_call_is_a_structural_failure`; `tests/primitive_instructions.rs`; `tests/verify.rs` |
 | `VR-OWN` | `OWN-USE-AFTER-MOVE`; `OWN-LINEAR-USE-TWICE`, `OWN-PANIC-LIVE-LINEAR` and `OWN-LINEAR-DISCIPLINE` unchanged | V01, V02, V36 | `coverage_v3.rs` `own_*`; `obligations.rs` `own_*` |
 | `VR-LIFE` | unchanged; `LIFE-BORROW-REGION-UNDECLARED` test added for the mutation survivor | V36 | `obligations.rs` `life_fails_borrow_type_undeclared_region`, `life_*` |
 | `VR-RGN` | `bytes_from_text`, `text_from_bytes` and `byte_text` added to the allocating instruction set; `low_level` functions are analyzed with the same rules, only `unsupported_construct` remains unknown | V14, V15, V16, V29, V30, V36 | `coverage_v3.rs` `rgn_byte_conversion_*`, `lowlevel_*`; `obligations.rs` `rgn_*` |
@@ -88,6 +88,6 @@ Map from verifier obligation classes and rules to the tracked suite cases in
 | Deterministic `--json` report output and canonical one-line JSON | every V01-V35 case (two runs compared) |
 | Sequential claim/evidence ids, one-to-one evidence and proof presence | every V01-V35 case |
 | 11 obligation ids reported, never `absent` | every V01-V35 case and V36 |
-| Differential compiler/verifier agreement over all 81 canonical fixtures | V36 |
+| Differential compiler/verifier agreement over all 96 canonical fixtures (50 positive, 46 negative) | V36 |
 | `--fuzz` determinism, zero crashes/hangs, random and mutation coverage | V37 |
 | `--claims` / `--json` mode parity | V38 |

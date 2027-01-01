@@ -37,6 +37,9 @@ BINARIES = ("themis-check", "themis-lower", "tir-check", "tir-verify", "themis-p
 TIR_SPEC = "spec/tir/themis-tir-schema.md"
 TIR_SCHEMA_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 TIR_CANONICAL_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+# The published schema artifact is 0.0.10; V1 no-import lowering keeps emitting
+# the 0.0.9 tuple, which is the tuple these source-lowering fixtures expect.
+TIR_EMISSION_RE = re.compile(r"^\*\*No-import V1 emission:\*\*\s*(\S+)\s*$", re.MULTILINE)
 # Mandatory runtime-check failure behavior per check_kind, taken from the spec:
 # overflow traps (DB-0.1 5.2 checked i64 arithmetic), resource_quota is the
 # LDS 4.6 recursion budget check and fails with panic_record (TIR schema 1.2.3).
@@ -91,11 +94,12 @@ def load_tir_versions(root: Path) -> tuple[str, str]:
         body = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise SystemExit("FAIL: cannot read TIR schema spec %s: %s" % (path, exc))
-    schema = TIR_SCHEMA_RE.search(body)
-    canonical = TIR_CANONICAL_RE.search(body)
-    if schema is None or canonical is None:
-        raise SystemExit("FAIL: %s is missing a version header line" % TIR_SPEC)
-    return schema.group(1), canonical.group(1)
+    emission = TIR_EMISSION_RE.search(body)
+    if emission is None:
+        raise SystemExit(
+            "FAIL: %s is missing the no-import V1 emission header line" % TIR_SPEC
+        )
+    return emission.group(1), emission.group(1)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, bytes, bytes]:

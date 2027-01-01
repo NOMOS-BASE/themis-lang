@@ -7,7 +7,11 @@ unsupported-construct marker and check-fail no-TIR behaviour.
 The suite reads the release binaries only (`themis-lower`, `themis-print`,
 `themis-parse` and the TIR validator `tir-check`); it never modifies compiler
 sources. The `external` group exercises TIR 0.0.10 documents directly; all
-other groups stay on the 0.0.9 tuple published by the TIR schema artifact.
+other groups lower V1 sources with `themis-lower` and stay on the 0.0.9
+emission tuple. The published TIR schema artifact is now version 0.0.10
+(schema and canonical form 0.0.10): the validator accepts the 0.0.7-0.0.10
+compatibility window, V1 no-import documents keep emitting 0.0.9 bytes/hashes,
+and only import-using per-module TIR emits 0.0.10.
 
 ## Layout
 
@@ -62,15 +66,19 @@ Required keys: `ok`, `roundtrip`, `unsupported` (booleans). Optional keys:
 `themis-tir-lower`, `themis-tir`, `themis-tir-check` and `themis-parser` with
 `cargo build --release`, then for every fixture:
 
-1. The expected version pair is read from the normative artifact
-   `spec/tir/themis-tir-schema.md` (the `**Schema version:**` and
-   `**Canonical form version:**` header lines); a missing or unreadable
+1. The published version pair and the emission policy are read from the
+   normative artifact `spec/tir/themis-tir-schema.md` (the `**Schema version:**`,
+   `**Canonical form version:**`, `**No-import V1 emission:**` and
+   `**Import-using emission:**` header lines); a missing or unreadable
    artifact aborts the run with a `FAIL:` message instead of a silent
-   fallback. `themis-lower --json --source-revision <fixed> main.themis` twice
-   is byte-identical, and `themis-lower --hash` twice is identical; the digest
-   record names `sha-256`, the canonical form version from the spec and a
-   64-character hex digest; the document `tir_schema_version` and
-   `canonical_form_version` must equal the spec pair.
+   fallback. For V1 source-lowering fixtures, `themis-lower --json
+   --source-revision <fixed> main.themis` twice is byte-identical, and
+   `themis-lower --hash` twice is identical; the document
+   `tir_schema_version` and `canonical_form_version` must equal the
+   no-import V1 emission pair (`0.0.9`/`0.0.9` at publication 0.0.10), the
+   digest record names `sha-256`, the canonical form version and a
+   64-character hex digest. External-reference fixtures are validated under
+   the 0.0.10 import-using emission tuple.
 2. `tir-check --document <tir>` exits 0.
 3. `themis-print <tir>` exits 0 and its canonical ANS equals
    `themis-parse --canonical main.themis` (when `canonical_text` is true), and

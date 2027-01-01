@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 38
-- Passed: 38
+- Total: 39
+- Passed: 39
 - Failed: 0
 - Ruleset: `themis-verify.obligations.v3` 0.2.0
 - TIR schema: `0.0.9` (canonical form `0.0.9`)
@@ -45,9 +45,10 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | V33 | Capability narrowed by a callee return cannot be widened by attenuation (VR-CAP) | PASS | 9 | DR-LDS-O13; WP-32 pass 3 |
 | V34 | Capability extracted from a composite argument is an explicit out-of-subset unknown (VR-CAP) | PASS | 9 | DR-LDS-O13; WP-32 pass 3 |
 | V35 | call_indirect with an uninhabited fn type is out-of-fragment unknown (VR-CONC/EFF/CAP) | PASS | 10 | THEMIS-TIR-SCHEMA-001 0.0.9 call_indirect; WP-32 pass 3 |
-| V36 | Canonical TIR corpus differential: 49 positive, 32 negative, VR-EXH/VR-ABI pass | PASS | 4 | THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
+| V36 | Canonical TIR corpus differential: 50 positive, 46 negative, VR-EXH/VR-ABI pass | PASS | 4 | THEMIS-TIR-SCHEMA-001 5; THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
 | V37 | Seeded fuzz run is deterministic with zero crashes and zero hangs | PASS | 7 | THEMIS-ASSURANCE-SPEC-001 15; docs/design/verifier-fuzz-report.md |
 | V38 | --claims and --json report modes agree byte-for-byte | PASS | 3 | THEMIS-ASSURANCE-SPEC-001 5.2; WP-32 |
+| V39 | TIR 0.0.10 external-reference fixture is accepted and a malformed external import is rejected | PASS | 6 | THEMIS-TIR-SCHEMA-001 1.12; docs/design/verifier-release-record.md |
 
 Observed behaviour and known limits are recorded in README.md and
 FEATURE-MAP.md beside this file.

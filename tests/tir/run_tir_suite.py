@@ -37,6 +37,8 @@ EXPECTED_KEYS = ("ok", "roundtrip", "unsupported")
 SCHEMA_SPEC = "spec/tir/themis-tir-schema.md"
 SCHEMA_VERSION_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 CANONICAL_VERSION_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+V1_EMISSION_RE = re.compile(r"^\*\*No-import V1 emission:\*\*\s*(\S+)\s*$", re.MULTILINE)
+IMPORT_EMISSION_RE = re.compile(r"^\*\*Import-using emission:\*\*\s*(\S+)\s*$", re.MULTILINE)
 CODE_LINE_RE = re.compile(r"^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+):")
 TIR_CODE_RE = re.compile(r"^(TIR-[0-9]+)\b")
 UNSUPPORTED_CONSTRUCTS = ("load", "unload")
@@ -46,11 +48,14 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
-def load_spec_versions(root: Path) -> tuple[str, str]:
-    """Return (schema version, canonical form version) from the TIR spec.
+def load_spec_versions(root: Path) -> tuple[str, str, str, str]:
+    """Return (published schema, published canonical, V1 emission, import emission).
 
     The spec artifact is the single source of truth; a missing or unreadable
     artifact is a hard failure (no silent fallback to an old version tuple).
+    Published tuple 0.0.10 is the schema artifact version; no-import V1
+    lowering keeps emitting the 0.0.9 tuple and only import-using per-module
+    TIR emits 0.0.10.
     """
     path = root / SCHEMA_SPEC
     try:
@@ -59,16 +64,22 @@ def load_spec_versions(root: Path) -> tuple[str, str]:
         raise SystemExit("FAIL: cannot read TIR schema spec %s: %s" % (path, exc))
     schema = SCHEMA_VERSION_RE.search(body)
     canonical = CANONICAL_VERSION_RE.search(body)
+    v1_emission = V1_EMISSION_RE.search(body)
+    import_emission = IMPORT_EMISSION_RE.search(body)
     missing = []
     if schema is None:
         missing.append("Schema version")
     if canonical is None:
         missing.append("Canonical form version")
+    if v1_emission is None:
+        missing.append("No-import V1 emission")
+    if import_emission is None:
+        missing.append("Import-using emission")
     if missing:
         raise SystemExit(
             "FAIL: %s has no %s header line" % (SCHEMA_SPEC, " / ".join(missing))
         )
-    return schema.group(1), canonical.group(1)
+    return schema.group(1), canonical.group(1), v1_emission.group(1), import_emission.group(1)
 
 
 def find_cargo() -> str:
@@ -179,7 +190,11 @@ def lower_cmd(lower_bin: Path, mode: str, revision: str, source: Path, profile: 
 
 
 def check_positive(
-    binaries: dict[str, Path], group: str, case: Path, expected: dict, versions: tuple[str, str]
+    binaries: dict[str, Path],
+    group: str,
+    case: Path,
+    expected: dict,
+    versions: tuple[str, str, str, str],
 ) -> list[str]:
     failures: list[str] = []
     source = case / "main.themis"
@@ -206,15 +221,19 @@ def check_positive(
     except Exception as exc:  # noqa: BLE001
         return failures + ["tir_json is not JSON: %s" % exc]
     schema_version = document.get("tir_schema_version")
-    expected_schema, expected_canonical = versions
+    _published_schema, _published_canonical, expected_schema, _import_emission = versions
+    # The no-import V1 emission tuple is 0.0.9/0.0.9 from the spec header; the
+    # published artifact tuple (0.0.10) and the import-using emission tuple
+    # (0.0.10) are checked by the external-reference fixtures instead.
+    expected_canonical = expected_schema
     if schema_version != expected_schema:
         failures.append(
-            "tir_schema_version expected %r from %s, got %r"
+            "tir_schema_version expected %r (no-import V1 emission from %s), got %r"
             % (expected_schema, SCHEMA_SPEC, schema_version)
         )
     if document.get("canonical_form_version") != expected_canonical:
         failures.append(
-            "canonical_form_version expected %r from %s, got %r"
+            "canonical_form_version expected %r (no-import V1 emission from %s), got %r"
             % (expected_canonical, SCHEMA_SPEC, document.get("canonical_form_version"))
         )
     if document.get("source_revision") != revision:
@@ -417,7 +436,13 @@ def apply_mutation(document: dict, mutation: str) -> None:
     raise ValueError("unknown mutation %r" % mutation)
 
 
-def check_external_document(tir_check: Path, group: str, case: Path, expected: dict) -> list[str]:
+def check_external_document(
+    tir_check: Path,
+    group: str,
+    case: Path,
+    expected: dict,
+    import_emission_version: str,
+) -> list[str]:
     """Validate a tracked TIR 0.0.10 external-reference fixture.
 
     The fixture is a committed canonical document (not derived from source
@@ -450,8 +475,11 @@ def check_external_document(tir_check: Path, group: str, case: Path, expected: d
             return failures + ["positive external document output is not JSON: %s" % exc]
         if digest.get("hash_algorithm") != "sha-256":
             failures.append("digest hash_algorithm is not sha-256")
-        if digest.get("canonicalization_version") != "0.0.10":
-            failures.append("digest canonicalization_version is not the TIR canonical form 0.0.10")
+        if digest.get("canonicalization_version") != import_emission_version:
+            failures.append(
+                "digest canonicalization_version is not the import-using emission canonical form %s"
+                % import_emission_version
+            )
         hexdigest = digest.get("digest")
         if not (isinstance(hexdigest, str) and len(hexdigest) == 64
                 and all(ch in "0123456789abcdef" for ch in hexdigest)):
@@ -546,7 +574,10 @@ def main() -> int:
     root = repo_root()
     tir_dir = Path(__file__).resolve().parent
     versions = load_spec_versions(root)
-    print("TIR versions from %s: schema=%s canonical=%s" % (SCHEMA_SPEC, versions[0], versions[1]))
+    print(
+        "TIR versions from %s: published schema=%s canonical=%s; no-import V1 emission=%s; import-using emission=%s"
+        % (SCHEMA_SPEC, versions[0], versions[1], versions[2], versions[3])
+    )
     release = build_binaries(root)
     binaries = {name: release / name for name in BINARIES}
     tir_check = release / "themis-tir-check"
@@ -574,7 +605,9 @@ def main() -> int:
             failed.append((group, case.name, ["expected.json missing keys: %s" % missing]))
             continue
         if group == "external":
-            problems = check_external_document(binaries["tir-check"], group, case, expected)
+            problems = check_external_document(
+                binaries["tir-check"], group, case, expected, versions[3]
+            )
         elif expected.get("ok"):
             problems = check_positive(binaries, group, case, expected, versions)
         elif "document" in expected:
