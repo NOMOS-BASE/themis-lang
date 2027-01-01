@@ -4,3 +4,6 @@ internal/
 _site_src/
 site/
 experiments/
+
+__pycache__/
+*.pyc
