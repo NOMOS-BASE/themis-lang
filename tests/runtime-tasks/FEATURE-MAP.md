@@ -18,8 +18,9 @@ section 2 to the tests and regression gates that evidence them.
 | R10 | Worker/memory policy defaults to 85 percent, bounds and fallbacks; explicit overrides; canonical `THEMIS_RESOURCE_*` env resolved through `resources::config()` with legacy aliases | `scheduler::tests::worker_policy_uses_85_percent_and_clamps`, `scheduler::tests::size_parser_accepts_documented_units`, `scheduler::tests::resolve_config_precedence_and_fallbacks`, `scheduler::tests::parse_env_and_argv_recognize_flags_and_warn`, `scheduler::tests::resource_max_tasks_and_max_threads_map_to_scheduler_knobs`, `scheduler_env::env_flags_configure_pool_without_argv_flags`, `scheduler_flags::argv_flags_override_env_and_are_consumed_from_process_snapshot` |
 | R11 | Affinity/priority best effort; failures are recorded and harmless | `scheduler::tests::affinity_and_priority_are_best_effort`; design section 5 probe (macOS 27.3.1 arm64: affinity rc 46, QoS utility observed 0x11) |
 | R12 | No automatic parallelization of effectful code; conservative pure scope | Design section 6; no automatic split in M1/M2; `scheduler::tests::worker_bound_stress_many_tasks_two_workers` and `scheduler::tests::stress_spawn_join_tasks_with_panics` show only explicit spawns create jobs |
-| R13 | CPU budget fail-fast (exit 71 + `RES-E-CPU-BUDGET`) at checkpoints, cached host calls and monitor; cooperative CPU rate ceiling per design | `resources::tests::rate_allowance_and_sleep_steps_are_bounded`, `process_cpu_reader_reports_monotonic_time`, `cpu_snapshot_reports_config_and_rate_fields`; `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; existing task tests under default rate |
-| R14 | MAX_TASKS live-task admission and MAX_THREADS worker/thread cap enforced and observable | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`; `scheduler_env` stats assertions |
+| R13 | CPU budget fail-fast (exit 71 + `RES-E-CPU-BUDGET`) at checkpoints, cached host calls and monitor; cooperative CPU rate ceiling per design; explicit zero budget rejected, `auto`/empty/absent no-cap | `resources::tests::rate_allowance_and_sleep_steps_are_bounded`, `process_cpu_reader_reports_monotonic_time`, `cpu_snapshot_reports_config_and_rate_fields`, `cpu_budget_auto_empty_and_absent_mean_no_cap_zero_is_rejected`; `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_budget_zero_is_rejected_as_config_error`, `cpu_budget_auto_is_accepted_as_no_cap`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; existing task tests under default rate |
+| R14 | MAX_TASKS live-task admission and MAX_THREADS worker/thread cap enforced and observable; resource-derived jobs/max_threads/max_tasks mirrored when only TOTAL_CORES/USABLE_CORES are set | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`, `core_env_mirrors_resources_config`; `scheduler_env` stats assertions |
+| R15 | Runtime review regressions: arena-owned host-buffer handles invalidated on arena_destroy/finish_runtime; `_themis_rt_fs_read` closed 1..=1048576 capacity bound with no partial read | `resources::memory_budget_ledger_and_checked_allocator_statuses` (read-after-destroy and finish_runtime cases); `zero_copy::fs_read_into_capacity_bound_rejects_zero_and_too_large` |
 
 ## Integration notes
 
@@ -49,7 +50,13 @@ section 2 to the tests and regression gates that evidence them.
   `max_tasks`, `max_threads`, `live_tasks`, `peak_live_tasks`,
   `refused_tasks`, `cpu_budget_us`, `cpu_rate_percent` and
   `cpu_total_cores`; `resources::cpu_snapshot()` exposes observed CPU,
-  allowance, throttles and monitor state. The zero-copy slot
+  allowance, throttles and monitor state.
+- Task-30 review fixes: `resource_env_config` mirrors `resources::config()`
+  effective `jobs`, `max_threads` and `max_tasks` when `TOTAL_CORES` /
+  `USABLE_CORES` are authoritative (and the scheduler takes its CPU counts from
+  the resource manager); `_themis_rt_fs_read` enforces the closed
+  `1..=1_048_576` capacity bound; arena-owned host-buffer handles are removed
+  before arena blocks are freed in `arena_destroy` and `finish_runtime`. The zero-copy slot
   `ccd4054` added the four direct-into symbols, so the archive test passes with
   all 69 symbols and the stdlib gate is 367/367; the scheduler adds no C symbol
   and its targeted suite still passes on `ccd4054`.
@@ -64,6 +71,8 @@ section 2 to the tests and regression gates that evidence them.
 | Scheduler flag tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_flags` |
 | Scheduler env tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_env` |
 | CPU budget/rate and task/thread limits | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resource_limits -- --test-threads=1` |
+| Arena host-buffer lifetime | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resources` |
+| fs_read direct-into bound | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test zero_copy` |
 | Standard library | `python3 tests/stdlib/run_stdlib_suite.py` |
 | Effects | `python3 tests/effects/run_effects_suite.py` |
 | Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` |

@@ -199,6 +199,54 @@ fn fs_read_into_direct_large_no_host_buffer() {
 }
 
 #[test]
+fn fs_read_into_capacity_bound_rejects_zero_and_too_large() {
+    let _g = serial();
+    let cap = fs_cap();
+    let path = tmp_path("fs-bound.tmp");
+    std::fs::write(&path, b"abcdefgh").expect("write temp file");
+    let path_bytes = path.to_string_lossy().as_bytes().to_vec();
+    let handle =
+        unsafe { themis_rt_fs_open(cap, ptr_i64(&path_bytes), path_bytes.len() as i64, 1) };
+    assert!(handle > 0, "fs_open returned {}", handle);
+
+    let mut buf: Vec<u8> = vec![b'z'; 1_048_577];
+    let before = stats();
+    // Direct-into file reads have a closed 1..=1048576 capacity bound; zero
+    // is not a length query here and is rejected before any memory access.
+    assert_eq!(
+        unsafe { themis_rt_fs_read(cap, handle, buf.as_mut_ptr() as i64, 0) },
+        -4
+    );
+    // Larger than 1 MiB is rejected before the read, with no partial write.
+    assert_eq!(
+        unsafe { themis_rt_fs_read(cap, handle, buf.as_mut_ptr() as i64, 1_048_577) },
+        -4
+    );
+    assert!(
+        buf.iter().all(|byte| *byte == b'z'),
+        "a rejected over-large read wrote into the caller buffer"
+    );
+    assert_eq!(unsafe { themis_rt_fs_read(cap, handle, 0, 8) }, -4);
+    assert_eq!(
+        unsafe { themis_rt_fs_read(cap, handle, buf.as_mut_ptr() as i64, -1) },
+        -4
+    );
+    // Exactly 1 MiB is accepted; the 8-byte file yields 8 bytes from offset 0,
+    // proving the rejected calls consumed no file bytes.
+    let n = unsafe { themis_rt_fs_read(cap, handle, buf.as_mut_ptr() as i64, 1_048_576) };
+    assert_eq!(n, 8);
+    assert_eq!(&buf[..8], b"abcdefgh");
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, 0);
+
+    let after = stats();
+    assert_eq!(after.host_buf_allocations, before.host_buf_allocations);
+    assert_eq!(after.buf_copy_calls, before.buf_copy_calls);
+    assert!(after.direct_read_calls > before.direct_read_calls);
+    assert!(release_capability(cap));
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
 fn net_recv_into_loopback_tcp_no_host_buffer() {
     let _g = serial();
     let cap = net_cap();

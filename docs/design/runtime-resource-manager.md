@@ -324,7 +324,7 @@ runs.
 | `THEMIS_RESOURCE_JOBS` | decimal | Effective worker slots |
 | `THEMIS_RESOURCE_MAX_TASKS` | decimal | Effective maximum live task handles |
 | `THEMIS_RESOURCE_MAX_THREADS` | decimal | Effective maximum runtime-created threads |
-| `THEMIS_RESOURCE_CPU_BUDGET_US` | decimal microseconds; `0` = no absolute cap | Effective CPU-time budget |
+| `THEMIS_RESOURCE_CPU_BUDGET_US` | positive decimal microseconds, or `auto`/empty; `auto`/empty/absent = no absolute cap; explicit `0`, negative or malformed = `RES-E-CPU-BUDGET-FORMAT` (exit 2) | Effective CPU-time budget |
 | `THEMIS_RESOURCE_CPU_RATE_PERCENT` | decimal 1..=100 | Effective CPU-time rate ceiling |
 | `THEMIS_RESOURCE_TOTAL_CORES` | decimal | `C_total` used for the rate calculation |
 | `THEMIS_RESOURCE_USABLE_CORES` | decimal | `C_usable`, recorded |
@@ -337,7 +337,7 @@ ambiguity for a value the wrapper already computed.
 Example (10 logical CPUs, 12 GiB available of 16 GiB, no flags):
 
 ```
-THEMIS_RESOURCE_CPU_BUDGET_US=0
+THEMIS_RESOURCE_CPU_BUDGET_US=auto
 THEMIS_RESOURCE_CPU_RATE_PERCENT=85
 THEMIS_RESOURCE_JOBS=8
 THEMIS_RESOURCE_MAX_TASKS=72
@@ -347,6 +347,15 @@ THEMIS_RESOURCE_POLICY=auto
 THEMIS_RESOURCE_TOTAL_CORES=10
 THEMIS_RESOURCE_USABLE_CORES=10
 ```
+
+The wrapper keeps all nine contract variables present. When the effective
+absolute CPU budget is `0` (no cap), it writes
+`THEMIS_RESOURCE_CPU_BUDGET_US=auto`; the host runtime accepts
+`auto`/empty/absent as no-cap and rejects an explicit `0` (or negative or
+non-decimal value) with `RES-E-CPU-BUDGET-FORMAT` and exit 2. The run record
+and internal `Effective` value still report the numeric `cpu_budget_us: 0` for
+no cap, so report consumers are unchanged. Ambient explicit `0` is also
+rejected by the wrapper's environment snapshot parser with the same code.
 
 **Decision (lead): `THEMIS_RESOURCE_*` is the canonical contract.** The task
 scheduler consumes these names (worker/jobs, memory, tasks/queue, threads and
@@ -430,7 +439,7 @@ All charges are against `allocation_capacity = B - overhead_reserve`.
 |---|---|---|---|
 | Default heap allocation (`_themis_rt_alloc` with allocator 0) | Requested size, charged before the raw allocation | `_themis_rt_free(0, ptr, size, align)`; process finish | Implicit path fail-fast; explicit path `Result` |
 | Arena/region allocation (allocator handle > 0) | Requested size | `_themis_rt_arena_destroy` credits every recorded allocation; process finish | Explicit via `std.mem.region.arena_allocate` |
-| Host buffer | `cap` bytes allocated from `heap` (the request size; `len <= cap` is live bytes) | `_themis_rt_buf_release`; process finish | Producer return code mapped by stdlib |
+| Host buffer | `cap` bytes allocated from `heap` (the request size; `len <= cap` is live bytes) | `_themis_rt_buf_release`; arena destroy when `heap` is an arena (the handle is invalidated); process finish | Producer return code mapped by stdlib |
 | Output sink buffer (selfhost emitter) | 64 KiB `BufWriter` capacity per open sink | `_themis_rt_output_close`; process finish | `-1`/1 from the sink API |
 | Runtime bulk buffers with an explicit size (for example a large host-side receive copy, a path/name conversion buffer, a resolver result copy) | The allocated capacity, charged before the copy | Freed at the end of the call or when the handle is released | Host call return code where one exists; otherwise fail-fast |
 | Live task/thread overhead | Not charged as heap; covered by `overhead_reserve` (resident stack pages and bookkeeping), with worker stack reserve accounted by the scheduler sub-budget | Task/thread exit | Task admission (status 0) or thread cap |
@@ -445,6 +454,11 @@ does not itself drive the process to the OS limit.
 `finish_runtime` releases all remaining arena allocations, host buffers and
 output sinks and credits their bytes; it is idempotent, so a second call or a
 process that ends through fail-fast has no accounting obligation left.
+Arena-owned host-buffer handles are invalidated (removed from the handle
+table) before their arena blocks are freed, in `arena_destroy` and in
+`finish_runtime`; `_themis_rt_buf_len`/`_themis_rt_buf_copy`/`_themis_rt_buf_release`
+then return `-1` and never read freed memory. Default-heap host buffers are
+freed and credited per handle as before.
 
 ### 4.2 The tracker
 
@@ -534,6 +548,26 @@ nothing and call no allocator on the direct path; they return `-11` only on a
 provider or host resource failure. Existing producers keep their existing
 codes for non-positive or oversized requests; the allocation charge and
 release behaviour do not depend on which producer path is used.
+
+Arena-owned host buffers share the arena lifetime: `arena_destroy` invalidates
+every host-buffer handle whose `heap` is that arena before freeing the arena
+blocks, and `finish_runtime` does not separately free an arena-owned buffer
+(the arena cleanup frees and credits it). A handle that is still live when its
+arena is destroyed is therefore unknown afterwards (`buf_len`, `buf_copy` and
+`buf_release` return `-1`); the runtime never reads or copies the freed block.
+The regression checks in `tests/resources.rs`
+(`memory_budget_ledger_and_checked_allocator_statuses`) read the stale handle
+after `arena_destroy` and cover `finish_runtime` invalidation too.
+
+The direct-into file read `_themis_rt_fs_read` enforces the same closed
+`1..=1_048_576` capacity bound stated in the ABI direct-into convention:
+zero, negative and larger lengths (and a non-positive buffer pointer) return
+`-4` before any read, so no partial read or file-offset advance occurs. The
+`std.fs.file/file_read_into` mapping already bounds its `text_len` to
+`1..=1048576` before the host call; direct ABI callers now get the same bound
+from the host. The other direct-into reads keep their documented bounds
+(`1..=1_048_576` for network/UDP, any positive capacity for DNS/directory
+names).
 
 Arena handles do not enforce a capacity at runtime today: `arena_create`
 ignores `size_hint` and `std.mem.region.arena_allocate` performs the declared
@@ -777,6 +811,15 @@ R2 implementation notes (native host runtime):
   microseconds exceeded the configured budget of <budget> microseconds
   (detected at <checkpoint|host call|monitor>)` to stderr, flushes stderr and
   stdout and exits 71 (a normal exit, no signal).
+- The canonical `THEMIS_RESOURCE_CPU_BUDGET_US` value must be a positive
+  decimal microsecond count; `auto`, empty or absent mean no absolute cap. An
+  explicit `0` (or negative/malformed value) is rejected at configuration time
+  with `RES-E-CPU-BUDGET-FORMAT` and exit 2. The wrapper writes `auto` when the
+  effective budget is zero (section 3.2); internal `Effective`/run records
+  keep numeric `0` for no cap. Scheduler config mirrors the resource manager's
+  effective `jobs`, `max_tasks`, `max_threads` and `total_cores`/`usable_cores`
+  whenever any shared `THEMIS_RESOURCE_*` variable (including only
+  `TOTAL_CORES`/`USABLE_CORES`) is present, so the two views cannot diverge.
 - Rate allowance uses CPU time since CPU-accounting initialization against
   `rate / 100 * THEMIS_RESOURCE_TOTAL_CORES * elapsed wall`; sleep steps are
   clamped to 1..=5 ms and one checkpoint call caps catch-up at 100 ms
@@ -1327,13 +1370,17 @@ because an `Allocator` value can only be a function parameter while
 themis-host-runtime --test resources --test host_runtime --test network --test
 network_closure --lib`) add direct evidence for checked statuses, ledger
 credit/refusal, host-buffer `-11`, arena/output-sink accounting and env parsing.
-After R2 the host-runtime crate records **136 passing tests**: 26 lib unit
-tests (10 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
-`network_closure`, 12 `resource_limits`, 1 `resources`, 1 `scheduler_env`, 1
-`scheduler_flags`, 3 `scheduler_global` and 9 `zero_copy`; the 12
+After task-30 the host-runtime crate records **143 passing tests**: 27 lib unit
+tests (11 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
+`network_closure`, 17 `resource_limits`, 1 `resources`, 1 `scheduler_env`, 1
+`scheduler_flags`, 3 `scheduler_global` and 10 `zero_copy`. The 17
 `resource_limits` tests cover CPU budget exit 71 at a checkpoint and from the
-monitor, cooperative rate throttling and default no-throttle, and
-MAX_TASKS/MAX_THREADS admission and worker caps. VM/post/dist cases, low-cap
+monitor, explicit CPU-budget zero rejection (exit 2) and `auto` no-cap,
+cooperative rate throttling and default no-throttle, MAX_TASKS/MAX_THREADS
+admission/worker caps, and the `TOTAL_CORES`/`USABLE_CORES` resource/scheduler
+config mirror; `resources.rs` covers arena-owned host-buffer invalidation on
+`arena_destroy` and `finish_runtime`; `zero_copy.rs` covers the `fs_read`
+`1..=1_048_576` capacity bound (zero/>1 MiB rejected without partial read). VM/post/dist cases, low-cap
 stress and swap-exclusion stress remain R3.
 
 ### 10.3 Test rules and environment gating
@@ -1395,8 +1442,11 @@ host-runtime slot after GO).**
   50 ms monitor; exit 71 + `RES-E-CPU-BUDGET`; cooperative rate throttle;
   MAX_TASKS live-task cap and MAX_THREADS worker/thread cap wired through
   `resources::config()`; scheduler stats and `cpu_snapshot`; tests
-  `tests/runtime-tasks` (6 commands) and `tests/resource_limits` (12 tests);
-  host-runtime full suite 136/136.
+  `tests/runtime-tasks` (6 commands) and `tests/resource_limits` (17 tests);
+  host-runtime full suite 143/143. Task-30 review fixes: arena-owned
+  host-buffer invalidation, core-var resource/scheduler config mirroring,
+  explicit CPU-budget zero rejection with wrapper `auto`, and the `fs_read`
+  1 MiB capacity bound.
 - Remaining for R2/R3: VM and post runtime read the contract and enforce
   memory/CPU; runtime-side memory pressure/swap checks; checked growth for
   large internal buffers; optional budget-aware allocator study or process

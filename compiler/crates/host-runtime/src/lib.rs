@@ -380,6 +380,25 @@ fn dealloc_arena(data: ArenaData) {
     }
 }
 
+/// Drops every host-buffer handle backed by an allocation from `arena`.
+/// `arena_destroy` and `finish_runtime` call this before the arena blocks are
+/// freed (or with the arena cleanup) so a stale handle can never read freed
+/// memory; `buf_len`/`buf_copy`/`buf_release` then return `-1` for it.
+fn remove_host_bufs_for_heap(rt: &mut Runtime, arena: i64) -> usize {
+    let handles: Vec<i64> = rt
+        .handles
+        .iter()
+        .filter_map(|(handle, entry)| match entry {
+            HandleEntry::HostBuf(data) if data.heap == arena => Some(*handle),
+            _ => None,
+        })
+        .collect();
+    for handle in &handles {
+        rt.handles.remove(handle);
+    }
+    handles.len()
+}
+
 fn contains_subslice(haystack: &[u8], needle: &[u8]) -> bool {
     if needle.is_empty() {
         return true;
@@ -687,7 +706,14 @@ pub fn finish_runtime(status: i64) -> i32 {
                     dealloc_arena(data);
                     resources::release_allocator(handle);
                 }
-                Some(HandleEntry::HostBuf(data)) => released_buffers.push(data),
+                Some(HandleEntry::HostBuf(data)) => {
+                    // Arena-owned host buffers are freed and credited by the
+                    // arena cleanup in this same pass; only default-heap
+                    // buffers are released per handle here.
+                    if data.heap == 0 {
+                        released_buffers.push(data);
+                    }
+                }
                 Some(HandleEntry::Output(data)) => {
                     resources::release(OUTPUT_SINK_BUFFER_BYTES as u64);
                     output_sinks.push(data);
@@ -918,14 +944,22 @@ pub fn arena_create(scope: i64, size_hint: i64) -> i64 {
     handle
 }
 
-/// `themis_rt_arena_destroy`: deallocates every allocation recorded in a live
-/// arena and removes it. Non-arena or unknown handles are a safe no-op.
+/// `themis_rt_arena_destroy`: invalidates every host-buffer handle whose
+/// allocation belongs to the arena, deallocates every allocation recorded in
+/// the live arena and removes it. Non-arena or unknown handles are a safe
+/// no-op. A host buffer still live at destroy becomes unknown (`-1` for
+/// `buf_len`/`buf_copy`/`buf_release`) and is never read after its block is
+/// freed.
 pub fn arena_destroy(handle: i64) {
     let mut rt = state();
     if !matches!(rt.handles.get(&handle), Some(HandleEntry::Arena(_))) {
         return;
     }
     if let Some(HandleEntry::Arena(data)) = rt.handles.remove(&handle) {
+        // Invalidate every host-buffer handle backed by this arena before
+        // freeing the arena blocks, so a later buf_len/buf_copy/buf_release
+        // cannot touch freed memory.
+        let _ = remove_host_bufs_for_heap(&mut rt, handle);
         dealloc_arena(data);
         resources::release_allocator(handle);
     }
@@ -1814,7 +1848,10 @@ pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
     }
 }
 
-/// `themis_rt_fs_read`. On non-macOS targets returns `-4`.
+/// `themis_rt_fs_read`: direct-into file read with a closed
+/// `1..=1_048_576` byte capacity bound; zero, negative or larger lengths and a
+/// non-positive buffer pointer are rejected with `-4` before any read (no
+/// partial read). On non-macOS targets returns `-4`.
 pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
     let result = {
         #[cfg(all(target_arch = "aarch64", target_os = "macos"))]

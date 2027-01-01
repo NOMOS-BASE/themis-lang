@@ -410,17 +410,31 @@ fn config_from_pairs(
 
     let (cpu_budget_us, budget_explicit) = match env_value(pairs, "THEMIS_RESOURCE_CPU_BUDGET_US") {
         Some(raw) => {
-            let value = parse_decimal_u64(raw).ok_or_else(|| {
-                ConfigError::new(
-                    "RES-E-CPU-BUDGET-FORMAT",
-                    format!(
-                        "THEMIS_RESOURCE_CPU_BUDGET_US must be a decimal microsecond count, got {:?}",
-                        raw
-                    ),
-                    2,
-                )
-            })?;
-            (value, true)
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+                // `auto`, empty and absent all mean no absolute CPU cap.
+                (0, false)
+            } else {
+                let value = parse_decimal_u64(trimmed).ok_or_else(|| {
+                    ConfigError::new(
+                        "RES-E-CPU-BUDGET-FORMAT",
+                        format!(
+                            "THEMIS_RESOURCE_CPU_BUDGET_US must be a positive decimal microsecond count or auto, got {:?}",
+                            raw
+                        ),
+                        2,
+                    )
+                })?;
+                if value == 0 {
+                    return Err(ConfigError::new(
+                        "RES-E-CPU-BUDGET-FORMAT",
+                        "THEMIS_RESOURCE_CPU_BUDGET_US must be positive; omit it or use auto for no absolute CPU cap, got 0"
+                            .to_string(),
+                        2,
+                    ));
+                }
+                (value, true)
+            }
         }
         None => (0, false),
     };
@@ -1328,6 +1342,16 @@ mod tests {
                 "RES-E-CPU-BUDGET-FORMAT",
                 2,
             ),
+            (
+                vec![("THEMIS_RESOURCE_CPU_BUDGET_US", "0")],
+                "RES-E-CPU-BUDGET-FORMAT",
+                2,
+            ),
+            (
+                vec![("THEMIS_RESOURCE_CPU_BUDGET_US", "-1")],
+                "RES-E-CPU-BUDGET-FORMAT",
+                2,
+            ),
         ] {
             let error = config_from_pairs(&pairs(&env), Some((total, total)), Some((8, 8)))
                 .expect_err("error");
@@ -1374,7 +1398,7 @@ mod tests {
                 ("THEMIS_RESOURCE_JOBS", "8"),
                 ("THEMIS_RESOURCE_MAX_TASKS", "72"),
                 ("THEMIS_RESOURCE_MAX_THREADS", "10"),
-                ("THEMIS_RESOURCE_CPU_BUDGET_US", "0"),
+                ("THEMIS_RESOURCE_CPU_BUDGET_US", "auto"),
                 ("THEMIS_RESOURCE_CPU_RATE_PERCENT", "85"),
             ]),
             Some((total, 6 * 1024 * 1024 * 1024)),
@@ -1383,6 +1407,7 @@ mod tests {
         .expect("config");
         assert_eq!(config.limit_bytes, 7_000_000_000);
         assert_eq!(config.capacity_bytes, 7_000_000_000 - config.reserve_bytes);
+        assert_eq!(config.cpu_budget_us, 0);
         assert_eq!(config.policy, "auto");
         assert_eq!(config.detection, "os");
         assert!(!take_warnings()
@@ -1409,6 +1434,41 @@ mod tests {
         assert_eq!(config.max_threads, 6);
         assert_eq!(config.total_cores, 12);
         assert_eq!(config.usable_cores, 8);
+        let _ = take_warnings();
+    }
+
+    #[test]
+    fn cpu_budget_auto_empty_and_absent_mean_no_cap_zero_is_rejected() {
+        let total = 16 * 1024 * 1024 * 1024u64;
+        for value in ["auto", "AUTO", ""] {
+            let config = config_from_pairs(
+                &pairs(&[("THEMIS_RESOURCE_CPU_BUDGET_US", value)]),
+                Some((total, total)),
+                Some((10, 10)),
+            )
+            .expect("auto budget");
+            assert_eq!(config.cpu_budget_us, 0, "value {value:?}");
+            assert_eq!(config.policy, "auto");
+            let _ = take_warnings();
+        }
+        let error = config_from_pairs(
+            &pairs(&[("THEMIS_RESOURCE_CPU_BUDGET_US", "0")]),
+            Some((total, total)),
+            Some((10, 10)),
+        )
+        .expect_err("zero CPU budget");
+        assert_eq!(error.code, "RES-E-CPU-BUDGET-FORMAT");
+        assert_eq!(error.exit_code, 2);
+        assert!(error.message.contains("must be positive"));
+        let _ = take_warnings();
+        let config = config_from_pairs(
+            &pairs(&[("THEMIS_RESOURCE_CPU_BUDGET_US", "7")]),
+            Some((total, total)),
+            Some((10, 10)),
+        )
+        .expect("positive budget");
+        assert_eq!(config.cpu_budget_us, 7);
+        assert_eq!(config.policy, "explicit");
         let _ = take_warnings();
     }
 

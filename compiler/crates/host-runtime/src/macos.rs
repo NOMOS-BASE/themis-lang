@@ -127,9 +127,6 @@ pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
             return -3;
         }
     }
-    if buf_len < 0 || (buf_len > 0 && buf_ptr <= 0) {
-        return -4;
-    }
     if handle <= 0 {
         return -5;
     }
@@ -144,8 +141,12 @@ pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
             Some(_) => return -6,
         }
     };
-    if buf_len == 0 {
-        return 0;
+    // Direct file reads enforce the same closed 1..=1048576 capacity bound as
+    // the other direct-into symbols. Zero, negative or larger lengths (and a
+    // non-positive buffer pointer) are rejected with -4 before any read, so no
+    // partial read or file-offset advance can occur.
+    if !(1..=1_048_576).contains(&buf_len) || buf_ptr <= 0 {
+        return -4;
     }
     let len = buf_len as usize;
     // SAFETY: the caller supplies a valid buffer of at least buf_len bytes per

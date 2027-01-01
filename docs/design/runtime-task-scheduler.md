@@ -710,7 +710,10 @@ wanted; this increment does not.
 CPU enforcement lives in `resources.rs` and is shared by all host-runtime entry
 points:
 
-- **Absolute budget.** `THEMIS_RESOURCE_CPU_BUDGET_US > 0` is total process CPU
+- **Absolute budget.** `THEMIS_RESOURCE_CPU_BUDGET_US` must be a positive
+  decimal microsecond count; `auto`, empty or absent mean no cap, and an
+  explicit `0`/negative/malformed value is rejected with
+  `RES-E-CPU-BUDGET-FORMAT` and exit 2. A positive budget is total process CPU
   time (user + system, all threads) measured in-process from
   `getrusage(RUSAGE_SELF)` with a `CLOCK_PROCESS_CPUTIME_ID` fallback; it is
   compared with the budget directly (process lifetime, matching the wrapper's
@@ -1110,11 +1113,11 @@ constraint):
 | `--test scheduler_global` | 3 passed, 0 failed |
 | `--test scheduler_env` | 1 passed, 0 failed |
 | `--test scheduler_flags` | 1 passed, 0 failed |
-| `--test resource_limits` (R2) | 12 passed, 0 failed (6 parent checks + 6 child processes) |
+| `--test resource_limits` (R2 + task-30) | 17 passed, 0 failed (parent checks over child processes) |
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
-| `--lib` (10 resources + 16 scheduler unit tests) | 26 passed, 0 failed |
-| `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 9 passed, 0 failed |
-| Full `cargo test -p themis-host-runtime` | 136 passed, 0 failed |
+| `--lib` (11 resources + 16 scheduler unit tests) | 27 passed, 0 failed |
+| `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 10 passed, 0 failed |
+| Full `cargo test -p themis-host-runtime` | 143 passed, 0 failed |
 
 The stdlib, effect, detached, runtime-evolution and native suites stay required
 gates; run them under their own runners when the memory constraint permits and
@@ -1198,8 +1201,9 @@ functions that record thread identities, atomics and timing.
   budget 512 MiB, priority `utility`, affinity off), sources `Env`, and
   `live_tasks == 0`, `peak_live_tasks == 1`, `cpu_budget_us == 0`,
   `cpu_rate_percent == 85`, `cpu_total_cores == 10`.
-- `compiler/crates/host-runtime/tests/resource_limits.rs` (R2; parent tests
-  re-exec the test binary as child processes so fail-fast exits are observed):
+- `compiler/crates/host-runtime/tests/resource_limits.rs` (R2 + task-30; parent
+  tests re-exec the test binary as child processes so fail-fast exits are
+  observed):
   `task_and_thread_limits_are_enforced` (JOBS=4, MAX_TASKS=6, MAX_THREADS=4:
   workers capped to 2, queue 4, 2 blockers + 4 queued = 6 live, seventh spawn
   refused, all joined, live tasks drain), `max_threads_caps_auto_workers`
@@ -1210,7 +1214,21 @@ functions that record thread identities, atomics and timing.
   exits 71 with `detected at monitor`), `cpu_rate_throttles_checkpoint_loop`
   (1 percent of 10 cores: throttled > 0, >= 150 ms wall for 20 ms CPU), and
   `cpu_rate_default_does_not_throttle_single_thread` (85 percent of 10 cores:
-  throttled == 0).
+  throttled == 0), `core_env_mirrors_resources_config` (only
+  `TOTAL_CORES`/`USABLE_CORES` set: scheduler `workers_effective`,
+  `workers_policy`, `workers_source`, `max_threads`, `max_tasks`,
+  `queue_capacity`, `cpu_total_cores`, `cpu_total` and `cpu_usable` equal the
+  resources-derived values), `cpu_budget_zero_is_rejected_as_config_error`
+  (exit 2, `RES-E-CPU-BUDGET-FORMAT`, "must be positive") and
+  `cpu_budget_auto_is_accepted_as_no_cap`.
+- Runtime review regressions outside the scheduler files:
+  `tests/resources.rs::memory_budget_ledger_and_checked_allocator_statuses`
+  reads an arena-owned host buffer after `arena_destroy` (and covers
+  `finish_runtime`): `buf_len`/`buf_copy`/`buf_release` return `-1` and no freed
+  block is read; `tests/zero_copy.rs::fs_read_into_capacity_bound_rejects_zero_and_too_large`
+  proves `_themis_rt_fs_read` rejects zero and `>1_048_576` capacities with
+  `-4` before reading (no partial write, no file-offset advance), accepts
+  exactly 1 MiB, and keeps the zero-copy counters.
 - A pure `take_runtime_flags` unit test covers flag recognition, consumption
   and preservation of unknown/application arguments; it does not depend on
   process state.
@@ -1287,6 +1305,20 @@ Landed status (1 January 2027):
   At `ccd4054` the four direct-into symbols are in and
   `host_runtime_archive_exports_exact_abi_names` passes with all 69 archive
   symbols; `scheduler.rs` contains no `#[no_mangle]` item.
+- Task-30 review fixes landed on top of R2:
+  `arena_destroy`/`finish_runtime` invalidate every host-buffer handle whose
+  `heap` is the arena before the blocks are freed (and `finish_runtime` does not
+  separately free an arena-owned buffer); `resource_env_config` mirrors
+  `resources::config()` effective `jobs`/`max_threads`/`max_tasks` whenever
+  `TOTAL_CORES`/`USABLE_CORES` are authoritative and the scheduler takes its
+  CPU counts from the resource manager; explicit
+  `THEMIS_RESOURCE_CPU_BUDGET_US=0` is rejected (`RES-E-CPU-BUDGET-FORMAT`,
+  exit 2) while `auto`/empty/absent mean no cap; `_themis_rt_fs_read` enforces
+  the closed `1..=1_048_576` capacity bound (zero/negative/over-large and a
+  non-positive pointer return `-4` before any read). The archive still exports
+  the same 69 symbols; no ABI change was required (the direct-into convention
+  in THEMIS-ABI-001 already stated the file bound and the host-buffer
+  convention already required released handles to return `-1`).
 - R2 (CPU budget/rate and task/thread admission) landed after `ccd4054`:
   `resources.rs` gained in-process `getrusage(RUSAGE_SELF)` CPU accounting with
   a `CLOCK_PROCESS_CPUTIME_ID` fallback, `cpu_checkpoint` (task checkpoint and
@@ -1297,13 +1329,15 @@ Landed status (1 January 2027):
   enforces `THEMIS_RESOURCE_MAX_TASKS` as a live-task cap and
   `THEMIS_RESOURCE_MAX_THREADS` as a worker cap for all worker counts, exposes
   the new stats fields and consumes `resources::config()` CPU values;
-  `tests/resource_limits.rs` (12 tests) covers exit 71 at checkpoint and from
-  the monitor, rate throttling/no-throttle, MAX_TASKS/MAX_THREADS admission and
-  worker caps. Full `cargo test -p themis-host-runtime` is 136/136 and the
-  runtime-tasks runner is 6/6 commands.
+  `tests/resource_limits.rs` covers exit 71 at checkpoint and from the monitor,
+  rate throttling/no-throttle, MAX_TASKS/MAX_THREADS admission and worker caps,
+  core-env mirroring and the CPU-budget zero/auto contract. Full
+  `cargo test -p themis-host-runtime` is 143/143 and the runtime-tasks runner is
+  6/6 commands; `tests/runtime-resources` records 26/26 checks against the
+  wrapper's `auto` contract.
 - M3 full regression gates: stdlib is 367/367 after `ccd4054` (309/363 at
   `d30d838` with the 54 link failures described in section 8.1); full
-  host-runtime tests are 136/136 after R2. Effect 42, detached 28, runtime-evolution 54
+  host-runtime tests are 143/143 after task-30. Effect 42, detached 28, runtime-evolution 54
   and native suites remain required gates not run by this task; they are
   unaffected by the host-runtime task code (detached is the separate post
   runtime; effects are compiler-only; native links the archive via build.rs

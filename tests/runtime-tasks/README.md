@@ -12,13 +12,13 @@ probe and automatic-parallelization scope are in
 | Location | Kind | Covers |
 |---|---|---|
 | `compiler/crates/host-runtime/src/scheduler.rs` (`#[cfg(test)] mod tests`) | 16 Rust unit tests on local `Scheduler` instances | worker count policy, size/config parsing and precedence (canonical `THEMIS_RESOURCE_*` and legacy aliases), max-tasks/max-threads mapping and live-task admission cap, queue/memory admission bounds, worker-bound stress (200 tasks / 2 workers), single-worker nested spawn/join, all-workers-join, concurrent joiners, work stealing from a blocked worker, panic survival, 1000-task stress, affinity/priority best-effort fallback |
-| `compiler/crates/host-runtime/src/resources.rs` (`#[cfg(test)] mod tests`) | 10 Rust unit tests | memory policy/ledger/validation plus CPU rate allowance/sleep steps, process CPU reader monotonicity, CPU snapshot fields |
+| `compiler/crates/host-runtime/src/resources.rs` (`#[cfg(test)] mod tests`) | 11 Rust unit tests | memory policy/ledger/validation, CPU rate allowance/sleep steps, process CPU reader monotonicity, CPU snapshot fields, CPU-budget zero rejection and auto/empty no-cap |
 | `compiler/crates/host-runtime/tests/host_runtime.rs` | Existing ABI integration tests | The original 11 task tests (spawn validation, status propagation, join waiting, non-inline spawn, concurrent joins, panic status, cancel/deadline state machine, scope independence) |
 | `compiler/crates/host-runtime/tests/scheduler_global.rs` | ABI integration tests on the default process pool | spawn burst bounded by the worker policy and default queue, nested task spawn/join through the ABI, cancel/deadline observations on pooled tasks |
 | `compiler/crates/host-runtime/tests/scheduler_flags.rs` | Separate-process integration test | argv runtime flags override environment values and are consumed from the macOS process argument snapshot; application arguments remain visible |
 | `compiler/crates/host-runtime/tests/scheduler_env.rs` | Separate-process integration test | environment-only configuration: workers, queue, memory, priority and affinity sources; MAX_TASKS/MAX_THREADS/CPU rate observability |
-| `compiler/crates/host-runtime/tests/resource_limits.rs` | Separate-process parent/child integration tests | CPU budget checkpoint fail-fast (exit 71 + `RES-E-CPU-BUDGET`), CPU budget monitor fail-fast, cooperative CPU-rate throttling and default no-throttle, MAX_TASKS/MAX_THREADS admission and worker cap, task/queue refusal |
-| `compiler/crates/host-runtime/tests/zero_copy.rs`, `resources.rs`, `network*.rs`, `host_runtime.rs` | Existing runtime targets | Zero-copy direct-into reads, memory quota/checked allocator, network, and the 53 host-runtime ABI tests (including 11 task tests) |
+| `compiler/crates/host-runtime/tests/resource_limits.rs` | Separate-process parent/child integration tests | CPU budget checkpoint fail-fast (exit 71 + `RES-E-CPU-BUDGET`), CPU budget monitor fail-fast, explicit CPU-budget zero rejection (exit 2) and `auto` no-cap, cooperative CPU-rate throttling and default no-throttle, MAX_TASKS/MAX_THREADS admission and worker cap, task/queue refusal, core-env resource/scheduler config mirror |
+| `compiler/crates/host-runtime/tests/zero_copy.rs`, `resources.rs`, `network*.rs`, `host_runtime.rs` | Existing runtime targets | Zero-copy direct-into reads plus the `fs_read` 1 MiB capacity bound, memory quota/checked allocator plus arena-owned host-buffer invalidation (`arena_destroy`/`finish_runtime`), network, and the 53 host-runtime ABI tests (including 11 task tests) |
 
 Each integration test binary gets a fresh process, so the one-time scheduler
 initialization in each test sees its own configuration. `scheduler_global.rs`
@@ -72,7 +72,7 @@ The application runtime has no global CLI; each compiled executable owns its
 | `--themis-runtime-priority=CLASS` | `THEMIS_RUNTIME_TASK_PRIORITY` | `default`, `user_initiated`, `utility`, `background` | `default` |
 | `--themis-runtime-affinity=auto\|off` | `THEMIS_RUNTIME_AFFINITY` | `auto`, `off` | `auto` |
 | `--themis-runtime-scheduler-log=1` | `THEMIS_RUNTIME_SCHEDULER_LOG` | `0`, `1`, `true`, `false` | `0` (silent) |
-| none (runtime resource manager) | `THEMIS_RESOURCE_CPU_BUDGET_US` | positive decimal microseconds; `0` = no cap; exit 71 + `RES-E-CPU-BUDGET` at checkpoints/monitor | `0` |
+| none (runtime resource manager) | `THEMIS_RESOURCE_CPU_BUDGET_US` | positive decimal microseconds; `auto`/empty/absent = no cap; explicit `0`/negative/malformed -> `RES-E-CPU-BUDGET-FORMAT` exit 2; positive budget fails fast with exit 71 + `RES-E-CPU-BUDGET` at checkpoints/monitor | `auto` (no cap) |
 | none (runtime resource manager) | `THEMIS_RESOURCE_CPU_RATE_PERCENT` | `1..=100` percent of `THEMIS_RESOURCE_TOTAL_CORES`; cooperative throttle at checkpoints | `85` |
 
 Precedence is argv flag, then environment, then the Rust
@@ -101,18 +101,21 @@ integration landed, the host-runtime crate targets recorded:
 | `--test scheduler_global` | 3 passed, 0 failed |
 | `--test scheduler_env` | 1 passed, 0 failed |
 | `--test scheduler_flags` | 1 passed, 0 failed |
-| `--test resource_limits` | 12 passed, 0 failed (6 parent checks + 6 child processes) |
-| `--lib` (10 resources + 16 scheduler unit tests) | 26 passed, 0 failed |
+| `--test resource_limits` | 17 passed, 0 failed (parent checks over child processes) |
+| `--lib` (11 resources + 16 scheduler unit tests) | 27 passed, 0 failed |
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
-| `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 9 passed, 0 failed |
-| Full `cargo test -p themis-host-runtime` | 136 passed, 0 failed |
+| `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 10 passed, 0 failed |
+| Full `cargo test -p themis-host-runtime` | 143 passed, 0 failed |
 
 The stdlib, effect, detached, runtime-evolution and native suites remain
 required gates and are recorded in their own `RESULTS.*` artifacts when run;
 the targeted scheduler tests above are the focused evidence for this module.
 The R2 run on 1 January 2027 added `tests/resource_limits.rs`; full
-host-runtime is 136/136, all 6 scheduler commands pass, and the stdlib suite is
-367/367 after the zero-copy slot.
+host-runtime is 143/143, all 6 scheduler commands pass, and the stdlib suite is
+367/367 after the zero-copy slot. Task-30 review fixes added the core-env
+mirror, CPU-budget zero/auto contract, arena-owned host-buffer invalidation and
+the `fs_read` 1 MiB capacity bound; `tests/runtime-resources` records 26/26
+checks against the wrapper's `auto` contract.
 A stdlib run at `d30d838` passed 309 of 363, including all 11 `std.sync.task`
 rows; the 54 failures were `launcher_link` failures for the four direct-into
 symbols (`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,

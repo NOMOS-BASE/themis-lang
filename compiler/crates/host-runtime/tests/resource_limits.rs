@@ -147,6 +147,52 @@ fn child_thread_cap_auto_workers() {
 }
 
 #[test]
+fn child_core_env_mirror() {
+    if !is_child() {
+        return;
+    }
+    let scope = 96_003i64;
+    let handle = task_spawn(scope, quick_child as *const () as usize as i64, 0);
+    assert_ne!(handle, 0);
+    assert_eq!(task_join(handle), 0);
+    let resources = themis_host_runtime::resources::config();
+    let stats = scheduler_stats();
+    assert_eq!(stats.workers_effective, resources.jobs as usize);
+    assert_eq!(stats.workers_policy, resources.jobs as usize);
+    assert_eq!(stats.workers_source, themis_host_runtime::ConfigSource::Env);
+    assert_eq!(stats.max_threads, resources.max_threads as usize);
+    assert_eq!(stats.max_tasks, resources.max_tasks as usize);
+    assert_eq!(
+        stats.queue_capacity,
+        (resources.max_tasks as usize)
+            .saturating_sub(resources.jobs as usize)
+            .max(1)
+    );
+    assert_eq!(stats.cpu_total_cores, resources.total_cores);
+    assert_eq!(stats.cpu_total, resources.total_cores as usize);
+    assert_eq!(stats.cpu_usable, resources.usable_cores as usize);
+    println!(
+        "OK core-mirror jobs={} threads={} tasks={} queue={} total_cores={} usable={}",
+        stats.workers_effective,
+        stats.max_threads,
+        stats.max_tasks,
+        stats.queue_capacity,
+        stats.cpu_total,
+        stats.cpu_usable
+    );
+}
+
+#[test]
+fn child_cpu_budget_zero_rejected() {
+    if !is_child() {
+        return;
+    }
+    // The resource manager validates the contract on first use and exits 2
+    // with RES-E-CPU-BUDGET-FORMAT for an explicit zero budget.
+    let _ = task_checkpoint(96_030);
+}
+
+#[test]
 fn child_cpu_budget_checkpoint() {
     if !is_child() {
         return;
@@ -241,6 +287,82 @@ fn child_cpu_rate_default_not_throttled() {
         "OK cpu-rate-default rate_cpu_us={} elapsed_ms={}",
         snapshot.rate_cpu_us,
         start.elapsed().as_millis()
+    );
+}
+
+#[test]
+fn core_env_mirrors_resources_config() {
+    for (total_cores, usable_cores) in [("10", "2"), ("4", "4")] {
+        let output = run_child(
+            "child_core_env_mirror",
+            &[
+                ("THEMIS_RESOURCE_TOTAL_CORES", total_cores),
+                ("THEMIS_RESOURCE_USABLE_CORES", usable_cores),
+            ],
+        );
+        assert!(
+            output.status.success(),
+            "child failed for total={total_cores} usable={usable_cores}: status {:?}\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            child_stdout(&output),
+            child_stderr(&output)
+        );
+        assert!(
+            child_stdout(&output).contains("OK core-mirror"),
+            "missing OK marker:\n{}",
+            child_stdout(&output)
+        );
+    }
+}
+
+#[test]
+fn cpu_budget_zero_is_rejected_as_config_error() {
+    let output = run_child(
+        "child_cpu_budget_zero_rejected",
+        &[("THEMIS_RESOURCE_CPU_BUDGET_US", "0")],
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "expected exit 2\nstdout:\n{}\nstderr:\n{}",
+        child_stdout(&output),
+        child_stderr(&output)
+    );
+    let stderr = child_stderr(&output);
+    assert!(
+        stderr.contains("RES-E-CPU-BUDGET-FORMAT"),
+        "stderr lacks RES-E-CPU-BUDGET-FORMAT:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("must be positive"),
+        "stderr lacks positive-required message:\n{stderr}"
+    );
+}
+
+#[test]
+fn cpu_budget_auto_is_accepted_as_no_cap() {
+    let output = run_child(
+        "child_cpu_rate_default_not_throttled",
+        &[
+            ("THEMIS_RESOURCE_CPU_RATE_PERCENT", "85"),
+            ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
+            ("THEMIS_RESOURCE_USABLE_CORES", "10"),
+            ("THEMIS_RESOURCE_CPU_BUDGET_US", "auto"),
+            ("THEMIS_RESOURCE_JOBS", "1"),
+            ("THEMIS_RESOURCE_MAX_THREADS", "3"),
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "child failed: status {:?}\nstdout:\n{}\nstderr:\n{}",
+        output.status.code(),
+        child_stdout(&output),
+        child_stderr(&output)
+    );
+    assert!(
+        child_stdout(&output).contains("OK cpu-rate-default"),
+        "missing OK marker:\n{}",
+        child_stdout(&output)
     );
 }
 
@@ -356,7 +478,7 @@ fn cpu_rate_throttles_checkpoint_loop() {
             ("THEMIS_RESOURCE_CPU_RATE_PERCENT", "1"),
             ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
             ("THEMIS_RESOURCE_USABLE_CORES", "10"),
-            ("THEMIS_RESOURCE_CPU_BUDGET_US", "0"),
+            ("THEMIS_RESOURCE_CPU_BUDGET_US", "auto"),
             ("THEMIS_RESOURCE_JOBS", "1"),
             ("THEMIS_RESOURCE_MAX_THREADS", "3"),
         ],
@@ -383,7 +505,7 @@ fn cpu_rate_default_does_not_throttle_single_thread() {
             ("THEMIS_RESOURCE_CPU_RATE_PERCENT", "85"),
             ("THEMIS_RESOURCE_TOTAL_CORES", "10"),
             ("THEMIS_RESOURCE_USABLE_CORES", "10"),
-            ("THEMIS_RESOURCE_CPU_BUDGET_US", "0"),
+            ("THEMIS_RESOURCE_CPU_BUDGET_US", "auto"),
             ("THEMIS_RESOURCE_JOBS", "1"),
             ("THEMIS_RESOURCE_MAX_THREADS", "3"),
         ],

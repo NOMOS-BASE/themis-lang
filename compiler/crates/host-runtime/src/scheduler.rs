@@ -1038,26 +1038,6 @@ mod darwin {
     }
 }
 
-fn detect_cpu() -> (usize, usize) {
-    #[cfg(target_os = "macos")]
-    {
-        let total = darwin::sysctl_i32("hw.logicalcpu")
-            .or_else(|| darwin::sysctl_i32("hw.ncpu"))
-            .and_then(|value| usize::try_from(value).ok())
-            .filter(|value| *value > 0);
-        if let Some(total) = total {
-            return (total, total);
-        }
-    }
-    match thread::available_parallelism() {
-        Ok(count) => {
-            let total = count.get().max(1);
-            (total, total)
-        }
-        Err(_) => (1, 1),
-    }
-}
-
 fn detect_total_ram() -> Option<u64> {
     #[cfg(target_os = "macos")]
     {
@@ -1733,21 +1713,27 @@ fn env_pairs() -> Vec<(String, String)> {
 fn resource_env_config(env: &[(String, String)]) -> SchedulerConfig {
     let present = |name: &str| env.iter().any(|(key, _)| key == name);
     let mut config = SchedulerConfig::default();
+    // TOTAL_CORES/USABLE_CORES are authoritative inputs to the resource
+    // manager's jobs/max_threads/max_tasks derivation, so they must trigger
+    // mirroring even when JOBS/MAX_TASKS/MAX_THREADS themselves are absent.
+    let core_authoritative =
+        present("THEMIS_RESOURCE_TOTAL_CORES") || present("THEMIS_RESOURCE_USABLE_CORES");
     if !(present("THEMIS_RESOURCE_JOBS")
         || present("THEMIS_RESOURCE_MAX_TASKS")
         || present("THEMIS_RESOURCE_MAX_THREADS")
-        || present("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES"))
+        || present("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES")
+        || core_authoritative)
     {
         return config;
     }
     let resources = crate::resources::config();
-    if present("THEMIS_RESOURCE_JOBS") {
+    if present("THEMIS_RESOURCE_JOBS") || core_authoritative {
         config.workers = Some(resources.jobs as usize);
     }
-    if present("THEMIS_RESOURCE_MAX_TASKS") {
+    if present("THEMIS_RESOURCE_MAX_TASKS") || core_authoritative {
         config.max_tasks = Some(resources.max_tasks as usize);
     }
-    if present("THEMIS_RESOURCE_MAX_THREADS") {
+    if present("THEMIS_RESOURCE_MAX_THREADS") || core_authoritative {
         config.max_threads = Some(resources.max_threads as usize);
     }
     if present("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES") {
@@ -1780,12 +1766,18 @@ fn resolve_pending_config() -> ResolvedConfig {
     if resource_config.memory_budget_bytes.is_some() {
         env_config.memory_budget_bytes = resource_config.memory_budget_bytes;
     }
-    let (cpu_total, cpu_usable) = detect_cpu();
+    // Core counts for the worker policy come from the resource manager so
+    // TOTAL_CORES/USABLE_CORES overrides and detection stay consistent with
+    // resources::config().
+    let resources = crate::resources::config();
+    let (cpu_total, cpu_usable) = (
+        resources.total_cores as usize,
+        resources.usable_cores as usize,
+    );
     let total_ram = detect_total_ram();
     let mut config = resolve_config(&api, &argv, &env_config, cpu_total, cpu_usable, total_ram);
     // CPU budget/rate and the effective core count belong to the runtime
     // resource manager; mirror them into the scheduler snapshot.
-    let resources = crate::resources::config();
     config.cpu_budget_us = resources.cpu_budget_us;
     config.cpu_rate_percent = resources.cpu_rate_percent;
     config.cpu_total_cores = resources.total_cores;

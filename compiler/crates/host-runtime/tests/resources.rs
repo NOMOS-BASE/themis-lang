@@ -144,8 +144,59 @@ fn memory_budget_ledger_and_checked_allocator_statuses() {
     assert_eq!(themis_host_runtime::output_close(sink), 0);
     assert_eq!(resources::snapshot().accounted_bytes, 0);
 
+    // Regression: a host buffer owned by an arena is invalidated when the
+    // arena is destroyed even if the caller never called buf_release. The
+    // stale handle must return -1 and buf_copy must not read the freed block.
+    assert_eq!(themis_host_runtime::fs_seek(cap, fh, 0, 0), 0);
+    let uaf_arena = themis_host_runtime::arena_create(1, 0);
+    assert!(uaf_arena > 0);
+    let uaf_buf = themis_host_runtime::fs_read_bytes(cap, fh, uaf_arena, 16);
+    assert!(uaf_buf > 0);
+    assert_eq!(themis_host_runtime::buf_len(uaf_buf), 5);
+    let mut probe = [0u8; 16];
+    assert_eq!(
+        themis_host_runtime::buf_copy(uaf_buf, probe.as_mut_ptr() as usize as i64, 16),
+        5
+    );
+    assert_eq!(&probe[..5], b"hello");
+    themis_host_runtime::arena_destroy(uaf_arena);
+    let mut after_destroy = [0u8; 16];
+    assert_eq!(themis_host_runtime::buf_len(uaf_buf), -1);
+    assert_eq!(
+        themis_host_runtime::buf_copy(uaf_buf, after_destroy.as_mut_ptr() as usize as i64, 16),
+        -1
+    );
+    assert_eq!(after_destroy, [0u8; 16]);
+    assert_eq!(themis_host_runtime::buf_release(uaf_buf), -1);
+    assert_eq!(resources::snapshot().accounted_bytes, 0);
+
     assert_eq!(themis_host_runtime::fs_close(cap, fh), 0);
     assert!(themis_host_runtime::release_capability(cap));
     let _ = std::fs::remove_file(&file_path);
     let _ = std::fs::remove_file(&out_path);
+
+    // finish_runtime releases arenas and host buffers together; an unreleased
+    // arena-owned buffer handle is invalid afterwards and never read/freed
+    // twice.
+    let fini_path =
+        std::env::temp_dir().join(format!("themis-resource-fini-{}.tmp", std::process::id()));
+    std::fs::write(&fini_path, b"world").unwrap();
+    let fini_cap = themis_host_runtime::register_capability_with_class(3, b"filesystem", false);
+    assert!(fini_cap > 0);
+    let fini_fh = themis_host_runtime::fs_open(fini_cap, fini_path.to_str().unwrap().as_bytes(), 1);
+    assert!(fini_fh > 0);
+    let fini_arena = themis_host_runtime::arena_create(1, 0);
+    assert!(fini_arena > 0);
+    let fini_buf = themis_host_runtime::fs_read_bytes(fini_cap, fini_fh, fini_arena, 16);
+    assert!(fini_buf > 0);
+    assert_eq!(themis_host_runtime::buf_len(fini_buf), 5);
+    assert_eq!(themis_host_runtime::finish_runtime(0), 0);
+    assert_eq!(themis_host_runtime::buf_len(fini_buf), -1);
+    assert_eq!(
+        themis_host_runtime::buf_copy(fini_buf, probe.as_mut_ptr() as usize as i64, 16),
+        -1
+    );
+    assert_eq!(themis_host_runtime::buf_release(fini_buf), -1);
+    assert_eq!(resources::snapshot().accounted_bytes, 0);
+    let _ = std::fs::remove_file(&fini_path);
 }
