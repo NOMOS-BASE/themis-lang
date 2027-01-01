@@ -55,5 +55,5 @@ Planned proof matrix (once implemented):
 
 The full stdlib suite (`python3 tests/stdlib/run_stdlib_suite.py`) remains the
 regression gate for all existing fixtures and APIs. The spec pins this change
-touches are ABI 0.6.0 (65 published symbols; `tests/post-v1` and release docs
+touches are ABI 0.6.0 (66 published symbols: four direct-into plus `_themis_rt_alloc_checked`; `tests/post-v1` and release docs
 are updated by the lead at freeze) and THEMIS-STDLIB-001 0.0.9.

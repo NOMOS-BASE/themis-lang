@@ -1,7 +1,7 @@
 # Zero-copy host-buffer reads for file, socket, TLS and DNS
 
 Status: design approved by the lead (ABI 0.6.0 additive bump with the four
-direct-into symbols, 1 MiB network/file direct-read cap, DNS/directory any
+direct-into symbols plus the runtime-resource task's fifth additive symbol `_themis_rt_alloc_checked` (61 -> 66 published symbols), 1 MiB network/file direct-read cap, DNS/directory any
 positive capacity, direct-into caller-buffer convention accepted as
 transitional); implementation is pending lead GO after the selfhost-dev
 output-sink change lands. The specification edits (`spec/abi/themis-abi-arm64.md`
@@ -239,7 +239,7 @@ leases would couple unrelated ownership rules.
 ### 4.1 THEMIS-ABI-001 0.6.0
 
 - Add the four rows of section 2.1 to section 3.4 and the direct-into common
-  rules paragraph. The closed published symbol count goes from 61 to 65. The
+  rules paragraph. The closed published symbol count goes from 61 to 66: the four direct-into read symbols plus the runtime-resource task's additive `_themis_rt_alloc_checked(allocator, size, align, status_ptr) -> i64` symbol (status 0 ok, 1 invalid arguments, 2 quota/OS exhaustion, 3 unknown/dead allocator; never terminates; the existing `_themis_rt_alloc` remains the implicit path). The
   revision history records a MINOR additive bump 0.5.0 -> 0.6.0; the ABI
   profile version remains 0.0.1 and no layout, register, tag or entry/exit
   rule changes.
@@ -316,6 +316,17 @@ entries.
   report.
 - `finish_runtime` behavior for host buffers is unchanged; direct-into
   creates none.
+- Resource status: host status `-11` (`HOST-E-RESOURCE`) is the agreed
+  resource/quota-failure status of host allocation-backed read paths (the
+  host-buffer producers return it when quota or OS allocation fails). The
+  direct-into functions do not allocate on their direct path and normally
+  return only their row ordinals; a provider or host resource failure may
+  still return `-11`. Every read error mapping (`fs_error_code`,
+  `net_error_code`, `tls_error_code`, `dns_error_code`, `proto_error_code`
+  and the server's `net_error_code`) maps `-11` to `STD-E-MEM-01` in addition
+  to its existing ordinals. The `std.mem.allocator`/`std.mem.region`
+  `_themis_rt_alloc_checked` status mapping is owned by the runtime-resource
+  task (not this design).
 
 ## 5. Ownership, lifetime and borrow rules
 
@@ -503,7 +514,8 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
 ## 9. Open decisions and risks
 
 1. **ABI bump 0.6.0 and pin updates (AUTHORIZED by lead).** Adding the four
-   published symbols changes the ABI section 3.4 row count from 61 to 65 and
+   published symbols plus the runtime-resource task's `_themis_rt_alloc_checked`
+   changes the ABI section 3.4 row count from 61 to 66 and
    `BINDINGS_ABI_ARTIFACT_VERSION` to 0.6.0. The lead authorized the additive
    bump and will update the release-doc, post-v1 and ABI-count pins at
    freeze. Exact pins known at design time:
@@ -526,9 +538,11 @@ use the `*_into`/`*_bytes` APIs. Add large-read fixtures (total grows from
    - `spec/abi/themis-abi-arm64.md` (0.6.0, 65 rows), `spec/stdlib/themis-stdlib.md`
      (0.0.9) and documentation-index/release docs that cite these versions;
      the release-doc pins are owned by the lead at freeze.
-   The four symbols are confirmed as the exact additive count (61 + 4 = 65);
+   The additive count is 61 + 4 direct-into + 1 `_themis_rt_alloc_checked` = 66;
    the bootstrap-private output sink symbols are not part of the published
-   count.
+   count. `spec/abi/themis-abi-arm64.md` 0.6.0 now carries the `_themis_rt_alloc_checked`
+   row and the `-11` (`HOST-E-RESOURCE`) convention; the runtime-resource owner
+   should confirm the row text when their implementation lands.
 2. **File-only scope alternative.** Reusing `_themis_rt_fs_read` gives file
    zero-copy with no new symbol and no ABI bump. It does not cover socket,
    TLS or DNS; the design includes them as the owner requested.
