@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -358,7 +358,7 @@ The TIR schema MUST be published as a versioned companion normative artifact und
 
 The first schema version MUST reserve the generation ID and versioned export fields required by the reloadable-unit contract of D-11 and D-13, so that the module identity, generation ID and versioned export table of the compiler and of every V1 standard-library module are representable in canonical TIR without a later breaking change (§11, §18, §19).
 
-The companion artifact is published under `spec/tir/` as THEMIS-TIR-SCHEMA-001; this release publishes schema version 0.0.9 and canonical form version 0.0.9 (53 instruction kinds), covering the V1 closed subset of DR-LDS-O14 and its hash re-baseline.
+The companion artifact is published under `spec/tir/` as THEMIS-TIR-SCHEMA-001; this release publishes schema version 0.0.9 and canonical form version 0.0.9 (22 type kinds, 53 instruction kinds), covering the V1 closed subset of DR-LDS-O14 and its hash re-baseline. The implementation additionally accepts the additive 0.0.10 external-reference surface (`dispatch_external`, `module.imports` and external `module_id` named types) with validator compatibility window 0.0.7 to 0.0.10; the external constructs require 0.0.10, V1 no-import modules keep emitting 0.0.9/0.0.9 with unchanged bytes and hashes and import-using per-module TIR emits 0.0.10/0.0.10. Republishing the schema artifact for 0.0.10 (54 instruction kinds and the expanded fixture corpus) is pending.
 
 TIR must represent:
 - Module and symbol identities.
@@ -838,3 +838,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.2.0 | 1 January 2027 | MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `4632291`, GATE-15 with declared limitations); version header aligned to 0.2.0; §7.1 records the TIR schema companion artifact at schema version 0.0.9 and canonical form version 0.0.9; GATE-13 is the normative standard-library gate under D-32 and AC-15/criterion 11 are recorded at the V1.1 revision; no decision value, status or normative rule changed. | THEMIS-ARCH-LANG-001 |
 | 0.2.1 | 1 January 2027 | PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no decision value, status or normative rule changed. | THEMIS-ARCH-LANG-001 |
 | 0.3.0 | 1 January 2027 | MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; the additive post-V1 companion artifacts (LSP 0.1.0, registry 0.1.1, distributed runtime 0.1.1) and the bounded post-V1 language extensions of decision [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
+| 0.4.0 | 2 January 2027 | MINOR (release-set milestone): post-V1/0.4.0 working release set; version header aligned to 0.4.0; the additive post-0.3.0 increments (ABI 0.6.0 with 69 host runtime symbols, TIR schema artifact 0.0.9 published with additive 0.0.10 acceptance (54 instruction kinds; republish pending; no-import V1 emission stays 0.0.9), registry 0.1.2 and distributed 0.1.3, selfhost 0.5.0 working record) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |

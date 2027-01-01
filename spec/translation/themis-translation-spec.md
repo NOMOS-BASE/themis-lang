@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -540,3 +540,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.2.0 — 1 January 2027: MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `4632291`, GATE-15 with declared limitations); version header aligned to 0.2.0; no translation decision, rule, TCTL rule id or conformance ID changed. The translator accepts the TIR 0.0.7/0.0.8/0.0.9 compatibility window at the closure and the recorded translator suite is 51 of 51 cases.
 - 0.2.1 — 1 January 2027: PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases.
 - 0.3.0 — 1 January 2027: MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases and the mutation campaign re-run leaves no surviving mutant.
+- 0.4.0 — 2 January 2027: MINOR (release-set milestone): 0.4.0 working release set; version header aligned to 0.4.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is unchanged and the E14 mutation re-anchor for 0.4.0 is pending final verification.

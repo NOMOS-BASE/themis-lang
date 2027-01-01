@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1/R2 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md). Post-0.3.0 unreleased increments at current HEAD are covered in the second quick tour and in [CHANGELOG Unreleased](../CHANGELOG.md#unreleased); they set no new release set, version or tag.
+> **Release set 0.4.0.** This guide describes release set 0.4.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 that consolidates the additive work after the 0.3.0 post-V1 expansion release. The pipeline, benchmark and verifier outputs below were refreshed with published TIR schema 0.0.9 (the implementation accepts additive 0.0.10; V1 no-import emission 0.0.9; import-using per-module TIR 0.0.10; schema republish pending), grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and ABI 0.6.0. Release 0.4.0 adds module imports stages 2a-3a, package manifest 1.1 and the module table, native runtime resources R1/R2 plus the task-32 R3 slice, compiler resource flags with a non-normative performance baseline, selfhost 0.5.0 with R6 checker acceptance 40/40, and the R9 native backend subset with its audit toolkit. Release 0.3.0 added `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded 0.3.0 selfhost bootstrap; the 0.1.0, 0.2.0, 0.2.1 and 0.3.0 recorded values remain history in the [CHANGELOG](../CHANGELOG.md). Release notes draft: [v0.4.0](releases/v0.4.0.md).
 
 ## 0. Purpose and scope
 
@@ -14,8 +14,10 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.3.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the
-bounded post-V1 expansion with declared limitations at release set 0.3.0. The
+0.4.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the
+bounded post-V1 expansion with declared limitations at release set 0.3.0;
+release set 0.4.0 is a MINOR release-set milestone that consolidates the
+additive post-0.3.0 increments and adds no gate. The
 V1.1/V1.2 closure work packages WP-26 to WP-35 are complete and WP-36 to WP-41
 record the post-V1 expansion. The project claims no production readiness and sets no
 1.0.0 version. The native path covers one target (macOS Apple Silicon ARM64)
@@ -64,7 +66,7 @@ You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
 each level's pass set is declared in the build record and in the TCB manifests
 (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
-Release set 0.3.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
+Release set 0.4.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
 
 ## 2. Build the compiler
 
@@ -626,13 +628,17 @@ is not full V1 self-hosting. See the
 [feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
 GATE-16 record for the full list of bounded slices and retained limits.
 
-### Post-0.3.0 unreleased increments quick tour (current HEAD)
+### Release set 0.4.0 quick tour
 
-These working increments landed after the `v0.3.0` tag; they are not part of release set 0.3.0 and set no new version or tag.
+These commands exercise the increments included in release set 0.4.0. The `v0.4.0` tag and final full-conformance/cargo/mutation pins are pending final verification; the suite records below are the tracked records at the release-set 0.4.0 draft.
 
 ```
-# Module imports prototype: 43 cases (9 positive, 34 negative)
+# Module imports prototype (stages 2a-3a): 43 cases (9 positive, 34 negative)
 python3 tests/imports/run_imports_suite.py
+
+# Packages and module table: 56 cases (13 module manifest/table + 2 published seed/check-tool cases)
+python3 tests/packages/run_packages_suite.py
+$B/themis-pkg module-table --manifest <manifest> --lock <lock> --json
 
 # Zero-copy direct-into reads: 12 fixtures, zero host-buffer allocations/copies on the declared paths
 python3 tests/zero-copy/run_zero_copy_suite.py
@@ -640,15 +646,24 @@ python3 tests/zero-copy/run_zero_copy_suite.py
 # Runtime resource wrapper and R1 memory quota: ALL 26 CHECKS PASS
 python3 tests/runtime-resources/run_runtime_resources_suite.py
 
-# Bounded task scheduler and R2 CPU/task/thread limits (host-runtime 136 tests)
+# Runtime R1/R2 plus task-32 R3 slice and scheduler (host-runtime 151 tests)
 cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime
 
-# Self-hosted bootstrap (447 checks: 105 SB-0.1 + 340 full-language corpus + 1 generator + 1 gate)
+# Compiler resource flags and deterministic performance checks (21/21; non-normative baseline in BASELINE.*)
+python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-baseline
+
+# Self-hosted bootstrap (447 checks: 105 SB-0.1 + 340 corpus + 1 generator + 1 gate; R6 checker 40/40)
 python3 scripts/build_selfhost.py --check
 python3 tests/selfhost/run_selfhost_suite.py
+
+# R9 native backend subset (8 cases: 7 supported + 1 fail-closed) and independent audit toolkit (45 self-tests)
+python3 tests/selfcontained/run_backend_subset.py --work-dir /tmp/themis-backend-subset --write-results
+python3 tests/selfcontained-audit/run_selfcontained_audit.py
 ```
 
-Module imports stage 2c is an opt-in prototype with merged lowering still the default (`--separate` enables per-module objects, deterministic link, link verifier and build plan); no per-module checker, full separate compilation, runtime loader or package integration is claimed. TIR 0.0.10 is accepted additively by the implementation (compatibility window 0.0.7 to 0.0.9; V1 no-import modules keep 0.0.9), while the published TIR schema artifact remains 0.0.9. Diagnostics registry 0.0.8 carries 140 codes (150 diagnostics cases); ABI 0.6.0 has 69 host runtime symbols and 149 bindings; the standard library 0.0.9 records 367 of 367 fixtures; the registry and distributed suites record 55 of 55 and 49 of 49 cases at 0.1.2 with `--max-connections` (default 128, range 1 to 4096) and accept-path 503 overload. Runtime R1/R2 are native-only (R1 memory quota with exit 70 and checked allocator; R2 CPU budget/rate, exit 71, and task/thread caps), and VM/post/dist enforcement plus low-cap stress remain R3. Zero-copy is limited to the declared direct-into paths with host-buffer fallback. The selfhost bootstrap at 0.5.0 covers R1-R4, the R5 post-V1 IFC/refinement subset and R6.0-R6.5 checker acceptance (R6 40/40), with Option A fragments and `--jobs`/`--memory-limit` flags; R6.6, full registered-diagnostics parity and spans remain open. The self-contained compiler is a design plus S2/S3 native Mach-O spike (template and TIR constant-return modes; independent audit toolkit self-tests 45/45 and both targets PASS, seed generator boundary FAIL with 32 errors) only; R9.0-R9.7 are not implemented and no self-contained compiler claim is made, and no performance baseline is tracked.
+Module imports stage 3a checks and lowers each reachable module against its direct providers' interface records for `--separate`/`--emit-module-tir`; merged lowering remains the default and plain `--check` still type checks the merged module. Generic exported functions, traits/impls, conversion relations, cross-module function values, third-module provider types, `--lib --separate`, external enum layout, a runtime loader and package/MVS/store integration in the build driver are not claimed. Package manifest schema 1.1 and `themis.package_module_table.v1` are published in THEMIS-PKG-001 0.1.0 (schema 1.0 remains accepted); the build driver does not yet consume the table.
+
+The published TIR schema artifact remains 0.0.9 (schema and canonical form 0.0.9; 22 type kinds, 53 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds; fixtures TIR-01..49 and N01..32); the implementation accepts additive TIR 0.0.10 with validator window 0.0.7 to 0.0.10, and `module.imports`, external `module_id` named types and `dispatch_external` require 0.0.10. V1 no-import modules keep emitting 0.0.9/0.0.9 with unchanged bytes and hashes and import-using per-module TIR emits 0.0.10; the TIR schema republish for 0.0.10 is pending. The TIR suite records 61 fixtures (28 roundtrip, 2 unsupported, 16 negative, 15 external). Diagnostics registry 0.0.8 carries 140 codes (150 diagnostics cases); ABI 0.6.0 has 69 host runtime symbols and 149 bindings; the standard library 0.0.9 records 367 of 367 fixtures; the registry and distributed suites record 55 of 55 and 49 of 49 cases at 0.1.2 and 0.1.3 respectively, with `--max-connections` (default 128, range 1 to 4096) and accept-path 503 overload. Runtime R1/R2 are native-only (R1 memory quota with exit 70 and checked allocator; R2 CPU budget/rate, exit 71, and task/thread caps); task-30 fixes cover arena-owned host-buffer invalidation, the `fs_read` 1 MiB bound, the CPU-budget `0`/`auto` contract and core-var mirroring; the task-32 R3 slice adds native low-cap/soak stress (8 tests), VM/post startup contract validation plus CPU-budget checks (exit 71), post detached-task caps, and dist startup validation with CPU-budget overrun mapped to `DIST-ERR-RESOURCE`; VM/post/dist record 31/19/47 crate tests. Full VM/post/dist heap accounting and implicit memory fail-fast, distributed per-invocation overrides, memory-pressure/swap checks and extended low-cap/soak matrices remain open. Zero-copy is limited to the declared direct-into paths with host-buffer fallback. Compiler `--jobs`/`--memory-limit`/`--resource-report` flags are implemented for stage0 with the 85 percent policy and reports; single-file stage0 flags do not create parallelism; stage0 `--memory-limit` is enforced on each driver process by the 50 ms in-process RSS watchdog (exit 70 `RES-E-COMPILER-MEMORY`), while clang/linker children are not sampled and per-child admission remains future work; the measured baseline is non-normative and excluded from hashes/provenance. The selfhost bootstrap at 0.5.0 covers R1-R4, the R5 post-V1 IFC/refinement subset and R6.0-R6.5 checker acceptance (40/40 on stage1 and stage2, with five positives built and run and one check-only), Option A fragments and `--jobs`/`--memory-limit`; R6.6, full registered-diagnostics parity and spans remain open. The R9 backend subset records 8 cases (7 supported TIR programs plus one fail-closed unsupported case) and 8 audited artifacts PASS; the independent audit toolkit records 45/45 self-tests and a seed generator boundary FAIL (32 errors) because the generator still uses C/Rust/stage0/clang; C1/C2/C3 fixed point does not exist, R9.0-R9.7 are not implemented, and no self-contained compiler claim is made.
 
 ## 6. Scope and limitations
 
@@ -709,23 +724,27 @@ State your expectations against these recorded limits.
   (`docs/plan/build-plan.md`, Declared limitations).
 - **Standard library.** The 27 delivered standard-library modules under `std/`
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
-  (THEMIS-STDLIB-001 0.0.9 at current HEAD; release set 0.3.0 recorded 0.0.8) with fixtures under
+  (THEMIS-STDLIB-001 0.0.9 in release set 0.4.0; the 0.3.0 release recorded 0.0.8) with fixtures under
   [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 367 of 367 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the current tracked run. The examples
   in this guide use only the core subset and none of the standard library.
-- **Design stage.** The specification set is at version 0.3.0; the project is
+- **Design stage.** The specification set is at version 0.4.0; the project is
   an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate
-  GATE-16 recorded, and it sets no 1.0.0 version. Do not treat the compiler as
+  GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.4.0 is a MINOR
+  release-set milestone that adds no gate; its `v0.4.0` tag is pending final
+  verification. Do not treat the compiler as
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and
   no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1-R4/R5/R6
-  working-record self-hosting (not full V1 self-hosting). Post-0.3.0 unreleased
-  increments are bounded: imports remain a prototype with merged lowering
-  default; runtime R1/R2 are native-only; zero-copy is path-limited; selfhost
-  R6.6 diagnostics/span/checker items remain open; the self-contained compiler
-  is a design and S2/S3 spike with R9.0-R9.7 unimplemented; no performance
-  baseline is tracked.
+  working-record self-hosting (not full V1 self-hosting). Release-set 0.4.0 increments are bounded:
+  imports remain a prototype with merged lowering default and the plain
+  `--check` path still merged, the package module table is not yet consumed by
+  the build driver, runtime R1/R2 plus the task-32 R3 slice are native-only with full VM/post/dist heap accounting, distributed per-invocation overrides and unenforced dist memory/jobs/task/thread caps, and extended low-cap/soak still open; stage0 `--memory-limit` is enforced on the driver process by the 50 ms RSS watchdog (exit 70 `RES-E-COMPILER-MEMORY`) while clang/linker children are not sampled and per-child admission remains future work; zero-copy is
+  path-limited, the performance baseline is non-normative, selfhost R6.6
+  diagnostics/span/checker items remain open, and the self-contained compiler
+  is a design and native backend TIR-subset prototype with C1/C2/C3 fixed point
+  and R9.0-R9.7 unimplemented.
 
 ## 7. Where to read next
 
@@ -736,11 +755,11 @@ State your expectations against these recorded limits.
 | [Language Design Specification](../spec/language/themis-language-design-spec.md) | Source syntax, types, memory, effects and concurrency. |
 | [Themis Grammar v1](../spec/grammar/themis-grammar-v1.md) | Accepted grammar and the closed supported subset. |
 | [Apple ARM64 ABI Profile and Execution Model](../spec/abi/themis-abi-arm64.md) | Entry point, exit-status mapping, symbol naming, host runtime symbols and the defined-behaviour boundary. |
-| [TIR Schema](../spec/tir/themis-tir-schema.md) and [VM Bytecode Format](../spec/bytecode/themis-bytecode.md) | Canonical TIR 0.0.9 and the bytecode container and instruction set. |
+| [TIR Schema](../spec/tir/themis-tir-schema.md) and [VM Bytecode Format](../spec/bytecode/themis-bytecode.md) | Canonical TIR 0.0.9 (implementation accepts additive 0.0.10; V1 no-import emission stays 0.0.9) and the bytecode container and instruction set. |
 | [Diagnostics Schema and Code Registry](../spec/diagnostics/themis-diagnostics-registry.md) | Stable diagnostic codes and their text. |
 | [Native Conformance Suite](../tests/native/RESULTS.md) and its [feature map](../tests/native/FEATURE-MAP.md) | Recorded native, ABI, debug, provenance, VM and negative results. |
 | [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |
 | [Examples](../examples/README.md) | The four example programs with their expected results. |
 | [LSP editor protocol](../spec/lsp/themis-lsp.md), [remote registry](../spec/registry/themis-registry.md) and [distributed runtime](../spec/distributed/themis-distributed-runtime.md) | The post-V1 companion artifacts and their bounded contracts. |
-| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.3.0 delivers, its evidence and its declared limitations. |
+| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.4.0 delivers, its evidence and its declared limitations. |
 | [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |

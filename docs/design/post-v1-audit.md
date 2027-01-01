@@ -5,10 +5,15 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
-Post-0.3.0 note: this document is the historical independent audit of release
-set 0.3.0 at the frozen release tree. Post-0.3.0 unreleased working increments
-at current HEAD are recorded in [CHANGELOG Unreleased](../../CHANGELOG.md#unreleased)
-and the build plan; they are not covered by this 0.3.0 audit.
+Post-0.3.0 / release 0.4.0 note: this document is the historical independent
+audit of release set 0.3.0 at the frozen release tree. Release set 0.4.0
+(2 January 2027) is a MINOR release-set milestone that adds no gate; its
+increments are recorded in [CHANGELOG 0.4.0](../../CHANGELOG.md#040---2027-01-02),
+the [build plan](../plan/build-plan.md) 0.4.0 record and the
+[release notes draft](../releases/v0.4.0.md). This 0.3.0 audit does not cover
+those increments, and no separate independent 0.4.0 whole-repo audit or 0.4.0
+audit sign-off is claimed in the repository at this draft; final verification
+and the `v0.4.0` tag are pending.
 
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic
