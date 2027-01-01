@@ -46,9 +46,12 @@ echo "selfhost-bootstrap: output directory $OUT"
 echo "selfhost-bootstrap: stage0 seed $THEMIS_LOWER / $THEMIS_BUILD"
 
 # Host runtime static library (needed only for the C launcher's framework links
-# and the generated code's host runtime symbols).
+# and the generated code's host runtime symbols). Production archive policy:
+# opt-level=2 with one codegen unit (deterministic for the fixed archive
+# basename; see docs/design/runtime-performance-plan.md and the compiler
+# build.rs, which uses the same flags and embeds the archive in themis-build).
 "$RUSTC" --crate-name themis_host_runtime --edition 2021 --crate-type staticlib \
-  -C opt-level=0 -o "$OUT/libthemis_host_runtime.a" "$ROOT/compiler/crates/host-runtime/src/lib.rs"
+  -C opt-level=2 -C codegen-units=1 -o "$OUT/libthemis_host_runtime.a" "$ROOT/compiler/crates/host-runtime/src/lib.rs"
 
 patch_budget() {
   python3 - "$1" "$2" "$LIMIT" <<'PY'

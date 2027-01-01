@@ -16,7 +16,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py
 
 The runner builds the release stage0 tools
 (`themis-build`, `themis-lower`, `themis-check`, `tir-check`, `themis-run`) and
-the standalone Rust benchmark fixture, runs 21 deterministic checks, and prints
+the standalone Rust benchmark fixture, runs 24 deterministic checks, and prints
 one line per check. `--write-results` rewrites `RESULTS.json` / `RESULTS.md`;
 `--write-baseline` rewrites the non-normative `BASELINE.json` / `BASELINE.md`;
 `--no-build` reuses existing release stage0 binaries (the Rust fixture is still
@@ -47,6 +47,9 @@ host-runtime archive.
 | Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`adfd1b66...` expected at this revision) |
 | Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
 | Stage0 watchdog | default auto policy report arms the 50 ms own-process RSS watchdog at effective 85% limit; `themis-lower`/`themis-build --lib`/`themis-check` on selfhost source under `--memory-limit 64MiB` | default report `watchdog` fields match effective budget; 64 MiB runs exit ordinary 70 with `RES-E-COMPILER-MEMORY` (no signal) | low-cap time-to-fail recorded in BASELINE.json `compiler.watchdog_low_cap` |
+| Host-runtime archive build | `compiler/crates/llvm/build.rs` and `scripts/selfhost-bootstrap.sh` use `-C opt-level=2 -C codegen-units=1`; archive rebuilt twice; `nm` symbol count | production archive repeat-build byte-identical, 69 `_themis_rt_*` symbols, differs from opt0 | archive build time/size in `BASELINE.json` `archive_runtime.archive` |
+| Archive-linked before/after | C ABI benchmark `fixtures/archive_bench.c` linked directly to opt0 and production archives: scheduler, allocator, fs direct/fallback, TLS loopback, TCP loopback | counters verified for both archives; opt0 vs opt2 both exit 0 | `archive_runtime.before_opt0` vs `after_opt2_cgu1` + `speedups` |
+| Selfhost archive equivalence | same stage1 object linked with opt0 and opt2+cgu1 archives; selfhost self-compile run with each | both exit 0 and produce byte-identical TIR; `perf_selfhost_stage1_compile` checks production output | `compiler.selfhost_stage1_compile` vs `_opt0_archive` + `selfhost_archive_speedup` |
 | Parallel workspace | `themis-build --workspace fixtures/workspace_parallel --separate --emit-module-objects` at `--jobs 1` vs `--jobs 3` | 3 module objects + executable byte-identical; 3 objects present | median wall time, speedup, peak RSS for each job count |
 | App runtime memory/allocator | native Themis fixtures built from `std.mem.allocator`: 64 MiB allocate/release (`hold_64mib`) and 512 x 4 MiB churn | both exit 0; direct and `themis-run`-wrapped churn exit 0 | median wall time, peak RSS, allocation ops/s, wrapper overhead |
 | Scheduler | host-runtime public task ABI: 262144 explicit tasks in 64-task batches, `THEMIS_RESOURCE_JOBS=8`, `THEMIS_RESOURCE_MAX_TASKS=256` | all tasks spawned+joined, refused=0, bad_join=0 | tasks/s, wall time, peak RSS |
@@ -91,6 +94,18 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   `docs/design/compiler-resource-manager.md` section 5.7). `--jobs` bounds only
   the parallel `--separate` module-object pool; single-file tools have effective
   concurrency 1.
+- Production host-runtime archive flags are `-C opt-level=2 -C codegen-units=1`
+  (archive build ~2 s, ~19.7 MB at this record) and are byte-deterministic only
+  for the fixed `libthemis_host_runtime.a` basename; build.rs/OUT_DIR and
+  bootstrap launcher use that basename. Changing archive bytes changes linked
+  Themis executable hashes; `tests/native/RESULTS.json` `stable_hashes`
+  (e2e/opt/wp27 exe hashes) are the known tracked pins to refresh, while TIR
+  and stage1/stage2 object digests are unchanged. Other harnesses that build
+  their own archive at opt0 (tests/selfhost runners, stdlib harness,
+  runtime-resources suite, run_macho_backend.py) are intentionally separate
+  debug/verification builds and are listed as residual refresh sites in
+  `docs/design/runtime-performance-plan.md`; `tests/runtime-perf` uses the
+  production flags for archive-linked checks.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
   document; only the low-risk parallel `--separate` and stage0 resource flags
   are implemented here.

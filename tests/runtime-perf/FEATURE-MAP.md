@@ -21,7 +21,9 @@ and
 | PGO/LTO/SIMD/backend pass tuning investigation | `docs/design/runtime-performance-plan.md` sections 4-5; toolchain capability probe and optional LTO/PGO measurements; `--opt O0/O1/O2` existing opt-in | measured where run (see plan/baseline notes) | investigated; no default build-profile/TCB change adopted |
 | Async/non-blocking I/O investigation | `docs/design/runtime-performance-plan.md`; TLS/TCP/fs baseline provides before numbers | `tls`, `network`, `zero_copy` | investigated/plan; no async rewrite (host-runtime/std out of scope) |
 | Process-isolated exec bridge overhead investigation | `perf_exec_bridge_spawn_floor` (30 isolated spawns of the tiny Themis executable exit 0); `docs/design/runtime-performance-plan.md` section 5.2 (spawn + 5 ms poll analysis); `--separate` cross-process clang comparison in `perf_parallel_separate_build` | `exec_bridge.spawns`, `median_per_spawn_ms`, samples | investigated and spawn floor measured; no dist change |
-| Reproducibility/TCB/ABI safety of any optimization | artifact byte-identity across resource flags (`perf_stage0_build_flags_and_report`), object/executable identity across `--jobs` (`perf_parallel_separate_build`), closed provenance unchanged; plan records rejected non-reproducible options (`target-cpu=native`, default PGO/LTO profile changes) | - | implemented checks; plan documents limits |
+| Host-runtime static archive optimized for production | `perf_host_runtime_archive_optimized` (build.rs + bootstrap flags, repeat-build byte identity, 69 symbols, differs from opt0); `perf_selfhost_archive_equivalence` (same stage1 object with opt0 vs opt2+cgu1 yields byte-identical selfhost TIR); `docs/design/runtime-performance-plan.md` section 3.4 | `archive_runtime.archive` (bytes/build time/RSS/hash), `compiler.selfhost_stage1_compile_opt0_archive` vs `selfhost_stage1_compile` + speedup | implemented: `-C opt-level=2 -C codegen-units=1` in `llvm/build.rs` and `scripts/selfhost-bootstrap.sh`; deterministic fixed-basename archive; TCB C9c unchanged (build.rs outside `llvm/src`) |
+| Archive-linked before/after across runtime categories | `perf_archive_bench` (C ABI benchmark linked to opt0 and opt2 archives: scheduler, allocator, fs direct/fallback, TLS, TCP counters); existing `perf_scheduler_explicit_tasks`, `perf_zero_copy_large_read`, `perf_tls_loopback_handshakes`, `perf_network_tcp_loopback` use release rlib | `archive_runtime.before_opt0`/`after_opt2_cgu1`/`speedups`; prior task-24 snapshot `BASELINE-before.json` | implemented; archive-linked wins measured (scheduler, fallback fs, TCP); direct fs/TLS near parity; `lto=fat` measured as candidate not default |
+| Reproducibility/TCB/ABI safety of any optimization | artifact byte-identity across resource flags (`perf_stage0_build_flags_and_report`), object/executable identity across `--jobs` (`perf_parallel_separate_build`), archive repeat-build byte identity and selfhost TIR identity across archive flags (`perf_host_runtime_archive_optimized`, `perf_selfhost_archive_equivalence`), closed provenance unchanged; plan records rejected non-reproducible options (`target-cpu=native`, default PGO/LTO profile changes) | archive and selfhost before/after metrics | implemented checks; plan documents limits and pins to refresh (native exe hashes, test harness archive build sites) |
 
 ## Not covered / non-claims
 
@@ -37,6 +39,14 @@ and
   single-host kernel copy, not a physical network.
 - Async/non-blocking I/O, PGO/LTO profile adoption, SIMD target tuning and
   exec-bridge changes are investigated in the plan but not implemented; the
-  measured low-risk wins are the stage0 resource flags and bounded parallel
-  `--separate` object builds.
+  measured low-risk wins are the stage0 resource flags, bounded parallel
+  `--separate` object builds and the optimized host-runtime archive
+  (`-C opt-level=2 -C codegen-units=1`). `lto=fat` archive was measured
+  (smaller bytes, same runtime in this benchmark) but not adopted as default.
+- Changing archive bytes changes linked native executable hashes: refresh
+  `tests/native/RESULTS.json` `stable_hashes` e2e/opt/wp27 exe hashes (outside
+  this suite's write scope) and any release evidence citing them; selfhost
+  TIR/stage1/stage2 object digests are unchanged. Test-harness archive builds
+  left at opt0 (tests/selfhost runners, stdlib harness, runtime-resources,
+  run_macho_backend.py) are residual refresh sites.
 - VM/post/dist performance is outside this suite.

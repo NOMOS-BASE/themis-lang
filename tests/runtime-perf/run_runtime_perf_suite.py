@@ -66,6 +66,12 @@ PARALLEL_WORKSPACE = HERE / "fixtures" / "workspace_parallel"
 SELFHOST_SOURCE = ROOT / "selfhost" / "compiler.themis"
 SELFHOST_LAUNCHER = ROOT / "selfhost" / "launcher.c"
 HOST_RUNTIME_SRC = ROOT / "compiler" / "crates" / "host-runtime" / "src" / "lib.rs"
+ARCHIVE_BENCH_SRC = HERE / "fixtures" / "archive_bench.c"
+# Production archive policy (compiler/crates/llvm/build.rs and
+# scripts/selfhost-bootstrap.sh): opt-level=2, one codegen unit.
+ARCHIVE_PROD_FLAGS = ["-C", "opt-level=2", "-C", "codegen-units=1"]
+# Before baseline for the archive-linked workloads (task-24/1e569b0 behavior).
+ARCHIVE_OPT0_FLAGS = ["-C", "opt-level=0"]
 RESULT_SCHEMA = "themis.runtime_perf.result.v1"
 BASELINE_SCHEMA = "themis.runtime_perf.baseline.v1"
 FAST_REPEATS = 3
@@ -354,16 +360,28 @@ class Suite:
                 compiler_metrics["stage0_build_stage1_object"] = {
                     "seconds": build["wall_seconds"], "max_rss_bytes": build["max_rss_bytes"]}
 
-            # Build the host-runtime archive and link the selfhost stage1
-            # launcher. These build steps are setup, not measured compile work.
+            # Build the production (opt2+cgu1) archive and the previous opt0
+            # archive, link the same stage1 object with each, and run both
+            # self-compiles. This isolates the archive build effect on the
+            # selfhost workload and proves identical TIR output.
             archive = self.work / "libthemis_host_runtime.a"
             archive_proc = run_checked(
                 [find_rustc(), "--crate-name", "themis_host_runtime", "--edition", "2021",
-                 "--crate-type", "staticlib", "-C", "opt-level=0", "-o", archive, HOST_RUNTIME_SRC],
+                 "--crate-type", "staticlib", *ARCHIVE_PROD_FLAGS, "-o", archive, HOST_RUNTIME_SRC],
+                timeout=600,
+            )
+            opt0_dir = self.work / "archive-opt0"
+            opt0_dir.mkdir(parents=True, exist_ok=True)
+            archive_opt0 = opt0_dir / "libthemis_host_runtime.a"
+            archive_opt0_proc = run_checked(
+                [find_rustc(), "--crate-name", "themis_host_runtime", "--edition", "2021",
+                 "--crate-type", "staticlib", *ARCHIVE_OPT0_FLAGS, "-o", archive_opt0, HOST_RUNTIME_SRC],
                 timeout=600,
             )
             stage1 = self.work / "stage1"
+            stage1_opt0 = self.work / "stage1-opt0"
             link_proc = None
+            link0_proc = None
             if archive_proc.returncode == 0:
                 link_proc = run_checked(
                     ["/usr/bin/clang", "-target", "arm64-apple-macosx14.0.0", "-O0",
@@ -371,10 +389,18 @@ class Suite:
                      "-framework", "Security", "-framework", "CoreFoundation", "-o", stage1],
                     timeout=600,
                 )
+            if archive_opt0_proc.returncode == 0:
+                link0_proc = run_checked(
+                    ["/usr/bin/clang", "-target", "arm64-apple-macosx14.0.0", "-O0",
+                     SELFHOST_LAUNCHER, stage1_object, archive_opt0,
+                     "-framework", "Security", "-framework", "CoreFoundation", "-o", stage1_opt0],
+                    timeout=600,
+                )
             link_ok = link_proc is not None and link_proc.returncode == 0 and stage1.exists()
-            self.check("perf_selfhost_stage1_launcher_linked", link_ok,
-                       "stage1 executable built" if link_ok else
-                       "archive/link failed: %s" % ((archive_proc.stderr or (link_proc.stderr if link_proc else "")).strip()[-300:]))
+            link0_ok = link0_proc is not None and link0_proc.returncode == 0 and stage1_opt0.exists()
+            self.check("perf_selfhost_stage1_launcher_linked", link_ok and link0_ok,
+                       "stage1 executables built (opt0 and opt2 archives)" if link_ok and link0_ok else
+                       "archive/link failed: %s" % ((archive_proc.stderr or (link_proc.stderr if link_proc else "") or (link0_proc.stderr if link0_proc else "")).strip()[-300:]))
             if link_ok:
                 out_tir = self.work / "stage1_out.tir.json"
                 compile_run = run_measured(
@@ -389,6 +415,7 @@ class Suite:
                         "output_bytes": out_tir.stat().st_size,
                         "output_sha256": sha256_file(out_tir),
                         "flags": ["--memory-limit", "3072", "--jobs", "2"],
+                        "archive": "opt2+cgu1",
                     }
                     self.check("perf_selfhost_stage1_compile", True,
                                "exit 0; bytes=%d; sha256=%s" % (
@@ -401,6 +428,39 @@ class Suite:
                                    compile_run["stdout"].strip()[-200:]))
                     compiler_metrics["selfhost_stage1_compile"] = {
                         "seconds": compile_run["wall_seconds"], "max_rss_bytes": compile_run["max_rss_bytes"]}
+                # opt0-archive comparison on the same stage1 object/source.
+                eq_problems: list[str] = []
+                if link0_ok:
+                    out_tir0 = self.work / "stage1_out_opt0.tir.json"
+                    compile0 = run_measured(
+                        [stage1_opt0, "--memory-limit", "3072", "--jobs", "2",
+                         SELFHOST_SOURCE, out_tir0], timeout=600,
+                    )
+                    ok0 = compile0["returncode"] == 0 and out_tir0.exists() and out_tir0.stat().st_size > 0
+                    if ok0:
+                        compiler_metrics["selfhost_stage1_compile_opt0_archive"] = {
+                            "seconds": compile0["wall_seconds"],
+                            "max_rss_bytes": compile0["max_rss_bytes"],
+                            "output_bytes": out_tir0.stat().st_size,
+                            "output_sha256": sha256_file(out_tir0),
+                            "archive": "opt0",
+                        }
+                        if ok and sha256_file(out_tir) != sha256_file(out_tir0):
+                            eq_problems.append("stage1 TIR differs between opt0 and opt2 archives")
+                    else:
+                        eq_problems.append("opt0-archive stage1 compile exit %d: %s" % (
+                            compile0["returncode"], compile0["stderr"].strip()[-200:]))
+                else:
+                    eq_problems.append("opt0-archive stage1 link failed")
+                if not ok:
+                    eq_problems.append("production-archive stage1 compile failed")
+                self.check("perf_selfhost_archive_equivalence", not eq_problems,
+                           "same stage1 object linked with opt0 vs opt2+cgu1 archives produces byte-identical selfhost TIR"
+                           if not eq_problems else "; ".join(eq_problems))
+                if "selfhost_stage1_compile" in compiler_metrics and "selfhost_stage1_compile_opt0_archive" in compiler_metrics:
+                    before = compiler_metrics["selfhost_stage1_compile_opt0_archive"]["seconds"]
+                    after = compiler_metrics["selfhost_stage1_compile"]["seconds"]
+                    compiler_metrics["selfhost_archive_speedup"] = before / after if after > 0 else 0.0
         self.metrics["compiler"] = compiler_metrics
 
     # -- stage0 resource flags -----------------------------------------
@@ -956,6 +1016,189 @@ class Suite:
                 "mib_per_second": (tcp_bytes / (1024 * 1024)) / seconds if seconds > 0 else 0.0,
             }
 
+    # -- production archive before/after ---------------------------------
+    def archive_bench_workloads(self) -> None:
+        """Build opt0 and opt2+cgu1 archives, verify determinism/symbols and
+        benchmark the C ABI runtime through the archive itself (scheduler,
+        allocator, direct/fallback fs, TLS, TCP). Timings are baseline-only
+        (BEFORE=opt0 vs AFTER=production); checks assert counters, symbols and
+        byte-deterministic archive output."""
+        work = self.work / "archive"
+        work.mkdir(parents=True, exist_ok=True)
+        archive_problems: list[str] = []
+
+        build_rs = (ROOT / "compiler" / "crates" / "llvm" / "build.rs").read_text()
+        bootstrap = (ROOT / "scripts" / "selfhost-bootstrap.sh").read_text()
+        if 'arg("opt-level=2")' not in build_rs or 'arg("codegen-units=1")' not in build_rs:
+            archive_problems.append("compiler/crates/llvm/build.rs does not compile host-runtime with opt-level=2/codegen-units=1")
+        if "opt-level=2 -C codegen-units=1" not in bootstrap:
+            archive_problems.append("scripts/selfhost-bootstrap.sh does not use opt-level=2/codegen-units=1")
+
+        def build_archive(directory: Path, flags: list[str]) -> dict:
+            directory.mkdir(parents=True, exist_ok=True)
+            output = directory / "libthemis_host_runtime.a"
+            proc = run_measured(
+                [find_rustc(), "--crate-name", "themis_host_runtime", "--edition", "2021",
+                 "--crate-type", "staticlib", *flags, "-o", output, HOST_RUNTIME_SRC],
+                timeout=600,
+            )
+            if proc["returncode"] != 0 or not output.exists():
+                raise RuntimeError("rustc archive failed: %s" % proc["stderr"].strip()[-300:])
+            return {
+                "path": output,
+                "seconds": proc["wall_seconds"],
+                "max_rss_bytes": proc["max_rss_bytes"],
+                "bytes": output.stat().st_size,
+                "sha256": sha256_file(output),
+            }
+
+        try:
+            prod_a = build_archive(work / "prod-a", ARCHIVE_PROD_FLAGS)
+            prod_b = build_archive(work / "prod-b", ARCHIVE_PROD_FLAGS)
+            opt0 = build_archive(work / "opt0", ARCHIVE_OPT0_FLAGS)
+        except Exception as exc:  # noqa: BLE001
+            archive_problems.append("archive build failed: %s" % exc)
+            prod_a = prod_b = opt0 = None
+
+        if prod_a and prod_b and opt0:
+            if prod_a["sha256"] != prod_b["sha256"]:
+                archive_problems.append("production archive is not byte-deterministic across builds")
+            if prod_a["sha256"] == opt0["sha256"]:
+                archive_problems.append("production archive equals the opt-level=0 archive")
+            if prod_b["sha256"] != prod_a["sha256"]:
+                archive_problems.append("prod-b hash mismatch")
+            nm = run_checked(["/usr/bin/nm", str(prod_a["path"])], timeout=60)
+            symbols = set()
+            for line in nm.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 3 and parts[-2] == "T" and parts[-1].startswith("_themis_rt_"):
+                    symbols.add(parts[-1])
+            if len(symbols) != 69:
+                archive_problems.append("production archive exports %d _themis_rt_ symbols, expected 69" % len(symbols))
+        self.check("perf_host_runtime_archive_optimized", not archive_problems,
+                   "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (%d bytes, sha %s); 69 ABI 0.6.0 symbols; differs from opt0"
+                   % (prod_a["bytes"], prod_a["sha256"][:16]) if not archive_problems and prod_a else "; ".join(archive_problems))
+        if archive_problems or not prod_a:
+            return
+
+        benches: dict[str, Path] = {}
+        build_problems: list[str] = []
+        for tag, item in (("opt0", opt0), ("opt2", prod_a)):
+            exe = work / ("archive-bench-" + tag)
+            proc = run_checked(
+                ["/usr/bin/clang", "-target", "arm64-apple-macosx14.0.0", "-O2",
+                 ARCHIVE_BENCH_SRC, item["path"], "-pthread",
+                 "-framework", "Security", "-framework", "CoreFoundation", "-o", exe],
+                timeout=300,
+            )
+            if proc.returncode != 0 or not exe.exists():
+                build_problems.append("archive-bench %s link failed: %s" % (tag, (proc.stderr or proc.stdout).strip()[-300:]))
+            else:
+                benches[tag] = exe
+        if build_problems:
+            self.check("perf_archive_bench", False, "; ".join(build_problems))
+            return
+
+        certs = ROOT / "compiler" / "crates" / "host-runtime" / "tests" / "certs"
+        data_file = work / "read-8mib.bin"
+        data_file.write_bytes(b"Z" * (8 * 1024 * 1024))
+        fs_bytes = 8 * 1024 * 1024 * 128
+
+        def workload_command(tag: str, kind: str) -> list[str]:
+            exe = benches[tag]
+            if kind == "scheduler":
+                return [exe, "scheduler", "262144"]
+            if kind == "alloc":
+                return [exe, "alloc", "4096"]
+            if kind == "fs_direct":
+                return [exe, "fs", data_file, "128", "1048576", "direct"]
+            if kind == "fs_fallback":
+                return [exe, "fs", data_file, "128", "65536", "fallback"]
+            if kind == "tls":
+                return [exe, "tls", certs / "server.crt", certs / "server.key", certs / "ca.crt", "256"]
+            if kind == "tcp":
+                return [exe, "tcp", "1073741824", "65536"]
+            raise ValueError(kind)
+
+        def expected_counters(kind: str, doc: dict) -> list[str]:
+            wrong = []
+            if kind == "scheduler":
+                if doc.get("tasks") != 262144 or doc.get("joined") != 262144 or doc.get("refused") != 0 or doc.get("bad_join") != 0:
+                    wrong.append("scheduler counters=%r" % doc)
+            elif kind == "alloc":
+                if doc.get("ops") != 8192 or doc.get("bytes") != 4096 * 4 * 1024 * 1024:
+                    wrong.append("alloc counters=%r" % doc)
+            elif kind in ("fs_direct", "fs_fallback"):
+                if doc.get("bytes_read") != fs_bytes or doc.get("eof_reads") != 128 or doc.get("closed") != 0:
+                    wrong.append("%s counters=%r" % (kind, doc))
+            elif kind == "tls":
+                if doc.get("handshakes") != 256:
+                    wrong.append("tls counters=%r" % doc)
+            elif kind == "tcp":
+                if doc.get("bytes_sent") != 1073741824 or doc.get("bytes_received") != 1073741824 or doc.get("closed") != 1:
+                    wrong.append("tcp counters=%r" % doc)
+            return wrong
+
+        kinds = ["scheduler", "alloc", "fs_direct", "fs_fallback", "tls", "tcp"]
+        counters_problems: list[str] = []
+        measured: dict[str, dict] = {"opt0": {}, "opt2": {}}
+        for tag in ("opt0", "opt2"):
+            for kind in kinds:
+                samples: list[float] = []
+                rss: list[int] = []
+                for _ in range(FAST_REPEATS):
+                    proc = run_measured(
+                        workload_command(tag, kind),
+                        env={"THEMIS_RESOURCE_JOBS": "8", "THEMIS_RESOURCE_MAX_TASKS": "256"}
+                        if kind == "scheduler" else None,
+                        timeout=600,
+                    )
+                    try:
+                        doc = json.loads(proc["stdout"].strip().splitlines()[-1])
+                    except (ValueError, IndexError):
+                        counters_problems.append("%s/%s output not JSON: %r" % (tag, kind, proc["stdout"][-200:]))
+                        break
+                    if proc["returncode"] != 0:
+                        counters_problems.append("%s/%s exit %d: %s" % (tag, kind, proc["returncode"], proc["stderr"].strip()[-200:]))
+                        break
+                    wrong = expected_counters(kind, doc)
+                    if wrong:
+                        counters_problems.extend("%s/%s %s" % (tag, kind, w) for w in wrong)
+                        break
+                    samples.append(proc["wall_seconds"])
+                    rss.append(proc["max_rss_bytes"])
+                if samples:
+                    measured[tag][kind] = {
+                        "seconds": median(samples),
+                        "samples_seconds": samples,
+                        "peak_rss_bytes": max(rss),
+                    }
+        self.check("perf_archive_bench", not counters_problems,
+                   "opt0 and opt2 archives: scheduler/alloc/fs direct+fallback/TLS/TCP counters verified"
+                   if not counters_problems else "; ".join(counters_problems[:4]))
+
+        speedups = {}
+        for kind in kinds:
+            before = measured["opt0"].get(kind)
+            after = measured["opt2"].get(kind)
+            if before and after and after["seconds"] > 0:
+                speedups[kind] = before["seconds"] / after["seconds"]
+        self.metrics["archive_runtime"] = {
+            "before_opt0": measured["opt0"],
+            "after_opt2_cgu1": measured["opt2"],
+            "speedups": speedups,
+            "archive": {
+                "opt0": {"bytes": opt0["bytes"], "sha256": opt0["sha256"],
+                          "build_seconds": opt0["seconds"], "build_peak_rss_bytes": opt0["max_rss_bytes"]},
+                "opt2_cgu1": {"bytes": prod_a["bytes"], "sha256": prod_a["sha256"],
+                               "build_seconds": prod_a["seconds"], "build_peak_rss_bytes": prod_a["max_rss_bytes"]},
+                "deterministic": prod_a["sha256"] == prod_b["sha256"],
+                "exported_symbols": 69,
+                "production_flags": "-C opt-level=2 -C codegen-units=1",
+                "note": "C ABI benchmark linked directly against libthemis_host_runtime.a; before=opt-level=0 (task-24 archive policy), after=production opt-level=2/codegen-units=1",
+            },
+        }
+
     # -- reporting ------------------------------------------------------
     def write_results(self) -> None:
         total = len(self.results)
@@ -1171,6 +1414,7 @@ def main(argv: list[str]) -> int:
         suite.stage0_flags()
         suite.app_allocator_workloads()
         suite.runtime_bench_workloads()
+        suite.archive_bench_workloads()
     finally:
         if args.write_results:
             suite.write_results()

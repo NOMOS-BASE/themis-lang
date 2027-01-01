@@ -167,6 +167,68 @@ the host runtime's positive-budget rule. This removes a spurious configuration
 failure between the wrapper and the runtime without changing the run record's
 `cpu_budget_us: 0` reporting or the default-policy arithmetic.
 
+### 3.4 Optimized host-runtime archive for production (task-43)
+
+The host-runtime static archive was compiled with `-C opt-level=0` in both
+`compiler/crates/llvm/build.rs` (embedded in `themis-build`) and
+`scripts/selfhost-bootstrap.sh` (bootstrap launcher link). Production now uses
+`-C opt-level=2 -C codegen-units=1` in both sites.
+
+Measured properties (`tests/runtime-perf` `perf_host_runtime_archive_optimized`):
+
+- The archive is **byte-deterministic** for the fixed output basename
+  `libthemis_host_runtime.a`; two builds in different directories with that
+  basename produce the same SHA-256. (Rust embeds the output basename in archive
+  member names, so an arbitrary output name changes bytes; build.rs uses the
+  fixed OUT_DIR name and the bootstrap script uses the fixed basename.)
+- It exports the same **69** ABI 0.6.0 `_themis_rt_*` text symbols, and differs
+  from the opt0 archive.
+- Archive size fell from about 21.5 MB (opt0) to about 19.7 MB; build-script
+  cost rose from about 0.3 s to about 2.1 s per archive build. `lto=fat` was
+  also measured: about 6.9 MB archive, same runtime as opt2 in the C ABI
+  benchmark, about 4 s build; it is documented as an investigated candidate, not
+  the production default (extra toolchain/LTO verification and TCB review).
+- `opt-level=3` with `codegen-units=1` measured essentially the same runtime as
+  opt2 on the scheduler benchmark; opt2 is chosen for slightly lower build cost
+  and archive size.
+
+Archive-linked before/after (`fixtures/archive_bench.c`, C ABI linked directly
+against `libthemis_host_runtime.a`, opt0 before vs opt2+cgu1 after; non-normative
+medians in `BASELINE.json` `archive_runtime`):
+
+- scheduler 262,144 explicit tasks: ~1.59 s -> ~1.22 s (~1.3x);
+- host-buffer fallback fs read (1 GiB cached, 64 KiB chunks): ~0.120 s -> ~0.073 s
+  (~1.7x);
+- TCP loopback 1 GiB: ~0.119 s -> ~0.090 s (~1.3x);
+- TLS loopback handshakes: ~0.497 s -> ~0.484 s (~1.03x, near parity; dominated
+  by SecureTransport/handshake);
+- direct-into fs read (1 GiB): ~0.032 s -> ~0.033 s (parity; syscall/memcpy);
+- allocator churn 4,096 x 4 MiB: near parity in this benchmark.
+
+Selfhost compile effect is isolated by linking the same stage1 object with an
+opt0 archive and the production archive and running both self-compiles on the
+same `selfhost/compiler.themis`: both exit 0 and produce byte-identical TIR
+(`perf_selfhost_archive_equivalence`); the median archive speedup is recorded in
+`BASELINE.json` `compiler.selfhost_archive_speedup`. The Rust `runtime-bench`
+workloads (scheduler, zero-copy, TLS, TCP) link the host-runtime crate as a
+release rlib (already opt-level 3) and are unaffected by the static-archive
+flags; the C ABI archive benchmark is the direct archive comparison.
+
+Reproducibility/TCB impact: `llvm/build.rs` is outside `compiler/crates/llvm/src`,
+so the TCB manifest C9c source-files digest and manifest hashes are unchanged
+by these build flags; the archive contents change, so every linked native
+executable's bytes change. TIR and stage1/stage2 object digests are unchanged.
+Pins to refresh: `tests/native/RESULTS.json` `stable_hashes` executable entries
+(`e2e/*/exe_sha256`, `opt/*/exe_sha256`, `wp27/*/exe_sha256`) and any release
+evidence citing them; other harnesses that build their own archive at opt0
+(`tests/selfhost/run_selfhost_suite.py`, `run_workspace_suite.py`,
+`corpus/run_full_corpus.py`, `tests/stdlib/harness/src/launcher.rs`,
+`tests/runtime-resources/run_runtime_resources_suite.py`,
+`scripts/run_macho_backend.py`, `tests/runtime-perf` before this change) are
+separate debug/verification builds; `tests/runtime-perf` now uses the production
+flags for archive-linked checks, while those harnesses remain refresh sites for
+a follow-up or can stay at opt0 if labelled as debug archives.
+
 ## 4. PGO, LTO, SIMD and backend pass tuning investigation
 
 ### 4.1 Toolchain capabilities
@@ -201,6 +263,12 @@ Not adopted by default in this task, for concrete reasons:
   emission rather than Rust call overhead. A small compiler-runtime win would
   not change the selfhost compile bottleneck (the stage1 compiler process, not
   the stage0 binary).
+- `lto=fat` for the **host-runtime archive** was measured separately: it links
+  with the pinned clang, exports the 69 symbols and shrinks the archive to about
+  6.9 MB, but its archive-linked scheduler/benchmark runtime was the same as
+  opt2+cgu1 in our tests while build time roughly doubled. It is not adopted as
+  the production default; if embedded-binary size becomes important, opt-in
+  `lto=fat` can be evaluated with TCB/reproducibility approval.
 - `RUSTFLAGS=-C target-cpu=native` would make the compiler binary host-specific
   and is rejected; the artifact target stays the generic arm64 triple recorded
   in provenance.
@@ -292,6 +360,12 @@ added to the distributed suite record before changing defaults.
   in the compiler resource design section 5.7). Stage0 `--jobs` applies only to
   the `--separate` worker pool. The full module-graph scheduler, family
   accounting and per-child isolation remain R2.
+- Production host-runtime archive is opt-level=2/cgu1; archive-linked
+  executable bytes change, so `tests/native/RESULTS.json` executable
+  `stable_hashes` (e2e/opt/wp27) and release evidence citing them need refresh
+  by their owners. Test-harness archive builds listed in section 3.4 remain at
+  opt0 unless separately refreshed. Selfhost TIR/object pins and TCB manifest
+  C9c hashes are unchanged.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
 - Async/non-blocking I/O and exec-bridge polling changes are investigated only;
