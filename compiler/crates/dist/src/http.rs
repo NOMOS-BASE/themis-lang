@@ -593,7 +593,13 @@ pub fn request(
     bearer: Option<&str>,
     timeout: Duration,
 ) -> Result<(u16, Vec<u8>)> {
-    let mut stream = TcpStream::connect_timeout(&target.addr, timeout).map_err(|error| {
+    let deadline = Instant::now()
+        .checked_add(timeout)
+        .ok_or_else(|| client_timeout("node connect", timeout))?;
+    let connect_budget = deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(1));
+    let mut stream = TcpStream::connect_timeout(&target.addr, connect_budget).map_err(|error| {
         if io_error_kind(&error) {
             client_timeout("node connect", timeout)
         } else {
@@ -608,9 +614,6 @@ pub fn request(
         }
     })?;
     let _ = stream.set_nonblocking(false);
-    let deadline = Instant::now()
-        .checked_add(timeout)
-        .ok_or_else(|| client_timeout("node connect", timeout))?;
     let mut head = format!(
         "{} {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: {}\r\nContent-Type: application/json\r\n",
         method, path, target.host_header, body.len()
@@ -621,10 +624,15 @@ pub fn request(
     head.push_str("\r\n");
     set_write_deadline(&mut stream, deadline)
         .map_err(|error| map_client_transport_error(error, timeout, &Ok(())))?;
-    let write_result = stream
-        .write_all(head.as_bytes())
-        .and_then(|_| stream.write_all(body))
-        .and_then(|_| stream.flush());
+    let mut write_result = stream.write_all(head.as_bytes());
+    if write_result.is_ok() {
+        set_write_deadline(&mut stream, deadline)
+            .map_err(|error| map_client_transport_error(error, timeout, &Ok(())))?;
+        write_result = stream.write_all(body);
+    }
+    if write_result.is_ok() {
+        write_result = stream.flush();
+    }
     let (response_head, mut response_body) =
         read_until_head(&mut stream, MAX_RESPONSE_HEAD_BYTES, deadline, "response")
             .map_err(|error| map_client_transport_error(error, timeout, &write_result))?;

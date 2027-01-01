@@ -317,7 +317,7 @@ The `call` and `cluster` CLI commands accept `--cancel-after-ms N`. After N mill
 
 ### 5.3 Client transport timeout
 
-`--client-timeout-ms N` (default 10000) bounds the client connect, write and response read, independently of the invocation timeout sent to the node. Expiry is `DIST-ERR-CLIENT-TIMEOUT`, including while reading a response. A refused or failed connection is `DIST-ERR-CONNECTION`; a malformed status line, header set or non-JSON 2xx body is `DIST-ERR-PROTOCOL`. A node that is slow to answer the TCP connect is `DIST-ERR-CLIENT-TIMEOUT`.
+`--client-timeout-ms N` (default 10000) bounds the client connect, write and response read with one wall-clock deadline that starts before the connect, independently of the invocation timeout sent to the node. The connect uses the remaining budget, each request write (head and body) sets its blocking socket timeout from the remaining budget, and the response read is bounded by the absolute deadline. Expiry is `DIST-ERR-CLIENT-TIMEOUT`, including while reading a response. A refused or failed connection is `DIST-ERR-CONNECTION`; a malformed status line, header set or non-JSON 2xx body is `DIST-ERR-PROTOCOL`. A node that is slow to answer the TCP connect is `DIST-ERR-CLIENT-TIMEOUT`.
 
 ### 5.4 Request identifiers and duplicates
 
