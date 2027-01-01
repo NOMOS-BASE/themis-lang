@@ -1,0 +1,5 @@
+module dup id "pkg.mod.core" generation 1 aliasing tree_borrows do
+  export version 1 fn dup_value () -> Int effects none do
+    ret 99
+  end
+end

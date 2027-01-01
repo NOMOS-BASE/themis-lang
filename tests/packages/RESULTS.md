@@ -2,11 +2,11 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh)
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/packages/run_packages_suite.py`
-- Cases: 41, all pass (`ALL 41 PACKAGE CASES PASS`, exit 0)
-- Repeat run: same 41 pass results.
+- Cases: 54, all pass (`ALL 54 PACKAGE CASES PASS`, exit 0)
+- Repeat run: same 54 pass results.
 
 ## Group summary
 
@@ -21,7 +21,8 @@
 | bare digest rejection | 2 | 2 | 0 |
 | reproducibility | 3 | 3 | 0 |
 | seed evidence records | 3 | 3 | 0 |
-| total | 41 | 41 | 0 |
+| module manifest and table | 13 | 13 | 0 |
+| total | 54 | 54 | 0 |
 
 ## Case results
 
@@ -68,6 +69,19 @@
 | `pkg_example_evidence_repro_report` | PASS | seed report identical, equal content hashes |
 | `pkg_example_package_lock_canonical` | PASS | seed lock canonical, resolver echo, root binding |
 | `pkg_example_package_content_hash` | PASS | seed content hash 2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb |
+| `pkg_module_single_table` | PASS | single package modules app.alpha,app.main; table_hash e81262318b5e5472 |
+| `pkg_module_table_deterministic_portable` | PASS | two-run bytes identical; table_hash e81262318b5e5472 portable across roots |
+| `pkg_module_mvs_selection` | PASS | pins mod_alpha 1.0.0, mod_core 1.0.0, mod_lib 1.2.0 -> modules mvs.app,mvs.util,pkg.mod.alpha,pkg.mod.core,pkg.mod.lib |
+| `pkg_module_duplicate_id_fail` | PASS | duplicate pkg.mod.core across mod_core and mod_dup -> PKG-ERR-MODULE-DUPLICATE |
+| `pkg_module_invalid_path_fail` | PASS | `../escape.themis` and `/tmp/escape.themis` -> PKG-ERR-PATH-ABSOLUTE |
+| `pkg_module_missing_file_fail` | PASS | listed absent src/missing.themis -> PKG-ERR-MODULE-MISSING |
+| `pkg_module_missing_listing_fail` | PASS | schema 1.1 root without modules -> PKG-ERR-MODULE-MISSING |
+| `pkg_module_schema_1_0_not_module_aware` | PASS | schema 1.0 root resolves; module-table -> PKG-ERR-MODULE-MISSING |
+| `pkg_module_data_only_dependency` | PASS | data_only with modules: [] accepted; table lists only dataonly.app |
+| `pkg_module_store_content_verified` | PASS | tampered mod_lib 1.2.0 content and missing mod_core store entry -> PKG-ERR-HASH-MISMATCH |
+| `pkg_module_local_path_development` | PASS | dev.app+pkg.mod.core+pkg.mod.lib; local drift -> PKG-ERR-HASH-MISMATCH; missing local_lib -> PKG-ERR-PACKAGE-MISSING |
+| `pkg_module_stale_lock_fail` | PASS | manifest changed without lock regeneration -> PKG-ERR-LOCK-STALE |
+| `pkg_module_cli_out_and_human` | PASS | --out canonical bytes without newline; stdout JSON equals file; human projection includes table_hash |
 
 ## Numerical notes
 
@@ -80,6 +94,13 @@
   `fe2f4077b618f7f1787f1379373c68cc0d77f6e433563c1527e0f38fef97e93d`;
   reproducibility report sha256
   `ee0fb76c942824aaf9378e3850a0fd90a46211d7688beb09fa5f807b0d603a8e`.
+- Module table on `fixtures/modules/single`: `table_hash`
+  `e81262318b5e5472ebc83ed5d505bd11345cf582e2ae4acfd804a7365351f168`;
+  the same digest is produced after copying the fixture to a second absolute
+  root, while `resolved_path` changes. MVS over `fixtures/modules/mvs_root`
+  selects `mod_alpha` 1.0.0, `mod_core` 1.0.0 and `mod_lib` 1.2.0, and the
+  module table lists five modules with `pkg.mod.lib` from the 1.2.0 content
+  hash `120d4740501379b0cec6141243e159c1b6f7a33a08d1faca6c5dd9f5891c9863`.
 
 ## Replay
 

@@ -18,6 +18,9 @@ pub const PKG_ERR_YANKED_EXACT: &str = "PKG-ERR-YANKED-EXACT";
 pub const PKG_ERR_STORE_IMMUTABLE: &str = "PKG-ERR-STORE-IMMUTABLE";
 pub const PKG_ERR_UNPINNED_TOOLCHAIN: &str = "PKG-ERR-UNPINNED-TOOLCHAIN";
 pub const PKG_ERR_PATH_ABSOLUTE: &str = "PKG-ERR-PATH-ABSOLUTE";
+pub const PKG_ERR_MODULE_DUPLICATE: &str = "PKG-ERR-MODULE-DUPLICATE";
+pub const PKG_ERR_MODULE_MISSING: &str = "PKG-ERR-MODULE-MISSING";
+pub const PKG_ERR_PACKAGE_MISSING: &str = "PKG-ERR-PACKAGE-MISSING";
 pub const PKG_WARN_YANKED_PIN: &str = "PKG-WARN-YANKED-PIN";
 
 impl PkgError {
@@ -83,4 +86,16 @@ pub fn unpinned_toolchain(message: impl Into<String>) -> PkgError {
 
 pub fn path_absolute(message: impl Into<String>) -> PkgError {
     PkgError::new(PKG_ERR_PATH_ABSOLUTE, message)
+}
+
+pub fn module_duplicate(message: impl Into<String>) -> PkgError {
+    PkgError::new(PKG_ERR_MODULE_DUPLICATE, message)
+}
+
+pub fn module_missing(message: impl Into<String>) -> PkgError {
+    PkgError::new(PKG_ERR_MODULE_MISSING, message)
+}
+
+pub fn package_missing(message: impl Into<String>) -> PkgError {
+    PkgError::new(PKG_ERR_PACKAGE_MISSING, message)
 }

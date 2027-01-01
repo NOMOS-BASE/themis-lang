@@ -1,0 +1,5 @@
+module app id "mvs.app" generation 1 aliasing tree_borrows do
+  export version 1 fn app_value () -> Int effects none do
+    ret 7
+  end
+end

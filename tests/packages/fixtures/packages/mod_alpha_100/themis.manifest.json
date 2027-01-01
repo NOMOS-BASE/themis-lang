@@ -1,0 +1,40 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "6918827aa751ad641fd45a27ab3fa9c629a8a19f94c07bd7751c11a805f1635d",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [
+    {
+      "name": "mod_lib",
+      "requirement": "^1.2.0",
+      "source": {
+        "kind": "store",
+        "locator": "sha-256:120d4740501379b0cec6141243e159c1b6f7a33a08d1faca6c5dd9f5891c9863"
+      }
+    }
+  ],
+  "license": "Apache-2.0",
+  "modules": [
+    {
+      "id": "pkg.mod.alpha",
+      "path": "src/alpha.themis"
+    }
+  ],
+  "name": "mod_alpha",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.1",
+  "source_revision": "rev-mod-alpha-1-0-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "1.0.0"
+}

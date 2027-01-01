@@ -33,6 +33,15 @@
 | Reproducibility: two builds equal content hash, report `identical` | `pkg_repro_identical_equal_hash` |
 | Reproducibility report fields and fixed `source_date_epoch` | `pkg_repro_report_fields`, `pkg_repro_deterministic` |
 | Seed evidence records and seed package hashes from `example-evidence/` and `example-package/` | `pkg_example_evidence_repro_report`, `pkg_example_package_lock_canonical`, `pkg_example_package_content_hash` |
+| Schema 1.1 optional sorted `modules` array with closed `{id, path}` entries; schema 1.0 remains accepted; 1.0 with modules rejected | `pkg_module_single_table`, `pkg_module_schema_1_0_not_module_aware`; unit tests `manifest_1_1_modules_parse_and_1_0_remains_accepted`, `manifest_modules_reject_unsorted_duplicate_malformed_and_bad_paths` |
+| Deterministic `themis.package_module_table.v1`: sorted module IDs, package/version/content-hash binding, unlisted files excluded, portable `table_hash`, canonical JSON and `--out` bytes | `pkg_module_single_table`, `pkg_module_table_deterministic_portable`, `pkg_module_cli_out_and_human` |
+| MVS stays package-level; module table lists only the selected package version and transitive packages | `pkg_module_mvs_selection` |
+| Duplicate module IDs across selected packages rejected (`PKG-ERR-MODULE-DUPLICATE`) | `pkg_module_duplicate_id_fail` |
+| Invalid module paths: parent escape, absolute, non-ASCII, malformed (`PKG-ERR-PATH-ABSOLUTE`); excluded content-tree paths and symlink escapes rejected | `pkg_module_invalid_path_fail`; unit tests `manifest_modules_reject_unsorted_duplicate_malformed_and_bad_paths`, `module_path_outside_content_tree_is_rejected`, `module_path_traversing_a_symlink_is_rejected` |
+| Missing `modules` listing or missing listed module file (`PKG-ERR-MODULE-MISSING`); data-only `modules: []` accepted | `pkg_module_missing_listing_fail`, `pkg_module_missing_file_fail`, `pkg_module_data_only_dependency` |
+| Store module content verified before resolution; tamper and missing store entry fail (`PKG-ERR-HASH-MISMATCH`); missing local package (`PKG-ERR-PACKAGE-MISSING`) | `pkg_module_store_content_verified`, `pkg_module_local_path_development` |
+| Development `local_path` module resolution and drift detection; stale lock rejected before module resolution (`PKG-ERR-LOCK-STALE`) | `pkg_module_local_path_development`, `pkg_module_stale_lock_fail` |
+| Module table CLI: positional or `--manifest` manifest, inferred or explicit profile, `--json`, `--out`, human projection, `PKG-ERR-*` stderr and exit 1 | `pkg_module_cli_out_and_human`, `pkg_module_missing_file_fail`, `pkg_module_stale_lock_fail` |
 
 ## Fixture map
 
@@ -56,3 +65,12 @@
 | `fixtures/packages/pkg_0x_100` | `pkg_0x` | requires `lib_c ^0.2.0` from the 0.3.0 entry |
 | `fixtures/packages/pkg_0x2_100` | `pkg_0x2` | requires `lib_c ^0.2.0` from the 0.2.5 entry |
 | `fixtures/root/src/main.ans` | `cert_root` | root content template for generated scenario manifests |
+| `fixtures/packages/mod_core_100` | `mod_core` | 1.0.0, module `pkg.mod.core` at `src/core.themis`; transitive MVS package |
+| `fixtures/packages/mod_lib_100` | `mod_lib` | 1.0.0, module `pkg.mod.lib`; unselected MVS candidate and local development dependency |
+| `fixtures/packages/mod_lib_120` | `mod_lib` | 1.2.0, module `pkg.mod.lib`; MVS-selected version and store-tamper target |
+| `fixtures/packages/mod_lib_140` | `mod_lib` | 1.4.0, module `pkg.mod.lib`; newer available candidate that MVS does not select |
+| `fixtures/packages/mod_alpha_100` | `mod_alpha` | 1.0.0, requires `mod_lib ^1.2.0`; raises the MVS lower bound |
+| `fixtures/packages/mod_dup_100` | `mod_dup` | 1.0.0, declares `pkg.mod.core`; duplicate-ID probe against `mod_core` |
+| `fixtures/modules/single` | `mod_app` | schema 1.1 root with `app.alpha` and `app.main` modules and an unlisted source file |
+| `fixtures/modules/mvs_root` | `mod_root` | schema 1.1 root requiring `mod_alpha =1.0.0` and `mod_lib ^1.0.0`; MVS module selection and store verification |
+| `fixtures/modules/local_root` | `dev_root` | schema 1.1 development root requiring `mod_lib` from `local_path` `local_lib` |

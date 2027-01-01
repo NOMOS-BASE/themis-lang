@@ -1,0 +1,31 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "c7f3d73a1897f5fe8f8b8b414482a40a88d7cd7d72fb0e02e5f3e5f990f2ad54",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [],
+  "license": "Apache-2.0",
+  "modules": [
+    {
+      "id": "pkg.mod.core",
+      "path": "src/dup.themis"
+    }
+  ],
+  "name": "mod_dup",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.1",
+  "source_revision": "rev-mod-dup-1-0-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "1.0.0"
+}

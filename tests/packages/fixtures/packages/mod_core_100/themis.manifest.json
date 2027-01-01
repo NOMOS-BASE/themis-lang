@@ -1,0 +1,31 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "3bce64ce9996a86b5e25be1a0edd16aff6dcbc8d9078bd7c10c8c283cbd66394",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [],
+  "license": "Apache-2.0",
+  "modules": [
+    {
+      "id": "pkg.mod.core",
+      "path": "src/core.themis"
+    }
+  ],
+  "name": "mod_core",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.1",
+  "source_revision": "rev-mod-core-1-0-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "1.0.0"
+}

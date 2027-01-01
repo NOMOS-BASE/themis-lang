@@ -3,12 +3,15 @@ use std::path::Path;
 use themis_tir::{parse_json_strict, Value};
 
 use crate::digest::{validate_rel_path, Digest, CANONICALIZATION_VERSION};
-use crate::error::{path_absolute, schema, Result};
+use crate::error::{module_duplicate, module_missing, path_absolute, schema, Result};
 use crate::json_util::{
     canonical, canonical_string, check_closed, is_ascii_non_empty, is_lower_hex_64, need_str,
     need_value, obj,
 };
 use crate::semver::{Requirement, Version};
+
+pub const MANIFEST_SCHEMA_1_0: &str = "1.0";
+pub const MANIFEST_SCHEMA_1_1: &str = "1.1";
 
 pub fn validate_package_name(name: &str) -> Result<()> {
     if name.is_empty() || !name.is_ascii() {
@@ -30,6 +33,79 @@ pub fn validate_package_name(name: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Validate a stable module ID: dot-separated lower_snake_case segments, for
+/// example `std.core.types` or `demo_app.main`.
+pub fn validate_module_id(id: &str) -> Result<()> {
+    if id.is_empty() || !id.is_ascii() {
+        return Err(schema(format!("invalid module ID '{}'", id)));
+    }
+    for segment in id.split('.') {
+        let bytes = segment.as_bytes();
+        if bytes.is_empty() || !bytes[0].is_ascii_lowercase() {
+            return Err(schema(format!("invalid module ID '{}'", id)));
+        }
+        if !bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_')
+        {
+            return Err(schema(format!("invalid module ID '{}'", id)));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleEntry {
+    pub id: String,
+    pub path: String,
+}
+
+impl ModuleEntry {
+    pub fn to_value(&self) -> Value {
+        obj(vec![
+            ("id", Value::String(self.id.clone())),
+            ("path", Value::String(self.path.clone())),
+        ])
+    }
+}
+
+fn parse_module_entry(value: &Value, ctx: &str) -> Result<ModuleEntry> {
+    check_closed(value, &["id", "path"], ctx)?;
+    let id = need_str(value, "id", ctx)?.to_string();
+    validate_module_id(&id)?;
+    let path = need_str(value, "path", ctx)?.to_string();
+    validate_rel_path(&path, ctx)?;
+    Ok(ModuleEntry { id, path })
+}
+
+fn parse_modules(value: &Value, ctx: &str) -> Result<Vec<ModuleEntry>> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| schema(format!("{}: modules must be an array", ctx)))?;
+    let mut out = Vec::with_capacity(items.len());
+    let mut previous: Option<String> = None;
+    for (index, item) in items.iter().enumerate() {
+        let entry = parse_module_entry(item, &format!("{}.modules[{}]", ctx, index))?;
+        if let Some(prev) = &previous {
+            if prev == &entry.id {
+                return Err(module_duplicate(format!(
+                    "{}: duplicate module ID '{}' in modules",
+                    ctx, entry.id
+                )));
+            }
+            if prev.as_bytes() >= entry.id.as_bytes() {
+                return Err(schema(format!(
+                    "{}: modules must be sorted strictly ascending by id",
+                    ctx
+                )));
+            }
+        }
+        previous = Some(entry.id.clone());
+        out.push(entry);
+    }
+    Ok(out)
 }
 
 pub fn validate_capability(text: &str) -> Result<()> {
@@ -57,7 +133,7 @@ pub fn validate_feature(text: &str) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
     Store,
     LocalPath,
@@ -329,11 +405,12 @@ impl Manifest {
                 "license",
                 "policy_metadata",
                 "provenance",
+                "modules",
             ],
             ctx,
         )?;
         let schema_version = need_str(&value, "schema_version", ctx)?;
-        if schema_version != "1.0" {
+        if schema_version != MANIFEST_SCHEMA_1_0 && schema_version != MANIFEST_SCHEMA_1_1 {
             return Err(schema(format!(
                 "manifest: unsupported schema_version '{}'",
                 schema_version
@@ -370,6 +447,14 @@ impl Manifest {
         if !matches!(provenance, Value::Null) {
             Digest::parse(provenance, "manifest.provenance")?;
         }
+        if let Some(modules) = value.get("modules") {
+            if schema_version == MANIFEST_SCHEMA_1_0 {
+                return Err(schema(
+                    "manifest: `modules` requires schema_version '1.1'; schema 1.0 does not define module entries",
+                ));
+            }
+            let _ = parse_modules(modules, ctx)?;
+        }
         Ok(Manifest { value })
     }
 
@@ -388,6 +473,40 @@ impl Manifest {
 
     pub fn name(&self) -> &str {
         self.value.get("name").and_then(Value::as_str).unwrap_or("")
+    }
+
+    pub fn schema_version(&self) -> &str {
+        self.value
+            .get("schema_version")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+    }
+
+    /// The optional schema 1.1 `modules` listing.
+    ///
+    /// Returns `Ok(None)` when `modules` is absent (always the case for a
+    /// schema 1.0 manifest). An explicitly empty array returns `Ok(Some([]))`
+    /// and marks a data-only package.
+    pub fn modules(&self) -> Result<Option<Vec<ModuleEntry>>> {
+        match self.value.get("modules") {
+            None => Ok(None),
+            Some(value) => Ok(Some(parse_modules(value, "manifest")?)),
+        }
+    }
+
+    /// The `modules` listing required by a module-aware build.
+    ///
+    /// A package that participates in a module table must declare the listing;
+    /// use `modules: []` for a package that owns no modules.
+    pub fn require_modules(&self) -> Result<Vec<ModuleEntry>> {
+        match self.modules()? {
+            Some(entries) => Ok(entries),
+            None => Err(module_missing(format!(
+                "package '{}' {} manifest has no `modules` listing; declare sorted `modules` entries under schema 1.1 (use `modules: []` for a data-only package)",
+                self.name(),
+                self.value.get("version").and_then(Value::as_str).unwrap_or("?")
+            ))),
+        }
     }
 
     pub fn version(&self) -> Result<Version> {

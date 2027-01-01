@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 FIX = Path(__file__).resolve().parent / "fixtures"
 PKG_FIX = FIX / "packages"
+MOD_FIX = FIX / "modules"
 ROOT_SRC = FIX / "root" / "src"
 EXAMPLE_PACKAGE = ROOT / "spec" / "packaging" / "example-package"
 EXAMPLE_EVIDENCE = ROOT / "spec" / "packaging" / "example-evidence"
@@ -211,6 +212,89 @@ def make_manifest(name: str, version: str, deps, ch, revision: str):
     }
 
 
+def make_module_manifest(name: str, version: str, deps, ch, revision: str, modules):
+    manifest = make_manifest(name, version, deps, ch, revision)
+    manifest["schema_version"] = "1.1"
+    if modules is not None:
+        manifest["modules"] = [
+            {"id": module_id, "path": path} for module_id, path in modules
+        ]
+    return manifest
+
+
+def module_table_hash(record):
+    """Recompute the module table digest from its canonical projection."""
+    projection = copy.deepcopy(record)
+    projection.pop("table_hash", None)
+    for module in projection.get("modules", []):
+        module.pop("resolved_path", None)
+    return digest_of_bytes(jcs_bytes(projection))
+
+
+def validate_module_table_record(record, tag: str = "module_table") -> None:
+    expected_keys = {
+        "schema_version", "record_kind", "build_profile", "root",
+        "lock_hash", "modules", "table_hash",
+    }
+    if not isinstance(record, dict) or set(record) != expected_keys:
+        raise AssertionError("%s: keys %s" % (tag, sorted(record) if isinstance(record, dict) else type(record).__name__))
+    if record["schema_version"] != "themis.package_module_table.v1":
+        raise AssertionError("%s: schema_version %r" % (tag, record["schema_version"]))
+    if record["record_kind"] != "package_module_table":
+        raise AssertionError("%s: record_kind %r" % (tag, record["record_kind"]))
+    if record["build_profile"] not in ("release", "development"):
+        raise AssertionError("%s: build_profile %r" % (tag, record["build_profile"]))
+    root = record["root"]
+    if not isinstance(root, dict) or set(root) != {"name", "version", "manifest_hash", "content_hash"}:
+        raise AssertionError("%s: root keys %s" % (tag, sorted(root) if isinstance(root, dict) else type(root).__name__))
+    if not isinstance(root["name"], str) or not root["name"]:
+        raise AssertionError("%s: root name" % tag)
+    if not (isinstance(root["version"], str) and SEMVER_RE.match(root["version"])):
+        raise AssertionError("%s: root version %r" % (tag, root["version"]))
+    verify_digest(root["manifest_hash"], tag + ".root.manifest_hash")
+    verify_digest(root["content_hash"], tag + ".root.content_hash")
+    verify_digest(record["lock_hash"], tag + ".lock_hash")
+    verify_digest(record["table_hash"], tag + ".table_hash")
+    modules = record["modules"]
+    if not isinstance(modules, list):
+        raise AssertionError("%s: modules must be a list" % tag)
+    module_keys = {
+        "module_id", "package", "version", "content_hash", "source_kind",
+        "source_locator", "path", "resolved_path",
+    }
+    ids = []
+    for index, module in enumerate(modules):
+        ctx = "%s.modules[%d]" % (tag, index)
+        if not isinstance(module, dict) or set(module) != module_keys:
+            raise AssertionError("%s: keys %s" % (ctx, sorted(module) if isinstance(module, dict) else type(module).__name__))
+        if not isinstance(module["module_id"], str) or not module["module_id"]:
+            raise AssertionError("%s: module_id" % ctx)
+        if not isinstance(module["package"], str) or not module["package"]:
+            raise AssertionError("%s: package" % ctx)
+        if not (isinstance(module["version"], str) and SEMVER_RE.match(module["version"])):
+            raise AssertionError("%s: version %r" % (ctx, module["version"]))
+        verify_digest(module["content_hash"], ctx + ".content_hash")
+        if module["source_kind"] not in ("store", "local_path"):
+            raise AssertionError("%s: source_kind %r" % (ctx, module["source_kind"]))
+        if not isinstance(module["source_locator"], str) or not module["source_locator"]:
+            raise AssertionError("%s: source_locator" % ctx)
+        path = module["path"]
+        if not isinstance(path, str) or not path.isascii() or path.startswith("/") or "\\" in path:
+            raise AssertionError("%s: path %r" % (ctx, path))
+        if any(part in ("", ".", "..") for part in path.split("/")):
+            raise AssertionError("%s: path segments %r" % (ctx, path))
+        if not isinstance(module["resolved_path"], str) or not module["resolved_path"]:
+            raise AssertionError("%s: resolved_path" % ctx)
+        ids.append(module["module_id"])
+    if ids != sorted(ids) or len(ids) != len(set(ids)):
+        raise AssertionError("%s: module IDs not sorted uniquely: %s" % (tag, ids))
+    expected = module_table_hash(record)
+    if record["table_hash"] != expected:
+        raise AssertionError("%s: table_hash %s != recomputed %s" % (
+            tag, record["table_hash"], expected
+        ))
+
+
 def main() -> int:
     binary = build_binary(ROOT)
     tmpdir = Path(tempfile.mkdtemp(prefix="packages-suite-"))
@@ -258,6 +342,73 @@ def main() -> int:
             "--profile", profile, *extra,
         ])
         return run(cmd, cwd=ROOT)
+
+    def module_table(manifest_path: Path, lock_path: Path, target_store: Path, root_dir: Path, profile: str | None = None, extra=()):
+        cmd = pkg_cmd([
+            "module-table", str(manifest_path), "--lock", str(lock_path),
+            "--store", str(target_store), "--root-dir", str(root_dir), "--json",
+        ])
+        if profile is not None:
+            cmd += ["--profile", profile]
+        cmd += list(extra)
+        return run(cmd, cwd=ROOT)
+
+    def parse_module_output(out: bytes):
+        raw = out.strip()
+        record = json.loads(raw.decode("utf-8"))
+        assert_true(raw == jcs_bytes(record), "module table output is not canonical JCS")
+        validate_module_table_record(record)
+        return record
+
+    def stage_module_root(tag: str, modules, deps=(), files=None, schema: str = "1.1"):
+        directory = tmpdir / "cases" / tag
+        if directory.exists():
+            shutil.rmtree(directory)
+        default_files = {
+            "src/main.themis": (
+                "module app id \"app.main\" generation 1 aliasing tree_borrows do\n"
+                "  export version 1 fn themis_main () -> Int effects none do\n"
+                "    ret 0\n"
+                "  end\n"
+                "end\n"
+            ),
+            "src/extra.themis": (
+                "module extra id \"app.extra\" generation 1 aliasing tree_borrows do\n"
+                "end\n"
+            ),
+        }
+        for rel, content in (files if files is not None else default_files).items():
+            path = directory / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="ascii")
+        ch = content_hash(directory)
+        revision = "rev-%s-0-1-0" % tag.replace("_", "-")
+        if schema == "1.0":
+            manifest = make_manifest("mod_case_root", "0.1.0", list(deps), ch, revision)
+        else:
+            manifest = make_module_manifest("mod_case_root", "0.1.0", list(deps), ch, revision, modules)
+        (directory / "themis.manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="ascii"
+        )
+        return directory, manifest
+
+    def stage_store_package(tag: str, name: str, version: str, deps, files, modules):
+        directory = tmpdir / "cases" / tag
+        if directory.exists():
+            shutil.rmtree(directory)
+        for rel, content in files.items():
+            path = directory / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="ascii")
+        ch = content_hash(directory)
+        revision = "rev-%s-%s" % (name.replace("_", "-"), version.replace(".", "-"))
+        manifest = make_module_manifest(name, version, list(deps), ch, revision, modules)
+        (directory / "themis.manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="ascii"
+        )
+        rc, out, err = add_package(directory, store)
+        assert_true(rc == 0, "cannot add %s: %s" % (tag, text(err)[:200]))
+        return directory, manifest
 
     def prepare_store() -> Path:
         store = tmpdir / "store"
@@ -965,6 +1116,317 @@ def main() -> int:
             assert_true(manifest["content_hash"] == recomputed, "seed package content_hash != recomputed")
             return "seed package content hash recomputed %s" % recomputed["digest"][:16]
 
+        def t42():
+            base = tmpdir / "cases" / "module_single"
+            if base.exists():
+                shutil.rmtree(base)
+            shutil.copytree(MOD_FIX / "single", base)
+            lock = base / "themis.lock.json"
+            rc, out, err = resolve(base, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(base / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(err)[:300]))
+            record = parse_module_output(out)
+            state["module_single_base"] = base
+            state["module_single_stdout"] = out
+            state["module_single_record"] = record
+            ids = [module["module_id"] for module in record["modules"]]
+            assert_true(ids == ["app.alpha", "app.main"], "module ids %s" % ids)
+            manifest = json.loads((base / "themis.manifest.json").read_text(encoding="utf-8"))
+            assert_true(record["root"] == {
+                "name": "mod_app",
+                "version": "0.1.0",
+                "manifest_hash": manifest_body_hash(manifest),
+                "content_hash": manifest["content_hash"],
+            }, "root record %s" % record["root"])
+            assert_true(record["lock_hash"] == digest_of_bytes(lock.read_bytes()), "lock_hash binding")
+            main = {module["module_id"]: module for module in record["modules"]}["app.main"]
+            assert_true(main["package"] == "mod_app", "package")
+            assert_true(main["version"] == "0.1.0", "version")
+            assert_true(main["content_hash"] == manifest["content_hash"], "content hash")
+            assert_true(main["source_kind"] == "local_path", "source kind")
+            assert_true(main["source_locator"] == ".", "root source locator")
+            assert_true(main["path"] == "src/main.themis", "package-relative path")
+            assert_true(main["resolved_path"] == str(base / "src" / "main.themis"), "resolved path %r" % main["resolved_path"])
+            return "single package modules %s with table_hash %s" % (",".join(ids), record["table_hash"]["digest"][:16])
+
+        def t43():
+            base = state["module_single_base"]
+            lock = base / "themis.lock.json"
+            rc, out, err = module_table(base / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 0, "second module-table exit %d: %s" % (rc, text(err)[:200]))
+            assert_true(out == state["module_single_stdout"], "module table bytes differ between runs")
+            record = state["module_single_record"]
+            other = tmpdir / "cases" / "module_single_copy"
+            if other.exists():
+                shutil.rmtree(other)
+            shutil.copytree(MOD_FIX / "single", other)
+            other_lock = other / "themis.lock.json"
+            rc, out, err = resolve(other, other_lock, store, "release")
+            assert_true(rc == 0, "copy resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(other / "themis.manifest.json", other_lock, store, other)
+            assert_true(rc == 0, "copy module-table exit %d: %s" % (rc, text(err)[:300]))
+            other_record = parse_module_output(out)
+            assert_true(other_record["table_hash"] == record["table_hash"], "table hash is not portable")
+            assert_true(
+                other_record["modules"][0]["resolved_path"] != record["modules"][0]["resolved_path"],
+                "resolved paths should differ across roots",
+            )
+            assert_true(out != state["module_single_stdout"], "resolved path should make bytes differ")
+            projections = []
+            for item in (record, other_record):
+                projection = copy.deepcopy(item)
+                projection.pop("table_hash")
+                for module in projection["modules"]:
+                    module.pop("resolved_path")
+                projections.append(jcs_bytes(projection))
+            assert_true(projections[0] == projections[1], "portable projection differs")
+            return "table bytes deterministic; digest %s portable across roots" % record["table_hash"]["digest"][:16]
+
+        def t44():
+            base = tmpdir / "cases" / "module_mvs"
+            if base.exists():
+                shutil.rmtree(base)
+            shutil.copytree(MOD_FIX / "mvs_root", base)
+            lock = base / "themis.lock.json"
+            rc, out, err = resolve(base, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            pins = pinned_versions(lock)
+            expected_pins = {"mod_alpha": "1.0.0", "mod_core": "1.0.0", "mod_lib": "1.2.0"}
+            assert_true(pins == expected_pins, "pins %r != %r" % (pins, expected_pins))
+            rc, out, err = module_table(base / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(err)[:300]))
+            record = parse_module_output(out)
+            state["module_mvs_base"] = base
+            state["module_mvs_lock"] = lock
+            ids = [module["module_id"] for module in record["modules"]]
+            expected_ids = ["mvs.app", "mvs.util", "pkg.mod.alpha", "pkg.mod.core", "pkg.mod.lib"]
+            assert_true(ids == expected_ids, "module ids %s" % ids)
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            lib = by_id["pkg.mod.lib"]
+            lib_digest = fixture_digest("mod_lib_120")
+            assert_true(lib["version"] == "1.2.0", "mod_lib version %r" % lib["version"])
+            assert_true(lib["content_hash"] == load_fixture_manifest("mod_lib_120")["content_hash"], "mod_lib hash")
+            assert_true(lib["source_kind"] == "store", "mod_lib source kind")
+            assert_true(lib["source_locator"] == "sha-256:" + lib_digest, "mod_lib locator")
+            suffix = "sha-256/%s/%s/content/src/lib.themis" % (lib_digest[:2], lib_digest)
+            assert_true(lib["resolved_path"].endswith(suffix), "mod_lib resolved path %r" % lib["resolved_path"])
+            assert_true(by_id["pkg.mod.core"]["content_hash"] == load_fixture_manifest("mod_core_100")["content_hash"], "mod_core hash")
+            assert_true(by_id["pkg.mod.alpha"]["content_hash"] == load_fixture_manifest("mod_alpha_100")["content_hash"], "mod_alpha hash")
+            return "MVS pins %s -> modules %s (lib 1.2.0)" % (pins, ",".join(ids))
+
+        def t45():
+            directory, _ = stage_module_root(
+                "module_duplicate",
+                [("dup.app", "src/main.themis")],
+                deps=[
+                    store_dep("mod_core", "=1.0.0", fixture_digest("mod_core_100")),
+                    store_dep("mod_dup", "=1.0.0", fixture_digest("mod_dup_100")),
+                ],
+            )
+            lock = directory / "themis.lock.json"
+            rc, out, err = resolve(directory, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(directory / "themis.manifest.json", lock, store, directory)
+            assert_true(rc == 1, "module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-MODULE-DUPLICATE" in stderr, "stderr %r" % stderr[:300])
+            assert_true("pkg.mod.core" in stderr and "mod_core" in stderr and "mod_dup" in stderr, "stderr %r" % stderr[:400])
+            return "duplicate module ID across mod_core and mod_dup rejected"
+
+        def t46():
+            directory, _ = stage_module_root(
+                "module_invalid_path", [("app.main", "../escape.themis")]
+            )
+            rc, out, err = module_table(directory / "themis.manifest.json", directory / "themis.lock.json", store, directory)
+            assert_true(rc == 1, "module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-PATH-ABSOLUTE" in stderr, "stderr %r" % stderr[:300])
+            assert_true("../escape.themis" in stderr, "stderr %r" % stderr[:300])
+            absolute, _ = stage_module_root(
+                "module_absolute_path", [("app.main", "/tmp/escape.themis")]
+            )
+            rc, out, err = module_table(absolute / "themis.manifest.json", absolute / "themis.lock.json", store, absolute)
+            assert_true(rc == 1, "absolute path exit %d != 1" % rc)
+            assert_true("PKG-ERR-PATH-ABSOLUTE" in text(err), "stderr %r" % text(err)[:300])
+            return "parent escape and absolute module paths rejected with PKG-ERR-PATH-ABSOLUTE"
+
+        def t47():
+            directory, _ = stage_module_root(
+                "module_missing_file", [("app.main", "src/missing.themis")]
+            )
+            lock = directory / "themis.lock.json"
+            rc, out, err = resolve(directory, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(directory / "themis.manifest.json", lock, store, directory)
+            assert_true(rc == 1, "module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-MODULE-MISSING" in stderr, "stderr %r" % stderr[:300])
+            assert_true("src/missing.themis" in stderr and "app.main" in stderr, "stderr %r" % stderr[:400])
+            return "listed but absent module file rejected with PKG-ERR-MODULE-MISSING"
+
+        def t48():
+            directory, _ = stage_module_root("module_no_listing", None)
+            manifest = json.loads((directory / "themis.manifest.json").read_text(encoding="utf-8"))
+            assert_true(manifest["schema_version"] == "1.1" and "modules" not in manifest, "fixture shape")
+            lock = directory / "themis.lock.json"
+            rc, out, err = resolve(directory, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(directory / "themis.manifest.json", lock, store, directory)
+            assert_true(rc == 1, "module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-MODULE-MISSING" in stderr, "stderr %r" % stderr[:300])
+            assert_true("modules" in stderr and "mod_case_root" in stderr, "stderr %r" % stderr[:400])
+            return "module-aware root without a modules listing rejected with PKG-ERR-MODULE-MISSING"
+
+        def t49():
+            directory, _ = stage_module_root("module_old_manifest", None, schema="1.0")
+            manifest = json.loads((directory / "themis.manifest.json").read_text(encoding="utf-8"))
+            assert_true(manifest["schema_version"] == "1.0", "fixture shape")
+            lock = directory / "themis.lock.json"
+            rc, out, err = resolve(directory, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(directory / "themis.manifest.json", lock, store, directory)
+            assert_true(rc == 1, "module-table exit %d != 1" % rc)
+            assert_true("PKG-ERR-MODULE-MISSING" in text(err), "stderr %r" % text(err)[:300])
+            return "schema 1.0 manifest remains resolvable but is not module-aware"
+
+        def t50():
+            _, data_manifest = stage_store_package(
+                "module_data_only", "data_only", "1.0.0", [],
+                {"data/blob.txt": "data\n"}, [],
+            )
+            data_digest = data_manifest["content_hash"]["digest"]
+            directory, _ = stage_module_root(
+                "module_data_root", [("dataonly.app", "src/main.themis")],
+                deps=[store_dep("data_only", "=1.0.0", data_digest)],
+            )
+            lock = directory / "themis.lock.json"
+            rc, out, err = resolve(directory, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:200]))
+            rc, out, err = module_table(directory / "themis.manifest.json", lock, store, directory)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(err)[:300]))
+            record = parse_module_output(out)
+            ids = [module["module_id"] for module in record["modules"]]
+            assert_true(ids == ["dataonly.app"], "module ids %s" % ids)
+            pins = pinned_versions(lock)
+            assert_true(pins.get("data_only") == "1.0.0", "data_only pin %r" % pins)
+            return "data-only package with modules: [] accepted; table lists only dataonly.app"
+
+        def t51():
+            base = state["module_mvs_base"]
+            lock = state["module_mvs_lock"]
+            tampered = tmpdir / "store_module_tampered"
+            if tampered.exists():
+                shutil.rmtree(tampered)
+            shutil.copytree(store, tampered)
+            digest = fixture_digest("mod_lib_120")
+            entry_file = tampered / "sha-256" / digest[:2] / digest / "content" / "src" / "lib.themis"
+            assert_true(entry_file.exists(), "store module file missing")
+            entry_file.write_text(entry_file.read_text(encoding="ascii") + "// tampered\n", encoding="ascii")
+            rc, out, err = module_table(base / "themis.manifest.json", lock, tampered, base)
+            assert_true(rc == 1, "tampered module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-HASH-MISMATCH" in stderr, "stderr %r" % stderr[:300])
+            missing = tmpdir / "store_module_missing"
+            if missing.exists():
+                shutil.rmtree(missing)
+            shutil.copytree(store, missing)
+            core_digest = fixture_digest("mod_core_100")
+            shutil.rmtree(missing / "sha-256" / core_digest[:2] / core_digest)
+            rc, out, err = module_table(base / "themis.manifest.json", lock, missing, base)
+            assert_true(rc == 1, "missing entry module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-HASH-MISMATCH" in stderr, "stderr %r" % stderr[:300])
+            assert_true("store entry missing" in stderr, "stderr %r" % stderr[:300])
+            return "tampered store module content and missing store entry rejected with PKG-ERR-HASH-MISMATCH"
+
+        def t52():
+            base = tmpdir / "cases" / "module_local"
+            if base.exists():
+                shutil.rmtree(base)
+            base.mkdir(parents=True)
+            shutil.copytree(MOD_FIX / "local_root", base / "root")
+            shutil.copytree(PKG_FIX / "mod_lib_100", base / "local_lib")
+            lock = base / "root" / "themis.lock.json"
+            rc, out, err = resolve(base / "root", lock, store, "development", root_base=base)
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            lock_record = json.loads(lock.read_text(encoding="utf-8"))
+            pins = {pin["name"]: pin for pin in lock_record["pins"]}
+            assert_true(set(pins) == {"mod_core", "mod_lib"}, "local pins %s" % sorted(pins))
+            assert_true(pins["mod_lib"]["source"]["kind"] == "local_path", "local pin source")
+            assert_true(pins["mod_core"]["source"]["kind"] == "store", "transitive store pin source")
+            rc, out, err = module_table(base / "root" / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(err)[:300]))
+            record = parse_module_output(out)
+            assert_true(record["build_profile"] == "development", "profile inferred from lock")
+            ids = [module["module_id"] for module in record["modules"]]
+            assert_true(ids == ["dev.app", "pkg.mod.core", "pkg.mod.lib"], "module ids %s" % ids)
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            assert_true(by_id["dev.app"]["resolved_path"] == str(base / "root" / "src" / "app.themis"), "root resolved path")
+            assert_true(by_id["pkg.mod.lib"]["source_kind"] == "local_path", "local source kind")
+            assert_true(by_id["pkg.mod.lib"]["source_locator"] == "local_lib", "local locator")
+            assert_true(by_id["pkg.mod.lib"]["resolved_path"] == str(base / "local_lib" / "src" / "lib.themis"), "local resolved path")
+            assert_true(by_id["pkg.mod.core"]["source_kind"] == "store", "transitive core source kind")
+            lib_file = base / "local_lib" / "src" / "lib.themis"
+            original = lib_file.read_bytes()
+            lib_file.write_bytes(original + b"// drift\n")
+            rc, out, err = module_table(base / "root" / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 1, "drift module-table exit %d != 1" % rc)
+            assert_true("PKG-ERR-HASH-MISMATCH" in text(err), "stderr %r" % text(err)[:300])
+            lib_file.write_bytes(original)
+            shutil.rmtree(base / "local_lib")
+            rc, out, err = module_table(base / "root" / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 1, "missing local module-table exit %d != 1" % rc)
+            stderr = text(err)
+            assert_true("PKG-ERR-PACKAGE-MISSING" in stderr, "stderr %r" % stderr[:300])
+            assert_true("local_lib" in stderr, "stderr %r" % stderr[:300])
+            return "local_path development table resolves dev.app+pkg.mod.core+pkg.mod.lib; drift and missing package fail closed"
+
+        def t53():
+            source = state["module_single_base"]
+            base = tmpdir / "cases" / "module_stale_lock"
+            if base.exists():
+                shutil.rmtree(base)
+            shutil.copytree(source, base)
+            lock = base / "themis.lock.json"
+            manifest_path = base / "themis.manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["source_revision"] = "rev-stale-lock"
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="ascii")
+            rc, out, err = module_table(manifest_path, lock, store, base)
+            assert_true(rc == 1, "stale module-table exit %d != 1" % rc)
+            assert_true("PKG-ERR-LOCK-STALE" in text(err), "stderr %r" % text(err)[:300])
+            return "module-table rejects a manifest change without lock regeneration with PKG-ERR-LOCK-STALE"
+
+        def t54():
+            base = state["module_single_base"]
+            lock = base / "themis.lock.json"
+            out_path = tmpdir / "module_table_out.json"
+            cmd = [
+                "module-table", "--manifest", str(base / "themis.manifest.json"),
+                "--lock", str(lock), "--store", str(store),
+                "--root-dir", str(base), "--json", "--out", str(out_path),
+            ]
+            rc, out, err = run(pkg_cmd(cmd), cwd=ROOT)
+            assert_true(rc == 0, "module-table --out exit %d: %s" % (rc, text(err)[:300]))
+            written = out_path.read_bytes()
+            record = json.loads(written.decode("utf-8"))
+            validate_module_table_record(record)
+            assert_true(written == jcs_bytes(record), "written record is not canonical")
+            assert_true(not written.endswith(b"\n"), "written record must not have a trailing newline")
+            assert_true(out.strip() == written, "stdout JSON differs from --out file")
+            human_cmd = [
+                "module-table", str(base / "themis.manifest.json"),
+                "--lock", str(lock), "--store", str(store), "--root-dir", str(base),
+            ]
+            rc, out, err = run(pkg_cmd(human_cmd), cwd=ROOT)
+            assert_true(rc == 0, "human module-table exit %d: %s" % (rc, text(err)[:300]))
+            human = text(out)
+            assert_true("table_hash" in human and "app.main" in human, "human output %r" % human[:300])
+            assert_true("schema themis.package_module_table.v1" in human, "schema line %r" % human[:200])
+            return "--out writes canonical record without newline; stdout JSON equals file; human projection works"
+
         cases = [
             ("pkg_resolve_release_exit0", t01),
             ("pkg_resolve_twice_byte_identical", t02),
@@ -1007,6 +1469,19 @@ def main() -> int:
             ("pkg_example_evidence_repro_report", t39),
             ("pkg_example_package_lock_canonical", t40),
             ("pkg_example_package_content_hash", t41),
+            ("pkg_module_single_table", t42),
+            ("pkg_module_table_deterministic_portable", t43),
+            ("pkg_module_mvs_selection", t44),
+            ("pkg_module_duplicate_id_fail", t45),
+            ("pkg_module_invalid_path_fail", t46),
+            ("pkg_module_missing_file_fail", t47),
+            ("pkg_module_missing_listing_fail", t48),
+            ("pkg_module_schema_1_0_not_module_aware", t49),
+            ("pkg_module_data_only_dependency", t50),
+            ("pkg_module_store_content_verified", t51),
+            ("pkg_module_local_path_development", t52),
+            ("pkg_module_stale_lock_fail", t53),
+            ("pkg_module_cli_out_and_human", t54),
         ]
 
         for name, fn in cases:

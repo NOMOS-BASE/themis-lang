@@ -1,0 +1,5 @@
+module alpha id "app.alpha" generation 1 aliasing tree_borrows do
+  export version 1 fn alpha_value () -> Int effects none do
+    ret 2
+  end
+end

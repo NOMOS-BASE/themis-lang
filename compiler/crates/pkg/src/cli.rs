@@ -9,6 +9,7 @@ use crate::error::{hash_mismatch, lock_stale, schema, Result};
 use crate::json_util::canonical;
 use crate::lock::{BuildProfile, LockRecord};
 use crate::manifest::Manifest;
+use crate::module_table;
 use crate::provenance::{self, GenerateRequest};
 use crate::repro::reproducibility_check;
 use crate::resolver::{DirProvider, ResolveOptions};
@@ -30,6 +31,8 @@ Commands:
                    [--source-date-epoch N] [--recorded-at STRING]
   repro --package DIR [--out FILE] [--report-id ID] [--manifest FILE]
         [--lock FILE] [--profile release|development] [--source-date-epoch N]
+  module-table [MANIFEST] [--manifest FILE] [--lock FILE] [--store DIR]
+               [--root-dir DIR] [--profile release|development] [--json] [--out FILE]
 ";
 
 struct Flags {
@@ -475,6 +478,87 @@ fn cmd_repro(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+fn cmd_module_table(args: &[String]) -> Result<()> {
+    let usage = "themis-pkg module-table [MANIFEST] [--manifest FILE] [--lock FILE] [--store DIR] [--json]";
+    let mut positional_manifest: Option<String> = None;
+    let mut flag_args: Vec<String> = Vec::new();
+    for (index, arg) in args.iter().enumerate() {
+        if index == 0 && !arg.starts_with("--") {
+            positional_manifest = Some(arg.clone());
+        } else {
+            flag_args.push(arg.clone());
+        }
+    }
+    let flags = parse_flags(
+        &flag_args,
+        &["manifest", "lock", "store", "root-dir", "profile", "out"],
+        &["json"],
+        usage,
+    )?;
+    let manifest_path = match (positional_manifest, flags.one("manifest")) {
+        (Some(_), Some(_)) => {
+            return Err(schema(
+                "module-table: give the manifest either positionally or with --manifest, not both",
+            ))
+        }
+        (Some(text), None) => PathBuf::from(text),
+        (None, Some(text)) => PathBuf::from(text),
+        (None, None) => PathBuf::from("themis.manifest.json"),
+    };
+    let lock_path = PathBuf::from(flags.one("lock").unwrap_or("themis.lock.json"));
+    let store_dir = PathBuf::from(flags.one("store").unwrap_or(".themis/store"));
+    let root_dir = PathBuf::from(flags.one("root-dir").unwrap_or("."));
+    let profile = match flags.one("profile") {
+        Some(text) => Some(BuildProfile::parse(text)?),
+        None => None,
+    };
+    let table = module_table::resolve_from_files(
+        &manifest_path,
+        &lock_path,
+        &store_dir,
+        &root_dir,
+        profile,
+    )?;
+    let bytes = table.canonical_bytes()?;
+    if let Some(out) = flags.one("out") {
+        write_output(Path::new(out), &bytes)?;
+    }
+    if flags.bools.contains("json") {
+        println!("{}", String::from_utf8_lossy(&bytes));
+    } else {
+        println!("schema {}", table.schema_version());
+        println!(
+            "root {} {} manifest_hash {} content_hash {}",
+            table.root_name,
+            table.root_version.to_text(),
+            table.root_manifest_hash.locator(),
+            table
+                .value
+                .get("root")
+                .and_then(|root| root.get("content_hash"))
+                .and_then(|hash| hash.get("digest"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        );
+        println!("lock_hash {}", table.lock_hash.locator());
+        println!("profile {}", table.build_profile.as_str());
+        println!("modules {}", table.modules.len());
+        for module in &table.modules {
+            println!(
+                "{} {} {} {} {} {}",
+                module.module_id,
+                module.package,
+                module.version.to_text(),
+                module.content_hash.locator(),
+                module.package_path,
+                module.resolved_path_text()
+            );
+        }
+        println!("table_hash {}", table.table_hash.locator());
+    }
+    Ok(())
+}
+
 fn run_inner(args: &[String]) -> Result<()> {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         print!("{}", USAGE);
@@ -486,8 +570,9 @@ fn run_inner(args: &[String]) -> Result<()> {
         "add" | "put" => cmd_add(&args[1..]),
         "build-provenance" => cmd_build_provenance(&args[1..]),
         "repro" => cmd_repro(&args[1..]),
+        "module-table" => cmd_module_table(&args[1..]),
         other => Err(schema(format!(
-            "unknown command '{}' (usage: themis-pkg resolve|verify-lock|add|build-provenance|repro)",
+            "unknown command '{}' (usage: themis-pkg resolve|verify-lock|add|build-provenance|repro|module-table)",
             other
         ))),
     }

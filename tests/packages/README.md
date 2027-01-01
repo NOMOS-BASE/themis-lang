@@ -5,8 +5,9 @@ formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001).
 
 The suite drives the released `themis-pkg` binary over tracked package
 fixtures, checks lock determinism, MVS selection, hard errors, yank handling,
-store immutability, build provenance and reproducibility, and cross-checks the
-seed records under `spec/packaging/example-package/` and
+store immutability, build provenance, reproducibility and the
+`themis.package_module_table.v1` module table, and cross-checks the seed
+records under `spec/packaging/example-package/` and
 `spec/packaging/example-evidence/`. It never modifies compiler sources, specs
 or recorded evidence.
 
@@ -15,6 +16,7 @@ or recorded evidence.
 ```
 tests/packages/run_packages_suite.py          runner (python3 stdlib)
 tests/packages/fixtures/packages/<name>/      package fixtures with manifests
+tests/packages/fixtures/modules/<root>/       module-aware root fixtures (schema 1.1)
 tests/packages/fixtures/root/src/main.ans     root package content template
 tests/packages/RESULTS.md                     recorded run results
 tests/packages/FEATURE-MAP.md                 requirement to case map
@@ -28,6 +30,15 @@ locators. The runner populates a temporary content-addressed store from these
 fixtures and generates root manifests per scenario from the root content
 template; manifest body hashes and package content hashes are recomputed in
 Python independently of the tool.
+
+The module fixtures add schema 1.1 packages `mod_core` 1.0.0, `mod_lib`
+1.0.0/1.2.0/1.4.0, `mod_alpha` 1.0.0 and `mod_dup` 1.0.0, each with a sorted
+`modules` list, plus root fixtures under `fixtures/modules/`:
+`single` (two modules and one unlisted source), `mvs_root` (MVS over
+`mod_alpha` and `mod_lib`, selecting `mod_lib` 1.2.0 and transitive
+`mod_core` 1.0.0) and `local_root` (a `local_path` development root). The
+runner also generates temporary schema 1.1 and schema 1.0 roots for the
+negative, data-only and stale-lock cases.
 
 ## Runner
 
@@ -74,5 +85,19 @@ Checks:
   `source_date_epoch`, deterministic report bytes; seed evidence records from
   `spec/packaging/example-evidence/` and `example-package/` are cross-checked,
   including the recomputed seed content hash.
+- Module table: `module-table --json` emits the canonical
+  `themis.package_module_table.v1` record. Cases check the schema, sorted
+  module IDs, unlisted-file exclusion, root and lock bindings, `table_hash`
+  recomputation and portability across checkout roots, two-run byte identity,
+  MVS-selected package versions, a data-only dependency with `modules: []`,
+  `local_path` development resolution and store resolution, and the
+  `--out`/human-readable projections.
+- Module hard errors: duplicate module IDs across packages
+  (`PKG-ERR-MODULE-DUPLICATE`), parent and absolute module paths
+  (`PKG-ERR-PATH-ABSOLUTE`), missing module file and missing `modules` listing
+  (`PKG-ERR-MODULE-MISSING`), schema 1.0 manifests not module-aware, store
+  module content tamper and missing store entry (`PKG-ERR-HASH-MISMATCH`),
+  local module drift (`PKG-ERR-HASH-MISMATCH`), missing local package
+  (`PKG-ERR-PACKAGE-MISSING`) and a stale lock (`PKG-ERR-LOCK-STALE`).
 
 See `RESULTS.md` for the recorded run and `FEATURE-MAP.md` for the mapping.

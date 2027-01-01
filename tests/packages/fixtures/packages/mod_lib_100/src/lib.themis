@@ -1,0 +1,5 @@
+module lib id "pkg.mod.lib" generation 1 aliasing tree_borrows do
+  export version 1 fn lib_value () -> Int effects none do
+    ret 10
+  end
+end

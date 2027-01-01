@@ -6,6 +6,7 @@ pub mod error;
 pub mod json_util;
 pub mod lock;
 pub mod manifest;
+pub mod module_table;
 pub mod provenance;
 pub mod repro;
 pub mod resolver;
