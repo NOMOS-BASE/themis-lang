@@ -1,0 +1,1173 @@
+# Runtime task scheduler: bounded worker pool, work stealing and automatic-parallelization scope
+
+**Status:** Design proposal (non-normative) for the application task runtime. The
+module described in sections 3 to 7 is ready for implementation after the
+selfhost output-sink commit; implementation status is recorded in section 9.
+**Date:** 1 January 2027
+**Scope:** The owner requirement that application CPU and concurrency improve
+without unbounded OS thread creation or unsound automatic parallelization. The
+note covers the `themis_rt_task_*` structured task symbols of
+[THEMIS-ABI-001 §3.4](../../spec/abi/themis-abi-arm64.md), the
+`std.sync.task` module of
+[THEMIS-STDLIB-001 §4](../../spec/stdlib/themis-stdlib.md), a bounded worker
+pool with work stealing and join helping, the worker/queue/memory policy with
+an 85 percent default cap, best-effort CPU affinity and priority on macOS
+arm64, the conservative scope of automatic parallelization, observability, the
+test plan and migration stages.
+
+Related records: [compiler resource manager design](compiler-resource-manager.md),
+[post-V1 runtime semantics](post-v1-runtime-semantics.md),
+[post-V1 closure](post-v1-closure.md),
+[THEMIS-LANG-LDS-001 §10](../../spec/language/themis-language-design-spec.md),
+[THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) and
+[THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md).
+
+## 0. Purpose, requirement and non-claims
+
+The owner requirement is: the application runtime must use bounded CPU and
+concurrency resources instead of creating one unbounded OS thread per task; it
+must balance work across workers, apply CPU affinity and priority as far as the
+platform permits (best effort on macOS arm64), expose a bounded-resource policy
+with an 85 percent default cap and user overrides, and parallelize automatically
+only where that is provably sound.
+
+This note answers that requirement for the structured task runtime of the
+`themis-host-runtime` crate. It is a policy and implementation layer around the
+existing five ABI task symbols. It changes no ABI signature, no symbol name, no
+return code, no grammar rule and no TIR instruction.
+
+Non-claims, restated in section 10:
+
+- Thread-per-task is replaced only for the structured task runtime bound to
+  `themis_rt_task_spawn`. The post-V1 detached-task runtime in
+  `compiler/crates/post` is a different runtime whose specification requires a
+  real OS thread per detached task; it is unchanged by this note.
+- A bounded worker pool cannot preempt a running task body. A task body that
+  blocks in user code (a lock, a busy wait or a blocking host call) occupies
+  one worker while it blocks. Join helping prevents the specific deadlocks that
+  the structured scope itself creates (a worker joining its own child, or all
+  workers joining queued children); it does not make arbitrary user-level
+  waiting dependencies deadlock-free. Section 10 states the boundary.
+- CPU affinity is a hint at most on macOS arm64. The measured macOS 27.3.1
+  arm64 probe in section 5 records that `THREAD_AFFINITY_POLICY` returns
+  `KERN_NOT_SUPPORTED` (46); the supported fallback is OS placement plus the
+  QoS class of section 5.3. No pinning, P-core/E-core selection or hard
+  affinity guarantee is claimed.
+- Memory accounting bounds scheduler-owned memory (worker stacks, queue slots
+  and a fixed per-task estimate). It does not meter the heap that a task body
+  allocates through the process allocator, and it does not add a new memory
+  effect or allocator hook. Section 4.4 states the residual.
+- Automatic parallelization is a scope definition and a staged compiler plan,
+  not a feature delivered by the scheduler module. The scheduler never splits
+  a task body; section 6 defines what a future compiler pass may parallelize
+  soundly and what it must never parallelize.
+- No new ABI symbol is added. The existing five task symbols and their
+  signatures stay exactly as published in THEMIS-ABI-001 0.5.0.
+- No new diagnostics registry code is added. Runtime configuration warnings
+  are prose lines on stderr prefixed `themis-runtime-scheduler:`; the task ABI
+  keeps its numeric statuses (`0`, nonzero child status, `-1`, `-2`).
+
+## 1. Current state and the gap
+
+### 1.1 Current host-runtime task implementation
+
+`compiler/crates/host-runtime/src/lib.rs` implements the five task symbols over
+one `OnceLock<Mutex<Runtime>>` state and a handle table shared by arenas,
+capabilities, files, directories, network streams, host buffers and tasks. The
+task-specific state is:
+
+| Item | Current implementation |
+|---|---|
+| `TaskData` | `completion: Arc<TaskCompletion>` plus `thread: Option<JoinHandle<()>>` |
+| `TaskCompletion` | `Mutex<Option<i64>>` status and a `Condvar`; `finish` records the first status and wakes all joiners; `wait` blocks until the status exists |
+| `ScopeData` | `cancelled: bool`, `deadline_ns: Option<i64>`, `tasks: Vec<i64>` (the scope task list is recorded but no runner consumes it) |
+| `task_spawn` | Validates positive scope and positive `fn_ptr`, refuses a cancelled scope, allocates a handle, then calls `std::thread::Builder::new().name(format!("themis-task-{handle}")).spawn(...)` and returns the handle immediately |
+| child body | Runs under `std::panic::catch_unwind(AssertUnwindSafe(...))`; a panic records status `-2` instead of tearing down the process |
+| `task_join` | Takes the `JoinHandle` out of the handle entry, calls `thread.join()`, turns a join error into status `-2`, then waits on the completion cell and returns its status; idempotent and safe for concurrent joiners |
+| `task_cancel` | Sets `cancelled = true` on the scope, auto-creating it; non-positive scope returns `1`; idempotent |
+| `task_set_deadline` | Stores an absolute monotonic nanosecond deadline, replacing an earlier one, auto-creating the scope; non-positive scope or negative deadline returns `1` |
+| `task_checkpoint` | Returns `1` for a cancelled scope (takes precedence), else `2` when a deadline is set and `clock_monotonic() >= deadline_ns`, else `0`; non-positive and unknown scopes return `0` |
+| locking | The global `STATE` mutex is released before `thread.join()` and before the completion wait, so a blocking join never holds the runtime lock |
+
+The gap against the owner requirement is direct:
+
+- one OS thread is created per spawned task; there is no worker bound, no
+  reuse, no queue and no admission limit, so a program that spawns N tasks asks
+  the operating system for N threads plus their stacks;
+- there is no load balancing or work sharing between tasks;
+- there is no affinity, priority, worker count or memory policy;
+- there is no scheduler diagnostics surface;
+- automatic parallelization does not exist; only explicit spawn creates
+  concurrency.
+
+### 1.2 The semantics that must be preserved
+
+`std/sync/task.themis` binds the five host symbols plus
+`_themis_rt_clock_monotonic` and wraps them in `Result`-returning exports:
+`scope_open`, `scope_spawn`, `scope_join`, `scope_cancel`, `scope_checkpoint`
+and `scope_expired`. The runtime-visible contract of the task ABI is:
+
+1. `task_spawn(scope, fn_ptr, env_ptr) -> handle`: a positive handle distinct
+   from all other live handles, or `0` on refusal. Refusal includes non-positive
+   scope, already-cancelled scope, non-positive `fn_ptr`, and a failed launch.
+   The child body is not executed before `task_spawn` returns.
+2. `task_join(handle) -> status`: `0` for success, the child status unchanged
+   when nonzero, `-1` for an unknown or non-task handle, `-2` for a child
+   panic. Repeated joins return the same status; concurrent joiners are safe.
+3. `task_cancel(scope) -> 0|1`: sets the cooperative cancel token; non-positive
+   scope is `1`; idempotent; auto-creates the scope; does not preempt a running
+   child.
+4. `task_set_deadline(scope, deadline_ns) -> 0|1`: absolute monotonic
+   nanosecond deadline on the same basis as `task_checkpoint`; replaces any
+   earlier deadline; auto-creates the scope; non-positive scope or negative
+   deadline is `1`.
+5. `task_checkpoint(scope) -> 0|1|2`: cancellation takes precedence over the
+   deadline; no preemption; a queued or running child observes expiry only when
+   it calls a checkpoint.
+6. A child's body is a C-ABI function pointer `(env_ptr: i64) -> i64`. The
+   `env_ptr` is passed through unchanged. The runtime never interprets the
+   child status.
+7. Scopes are independent: cancelling or expiring one scope does not affect
+   another. Spawn on a cancelled scope is refused; tasks already spawned before
+   cancellation still run to completion and are joined normally.
+8. The task boundary is classified before the host call by `std.sync.task`
+   (`STD-E-SYN-04` for classes 3 and 4); the runtime does not relax that.
+
+The ABI does not promise a dedicated OS thread identity to a task. The current
+implementation runs a child on a newly created thread, and the existing tests
+assert that spawn does not execute the body inline; they do not assert that a
+child runs on a thread different from a joining thread. Section 8 keeps that
+distinction explicit.
+
+### 1.3 Test surface and recorded baseline
+
+The affected and regression-gate suites recorded in the tree are:
+
+| Suite | Recorded scope | How it touches tasks |
+|---|---|---|
+| `compiler/crates/host-runtime/tests/host_runtime.rs` | 53 tests total in the target; 11 task tests | `task_spawn`, `task_join`, `task_cancel`, `task_checkpoint`, `task_set_deadline` direct Rust API and C-ABI wrappers |
+| `tests/stdlib` | 363 fixtures (`tests/stdlib/RESULTS.md`) | `std.sync.task` has 11 fixture rows: 2 positive, 4 negative, 5 reloadable; `std.http.server/positive/drain_dynamic_body` spawns and joins a handler child under a scope deadline |
+| `tests/effects` | 42 cases recorded | `e17_clause_spawns_task` exercises a task spawned from an effect-handler clause; the rest are compiler checks and lowerings |
+| `tests/detached-tasks` | 28 cases recorded | Post-V1 detached tasks in `compiler/crates/post`, a different runtime; must stay green and unchanged |
+| `tests/runtime-evolution` | 54 cases / 399 checks recorded | `task` is one reachability handle category in `themis-runtime`; no host-runtime task ABI is exercised |
+| `tests/native` | e2e, opt, abi, debug, provenance, negative, wp12, wp27 groups | Compiled executables link the embedded host-runtime static archive; the archive must build and link with the scheduler module |
+
+Baseline recorded on this tree on 1 January 2027 before any scheduler change
+(targeted run, per the memory constraint):
+
+```
+cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime \
+  --test host_runtime task -- --test-threads=1
+running 11 tests
+... 11 passed; 0 failed; 42 filtered out
+```
+
+The existing 11 task tests are:
+`task_spawn_requires_positive_scope_and_gives_distinct_handles`,
+`task_join_reports_status_and_rejects_other_handles`,
+`task_join_waits_for_child_and_passes_env_ptr`,
+`task_children_execute_on_real_threads`,
+`task_join_is_safe_for_concurrent_joiners`,
+`task_child_panic_is_reported_as_failure_status`,
+`task_checkpoint_and_cancel_state_machine`,
+`task_deadline_setter_expires_at_checkpoint`,
+`task_child_observes_cancellation_and_deadline`,
+`task_spawn_on_cancelled_scope_is_refused` and
+`task_scopes_are_independent`.
+
+Two of them constrain the design directly:
+
+- `task_children_execute_on_real_threads` spawns a child that waits for a flag
+  and sets the flag after `task_spawn` returns. The test fails if spawn runs the
+  body inline. Enqueueing on a worker pool preserves it; a join-time helper may
+  run the body after spawn returned.
+- `task_join_waits_for_child_and_passes_env_ptr` requires `task_join` not to
+  return before the child body finishes and to pass `env_ptr` unchanged. A
+  queueing scheduler must keep the completion wait, not just mark the handle
+  done at dequeue time.
+
+### 1.4 Out of scope for this increment
+
+- The post-V1 detached-task runtime (`compiler/crates/post`, `themis-post-run`)
+  keeps its thread-per-task implementation because
+  [THEMIS-LANG-LDS-001 §10](../../spec/language/themis-language-design-spec.md)
+  and the post-V1 runtime semantics require a real OS thread per detached task
+  and the detached suite asserts distinct real `ThreadId`s. Adopting a worker
+  pool there would change specified behaviour and is a separate decision.
+- The language, lexer, parser, type checker, TIR, TIR lowering and LLVM binding
+  surfaces are unchanged. `std/host-bindings.json` and the LLVM host symbol list
+  are unchanged because no ABI symbol is added or removed.
+- The compiler resource manager
+  ([design](compiler-resource-manager.md)) schedules compilation units; it is
+  independent. The two designs share the 85 percent policy shape and the flag
+  style but not state.
+- Automatic parallelization is not implemented by this increment; section 6
+  fixes its scope for a later compiler pass.
+
+## 2. Requirements and invariants
+
+| ID | Requirement | Verification |
+|---|---|---|
+| R1 | The structured task runtime creates a bounded pool of at most `N` worker OS threads, where `N` is the effective worker count of section 4. It creates no OS thread per spawned task. | Unit worker-bound test; `scheduler_stats().workers_started <= N`; distinct executing threads bounded |
+| R2 | `task_spawn` never executes the child body before it returns; it either enqueues the body and returns a positive handle or returns `0`. | Existing `task_children_execute_on_real_threads`; new queue-bound tests |
+| R3 | `task_join` returns only after the child body has finished (or panicked) and returns the same status for every repeated or concurrent join. | Existing join tests; new stress/nested tests |
+| R4 | Structured scope semantics of section 1.2 are unchanged: cancellation, deadline, precedence, auto-creation, independence, child status propagation and panic status `-2`. | Existing 11 task tests; stdlib `std.sync.task` and HTTP drain fixtures |
+| R5 | A child panic is contained as status `-2`; the worker survives and the pool keeps serving tasks. | Existing panic test; new pool-survival test |
+| R6 | A join performed by a worker whose child is queued cannot deadlock the pool; nested spawn/join completes with `N = 1` and with all workers joining. | New single-worker nested and all-workers-joining tests |
+| R7 | Task queues and admission are bounded; refusal returns `0` from spawn, never an unbounded allocation or an unbounded thread launch. | Queue and memory admission tests |
+| R8 | The global runtime `STATE` mutex is not held while a task body runs or while a join blocks. | Code review; concurrent tests with many scopes and tasks |
+| R9 | The published ABI is unchanged: same five symbols, same signatures, same numeric statuses, no new symbols. | ABI table diff empty; stdlib and native suites |
+| R10 | Worker count and memory policy default to 85 percent of detected capacity, clamped to bounds, with explicit overrides and conservative detection fallbacks. | Policy unit tests; flag/env integration test |
+| R11 | Affinity and priority are best effort: a platform or API failure never fails task spawn or task join; the fallback is recorded in diagnostics. | Affinity/priority test; probe evidence in section 5 |
+| R12 | Effectful code is never parallelized automatically; automatic parallelization is restricted to the conservative pure subset of section 6. | Compiler design review; this increment introduces no automatic split |
+
+## 3. Scheduler architecture
+
+### 3.1 Ownership and module boundary
+
+The scheduler lives in a new file `compiler/crates/host-runtime/src/scheduler.rs`
+with `mod scheduler;` in `lib.rs`. It uses only the Rust standard library, like
+the rest of the crate: the stdlib QA harness compiles `host-runtime/src/lib.rs`
+directly with `rustc --crate-type staticlib` and no dependencies
+(`tests/stdlib/harness/src/launcher.rs`), and the LLVM build embeds the archive
+built by the crate build script. No `Cargo.toml` dependency is added.
+
+The split of responsibilities is:
+
+| Owner | State and operations |
+|---|---|
+| `lib.rs` `Runtime` | Handle table, `ScopeData`, module metadata, capabilities and all non-task ABI state. `HandleEntry::Task` keeps only the completion cell; the `JoinHandle` field disappears. `task_spawn` validates scope and `fn_ptr`, checks the cancelled scope, allocates the handle, registers the handle and scope task list, and submits the job to the scheduler. `task_join` resolves the handle to its completion cell and delegates the wait to the scheduler. `task_cancel`, `task_set_deadline` and `task_checkpoint` are unchanged. |
+| `scheduler.rs` | Worker pool, per-worker deques, admission and memory accounting, task lifetime, work stealing, join helping, affinity/priority setup, configuration parsing and `SchedulerStats`/`WorkerReport`. It knows nothing about scopes, capabilities, handles in the runtime table or other runtime state. |
+
+`TaskCompletion` stays in `lib.rs` with its `finish` and `wait` methods;
+`TaskData` loses the `JoinHandle` field and keeps only the completion cell.
+`scheduler.rs` takes `Arc<TaskCompletion>` and `TaskEntry` from the crate root
+(the type alias becomes `pub(crate)`). The scheduler never calls back into
+`lib.rs` and never locks the runtime `STATE` mutex. That separation is what
+makes R8 true by construction.
+
+A `Scheduler` value is also constructible directly with a resolved
+configuration for unit tests. The process-wide scheduler is one
+`OnceLock<Arc<Scheduler>>` initialized on the first `task_spawn`. The process
+scheduler lives until process exit, like the runtime state; there is no
+shutdown join at `themis_rt_fini` because the finalizers preserve task handles
+and the process is exiting.
+
+### 3.2 Task job and handle states
+
+A queued task is one job:
+
+```
+struct Job {
+    handle: i64,
+    entry: TaskEntry,        // unsafe extern "C-unwind" fn(i64) -> i64
+    env_ptr: i64,
+    completion: Arc<TaskCompletion>,
+}
+```
+
+A submitted job moves through `queued -> running -> complete`:
+
+- `queued`: the job is in exactly one worker deque. `queued`, `committed` and
+  admission counts include it.
+- `running`: exactly one worker or one join helper has popped the job and is
+  executing the body under `catch_unwind`. No other thread can pop it.
+- `complete`: `TaskCompletion::finish(status)` has recorded the status. The
+  completion cell keeps the status for later idempotent joins.
+
+A job is never duplicated, never stolen after it was popped and never
+re-enqueued. There is no separate "running set"; "running" is the number of
+threads currently inside the body. A completion status is available only after
+the body returns or panics; dequeue does not mark completion.
+
+### 3.3 Spawn path
+
+`task_spawn(scope, fn_ptr, env_ptr)` in `lib.rs` performs the following order:
+
+1. Reject `scope <= 0` or `fn_ptr <= 0` with `0` (unchanged).
+2. Lock `STATE`; if the scope exists and is cancelled, return `0` (unchanged).
+3. If the scheduler is not initialized, resolve the configuration (section 4.5)
+   and start the pool. If no worker could be started, record
+   `refused_no_workers`, unlock and return `0`.
+4. Allocate the handle (`alloc_handle`), create `Arc<TaskCompletion>`, and
+   submit the job to the scheduler. Admission checks queue capacity and memory
+   budget under the scheduler's admission lock and selects a worker deque. If
+   admission fails, the handle is not inserted and the scope task list is not
+   changed; `task_spawn` returns `0`.
+5. On admission, push the job to the selected deque, insert
+   `HandleEntry::Task(TaskData { completion })`, push the handle to
+   `scope.tasks`, notify one sleeping worker, unlock `STATE`, and return the
+   handle.
+
+A handle allocated for a refused admission is simply unused; handles are
+monotonic and never reused, so a gap has no observable effect. The scope is
+auto-created only on a successful admission, matching the current behaviour
+where an auto-created scope is observable only through later `task_checkpoint`
+or `task_cancel` calls. `task_spawn` on a cancelled scope stays refused before
+any allocation.
+
+### 3.4 Worker loop, per-worker deques and work stealing
+
+Each worker owns a `Mutex<VecDeque<Job>>` deque and a thread-local worker
+index. The pool also has one `Mutex<PoolState>` for the sleep count, the
+round-robin external cursor, the steal cursor and shutdown state, plus one
+`Condvar` for wakeups. Submission always pushes into a worker deque:
+
+- a task spawned from a worker thread is pushed to that worker's own deque and
+  popped by the worker from the back (LIFO): children of the task the worker
+  is running have locality on the same worker;
+- a task spawned from a non-worker thread (usually the main thread) is pushed
+  round-robin across worker deques (`next_worker` cursor), so external spawn
+  bursts are balanced before any stealing is needed.
+
+A worker loop is:
+
+1. Pop from its own deque's back. If none, steal from the other workers'
+   deque fronts in rotating order (`steal_cursor`), trying the other workers
+   round-robin from its own index. A successful steal increments `stolen`.
+2. If no job is available, lock `PoolState`, re-check all deques, increment the
+   sleep count when still empty, and wait on the `Condvar`. Every successful
+   admission notifies one sleeper when at least one worker is sleeping. A
+   worker that wakes re-checks all deques before sleeping again, so a lost
+   wakeup cannot strand a queued job.
+3. Execute the popped job: increment `running` and its high-water mark, set the
+   thread-local current task handle, run the body under `catch_unwind`, call
+   `completion.finish(status)` where a panic becomes `-2`, decrement `running`
+   and the committed task bytes, increment `completed` or `panicked`, and loop.
+
+The victim selection prefers non-empty deques and records `stolen` separately
+from `helped`. Because each job lives in one deque under its own mutex, a thief
+and the victim cannot take the same job; a thief takes the oldest entry
+(`pop_front`) while the victim takes the newest (`pop_back`).
+
+### 3.5 Join and helping
+
+`task_join(handle)` in `lib.rs` resolves the handle to its `Arc<TaskCompletion>`
+under `STATE`, releases `STATE`, and calls the scheduler's join. The scheduler
+join loop is:
+
+```
+while completion not done:
+    if a queued job with the awaited handle exists:
+        claim and run that job (target-first help)
+    else if any queued job exists:
+        claim and run one job (FIFO own front for a worker, steal front for a
+        non-worker) and count it as helped
+    else:
+        wait on the completion condition variable
+return completion.status()
+```
+
+Three properties make this the deadlock-avoidance mechanism for structured
+tasks:
+
+- **Target-first.** The joining thread first looks for its own child in the
+  deques (own deque and every other worker deque). If the child is still
+  queued, the joiner removes and runs it itself. This bounds join latency and
+  makes a nested join deterministic when only one worker exists.
+- **Helping.** If the child is already claimed by another worker, the joiner
+  executes other queued jobs while it waits. A worker that would otherwise sit
+  in a join therefore keeps consuming the queue, so a pool whose workers are
+  all joining children still makes progress. A non-worker joiner (main thread)
+  helps the same way; this is the only path by which the main thread executes a
+  task body, and it happens after `task_spawn` returned.
+- **Completion wait.** If no queued job exists, every queued job has been
+  claimed by some thread. The joiner waits on the completion cell without
+  holding any scheduler lock. The completion status is written before a worker
+  decrements its running count, so a waiter that observes the status also
+  observes the body's effects through the completion mutex.
+
+Deadlock scenarios and their resolution:
+
+| Scenario | Without helping | With target-first helping |
+|---|---|---|
+| `N = 1`; the only worker runs parent A, which spawns B and joins B | B sits queued behind the blocked worker; deadlock | The worker's join claims B from its own deque and runs B inline; nested levels repeat |
+| `N = 2`; both workers run parents that each spawn a child and join it | Both children queued; both workers blocked; deadlock | Each joiner claims and runs its own child, or helps on the other queue; progress |
+| Main thread spawns children and joins the first while all workers are busy | Main blocks until a worker frees | Main helps execute queued jobs, then waits only for the still-running target |
+| Concurrent joiners of one task | Only the first joiner joins the OS thread; later joiners wait | One joiner claims or waits for the target; other joiners help with other work or wait on the completion cell; all receive the same status |
+| `N = 1`; parent spawns B and C and joins B; B busy-waits on C through a user atomic | Thread-per-task runs B and C on separate threads; B eventually observes C | Target-first runs B inline, but B waits on C, which is still queued; there is no second worker to run C. This is a user-level dependency that helping cannot resolve; see section 10 |
+
+The last row is the declared boundary: helping resolves waits expressed as
+`task_join`; it does not preempt a task body that busy-waits on another task or
+blocks in a host call. The default worker count (85 percent of logical CPUs,
+8 on the 10-CPU reference machine) gives independent blocking tasks that many
+concurrent slots; a program that needs more than that must use explicit
+non-blocking structure or accept that a bounded pool can queue behind blocked
+workers.
+
+### 3.6 Cancellation, deadline, child failure and panic
+
+The scheduler does not change any scope semantic:
+
+- Cancellation is cooperative. `task_cancel` only sets the scope token; queued
+  children still execute, and a child observes cancellation only at its next
+  `task_checkpoint` call (`1`). Spawn after cancellation is refused by
+  `lib.rs` before scheduling.
+- Deadlines are absolute monotonic instants on the scope. They do not cancel or
+  remove queued jobs; a child observes `2` at its next checkpoint after the
+  clock reaches the deadline. Cancellation takes precedence over the deadline.
+- Child failure is the numeric status returned by the body. The scheduler
+  propagates it unchanged through `TaskCompletion`; `std.sync.task` maps any
+  nonzero status to `STD-E-SYN-02`. No sibling cancellation runner is added
+  here; the existing gap in `std.sync.task` (failure policy is carried but not
+  applied) is unchanged.
+- A child panic is caught at the body boundary. `catch_unwind` returning `Err`
+  records `-2`; the worker loop continues with the next job. A panic cannot
+  poison the pool: the scheduler's own mutexes recover from poisoning with
+  `unwrap_or_else(|e| e.into_inner())`, matching the current runtime style.
+- `task_checkpoint` allocates no scheduler state and takes only `STATE` for
+  the scope lookup; a checkpoint from many workers does not contend on the
+  task queues.
+
+### 3.7 Locking and state ownership
+
+Lock order is fixed: `Runtime::STATE` (in `lib.rs`) > `PoolState` > worker deque
+and admission. The rules are:
+
+1. `Runtime::STATE` may be held while locking scheduler admission or a worker
+   deque during `task_spawn`; it is released before any join wait.
+2. `PoolState` may be held while inspecting deques and admission in the sleep
+   re-check; no path acquires `STATE` while holding `PoolState`.
+3. A worker deque mutex is held only for a push, pop or steal and is never held
+   while a body runs, while a completion is waited on, while admission is
+   updated or while notifying a sleeper.
+4. The admission lock is never held while acquiring `PoolState` or a deque: a
+   submission updates admission, releases it, pushes to the deque, releases the
+   deque and then notifies.
+5. `TaskCompletion`'s mutex is held only to record or read a status and is
+   never held together with `STATE`, `PoolState`, a deque or admission.
+
+Workers, join helpers and completion writers never lock `STATE`; only the
+`lib.rs` entry points that need the handle table or a scope do. Therefore a
+join cannot invert the spawn lock order, and a task body can call back into any
+runtime API (including `task_checkpoint`, `task_spawn` or `task_join`) without
+holding a scheduler lock. `task_join` releases `STATE` before waiting, as it
+does today.
+
+## 4. Resource policy: workers, queue and memory
+
+### 4.1 Capacity detection and fallbacks
+
+| Input | macOS arm64 | Other targets in this increment | Fallback |
+|---|---|---|---|
+| `C_total` | `sysctlbyname("hw.logicalcpu", ...)`; fall back to `hw.ncpu`; record `hw.perflevel0.physicalcpu` and `hw.perflevel1.physicalcpu` for information and the affinity hint grouping | `std::thread::available_parallelism()` | `1` when detection fails |
+| `C_usable` | equal to `C_total`; macOS exposes no process CPU affinity mask for ordinary processes | `std::thread::available_parallelism()` (same as total) | `C_total` |
+| `T_total` | `sysctlbyname("hw.memsize", ...)` bytes | `/proc/meminfo` `MemTotal` where readable, otherwise unknown | `None`; memory policy uses the 128 MiB fallback and workers fall back to `1` |
+| `A_avail` | not sampled in this increment (see the non-claim in 4.4) | not sampled | not applicable |
+
+The macOS probes are declared as `extern "C"` in `scheduler.rs` behind
+`#[cfg(all(target_arch = "aarch64", target_os = "macos"))]`; no `libc` crate is
+added. The current hardware used for the recorded evidence is 10 logical CPUs
+(4 performance + 6 efficiency physical CPUs per `hw.perflevel*`) and 16 GiB of
+unified memory.
+
+### 4.2 Worker count
+
+```
+C_policy = floor(85 * C_total / 100)
+workers_policy = clamp(min(C_usable, C_policy), 1, 256)
+```
+
+Integer arithmetic is used so no floating-point rounding changes a boundary.
+The 85 is a fixed numerator, not a tunable percentage flag. The minimum of `1`
+is deliberate: a one-CPU machine or a sub-core quota runs one worker even though
+`floor(0.85) = 0`. The hard maximum is `256`; an explicit worker count above
+256 is invalid and ignored with a warning (section 4.5), not silently clamped.
+
+| `C_total` with no usable-core reduction | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 10 | 12 | 16 | 20 | 24 | 32 | 48 | 64 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `workers_policy` | 1 | 1 | 2 | 3 | 4 | 5 | 5 | 6 | 8 | 10 | 13 | 17 | 20 | 27 | 40 | 54 |
+
+On the 10-CPU reference machine the default is 8 workers. `--themis-runtime-workers=N`
+or `THEMIS_RUNTIME_WORKERS=N` or `SchedulerConfig::workers = Some(N)` replaces
+the policy value with `1 <= N <= 256`; the policy value is recorded separately
+in `workers_policy` and the chosen value in `workers_effective`. A memory clamp
+(section 4.4) can lower `workers_effective` further; it never raises it.
+
+### 4.3 Queue capacity
+
+Admission bounds the number of queued (not yet running) jobs:
+
+```
+Q_default = clamp(max(64, 4 * workers_effective), 1, 4096)
+```
+
+`Q_default` is 64 for every default worker count up to 16 workers and 256 at
+the 64-worker example, so a small bounded queue covers ordinary programs
+without a 4096-slot default. `--themis-runtime-task-queue=N` or
+`THEMIS_RUNTIME_TASK_QUEUE=N` sets `1 <= Q <= 4096`; values outside the range
+are invalid and ignored with a warning. When the queue is full, `task_spawn`
+returns `0` and increments `refused_capacity`; the caller maps `0` to
+`STD-E-SYN-01` as today. Refusal is not a new error class.
+
+At `workers = 8`, `Q = 64` bounds queued jobs; running jobs are bounded by the
+worker count plus any join helpers that are executing a queued job while
+waiting. Helpers are existing application threads, not new threads; they are
+bounded by the number of concurrent joins, which the application controls.
+
+### 4.4 Memory budget and accounting
+
+The scheduler accounts for the memory it owns. It does not meter arbitrary
+heap use inside a task body.
+
+```
+WORKER_STACK_BYTES     = 2 MiB       (explicit thread stack for each worker)
+QUEUE_SLOT_BYTES       = 64 bytes    (one Job slot estimate)
+TASK_ESTIMATE_BYTES    = 64 KiB      (one outstanding task, queued or running)
+FALLBACK_MEMORY_BYTES  = 128 MiB     (used when T_total is unknown)
+fixed_reserve          = workers_effective * WORKER_STACK_BYTES + Q * QUEUE_SLOT_BYTES
+memory_budget          = explicit override, else floor(85 * T_total / 100), else FALLBACK_MEMORY_BYTES
+task_admission_budget  = max(0, memory_budget - fixed_reserve)
+admit(job) iff queued < Q and committed + TASK_ESTIMATE_BYTES <= task_admission_budget
+```
+
+- The default total budget is `floor(85 * T_total / 100)`: at most 85 percent
+  of total physical memory. On the 16 GiB reference machine this is about
+  13.6 GiB; the fixed reserve is 16 MiB + 4 KiB and the admission budget is
+  effectively the remainder.
+- The budget is the ceiling for scheduler-owned memory: worker stacks, deque
+  slots, completion cells and the fixed per-outstanding-task estimate. The
+  per-task estimate is charged at admission and released when the body
+  completes, so `committed` and `peak_committed` track outstanding tasks.
+- An explicit total budget below `fixed_reserve + TASK_ESTIMATE_BYTES` is
+  clamped upward to that minimum after a warning (the scheduler cannot run
+  with less than one worker stack and one task). An explicit budget above
+  `T_total` is clamped to `T_total` when `T_total` is known. The effective
+  value and the clamp are recorded in `SchedulerStats`.
+- If `T_total` detection fails, the budget is 128 MiB, the worker count falls
+  back to `1` (mirroring the compiler resource manager's conservative
+  fallback), and `config_fallback` is set; the run may continue and the 85
+  percent cap is never treated as unlimited.
+- If `workers_effective * WORKER_STACK_BYTES + TASK_ESTIMATE_BYTES` exceeds
+  the budget, the worker count is lowered (never below 1) and `Q` is lowered
+  if necessary so that one task can always be admitted. On any machine able to
+  run the runtime this reduction does not trigger; it makes the policy
+  total for extreme explicit limits.
+- The stack reservation is virtual address space, not resident memory: each
+  worker stack is committed by the OS as it is touched. The 2 MiB value is the
+  same size Rust uses for a default spawned thread in the current
+  thread-per-task implementation, so stack depth available to a task body is
+  not reduced.
+- A queue slot refusal (`refused_capacity`) and a memory admission refusal
+  (`refused_memory`) both return `0` from `task_spawn`; they are counted
+  separately so a log or test can tell which bound was reached.
+
+Residual, stated as a non-claim: heap allocated inside a task body through an
+explicit Themis allocator or a host call is not charged to `committed`. Making
+that allocation fallible or globally metered would need an allocator hook, a
+`memory_mutate`/allocation effect path or process isolation, none of which is
+introduced here. The budget bounds scheduler creation and guarantees that a
+task-spawn burst cannot create unbounded threads or unbounded queued slots.
+
+### 4.5 Configuration surface and precedence
+
+There are three ways to configure the process scheduler; they all resolve to
+one immutable `ResolvedConfig` at first initialization:
+
+| Knob | Command-line flag (argv) | Environment variable | Values | Default |
+|---|---|---|---|---|
+| Workers | `--themis-runtime-workers=N` or `=auto` | `THEMIS_RUNTIME_WORKERS` | `1..=256`, `auto` | `auto` (section 4.2 policy) |
+| Queue capacity | `--themis-runtime-task-queue=N` | `THEMIS_RUNTIME_TASK_QUEUE` | `1..=4096` | `max(64, 4 * workers_effective)`, capped at 4096 |
+| Memory budget | `--themis-runtime-memory=SIZE` or `=auto` | `THEMIS_RUNTIME_TASK_MEMORY` | `auto` or `<integer><suffix>` | `auto` (85 percent of total RAM, else 128 MiB fallback) |
+| Priority | `--themis-runtime-priority=CLASS` | `THEMIS_RUNTIME_TASK_PRIORITY` | `default`, `user_initiated`, `utility`, `background` | `default` |
+| Affinity mode | `--themis-runtime-affinity=auto\|off` | `THEMIS_RUNTIME_AFFINITY` | `auto`, `off` | `auto` |
+| Scheduler log | `--themis-runtime-scheduler-log=1` | `THEMIS_RUNTIME_SCHEDULER_LOG` | `0`, `1`, `true`, `false` | `0` |
+
+Size syntax follows the compiler resource manager: case-insensitive suffix
+`MB` (1,000,000 bytes), `MiB` (1,048,576), `GB` (1,000,000,000), `GiB`
+(1,073,741,824), or a bare integer meaning MiB; digits only, no sign, fraction,
+underscore, exponent or internal space; arithmetic is checked for overflow.
+`auto` is accepted only for workers and memory.
+
+Precedence, highest first:
+
+1. argv runtime flag (`--themis-runtime-*`);
+2. environment variable;
+3. programmatic `scheduler_configure(SchedulerConfig)` call;
+4. automatic policy.
+
+`SchedulerConfig` is a public Rust API of the host-runtime crate
+(`workers: Option<usize>`, `queue_capacity: Option<usize>`,
+`memory_budget_bytes: Option<u64>`, `priority: WorkerPriority`,
+`affinity: AffinityMode`). It is not a C-ABI symbol. `scheduler_configure`
+returns an error when the scheduler is already initialized; a later call does
+not change a running pool. The integration test for flags uses a fresh process
+per test binary, because initialization is once per process.
+
+argv flags are parsed by `_themis_rt_process_init`, which every compiled
+executable's startup glue and the stdlib harness launcher call before invoking
+entries. On macOS the captured `ProcessSnapshot` stores the argument list
+**with recognized `--themis-runtime-*` flags removed**, so `std.os.process`
+does not observe runtime configuration flags as application arguments.
+Recognized flags are consumed even when their value is invalid; an unrecognized
+`--themis-runtime-*` name stays in the snapshot as an application argument. On
+targets without the macOS process snapshot, `_themis_rt_process_init` parses
+the flags from `std::env::args_os()` and keeps no snapshot; the removal rule is
+inapplicable. A value error, a duplicate of the same knob in the same source
+and an out-of-range value are recorded as a warning line on stderr
+(`themis-runtime-scheduler: ignoring ...`), and that knob falls through to the
+next source in precedence. Invalid configuration never fails process
+initialization, never changes a task status and never prevents a default task
+from running.
+
+The environment-variable channel exists because a compiled Themis application
+owns its own `argv`; the runtime flags use the `--themis-runtime-*` namespace so
+an application's own flags are not captured. The compiler resource manager
+deliberately avoids environment configuration for reproducible builds; an
+application runtime has no build-reproducibility contract for its worker count,
+and the effective values are recorded in `SchedulerStats` and the optional log
+line so the configuration remains observable.
+
+### 4.6 No ABI change
+
+The five task symbols keep their signatures and status conventions. No
+scheduler symbol is exported with `#[no_mangle]`; `scheduler_stats`,
+`scheduler_worker_reports`, `scheduler_configure` and `SchedulerConfig` are
+Rust APIs only. `std/host-bindings.json`, `compiler/crates/llvm/src/host_bindings.rs`
+and the ABI table are untouched. A future ABI revision may add an explicit
+`task_set_priority` or a stat query symbol if a first-class language surface is
+wanted; this increment does not.
+
+## 5. CPU affinity and priority (best effort, macOS arm64)
+
+### 5.1 Exact APIs, limits and measured behaviour
+
+The scheduler applies worker placement from inside each worker thread at
+startup. The relevant platform APIs and their limits, with the probe recorded
+on macOS 27.3.1 arm64 (10 logical CPUs, 16 GiB), are:
+
+| Facility | Declaration / constants | What it actually does | Probe result | Use in this design |
+|---|---|---|---|---|
+| Mach affinity policy | `thread_policy_set(mach_port_t thread, thread_policy_flavor_t flavor, thread_policy_t policy, mach_msg_type_number_t count)`; `flavor = THREAD_AFFINITY_POLICY` (4); `thread_affinity_policy_data_t { integer_t affinity_tag; }`; `THREAD_AFFINITY_POLICY_COUNT` (1); `pthread_mach_thread_np(pthread_self())` gives the current thread port without creating a new send right | The header calls the policy experimental and a **hint**: threads with the same tag are scheduled to share an L2 cache "if possible"; it does not pin a thread to a CPU, does not select performance or efficiency cores and may be ignored by the scheduler | `thread_policy_set(..., THREAD_AFFINITY_POLICY, {tag=1}, 1)` returned `46` (`KERN_NOT_SUPPORTED`) on this macOS arm64 host | Attempt once per worker when affinity mode is `auto`; on any nonzero return record `AffinityStatus::Unsupported` with the return code and fall back to OS placement; never fail spawn |
+| QoS class | `pthread_set_qos_class_self_np(qos_class_t, int relative_priority)` and `pthread_get_qos_class_np(pthread_t, qos_class_t *, int *)`; classes in `sys/qos.h`: `QOS_CLASS_USER_INTERACTIVE` 0x21, `QOS_CLASS_USER_INITIATED` 0x19, `QOS_CLASS_DEFAULT` 0x15, `QOS_CLASS_UTILITY` 0x11, `QOS_CLASS_BACKGROUND` 0x09, `QOS_CLASS_UNSPECIFIED` 0x00 | Sets the thread's quality-of-service class and a relative priority offset (0 or negative; 0 is the maximum of the class). This is the supported macOS scheduling hint and influences which core class and scheduling band the OS uses; it is not a hard real-time priority | On a plain pthread: `set_qos_class_self_np(QOS_CLASS_UTILITY, 0)` returned `0` and `get_qos_class_np` observed `0x11`; a thread created with `pthread_attr_set_qos_class_np(USER_INITIATED)` and then asked to set itself to `DEFAULT` returned `1` (`EPERM`), so a failure is treated as a fallback, not fatal | Primary priority control. Workers are started by `std::thread::Builder` (no custom pthread attribute); each worker calls `pthread_set_qos_class_self_np(requested_class, 0)` at startup and reads back `pthread_get_qos_class_np` for diagnostics |
+| Darwin per-thread background priority | `setpriority(int which, id_t who, int prio)` with `PRIO_DARWIN_THREAD` (3), `who = 0`, `PRIO_DARWIN_BG` (0x1000) | Puts the current thread into Darwin background state; this is only a background/foreground distinction, not a graded priority | `setpriority(PRIO_DARWIN_THREAD, 0, PRIO_DARWIN_BG)` returned `0`; after it, `pthread_get_qos_class_np` reported `QOS_CLASS_UNSPECIFIED` (0x00), so it opts the thread out of the QoS class view | Documented fallback for `background` when the QoS call fails; not the primary path |
+| Mach background policy | `THREAD_BACKGROUND_POLICY` (5), `THREAD_BACKGROUND_POLICY_DARWIN_BG` (0x1000), `thread_background_policy_data_t` | Per-thread background state through `thread_policy_set` | `thread_policy_set(..., THREAD_BACKGROUND_POLICY, ...)` returned `4` (`KERN_INVALID_ARGUMENT`) on this host | Not used; `setpriority(PRIO_DARWIN_THREAD, ...)` is the working background fallback |
+| Mach precedence policy | `THREAD_PRECEDENCE_POLICY` (3), `thread_precedence_policy_data_t { integer_t importance; }` | Relative importance "compared to the other threads in the task"; the scale and interaction with QoS are not specified in the header | `thread_policy_set(..., THREAD_PRECEDENCE_POLICY, ...)` returned `0` for importance `0` and `-5` | Not used for the default tier; a future opt-in may set it only after documenting a scale |
+
+The important conclusions for the design:
+
+- **Affinity is best effort and may be unsupported.** On the recorded macOS
+  arm64 host the only affinity API returns `KERN_NOT_SUPPORTED`. There is no
+  public macOS API to pin a thread to a particular logical CPU or to force a
+  performance or efficiency core. The scheduler therefore attempts the L2
+  sharing hint and records the outcome; `AffinityStatus::Unsupported` is a
+  normal, non-fatal state.
+- **Priority is a QoS class, not a real-time guarantee.** The supported,
+  measured path is `pthread_set_qos_class_self_np`. QoS classes influence the
+  OS scheduler; the runtime does not claim deterministic core placement or
+  latency.
+- **No new framework or dependency is required.** All symbols are in
+  `libSystem` (already linked by Rust `std` and by the TLS provider's
+  Security/CoreFoundation link line). No extra `-framework` flag is added to
+  the stdlib launcher or the LLVM link line.
+
+### 5.2 Affinity policy
+
+When affinity mode is `auto` and the target is macOS arm64:
+
+1. The scheduler reads `hw.perflevel0.physicalcpu` and
+   `hw.perflevel1.physicalcpu` once at detection when available (4 and 6 on
+   the reference host).
+2. Each worker `i` computes an affinity tag: workers `0 .. perflevel0_count-1`
+   get tag `1`; workers from `perflevel0_count` onward get tag `2`. When
+   `hw.perflevel*` is unavailable, every worker gets tag `1`. The tag expresses
+   a locality group hint only: the first group is intended to share the
+   performance-cluster L2 and the second the efficiency-cluster L2 if the
+   platform honours tags.
+3. The worker calls `thread_policy_set(pthread_mach_thread_np(pthread_self()),
+   THREAD_AFFINITY_POLICY, &tag, THREAD_AFFINITY_POLICY_COUNT)` once at
+   startup. `KERN_SUCCESS` (0) records `AffinityStatus::Applied`; any other
+   return records `AffinityStatus::Unsupported` with the raw return code. When
+   affinity mode is `off`, the call is skipped and the status is `Disabled`.
+
+The tag grouping is an unverified heuristic on this host because the call
+returns `KERN_NOT_SUPPORTED`; tests assert only that the attempt is recorded
+and that the fallback never fails a task. No test or claim depends on actual
+core placement. A future macOS release that honours affinity tags would use
+the same grouping without an ABI change.
+
+### 5.3 Priority policy
+
+| Setting | Requested QoS class | Relative priority | Fallback when the call fails |
+|---|---|---|---|
+| `default` (default) | `QOS_CLASS_DEFAULT` (0x15) | 0 | none needed: workers normally inherit or start at `DEFAULT`; failure records `PriorityStatus::Unsupported` |
+| `user_initiated` | `QOS_CLASS_USER_INITIATED` (0x19) | 0 | record `Unsupported`; keep inherited class |
+| `utility` | `QOS_CLASS_UTILITY` (0x11) | 0 | record `Unsupported`; keep inherited class |
+| `background` | `QOS_CLASS_BACKGROUND` (0x09) | 0 | if the QoS call fails, call `setpriority(PRIO_DARWIN_THREAD, 0, PRIO_DARWIN_BG)` and record `PriorityStatus::BackgroundFallback` |
+
+The default is `QOS_CLASS_DEFAULT`; the runtime does not silently raise worker
+priority above the application's main thread. An application that wants
+compute workers above the default class can set `user_initiated`; an
+application that wants background work can set `utility` or `background`.
+Priority is a pool-wide setting, not a per-task setting: `task_spawn` has no
+priority argument and adding one would change the ABI. Per-task priority is
+listed as an open decision in section 10.
+
+At startup each worker records the requested class, the return code of
+`pthread_set_qos_class_self_np`, the observed class and relative priority from
+`pthread_get_qos_class_np`. `PriorityStatus::Applied` requires the call return
+to be `0`; if the observed class is `QOS_CLASS_UNSPECIFIED` the report keeps
+the raw observed value so a debugger or test can see that another mechanism
+took precedence. Priority failure is never fatal.
+
+### 5.4 Fallbacks and reporting
+
+| Target or condition | Affinity | Priority |
+|---|---|---|
+| macOS arm64, API succeeds | `Applied` with tag and raw code `0` | `Applied` with requested and observed class |
+| macOS arm64, API fails (as measured for affinity: code 46) | `Unsupported` with raw code; OS places threads | `Unsupported` with raw code; inherited class remains; `background` may use the `PRIO_DARWIN_BG` fallback |
+| macOS arm64, mode `off` | `Disabled` | still applied per configuration |
+| Non-macOS or non-arm64 target | `UnsupportedPlatform`; no-op | `UnsupportedPlatform`; no-op |
+| Any failure | never changes task status, spawn/join result, queue admission or scope semantics | same |
+
+`SchedulerStats` carries the pool-level mode and status, and
+`scheduler_worker_reports()` returns one record per started worker with the
+index, tag, raw return codes and observed QoS. The optional scheduler log line
+(section 7.2) prints the summary when enabled.
+
+## 6. Conservative automatic-parallelization scope
+
+### 6.1 Soundness criterion
+
+A compiler transformation that moves work to another worker is admissible only
+if the transformed program has the same observable behaviour as the sequential
+program for every scheduling interleaving. Observable behaviour includes:
+
+- the result value and the order and content of every effect (filesystem,
+  network, log, clock, random, `task_control`, `cancel`, `memory_mutate`,
+  capability use and any handler discharge);
+- which trap, panic or runtime-check failure is reported first when two
+  computations can fail, and the point at which cancellation or a deadline is
+  observed;
+- the structured scope tree, child handles, join results, failure policy and
+  cancellation state visible to the program;
+- the memory and resource limits of section 4 (a scheduling choice must not
+  starve a checkpoint or change a refusal).
+
+If any of these can differ with scheduling, the transformation is unsound and
+must not be applied. Effectful code is parallelized only when the program
+itself created a structured scope and child tasks; the runtime never invents
+concurrency for effectful code.
+
+### 6.2 What can be safely auto-parallelized
+
+The following candidates are ordered from most conservative to least; the
+first implementation stage (section 9) includes none of them.
+
+| Candidate | Required proof / side conditions | Why it is sound |
+|---|---|---|
+| 1. Argument expressions of a pure call whose arguments are independent, total pure expressions | Every argument has effect set exactly `none`; no capability, allocator, region mutation, atomic, host call, handler operation, task/scope construct or function value; and the argument is **total**: no checked arithmetic that can overflow, no division by zero, no partial match/cast, no unbounded recursion, no allocation and no panic path | Pure total expressions have no effects and cannot fail, so evaluation order and scheduling are unobservable |
+| 2. Independent pure `let`/binding right-hand sides in straight-line code | Same total-pure conditions as candidate 1 for each RHS; no binding reads a binding defined by another RHS in the same group; each RHS is above a cost threshold | Result values are identical; no effect or trap order is observable |
+| 3. A pure reduction over a fixed, compile-time-known finite range | The body is total pure (candidate 1 conditions), the range has a known finite length, the combining operation is pure and associative with a pure identity, no loop-carried state other than the reduction, no early exit from the body, no mutable place and no runtime-check failure; enough independent work to amortize a task | Associativity and purity make the result schedule-independent; a fixed finite range bounds the work and avoids cancellation/deadline divergence |
+| 4. Explicit structured `scope`/`spawn` regions | This is **explicit** concurrency, not automatic; the ownership/data-race and effect checks of the verified subset gate it, and the scheduler executes the user's children | It is already part of the language semantics; the compiler does not add or remove children |
+
+Even for candidates 1 to 3, the compiler must prove the conditions from TIR
+effects, ownership/race analysis, runtime-check obligations and a termination
+argument; where the information is absent, the answer is "do not parallelize".
+A cost threshold and a tree-size threshold are heuristics to avoid scheduling
+overhead on trivial expressions; they may disable a transformation, never
+enable an unsound one. A synthesized parallel pure computation must not
+create user-visible task handles or alter the user's scope cancellation or
+deadline; if the runtime cannot execute a pure thunk without exposing a handle,
+the transformation waits for the compiler/runtime support described in 6.4.
+
+### 6.3 What must never be auto-parallelized
+
+The following constructs are excluded, with no exceptions in the first
+automatic stage:
+
+- any expression or callee whose effect set is not exactly `none`, including
+  `filesystem`, `network`, `process_control`, `task_control`, `cancel`,
+  `clock`, `random`, `memory_mutate`, `log`, handler operations, `perform`,
+  `resume`, `handle`/`abort` and capability operations;
+- any host call, FFI call, extern boundary, capability check, allocator or
+  region mutation, atomic operation, lock acquisition or shared mutable place
+  read/write;
+- any computation that can trap or panic (checked integer overflow, division
+  or remainder by zero, invalid shift, out-of-bounds access, failed runtime
+  check, stack overflow, explicit panic) or that can diverge;
+- any call whose callee is unknown, dynamic (function value, `call_indirect`,
+  callback), imported without a verified pure-total interface, or reachable
+  from a handler clause with replay semantics;
+- effect handlers and handler bodies: `perform`/`resume` replay must remain
+  sequential and replay-safe; the replay-purity rule already rejects
+  task-spawning handled bodies, and automatic parallelization must not add
+  concurrency to a handler path;
+- detached tasks, structured `scope` blocks, `spawn`, `join`, `join_tasks`,
+  `sleep` and any task-control construct: these are explicit concurrency or
+  blocking operations and are not pure;
+- loops with an unknown or data-dependent trip count, loop-carried state
+  beyond an associative pure reduction, early `break`/`return`, or bodies with
+  any effect or trap; parallelizing them without the proof of candidate 3 is
+  forbidden;
+- statements whose order is observable across effects (for example an effect
+  followed by a pure computation that reads data the effect produced, or two
+  effects separated by a pure computation);
+- code inside the selfhost compiler, the bootstrap launcher or any unverified
+  boundary, and code generated from the post-V1 forbidden forms;
+- any speculative execution that could run an effect twice, run an effect that
+  the sequential program would not run, or suppress an effect that the
+  sequential program would run.
+
+"The function is pure in practice" or "the effect annotation is absent because
+the analysis was skipped" is not a proof; the pass must treat missing
+information as "do not parallelize".
+
+### 6.4 Gating and staged enablement
+
+Automatic parallelization is a compiler pass over TIR, not runtime behaviour:
+
+1. **This increment (M1/M2):** none. The scheduler executes only explicit
+   `task_spawn` calls. A task body is never split and never auto-spawned.
+2. **Future compiler stage A:** a pure-total analysis over TIR that proves the
+   candidate conditions of 6.2 from effect sets, ownership/race summaries,
+   runtime-check obligations and a bounded-recursion/termination summary. The
+   pass is disabled by default and enabled by an explicit compiler flag once
+   the analysis is verified.
+3. **Future compiler stage B:** code generation for pure thunks. The compiler
+   may synthesize a scope-less internal thunk that uses the same bounded
+   scheduler without creating a user-visible handle, or may restrict the first
+   release to pure reductions with a dedicated explicit parallel-for form.
+   Either choice is a language/compiler change owned outside this design and
+   requires its own specification and ABI review if a new symbol is needed.
+4. **Never:** automatic parallelization of effectful code, handler replay,
+   traps or structured task bodies.
+
+The runtime scheduler's contribution to this scope is negative and testable:
+it does not spawn tasks on its own, does not steal work out of a task body
+(the body is an opaque function pointer), and does not reorder effects inside a
+body. The scheduling of explicitly spawned tasks remains the program's
+scheduling choice, with the ownership/race checker as the gate.
+
+### 6.5 Examples
+
+Safe candidate (would still require the pure-total proof; not enabled in M1):
+
+```themis
+// f is verified effects none and total; a and b are independent pure totals.
+let x: Int = f(expensive_pure(a))
+let y: Int = f(expensive_pure(b))
+```
+
+Unsafe and forbidden:
+
+```themis
+let x: Int = file_read(cap, handle_a)   // filesystem effect
+let y: Int = file_read(cap, handle_b)   // effect order is observable
+// The two reads must stay sequential; use an explicit scope if concurrency is
+// intended and the capability/ownership rules admit it.
+```
+
+```themis
+// Even though g declares effects none, checked arithmetic can trap:
+let x: Int = g(a)   // potential overflow trap
+let y: Int = g(b)   // potential overflow trap
+// Parallel evaluation could report either trap first; do not parallelize
+// unless the compiler proves both arguments cannot trap.
+```
+
+## 7. Observability and diagnostics
+
+### 7.1 Public Rust diagnostics API
+
+The host-runtime crate exports these Rust-only items (no C symbol, no ABI
+change):
+
+- `scheduler_stats() -> SchedulerStats`: a snapshot of the process scheduler.
+  Before initialization it reports `initialized: false` and the auto-policy
+  values derived from detection; after initialization it reports one consistent
+  snapshot under the admission lock and atomics.
+- `scheduler_worker_reports() -> Vec<WorkerReport>`: one entry per started
+  worker, in worker index order, written by the worker at startup.
+- `scheduler_configure(SchedulerConfig) -> Result<(), SchedulerConfigError>`:
+  sets the programmatic configuration before initialization. The error variant
+  is `AlreadyInitialized` when the pool is running, `Invalid` for a value
+  outside the ranges of section 4.5, and `Config` for an unreadable conflict
+  (no such conflict exists in the current fields; the variant is reserved for
+  future fields).
+- `scheduler_is_initialized() -> bool`.
+
+`SchedulerStats` fields:
+
+| Field | Meaning |
+|---|---|
+| `initialized` | Whether the process scheduler has started |
+| `workers_policy` | The section 4.2 policy result from detected CPUs |
+| `workers_effective` | Effective worker count after explicit override, fallback and memory clamp |
+| `workers_started` | Worker threads that actually started (may be lower than effective on spawn failure) |
+| `worker_stack_bytes` | Per-worker stack reservation (2 MiB) |
+| `queue_capacity` | Effective `Q` |
+| `queued`, `running`, `peak_running` | Current queued jobs, currently executing jobs (workers plus helpers), and high-water mark of `running` |
+| `submitted`, `completed`, `panicked` | Cumulative jobs admitted, completed, and completed through a caught panic (`-2`) |
+| `stolen`, `helped` | Cumulative steals from another worker's deque and jobs executed by a joining thread while waiting |
+| `refused_capacity`, `refused_memory`, `refused_no_workers` | Cumulative spawn refusals by cause; scope refusals remain counted by `lib.rs` semantics and are not scheduler refusals |
+| `memory_budget_bytes` | Effective total scheduler memory budget |
+| `fixed_reserve_bytes` | `workers_effective * stack + Q * slot` |
+| `task_admission_budget_bytes` | `max(0, memory_budget - fixed_reserve)` |
+| `committed_task_bytes`, `peak_committed_task_bytes` | Current and high-water per-task estimate charge |
+| `cpu_total`, `cpu_usable` | Detected CPU counts |
+| `total_ram_bytes` | `Some(T_total)` when detected, else `None`; `fallback` is true when memory or CPU detection failed |
+| `workers_source`, `queue_source`, `memory_source`, `priority_source`, `affinity_source` | Which precedence layer supplied each knob (`Auto`, `Api`, `Env`, `Argv`); used by the flag test and the log line |
+| `priority`, `affinity` | Configured `WorkerPriority` and `AffinityMode` |
+| `affinity_status`, `priority_status` | Pool-level outcome (`Applied`, `Unsupported`, `Disabled`, `UnsupportedPlatform`, `BackgroundFallback`) |
+| `config_fallback` | True when a detection fallback (128 MiB / 1 worker) is in effect |
+| `warnings` | Count of invalid-value and clamp warnings emitted |
+
+`WorkerReport` fields: `index`, `affinity_tag`, `affinity_requested`,
+`affinity_rc`, `affinity_status`, `qos_requested`, `qos_rc`, `qos_observed`,
+`qos_relative`, `priority_status`.
+
+### 7.2 Optional log line and thread names
+
+When `THEMIS_RUNTIME_SCHEDULER_LOG=1` or `--themis-runtime-scheduler-log=1` is
+set in the selected configuration, initialization writes one line to stderr:
+
+```
+themis-runtime-scheduler: workers=8/8 policy=8 started=8 queue=64 memory_budget=14602888806 fixed_reserve=16781312 cpu=10 usable=10 priority=default affinity=auto/unsupported
+```
+
+`finish_runtime` calls `scheduler::log_summary_if_enabled()` once when the log
+is enabled and the scheduler initialized; the summary line starts with
+`themis-runtime-scheduler: summary` and carries submitted, completed, panicked,
+stolen, helped, refusals, peak running and peak committed task bytes. With the
+default configuration the runtime writes nothing, so existing fixtures that
+assert clean stderr are unaffected. Warning lines are written for invalid or
+clamped configuration regardless of the log flag; a valid default run produces
+none.
+
+Worker threads are named `themis-worker-0` through `themis-worker-{N-1}` so a
+sampler, crash report or debugger shows pool identity. The current task handle
+is kept in a thread-local for diagnostics only; it is not exposed in the ABI.
+The per-task `themis-task-{handle}` name disappears because a task no longer
+owns a thread.
+
+### 7.3 No new registry codes or ABI symbols
+
+The scheduler does not add `THEMIS-DIAG-001` registry codes. Configuration
+warnings are not diagnostics with source spans and are not written through
+`log_write_record`; they are plain stderr lines prefixed
+`themis-runtime-scheduler:`. Task refusals keep the existing `0` handle and
+`STD-E-SYN-01` mapping; panics keep `-2` and `STD-E-SYN-02`; timeouts keep
+`STD-E-SYN-03`. The diagnostics registry, `spec/abi/themis-abi-arm64.md` and
+the host bindings table are unchanged.
+
+## 8. Test plan
+
+### 8.1 Existing gates
+
+All existing suites stay green; this increment does not relax any test.
+
+| Gate | Command (repository root) | Expected |
+|---|---|---|
+| Host-runtime task tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test host_runtime task -- --test-threads=1` | 11 passed (baseline recorded in 1.3), then new task tests added to the target |
+| Host-runtime crate tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime` | All existing 53 tests in `host_runtime` plus network tests green |
+| Standard library suite | `python3 tests/stdlib/run_stdlib_suite.py` | 363 of 363; `std.sync.task` 11 rows and `std.http.server/positive/drain_dynamic_body` pass |
+| Effect suite | `python3 tests/effects/run_effects_suite.py` | 42 cases; unchanged compiler paths |
+| Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` | 28 cases; `themis-post` runtime is unchanged, so this gate proves the scope boundary |
+| Runtime evolution | `python3 tests/runtime-evolution/run_runtime_evolution_suite.py` | 54 cases / 399 checks; `task` reachability category unaffected |
+| Native suite | `python3 tests/native/run_native_suite.py` | e2e, opt, abi, debug, provenance, negative, wp12, wp27; executables link the scheduler archive and run |
+
+The stdlib harness compiles the host runtime directly from
+`compiler/crates/host-runtime/src/lib.rs` with `rustc` and no dependencies; a
+missing `mod scheduler;`, a non-std import or a cfg-gated symbol error surfaces
+there as a fixture build failure, not only as a cargo failure.
+
+The recorded counts are from the tree's result records and the baseline run in
+1.3. Full suites are heavy; after the implementation lands, run the targeted
+task tests first, then the stdlib, effect, detached, runtime-evolution and
+native suites when the memory constraint permits, and record the results in
+the same `RESULTS.*` artifacts the runners maintain.
+
+### 8.2 New scheduler unit tests
+
+Unit tests live in `compiler/crates/host-runtime/src/scheduler.rs` under
+`#[cfg(test)]`. They construct a local `Scheduler` with an explicit
+`ResolvedConfig`, so they do not share the process-global pool and can set
+`workers = 1`, small queues and small memory budgets without process-wide
+environment mutation. Child bodies are `extern "C-unwind" fn(i64) -> i64`
+functions that record thread identities, atomics and timing.
+
+| Test | What it proves |
+|---|---|
+| `worker_policy_uses_85_percent_and_clamps` | Pure `workers_for_cpus` table: 1->1, 2->1, 3->2, 4->3, 5->4, 6->5, 7->5, 8->6, 10->8, 16->13, 20->17, 24->20, 32->27, 48->40, 64->54; cap 256; explicit values outside ranges rejected |
+| `size_parser_accepts_documented_units` | `MB`, `MiB`, `GB`, `GiB`, bare MiB, `auto`; rejects fractions, signs, spaces, unknown suffixes and overflow |
+| `resolve_config_precedence_and_fallbacks` | argv > env > API > auto; invalid value falls through with warning; memory fallback 128 MiB with 1 worker; fixed reserve and admission budget arithmetic |
+| `worker_bound_stress_many_tasks_two_workers` | `workers = 2`, `Q = 256`, 200 tasks each recording `ThreadId`; wait for completion without joining; assert `workers_started == 2`, distinct executing threads `<= 2`, `completed == 200`, `helped == 0`, `peak_running <= 2` |
+| `single_worker_nested_spawn_join_does_not_deadlock` | `workers = 1`; parent spawns child, child spawns grandchild, each joins; completes within a bounded wait (`recv_timeout`) and returns expected status |
+| `all_workers_join_their_children` | `workers = 2`; two parents each spawn and join a child; all complete within timeout; `helped > 0` or target-first execution recorded |
+| `join_is_idempotent_and_concurrent_joiners_agree` | multiple threads and a worker join one completed/slow child; same status; repeat joins stable |
+| `queue_bound_refuses_spawn_without_unbounded_growth` | `workers = 1`, `Q = 2`; occupy the worker with a blocked child; two queued jobs admitted; next spawn refused (`refused_capacity == 1`); release and join all; `queued == 0` |
+| `memory_budget_refuses_admission` | `workers = 1`, `Q = 8`, total memory budget set to `fixed_reserve + 2 * TASK_ESTIMATE_BYTES`; one running + one queued admitted; third refused with `refused_memory == 1`; after completion another job is admitted |
+| `work_stealing_moves_queued_jobs_from_a_blocked_worker` | `workers = 2`; blocker occupies worker 0; short jobs are round-robin queued; worker 1 steals and completes them while worker 0 remains blocked; `stolen > 0`; release blocker and join |
+| `panic_is_reported_and_worker_pool_survives` | panic child returns `-2`; later job on same pool succeeds; `panicked == 1`; running count returns to zero |
+| `affinity_and_priority_are_best_effort` | on macOS arm64: `workers = 2`, priority `utility`; each worker report has affinity status `Applied` or `Unsupported` with raw rc; if QoS return is 0 then observed class is `0x11`, else status is `Unsupported`; no spawn/join failure; on non-macOS status is `UnsupportedPlatform` |
+| `deadline_and_cancel_survive_pool_scheduling` | children observe cancel `1` and deadline `2` through the runtime `task_checkpoint` path with the default/configured pool; cancellation precedence; queued child still executes after cancel and is joined |
+| `stress_spawn_join_nested_and_cancel` | 4 workers, 1000 spawn/join pairs across nested scopes with some cancelled and some panic tasks; bounded wait; all handles joined; `queued == 0`, `running == 0`; process remains responsive |
+
+### 8.3 New integration and configuration tests
+
+- `compiler/crates/host-runtime/tests/host_runtime.rs`: add task tests that
+  exercise the process-global default pool through the public ABI:
+  `task_spawn_burst_is_bounded_and_completes` (spawn up to the default queue
+  capacity in batches, join all, assert `workers_started <= workers_policy` and
+  `workers_started >= 1`), `task_nested_scope_jobs_complete_on_global_pool`,
+  and `task_refusal_after_cancel_still_wins_over_capacity` (cancel scope and
+  verify refusal semantics unchanged).
+- `compiler/crates/host-runtime/tests/scheduler_flags.rs` (one test per process,
+  because the scheduler initializes once): set `THEMIS_RUNTIME_WORKERS=2`,
+  `THEMIS_RUNTIME_TASK_QUEUE=5`, `THEMIS_RUNTIME_TASK_PRIORITY=utility`; call
+  `_themis_rt_process_init` with a synthetic argv containing
+  `--themis-runtime-workers=3`, `--themis-runtime-task-queue=7`,
+  `--themis-runtime-memory=2MiB`, `--themis-runtime-priority=background` and an
+  application argument; spawn one task; assert argv wins (effective 3, queue 7,
+  background), the application argument is still visible through the process
+  snapshot while the runtime flags are not, and the scheduler log is off. A
+  second fresh-process test (separate test binary or an ignored-by-default
+  helper) exercises env-only values and invalid-value fallback.
+- A pure `take_runtime_flags` unit test covers flag recognition, consumption
+  and preservation of unknown/application arguments; it does not depend on
+  process state.
+- The `tests/runtime-tasks/` directory holds a short README and FEATURE-MAP
+  that map these requirements R1 to R12 and the new tests to the existing
+  suites; if a Python runner is added it drives the cargo test targets and
+  reports the same pass/fail table. The Rust tests are the executable source of
+  truth.
+
+### 8.4 What the new tests must not assume
+
+- No test asserts a specific OS thread identity for a child relative to its
+  parent or to a joining thread. A child runs on a pool worker or on a joining
+  thread as a helper; the existing `task_children_execute_on_real_threads`
+  test asserts only that spawn does not run the body inline.
+- No test asserts that a particular schedule (FIFO, LIFO, which worker) is
+  used. Tests use atomics, barriers, channel timeouts and `recv_timeout` to
+  coordinate; they do not sleep-and-hope where a deterministic barrier is
+  possible.
+- No test asserts that affinity or priority is applied on a host where the
+  API returns an error; the test accepts `Applied` or `Unsupported` and checks
+  that the fallback is recorded and harmless.
+- Stress tests use bounded waits (for example `recv_timeout` of 10 seconds) so
+  a deadlock fails fast instead of hanging the suite.
+
+### 8.5 Pass criteria
+
+1. The 11 existing host-runtime task tests pass under the pool without
+   modification of their assertions.
+2. All new scheduler unit and integration tests pass, and the worker-bound
+   test shows `workers_started <= N` while 200 tasks execute.
+3. The single-worker nested test and the all-workers-join test complete, and
+   the stress test finishes with zero queued and zero running jobs.
+4. The stdlib 363, effect 42, detached 28, runtime-evolution 54 and native
+   suites remain green when run under the recorded memory constraint.
+5. ABI diff is empty for the five task symbols; no new `#[no_mangle]` symbol
+   exists in the host runtime.
+6. The targeted suite runs show no new stderr output in default mode and the
+   optional log line is produced only when enabled.
+
+## 9. Migration stages
+
+| Stage | Work | Exit criteria |
+|---|---|---|
+| M0 | This design note; baseline of the 11 host-runtime task tests and the recorded suite counts; macOS arm64 API probe (section 5.1) | Design reviewed; no source change in this stage |
+| M1 | Add `scheduler.rs` (pool, deques, admission, completion, join helping, stats, config parser, detection, worker count/queue/memory policy). Hook `lib.rs`: move task state to the scheduler, replace `task_spawn`, `task_join`, `TaskData`/`TaskCompletion`; `task_cancel`, `task_set_deadline`, `task_checkpoint` unchanged. Add `mod scheduler;` and Rust re-exports. | 11 existing task tests green; new local scheduler tests for worker bound, nested single worker, queue bound, panic survival and stress green; host-runtime crate tests green; no ABI change |
+| M2 | Add worker startup affinity attempt and QoS priority setting; add per-worker reports; add `process_init` flag consumption and `SchedulerConfig`/`scheduler_configure`; add flag/env integration test and worker reports test; optional scheduler log line and `finish_runtime` summary hook | Flag test green (argv > env > API > auto); affinity/priority test records fallback; 11 task tests still green; default runs silent |
+| M3 | Run the full regression gates when the memory constraint permits: stdlib 363, effect 42, detached 28, runtime-evolution 54, native groups; record results; update the closure/semantics wording that says a child runs on "its own host thread" to say a pool worker or a helping joiner (a documentation follow-up owned by the lead, since those files are outside this task's write scope) | All gates green; results recorded; stale thread-per-task wording removed in the owning docs |
+| M4 | Compiler automatic-parallelization stages A/B of section 6.4, behind an explicit flag and separate specification/TIR review | Not part of this task; no automatic parallelization ships in M1-M3 |
+
+Rollout and rollback:
+
+- The change is one new module plus a small hook in `lib.rs`. The ABI, the
+  handle numbering shape, the numeric statuses and the scope state format do
+  not change, so a rollback is a revert of those commits; no persisted state
+  or artifact format needs migration.
+- `compiler/target` and the stdlib harness build use a `rustc` invocation over
+  `lib.rs`; the scheduler module must compile in that mode. The LLVM build
+  script's `libthemis_host_runtime.a` is rebuilt automatically from the crate.
+- The stdlib harness has an embedded archive path
+  `tests/stdlib/harness/src/modes.rs`; it reads the runtime source and builds an
+  archive at test time, so no generated archive is committed.
+- A temporary legacy thread-per-task mode is deliberately not kept: maintaining
+  two join models would keep unbounded thread creation reachable and double the
+  semantic surface. The ABI is stable enough to revert the commit if needed.
+
+## 10. Declared limitations and open decisions
+
+### 10.1 Limitations
+
+- **Blocked task bodies occupy workers.** A task body that blocks on a user
+  lock, a busy wait or a long blocking host call holds its worker until it
+  returns. Join helping covers waits expressed through `task_join` and the
+  structured scope; it does not preempt a body. Applications that need more
+  concurrent blocking operations than `workers_effective` must structure them
+  with non-blocking operations or a larger explicit worker count (up to 256).
+- **Auto-parallelization is not implemented.** Section 6 defines the scope; the
+  scheduler only executes explicit spawns.
+- **Heap memory inside a task body is not metered.** The memory budget bounds
+  worker stacks, queue slots and the fixed per-task estimate. A task body can
+  still drive the process allocator to its limit; the runtime does not add a
+  global allocator hook or process isolation.
+- **Available memory is not re-sampled.** The default budget is 85 percent of
+  total physical memory (minus the fixed reserve), not `min(available, 85
+  percent)`; on macOS the available-page probe of the compiler resource
+  manager is not used here. A low-memory machine can therefore admit more
+  scheduler bookkeeping than the 85 percent of currently free memory would
+  allow, though the queue bound and fixed per-task estimate are small.
+- **Affinity is unsupported on the measured macOS arm64 host.** The
+  `THREAD_AFFINITY_POLICY` attempt returns `KERN_NOT_SUPPORTED`; the fallback
+  is OS placement plus QoS. P-core/E-core selection and hard pinning are not
+  possible through a public macOS API and are not claimed.
+- **Priority is pool-wide.** There is no per-task priority or per-scope
+  priority argument in the ABI. Adding one is an ABI change for a future
+  revision.
+- **Task handles and scope records are retained for process lifetime.** As
+  today, completed handles keep their completion status for idempotent joins
+  and scopes keep their task lists; the handle table and scope map are not
+  reclaimed by the scheduler. The bounded change is in OS threads and queued
+  slots, not in historical handle records.
+- **Detached tasks are separate.** `compiler/crates/post` keeps its specified
+  thread-per-task model; adopting the pool there would require changing the
+  post-V1 specification and tests.
+- **Platform coverage.** Affinity/priority are implemented only for macOS
+  arm64; other targets get recorded no-ops and the portable pool. Linux
+  `sched_setaffinity`/`setpriority` and cgroup limits are future work.
+
+### 10.2 Open decisions
+
+| Decision | Proposed default | Owner to confirm |
+|---|---|---|
+| Whether argv `--themis-runtime-*` flags are consumed from `ProcessSnapshot` (as designed) or left visible to applications | consume recognized flags; leave unknown `--themis-runtime-*` names visible | lead and ABI/process owner |
+| Whether the environment-variable channel is acceptable for the app runtime given the compiler resource manager's no-env stance | accept env as a lower-precedence runtime override; record source | lead |
+| Whether the scheduler log summary at `finish_runtime` is wanted or the init line alone is enough | init line plus one summary line only when enabled | lead and release evidence owners |
+| Whether `THREAD_PRECEDENCE_POLICY` gets an opt-in tier after a documented scale is agreed | no; QoS classes only for now | runtime owner |
+| Per-task priority or per-scope priority | not in this increment; requires an ABI revision and language surface | lead and ABI owner |
+| Whether automatic parallelization first targets pure arguments or a pure parallel-for form | pure arguments first behind a flag; separate specification | lead and compiler owners |
+| Whether low-memory detection should sample available pages and use `min(available, 85 percent)` | future M2/M3 if measurements justify the probe | runtime owner |
+| Follow-up wording in `docs/design/post-v1-closure.md`, `std/sync/task.themis` and `std/http/server.themis` ("own host thread") | update to "pool worker or helping joiner" in the owning files | lead (outside this task's write scope) |
+
+## 11. Related documents
+
+- [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) section 3.4: the closed
+  host runtime symbol table and the five task symbols whose contracts this
+  design preserves.
+- [THEMIS-STDLIB-001 §4](../../spec/stdlib/themis-stdlib.md): the
+  `std.sync.task` structured scope, error codes and conformance IDs.
+- [THEMIS-LANG-LDS-001 §10](../../spec/language/themis-language-design-spec.md):
+  structured scope, explicit task creation and cooperative cancellation.
+- [THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md):
+  reloadable units and the `task` reachability handle category; the scheduler
+  adds no unload path and preserves the generation-local task handle contract.
+- [Compiler resource manager](compiler-resource-manager.md): the 85 percent
+  policy, size syntax, detection fallbacks and admission accounting that this
+  design mirrors for the application runtime.
+- [Post-V1 runtime semantics](post-v1-runtime-semantics.md) and
+  [post-V1 closure](post-v1-closure.md): the detached-task runtime and the
+  recorded PV-4 task-runtime claim whose thread wording this design supersedes
+  for the structured host-runtime ABI.
+- [Operator manual](../manual.md): the `themis-check`, `themis-lower` and
+  `themis-build` commands and the existing runtime symbol surface.
+
+## 12. Revision history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.0.1 | 1 January 2027 | Initial design proposal: current thread-per-task state and tests, bounded worker pool with per-worker deques, work stealing and target-first join helping, 85 percent worker/memory policy with flags and fallbacks, measured macOS arm64 affinity/QoS probe and best-effort policy, conservative automatic-parallelization scope, observability, test plan and M0-M4 migration stages. |
