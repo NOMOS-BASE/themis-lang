@@ -13,12 +13,13 @@
 //! other failure. Exec bridge children inherit the node's environment through
 //! the existing spawn path.
 //!
-//! Gaps (recorded in `docs/design/runtime-resource-manager.md`): value/heap
-//! accounting, cooperative rate throttling (the rate allowance applies only to
-//! the contract's explicit rate at checkpoints; no sleep is added in this
-//! slice), per-invocation overrides in the dispatch envelope, and the
-//! THEMIS-DIST-001 spec wording that still describes `DIST-ERR-RESOURCE` as the
-//! step budget only.
+//! Rate throttling is cooperative at the evaluation checkpoint when
+//! `THEMIS_RESOURCE_CPU_RATE_PERCENT` is explicitly configured below 100; no
+//! sleep is added when no rate is explicitly configured. Gaps (recorded in
+//! `docs/design/runtime-resource-manager.md`): value/heap accounting, task and
+//! thread caps, and per-invocation overrides in the dispatch envelope. The CPU
+//! slice, error mapping and dependency are documented in THEMIS-DIST-001
+//! sections 1.5 and 4 rule 3.
 
 use std::sync::OnceLock;
 
