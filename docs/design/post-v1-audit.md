@@ -15,9 +15,9 @@ the [build plan](../plan/build-plan.md) 0.5.0 record and the
 not cover those 0.5.0 increments. Release set 0.5.0 is final at this commit; the
 annotated tag `v0.5.0` and GitHub release are created by the maintainer after the
 independent 0.5.0 audit addendum is appended. The independent 0.5.0 audit addendum
-is not yet recorded at this commit: reviewer-dev appends it to this file after the
-release commit (build-plan lead-update item), and no 0.5.0 audit sign-off is claimed
-here. Final release-engine evidence at source revision `a6a24bf`: 37/37 conformance
+is recorded in section 11. It is scoped to the 0.5.0 release increments at release
+commit `1b28e63`; it does not replace this 0.3.0 whole-repo audit or the 0.4.0
+addendum. Final release-engine evidence at source revision `a6a24bf`: 37/37 conformance
 suites (0 failed, 1028.8 s); `cargo test --workspace --no-fail-fast` 2217 passed /
 0 failed / 0 ignored across 172 test binaries; E14 mutation clean at `a6a24bf`
 (129/129/0/0; 125/125 rules; 275856 ms; report SHA-256 `f8dbebd3...`; report commit
@@ -1118,3 +1118,182 @@ limitations, including the formatting residual and the selfhost/R9 gaps. This
 addendum is bounded: it does not certify the final totals independently, does
 not claim a clean-format release, and does not claim a full self-hosted or
 self-contained compiler.
+
+## 11. Independent 0.5.0 audit addendum (2 January 2027)
+
+### 11.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.5.0 audit of the post-0.4.0 release
+increments, including the package-aware build driver, the R9 target runtime and
+driver, R3 memory accounting, the optimized host-runtime archive, selfhost R6.6,
+the TCB/mutation refresh and the release documentation. It is not a new
+whole-repo audit: sections 0 to 9 remain the independent 0.3.0 whole-repo audit
+and section 10 remains the independent 0.4.0 audit addendum. This review relies
+on those results, the tracked suite records and the targeted checks below. The
+audit was read-only except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `1b28e633c1ec050725e93050dd71edbb55c25842` (clean tree) |
+| Verification source revision | `a6a24bf270d839ad80de9378d43d921295f30437` (final conformance and cargo runs; mutation campaign) |
+| Mutation report commit | `f9b935e` (report measured at `a6a24bf`) |
+| Selfhost clean evidence | canonical `f9b935e` / `RESULTS` at `0ae29f0`; corpus `b4e198f` / `RESULTS` at `87dc24e`; workspace `0ae29f0` / `RESULTS` at `b4e198f` |
+| Release-set date / addendum date | 2 January 2027 / 2 January 2027 |
+
+`git diff --name-status a6a24bf..1b28e63` contains documentation, specification
+and packaging/registry test-check metadata and result files only; no compiler,
+runtime or selfhost production source changed after the verification source.
+The post-verification THEMIS-PKG-001 PATCH `0.1.1` (`19df418`) changed the
+package specification, its JSON Schema metadata, `spec/packaging/check-package.py`
+and `tests/packages` metadata/runner wording; the auditor reran the affected
+package and registry checks described below. The final verification source for
+the product code and the full-suite totals remains `a6a24bf`.
+
+### 11.2 Blocking findings and closure
+
+The initial 0.5.0 audit at `5da600a` found one blocking normative inconsistency:
+THEMIS-PKG-001 `0.1.0` (the version published in the `v0.4.0` tag) still stated
+that `themis-build` did not consume the module table and recorded 56/56 package
+cases, contradicting the 0.5.0 driver implementation and its own section 9.4.
+It was fixed and re-audited:
+
+- **Package PATCH `0.1.1` (`19df418`, swept in `1b28e63`).** The specification
+  now records that `themis-build --workspace` consumes the verified module table
+  for canonical package manifests after lock/MVS, checks module header IDs,
+  emits `themis.build_plan.v2` and leaves `themis.build_plan.v1` unchanged for
+  prototype/scan workspaces. Section 10.5 describes the driver integration;
+  sections 11.3/11.4 retain the real limits (plan is not provenance, no object
+  digests in the plan, no package fields in TIR/object metadata, data-only
+  packages omitted, no interface pins in schema 1.1 entries, no runtime loader);
+  counts are 66/66 packages (10 driver cases), 50/50 imports and 55 crate tests.
+  The JSON Schema title/description and artifact version fields are `0.1.1`;
+  manifest record schemas remain 1.0/1.1 and the module table record is
+  unchanged. `check-package.py` now checks the publication metadata in lockstep
+  and passes with 11 seed records and 47 negative probes; the packages suite
+  passes 66/66 and the registry suite 55/55.
+- **Non-blocking release-document corrections (`5da600a`, `8da60d1`, `1b28e63`).**
+  The imports breakdown is 11 positive + 37 negative + 2 legacy = 50; the
+  module-imports design note now records TIR 0.0.10 and the same breakdown; the
+  package-module-table note reflects the PATCH publication; R9 wording now
+  distinguishes 13 target cases (12 TIR + 1 fail-closed unsupported) from 13
+  audited artifacts (12 TIR-mode 66,560-byte images + 1 template 16,640-byte
+  image); the archive-determinism claim is scoped to repeat builds in the
+  recorded environment; the registry's THEMIS-PKG-001 pin is 0.1.1; and the
+  old package-reproducibility report is labelled historical.
+
+No blocking finding remains in the scoped 0.5.0 release review.
+
+### 11.3 Evidence
+
+**Post-0.4.0 work reviewed.** The package-aware build driver and
+`themis.build_plan.v2` (`c258d9a`) resolve canonical schema 1.0/1.1 manifests
+through `themis_pkg::module_table`, verify lock/MVS and package content, map
+module IDs to verified sources with `<package>:<path>` display, check header IDs
+(`MOD-ERR-ID-MISMATCH`) and record root/lock/table hashes, package records,
+package/module bindings and extracted interface/import hashes; the v1 plan is
+unchanged for prototype/scan workspaces. The R9 work (`ca00452`, `2d27957`)
+emits syscall-only target runtime images (12 supported TIR targets at 66,560
+bytes plus one fail-closed case), and the Themis-owned bootstrap driver passes
+13 cases with 12 outputs byte-identical to the C-harness path. The R3 memory
+slice (`ff04900`) adds conservative VM module/frame/environment/value,
+post environment/frame/value and dist request/result payload accounting, plus
+host-runtime memory-pressure/swap checks and `try_reserve` copies, with the
+declared partial-accounting gaps. The archive work (`a6963c1`, `f4892e0`,
+`4b824ff`, `a6a24bf`) builds the host-runtime staticlib with `-C opt-level=2
+-C codegen-units=1`, exports the same 69 ABI 0.6.0 symbols and refreshes the 65
+native executable hash pins. Selfhost R6.6 (`b84a745`) publishes
+THEMIS-SELFHOST-001 0.6.0 with bounded traits/impls/coherence and generic
+inference, 59/59 typecheck cases, clean canonical 447/447, corpus 340/340 and
+workspace 16/16 records, a 7-fragment 369,295-byte Option A aggregate and fixed
+point TIR `af024902...` / object `dcbc015e...`. TCB manifests are refreshed for
+the LLVM driver source digest `0eac7bc4...`; E14 mutation is clean at `a6a24bf`.
+
+Targeted checks run by this auditor:
+
+| Check | Result |
+|---|---|
+| `python3 tests/imports/run_imports_suite.py` | 50/50 cases passed |
+| `python3 tests/packages/run_packages_suite.py` | 66/66 cases passed |
+| `python3 spec/packaging/check-package.py` | PASS: 11 seed records, 47 negative probes, metadata at 0.1.1 |
+| `python3 tests/registry/run_registry_suite.py` | 55/55 cases passed |
+| `python3 tests/preservation/run_preservation_suite.py` | 22/22 cases passed |
+| `python3 spec/preservation/check-preservation.py` | PASS: 3 seed manifests hash-checked, 2 seed records, 7 negative probes rejected |
+| `python3 scripts/refresh-tcb-manifests.py --check` | all six TCB manifests unchanged; LLVM digest `0eac7bc4...` |
+| `python3 tests/selfcontained/run_backend_subset.py` | 13/13 cases passed; 13 audited artifacts (12 TIR + 1 template), 0 source findings |
+| `python3 tests/selfcontained/run_driver_test.py` | 13/13 driver cases passed; 12 artifacts audited; outputs match C-harness |
+| `python3 scripts/run_selfcontained_chain.py self-test` | 24/24 mock self-tests passed (`MOCK SELF-TEST ONLY`) |
+| `python3 tests/selfcontained-audit/run_selfcontained_audit.py` | 45/45 self-tests passed |
+| `python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-build --no-write` | stage0 oracle 59/59 (9 positive, 50 negative; 5 build/run, 4 check-only) |
+| `cargo test -p themis-modules --test package_plan` | 3/3 passed |
+| `cargo test -p themis-host-runtime --tests` / VM/post/dist tests | exit 0; test inventory 152 / 35 / 23 / 49; themis-pkg 55 |
+| `python3 tests/runtime-perf/run_runtime_perf_suite.py --no-build` | 24/24 deterministic checks passed |
+| Mutation report | SHA-256 `f8dbebd3ae4394ba7a71b22280dc3e113b6c8bcb17a0a648907d28051e6d0fd6`, revision `a6a24bf`, 129/129/0/0, 125/125 rules, 275856 ms |
+| `python3 scripts/run-conformance.py --list` | 37 suites discovered |
+| `cargo fmt --all --check` | non-zero with diffs in multiple files; declared formatting residual |
+| `python3 scripts/check-docs.py` | 12/12 rules passed |
+
+**Final release totals.** The release-engine measurements recorded in the
+release documentation at `1b28e63` and supplied to the auditor are: conformance
+37 of 37 suites passed, 0 failed, 1028.8 s total; `cargo test --workspace
+--no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries, both
+at source revision `a6a24bf`; and the E14 mutation campaign at `a6a24bf` with
+129 generated / 129 killed / 0 survived / 0 equivalent, 125/125 rules,
+275856 ms and the report SHA-256 above. The auditor verified the 37-suite
+inventory, the mutation report hash/counts and the consistency of these pins
+across the release documents, but did **not** rerun the full conformance, cargo
+or mutation campaigns and does not independently certify those totals.
+
+### 11.4 Limits and conclusion
+
+- The final conformance, cargo and mutation totals are the release engine's
+  recorded measurements at `a6a24bf`; they are not independently remeasured in
+  this addendum. The post-verification package PATCH changed only the package
+  specification, schema metadata, check tool and test records; the affected
+  package, registry and documentation checks were rerun by the auditor.
+- `cargo fmt --all --check` is not clean on several new files. This is a declared
+  formatting residual; no formatting-clean claim is made for release set 0.5.0.
+- Host-runtime archive bytes are repeat-build deterministic in the recorded
+  environment, not an absolute cross-environment constant: the recorded baseline
+  at `a6963c1` is 19,663,496 bytes (sha `9f078a23...`), while the auditor's
+  rerun at `5da600a` produced 19,663,504 bytes (sha `bdfa1334...`) with the same
+  source and flags while still passing the suite's repeat-build check. The
+  release notes now scope the determinism claim accordingly; the performance
+  baseline remains non-normative and environment-dependent.
+- R9 is a syscall target runtime and Themis-owned bootstrap driver prototype,
+  not a self-contained compiler. The driver is built by stage0/clang and linked
+  with `libSystem`; there is no `compile <source> -o <output>` CLI, no
+  `C1`/`C2`/`C3` fixed point, no clean-environment compile path or clean VM.
+  The chain verifier's 24/24 result is mock self-test plumbing only; its real
+  run fails closed with `COMPILE-FAIL`. R9.0-R9.7 remain unimplemented and no
+  self-contained compiler or full self-hosting claim is made.
+- Selfhost R6.6 remains bounded. `COH-ORPHAN` (multi-module), `COH-GEN-OVERLAP`
+  (generation reload), trait/impl method bodies, generic record/enum types,
+  monomorphization and const-evaluation limits, diagnostic-text/exact-span
+  parity, TIR spans/source maps and full checker acceptance on the compiler
+  source remain open. Stage0 remains the trusted seed.
+- R3 memory accounting is conservative and partial: exact per-allocation
+  tracking, `try_reserve` for VM/post values and maps, post replay/task/report
+  JSON, dist parsed/HTTP buffers and temporary expressions, per-invocation
+  overrides and record fields, real pressure tests and low-cap soak remain open.
+- Package-aware builds are static and no runtime loader exists; the plan is not
+  build provenance and retains the recorded limits (no object digests, data-only
+  packages omitted, schema 1.1 entries without interface pins, and
+  `themis-interface workspace` not consuming the table). The performance
+  baseline is non-normative; `lto=fat` was measured but not adopted; PGO, SIMD,
+  async I/O and exec-bridge tuning are investigation only.
+- The release documents at `1b28e63` correctly state that this addendum was not
+  yet recorded at that commit and identify the build-plan lead-update item. The
+  maintainer owns replacing that item and any release-document wording intended
+  to describe the tagged revision after this addendum is committed.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.5.0
+release increments and release set 0.5.0 may proceed within the declared
+limitations, including the formatting residual, the archive cross-environment
+variance, the R9 prototype bounds and the R6.6 checker limits. This addendum is
+bounded: it does not certify the final totals independently, does not claim a
+clean-format release, and does not claim a full self-hosted or self-contained
+compiler or a C1/C2/C3 chain.
