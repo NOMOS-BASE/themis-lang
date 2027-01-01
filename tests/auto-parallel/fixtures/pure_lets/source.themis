@@ -1,0 +1,13 @@
+module m id "auto.par.lets" generation 1 aliasing tree_borrows do
+  fn is_small (x: Int) -> Bool effects none do
+    ret x lt 10
+  end
+  fn pair_both (a: Bool, b: Bool) -> Bool effects none do
+    ret a and b
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Bool = is_small(1)
+    let y: Bool = is_small(2)
+    ret if pair_both(x, y) then 1 else 0
+  end
+end

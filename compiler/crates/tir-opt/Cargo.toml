@@ -11,6 +11,10 @@ path = "src/lib.rs"
 name = "tir-opt"
 path = "src/main.rs"
 
+[[bin]]
+name = "themis-parallel-analyze"
+path = "src/bin/themis_parallel_analyze.rs"
+
 [dependencies]
 themis-tir = { path = "../tir" }
 themis-vm = { path = "../vm" }

@@ -1,0 +1,1 @@
+Derived from spec/tir/fixtures/TIR-27.json (canonical TIR fixture; no source file).

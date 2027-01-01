@@ -1,0 +1,412 @@
+{
+  "analysis": {
+    "auto_spawn": false,
+    "codegen_enabled": false,
+    "pass_id": "themis-tir-opt-auto-parallel",
+    "pass_version": "0.1.0",
+    "stage": "A"
+  },
+  "candidates": [],
+  "do_not_parallelize": [
+    {
+      "display_name": "fact",
+      "function_id": "f0",
+      "reasons": [
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "recursion",
+          "detail": "function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        }
+      ],
+      "scope": "function",
+      "symbol_id": "auto.par.rec/fn#0"
+    },
+    {
+      "display_name": "themis_main",
+      "function_id": "f1",
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v1` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v4` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v1` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v4` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v1` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v4` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "runtime check `rc.f1.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        }
+      ],
+      "scope": "function",
+      "symbol_id": "auto.par.rec/fn#1"
+    },
+    {
+      "bindings": [
+        {
+          "cost_units": 15,
+          "let_id": "v2",
+          "name": "x",
+          "rhs_instruction_ids": [
+            "v0",
+            "v1"
+          ],
+          "rhs_value": "v1"
+        },
+        {
+          "cost_units": 15,
+          "let_id": "v5",
+          "name": "y",
+          "rhs_instruction_ids": [
+            "v3",
+            "v4"
+          ],
+          "rhs_value": "v4"
+        }
+      ],
+      "block_id": "b0",
+      "cost": {
+        "meets_threshold": true,
+        "threshold": 4,
+        "units": 30
+      },
+      "display_name": "themis_main",
+      "function_id": "f1",
+      "instruction_ids": [
+        "v0",
+        "v1",
+        "v3",
+        "v4"
+      ],
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v1` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v4` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "function_not_pure_total",
+          "detail": "enclosing function `f1` is not pure-total: call_to_non_pure_total_callee, checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v1` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v4` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v1` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v4` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        }
+      ],
+      "region_id": "region.f1.b0.lets.0",
+      "region_kind": "independent_let_rhs",
+      "scope": "region",
+      "symbol_id": "auto.par.rec/fn#1",
+      "tir_region_id": "r0",
+      "tir_region_kind": "function_body"
+    }
+  ],
+  "functions": [
+    {
+      "call_depth": null,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": false,
+      "calls": [
+        "f0"
+      ],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f0.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "",
+          "status": "unproven"
+        },
+        {
+          "block_id": "b2",
+          "check_id": "rc.f0.b2.1",
+          "check_kind": "overflow",
+          "failure_behavior": "trap",
+          "instruction_id": "v5",
+          "proof": "",
+          "status": "unproven"
+        },
+        {
+          "block_id": "b2",
+          "check_id": "rc.f0.b2.2",
+          "check_kind": "overflow",
+          "failure_behavior": "trap",
+          "instruction_id": "v7",
+          "proof": "",
+          "status": "unproven"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "obligations": "absent",
+        "regions": "absent"
+      },
+      "display_name": "fact",
+      "effects": [],
+      "facts": [
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=absent capabilities=absent regions=absent obligations=absent"
+        },
+        {
+          "code": "declared_effects_empty",
+          "detail": "function `f0` declares effects []"
+        },
+        {
+          "code": "no_capability_region_or_task_construct",
+          "detail": "no capability, allocation, borrow, atomic, linear or task/scope parameter or instruction"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f0` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "pure_value_parameters_and_results",
+          "detail": "arguments, block parameters, instruction types and result contain only pure value types"
+        }
+      ],
+      "function_id": "f0",
+      "low_level": false,
+      "pure_total": false,
+      "reasons": [
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "recursion",
+          "detail": "function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        }
+      ],
+      "recursive": true,
+      "rejected_regions": [],
+      "symbol_id": "auto.par.rec/fn#0",
+      "visibility": "private"
+    },
+    {
+      "call_depth": null,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": false,
+      "calls": [
+        "f0"
+      ],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f1.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "",
+          "status": "unproven"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "obligations": "absent",
+        "regions": "absent"
+      },
+      "display_name": "themis_main",
+      "effects": [],
+      "facts": [
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=absent capabilities=absent regions=absent obligations=absent"
+        },
+        {
+          "code": "declared_effects_empty",
+          "detail": "function `f1` declares effects []"
+        },
+        {
+          "code": "no_capability_region_or_task_construct",
+          "detail": "no capability, allocation, borrow, atomic, linear or task/scope parameter or instruction"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f1` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "pure_value_parameters_and_results",
+          "detail": "arguments, block parameters, instruction types and result contain only pure value types"
+        }
+      ],
+      "function_id": "f1",
+      "low_level": false,
+      "pure_total": false,
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v1` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v4` to `f0` (`fact`) is not pure-total: checked_arithmetic_potential_trap, recursion, runtime_check_not_proven"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v1` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v5` in `f0.b2` performs checked i64 `sub` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.1"
+        },
+        {
+          "code": "checked_arithmetic_potential_trap",
+          "detail": "call `v4` to `f0` (`fact`): instruction `v7` in `f0.b2` performs checked i64 `mul` on non-constant or out-of-range operands; runtime check(s) rc.f0.b2.2"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v1` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "recursion",
+          "detail": "call `v4` to `f0` (`fact`): function `f0` participates in a recursive call cycle; Stage A has no bounded-recursion/termination proof"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v1` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "call `v4` to `f0` (`fact`): runtime check `rc.f0.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        },
+        {
+          "code": "runtime_check_not_proven",
+          "detail": "runtime check `rc.f1.b0.0` (call depth) cannot be proven because the call graph is recursive or reaches recursion"
+        }
+      ],
+      "recursive": false,
+      "rejected_regions": [
+        "region.f1.b0.lets.0"
+      ],
+      "symbol_id": "auto.par.rec/fn#1",
+      "visibility": "public"
+    }
+  ],
+  "options": {
+    "min_cost": 4
+  },
+  "record_kind": "auto_parallel_analysis",
+  "schema_version": "themis.auto_parallel_report.v1",
+  "summary": {
+    "candidate_regions": 0,
+    "do_not_parallelize_entries": 3,
+    "functions": 2,
+    "not_pure_total_functions": 2,
+    "pure_total_functions": 0,
+    "rejected_regions": 1
+  },
+  "tir": {
+    "canonical_form_version": "0.0.9",
+    "module_id": "auto.par.rec",
+    "module_name": "m",
+    "source_revision": "sha256:63c8a8b906365140b8e511b2763037f39c489dfddd1e139f03e6b3b6f6afd035",
+    "tir_schema_version": "0.0.9"
+  }
+}

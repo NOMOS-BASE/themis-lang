@@ -60,6 +60,19 @@ The stdlib harness compiles `compiler/crates/host-runtime/src/lib.rs` directly
 with `rustc` and no dependencies, so a missing `mod scheduler;` or a non-std
 import also fails the stdlib suite build, not only these cargo targets.
 
+## Automatic-parallelization Stage A (compiler-side)
+
+The scheduler suite above covers explicit structured tasks only. The
+compiler-side Stage A pure-total analysis described in
+[`docs/design/runtime-task-scheduler.md`](../../docs/design/runtime-task-scheduler.md)
+section 6.4.1 lives in
+[`tests/auto-parallel/`](../auto-parallel/README.md) (run
+`python3 tests/auto-parallel/run_auto_parallel_suite.py`). It is an opt-in,
+report-only TIR analysis (`themis-parallel-analyze`) with candidate regions and
+explicit do-not-parallelize reasons. It does not spawn tasks, emit code or
+enable Stage B auto-parallelization; the scheduler and explicit task behavior
+described here are unchanged.
+
 ## Runtime configuration flags
 
 The application runtime has no global CLI; each compiled executable owns its

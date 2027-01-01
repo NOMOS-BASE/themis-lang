@@ -3,6 +3,7 @@
 pub mod diff;
 pub mod eval;
 pub mod generator;
+pub mod parallel;
 pub mod pass;
 
 #[cfg(test)]

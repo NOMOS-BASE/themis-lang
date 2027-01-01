@@ -1,0 +1,435 @@
+{
+  "analysis": {
+    "auto_spawn": false,
+    "codegen_enabled": false,
+    "pass_id": "themis-tir-opt-auto-parallel",
+    "pass_version": "0.1.0",
+    "stage": "A"
+  },
+  "candidates": [],
+  "do_not_parallelize": [
+    {
+      "display_name": "side",
+      "function_id": "f0",
+      "reasons": [
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has capability/region/allocator/atomic/function/linear type `allocator`"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has modifier `allocator`"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "function `f0` declares effects [memory_mutate]"
+        }
+      ],
+      "scope": "function",
+      "symbol_id": "auto.par.effects/fn#0"
+    },
+    {
+      "display_name": "caller",
+      "function_id": "f1",
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v2` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v5` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has capability/region/allocator/atomic/function/linear type `allocator`"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has modifier `allocator`"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v2` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v5` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "function `f1` declares effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v2` to `f0` (`side`) has effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v5` to `f0` (`side`) has effects [memory_mutate]"
+        }
+      ],
+      "scope": "function",
+      "symbol_id": "auto.par.effects/fn#1"
+    },
+    {
+      "bindings": [
+        {
+          "cost_units": 5,
+          "let_id": "v3",
+          "name": "x",
+          "rhs_instruction_ids": [
+            "v1",
+            "v2"
+          ],
+          "rhs_value": "v2"
+        },
+        {
+          "cost_units": 5,
+          "let_id": "v6",
+          "name": "y",
+          "rhs_instruction_ids": [
+            "v4",
+            "v5"
+          ],
+          "rhs_value": "v5"
+        }
+      ],
+      "block_id": "b0",
+      "cost": {
+        "meets_threshold": true,
+        "threshold": 4,
+        "units": 10
+      },
+      "display_name": "caller",
+      "function_id": "f1",
+      "instruction_ids": [
+        "v1",
+        "v2",
+        "v4",
+        "v5"
+      ],
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v2` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v5` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v2` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v5` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v2` to `f0` (`side`) has effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v5` to `f0` (`side`) has effects [memory_mutate]"
+        },
+        {
+          "code": "function_not_pure_total",
+          "detail": "enclosing function `f1` is not pure-total: call_to_non_pure_total_callee, capability_or_resource_parameter, declared_effects, effectful_callee"
+        }
+      ],
+      "region_id": "region.f1.b0.lets.0",
+      "region_kind": "independent_let_rhs",
+      "scope": "region",
+      "symbol_id": "auto.par.effects/fn#1",
+      "tir_region_id": "r0",
+      "tir_region_kind": "function_body"
+    }
+  ],
+  "functions": [
+    {
+      "call_depth": 1,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": true,
+      "calls": [],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f0.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "call graph is acyclic and max call depth 1 <= recursion budget 1024",
+          "status": "proven_safe"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven",
+        "regions": "absent"
+      },
+      "display_name": "side",
+      "effects": [
+        "memory_mutate"
+      ],
+      "facts": [
+        {
+          "code": "call_depth_bounded",
+          "detail": "max call depth 1 <= recursion budget 1024 (source default)"
+        },
+        {
+          "code": "call_graph_acyclic",
+          "detail": "function `f0` does not reach a recursive call cycle; max call depth 1"
+        },
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=present capabilities=absent regions=absent obligations=proven"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f0` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "runtime_checks_proven_safe",
+          "detail": "rc.f0.b0.0 proved safe (call graph is acyclic and max call depth 1 <= recursion budget 1024)"
+        }
+      ],
+      "function_id": "f0",
+      "low_level": false,
+      "pure_total": false,
+      "reasons": [
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has capability/region/allocator/atomic/function/linear type `allocator`"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has modifier `allocator`"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "function `f0` declares effects [memory_mutate]"
+        }
+      ],
+      "recursive": false,
+      "rejected_regions": [],
+      "symbol_id": "auto.par.effects/fn#0",
+      "visibility": "private"
+    },
+    {
+      "call_depth": 2,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": true,
+      "calls": [
+        "f0"
+      ],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f1.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "call graph is acyclic and max call depth 2 <= recursion budget 1024",
+          "status": "proven_safe"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven",
+        "regions": "absent"
+      },
+      "display_name": "caller",
+      "effects": [
+        "memory_mutate"
+      ],
+      "facts": [
+        {
+          "code": "call_depth_bounded",
+          "detail": "max call depth 2 <= recursion budget 1024 (source default)"
+        },
+        {
+          "code": "call_graph_acyclic",
+          "detail": "function `f1` does not reach a recursive call cycle; max call depth 2"
+        },
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=present capabilities=absent regions=absent obligations=proven"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f1` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "runtime_checks_proven_safe",
+          "detail": "rc.f1.b0.0 proved safe (call graph is acyclic and max call depth 2 <= recursion budget 1024)"
+        }
+      ],
+      "function_id": "f1",
+      "low_level": false,
+      "pure_total": false,
+      "reasons": [
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v2` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "call_to_non_pure_total_callee",
+          "detail": "call `v5` to `f0` (`side`) is not pure-total: capability_or_resource_parameter, declared_effects"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has capability/region/allocator/atomic/function/linear type `allocator`"
+        },
+        {
+          "code": "capability_or_resource_parameter",
+          "detail": "argument `v0` (`heap`) has modifier `allocator`"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v2` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "call `v5` to `f0` (`side`): function `f0` declares effects [memory_mutate]"
+        },
+        {
+          "code": "declared_effects",
+          "detail": "function `f1` declares effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v2` to `f0` (`side`) has effects [memory_mutate]"
+        },
+        {
+          "code": "effectful_callee",
+          "detail": "call `v5` to `f0` (`side`) has effects [memory_mutate]"
+        }
+      ],
+      "recursive": false,
+      "rejected_regions": [
+        "region.f1.b0.lets.0"
+      ],
+      "symbol_id": "auto.par.effects/fn#1",
+      "visibility": "private"
+    },
+    {
+      "call_depth": 1,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": true,
+      "calls": [],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f2.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "call graph is acyclic and max call depth 1 <= recursion budget 1024",
+          "status": "proven_safe"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "obligations": "absent",
+        "regions": "absent"
+      },
+      "display_name": "themis_main",
+      "effects": [],
+      "facts": [
+        {
+          "code": "call_depth_bounded",
+          "detail": "max call depth 1 <= recursion budget 1024 (source default)"
+        },
+        {
+          "code": "call_graph_acyclic",
+          "detail": "function `f2` does not reach a recursive call cycle; max call depth 1"
+        },
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=absent capabilities=absent regions=absent obligations=absent"
+        },
+        {
+          "code": "declared_effects_empty",
+          "detail": "function `f2` declares effects []"
+        },
+        {
+          "code": "local_calls_pure_total",
+          "detail": "function makes no local calls"
+        },
+        {
+          "code": "no_capability_region_or_task_construct",
+          "detail": "no capability, allocation, borrow, atomic, linear or task/scope parameter or instruction"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f2` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "pure_value_parameters_and_results",
+          "detail": "arguments, block parameters, instruction types and result contain only pure value types"
+        },
+        {
+          "code": "runtime_checks_proven_safe",
+          "detail": "rc.f2.b0.0 proved safe (call graph is acyclic and max call depth 1 <= recursion budget 1024)"
+        }
+      ],
+      "function_id": "f2",
+      "low_level": false,
+      "pure_total": true,
+      "reasons": [],
+      "recursive": false,
+      "rejected_regions": [],
+      "symbol_id": "auto.par.effects/fn#2",
+      "visibility": "public"
+    }
+  ],
+  "options": {
+    "min_cost": 4
+  },
+  "record_kind": "auto_parallel_analysis",
+  "schema_version": "themis.auto_parallel_report.v1",
+  "summary": {
+    "candidate_regions": 0,
+    "do_not_parallelize_entries": 3,
+    "functions": 3,
+    "not_pure_total_functions": 2,
+    "pure_total_functions": 1,
+    "rejected_regions": 1
+  },
+  "tir": {
+    "canonical_form_version": "0.0.9",
+    "module_id": "auto.par.effects",
+    "module_name": "m",
+    "source_revision": "sha256:1125d30a2a42384153bb1878d69919f84086d713c2e2f076b9ade46a2d8c3296",
+    "tir_schema_version": "0.0.9"
+  }
+}

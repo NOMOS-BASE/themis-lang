@@ -1,0 +1,10 @@
+module m id "auto.par.checked" generation 1 aliasing tree_borrows do
+  fn inc (x: Int) -> Int effects none do
+    ret x add 1
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = inc(1)
+    let y: Int = inc(2)
+    ret if x eq y then 1 else 0
+  end
+end

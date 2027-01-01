@@ -1,10 +1,12 @@
 # Runtime task scheduler: bounded worker pool, work stealing and automatic-parallelization scope
 
-**Status:** Design and implementation record for the application task runtime.
-The design is non-normative; the module, host-runtime hook, resource-manager
-integration, R2 CPU budget/rate and task/thread admission enforcement, and test
-results are recorded in section 9.
-**Date:** 1 January 2027
+**Status:** Design and implementation record for the application task runtime
+and the opt-in automatic-parallelization Stage A pure-total analysis (report
+only; Stage B code generation/auto-spawn is not enabled). The design is
+non-normative; the module, host-runtime hook, resource-manager integration, R2
+CPU budget/rate and task/thread admission enforcement, the Stage A analyzer
+(section 6.4.1) and test results are recorded in section 9.
+**Date:** 1 January 2027; Stage A analysis added 2 January 2027
 **Scope:** The owner requirement that application CPU and concurrency improve
 without unbounded OS thread creation or unsound automatic parallelization. The
 note covers the `themis_rt_task_*` structured task symbols of
@@ -60,8 +62,11 @@ Non-claims, restated in section 10:
   effect or allocator hook. Section 4.4 states the residual.
 - Automatic parallelization is a scope definition and a staged compiler plan,
   not a feature delivered by the scheduler module. The scheduler never splits
-  a task body; section 6 defines what a future compiler pass may parallelize
-  soundly and what it must never parallelize.
+  a task body; section 6 defines what a compiler pass may parallelize soundly
+  and what it must never parallelize. Stage A is implemented as an opt-in,
+  report-only analyzer over TIR (`themis-parallel-analyze`, section 6.4.1); it
+  reports candidates and do-not-parallelize reasons but never spawns, rewrites
+  TIR or emits code. Stage B remains not enabled.
 - No new ABI symbol is added. The existing five task symbols and their
   signatures stay exactly as published in THEMIS-ABI-001; the design sits in
   the ABI 0.6.0 context of 69 published symbols (including the runtime
@@ -100,8 +105,9 @@ The gap against the owner requirement is direct:
 - there is no load balancing or work sharing between tasks;
 - there is no affinity, priority, worker count or memory policy;
 - there is no scheduler diagnostics surface;
-- automatic parallelization does not exist; only explicit spawn creates
-  concurrency.
+- automatic parallelization code generation does not exist; only explicit
+  spawn creates concurrency. An opt-in Stage A analysis reports pure-total
+  candidate regions but does not spawn or reorder work.
 
 ### 1.2 The semantics that must be preserved
 
@@ -204,8 +210,10 @@ Two of them constrain the design directly:
   ([design](compiler-resource-manager.md)) schedules compilation units; it is
   independent. The two designs share the 85 percent policy shape and the flag
   style but not state.
-- Automatic parallelization is not implemented by this increment; section 6
-  fixes its scope for a later compiler pass.
+- Automatic parallelization Stage B (code generation/auto-spawn) is not
+  implemented; an opt-in Stage A pure-total analysis of TIR is implemented as a
+  report-only pass (section 6.4.1). The scheduler still executes only explicit
+  spawns.
 
 ## 2. Requirements and invariants
 
@@ -222,7 +230,7 @@ Two of them constrain the design directly:
 | R9 | The published ABI is unchanged: same five symbols, same signatures, same numeric statuses, no new symbols. | ABI table diff empty; stdlib and native suites |
 | R10 | Worker count and memory policy default to 85 percent of detected capacity, clamped to bounds, with explicit overrides and conservative detection fallbacks. | Policy unit tests; flag/env integration test |
 | R11 | Affinity and priority are best effort: a platform or API failure never fails task spawn or task join; the fallback is recorded in diagnostics. | Affinity/priority test; probe evidence in section 5 |
-| R12 | Effectful code is never parallelized automatically; automatic parallelization is restricted to the conservative pure subset of section 6. | Compiler design review; this increment introduces no automatic split |
+| R12 | Effectful code is never parallelized automatically; automatic parallelization is restricted to the conservative pure subset of section 6. | Opt-in Stage A report-only analyzer: `tests/auto-parallel` (11 fixtures + 7 CLI checks; `cargo test -p themis-tir-opt` auto-parallel tests); every report records `auto_spawn: false`, `codegen_enabled: false`; `effects_memory_mutate`, `checked_arithmetic_trap`, `loop_not_bounded`, `recursion_factorial`, `structured_tasks` are rejected with explicit reasons; scheduler never splits a task body and no automatic split/codegen path is enabled |
 | R13 | The absolute CPU budget (`THEMIS_RESOURCE_CPU_BUDGET_US`) fails fast with exit 71 and `RES-E-CPU-BUDGET` at task checkpoints/spawn/join/cancel/deadline, cached allocating/blocking host calls and the monitor thread; `THEMIS_RESOURCE_CPU_RATE_PERCENT` is a cooperative checkpoint rate ceiling per the resource manager design. | `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; resource CPU unit tests; existing task tests under default rate |
 | R14 | `THEMIS_RESOURCE_MAX_TASKS` bounds live tasks (running + queued), `THEMIS_RESOURCE_MAX_THREADS` bounds runtime threads including the main and monitor threads, refusals return `0` without exiting, and both are observable in `SchedulerStats`/`resources::cpu_snapshot`. | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`; `scheduler_env` stats assertions |
 
@@ -944,12 +952,15 @@ Automatic parallelization is a compiler pass over TIR, not runtime behaviour:
 
 1. **This increment (M1/M2):** none. The scheduler executes only explicit
    `task_spawn` calls. A task body is never split and never auto-spawned.
-2. **Future compiler stage A:** a pure-total analysis over TIR that proves the
-   candidate conditions of 6.2 from effect sets, ownership/race summaries,
-   runtime-check obligations and a bounded-recursion/termination summary. The
-   pass is disabled by default and enabled by an explicit compiler flag once
-   the analysis is verified.
-3. **Future compiler stage B:** code generation for pure thunks. The compiler
+2. **Compiler stage A (implemented opt-in, report only, 2 January 2027):**
+   a pure-total analysis over TIR that proves the candidate conditions of 6.2
+   from effect sets, value/type analysis, runtime-check obligations and a
+   call-graph termination summary. The pass is disabled by default and is
+   invoked explicitly through the separate `themis-parallel-analyze` binary
+   (section 6.4.1); it emits a deterministic report and never spawns, rewrites
+   TIR or emits code. Bounded-loop/bounded-recursion proofs and reductions are
+   not part of this Stage A slice.
+3. **Future compiler stage B (not enabled):** code generation for pure thunks. The compiler
    may synthesize a scope-less internal thunk that uses the same bounded
    scheduler without creating a user-visible handle, or may restrict the first
    release to pure reductions with a dedicated explicit parallel-for form.
@@ -964,9 +975,179 @@ it does not spawn tasks on its own, does not steal work out of a task body
 body. The scheduling of explicitly spawned tasks remains the program's
 scheduling choice, with the ownership/race checker as the gate.
 
+### 6.4.1 Stage A analysis implementation (2 January 2027)
+
+**Surface and gating.** The Stage A analysis is exposed as:
+
+```text
+themis-parallel-analyze <tir.json> [--out <report.json>] [--min-cost <N>]
+themis-parallel-analyze --version
+```
+
+It is also available as library functions
+`themis_tir_opt::parallel::{analyze_document, analyze_bytes, analyze_json}` in
+`compiler/crates/tir-opt/src/parallel.rs`. The binary is a separate, explicit
+opt-in target; the existing `tir-opt` CLI/lib default paths, `themis-build`,
+the scheduler and the host runtime are unchanged. No grammar, TIR schema, ABI,
+host-runtime or LLVM emission change accompanies this analysis. Every report
+records `analysis.stage: "A"`, `analysis.auto_spawn: false` and
+`analysis.codegen_enabled: false`; Stage B is not enabled and no task is
+spawned or reordered.
+
+**Report.** The canonical JSON report has `schema_version:
+"themis.auto_parallel_report.v1"`, `record_kind: "auto_parallel_analysis"`,
+`analysis` (pass ID/version, stage, auto-spawn/codegen flags), `options`
+(`min_cost`), `tir` (TIR versions, module identity, source revision), `summary`
+(counts), `candidates`, `do_not_parallelize` and `functions`. Candidates carry
+`region_id`, `region_kind` (`independent_let_rhs` or `call_arguments`),
+function/block/instruction identifiers, `bindings` or `arguments`, `cost` and a
+`proof` object (`effects: "none"`, `pure/total/non_trapping: true`,
+termination/call depth, callees, shared read-only inputs, proven runtime-check
+IDs, call target for call arguments, and explicit `facts`). Rejected functions
+and rejected candidate-shaped regions appear in `do_not_parallelize` with
+explicit `{code, detail}` reasons; per-function `facts` and `checks` expose the
+analysis evidence (including `proven_safe`/`unproven` check statuses). Reports
+contain no host path and are byte-identical for repeated runs of the same TIR
+and options; `--out` writes canonical JCS bytes without a trailing newline and
+stdout prints the same canonical report plus one newline.
+
+**Candidate scope.** Only candidates 1 and 2 of section 6.2 are analyzed:
+independent pure-total `let` right-hand sides in straight-line code and
+independent pure-total argument computations of a pure call. Candidate 3
+(fixed-range pure reductions) and loops are not analyzed; candidate 4 is
+explicit structured concurrency and is never auto-parallelized. The enclosing
+function must itself be pure-total. A candidate-shaped region in a non-pure
+function is reported as rejected with `function_not_pure_total` alongside its
+specific reasons.
+
+**Proof conditions enforced (conservative; missing information rejects):**
+
+- **Effects and coverage.** Declared `effects` must be empty. The function
+  `coverage.effects`, `coverage.capabilities` and `coverage.regions` markers
+  must each be `absent` (or `present` only for declared effects on an
+  already-rejected function); `incomplete` and positive/partial coverage
+  markers reject. `coverage.obligations: "partial"` and `low_level: true`
+  reject. A direct callee must itself be pure-total and effect-free.
+- **Pure values and constructs.** Arguments, return type, block-parameter types
+  and instruction result types may contain only pure value types (`i64`,
+  `bool`, `unit`, `f64`, `text`, `bytes`, and pure `result`/`option`/`tuple`/
+  `record`/`enum`/`array` values). Capability, region, arena, allocator,
+  borrow, atomic, linear, slice, function types and generic `param` types
+  reject, as do non-plain parameter modifiers (`move`, `allocator`, `grant`,
+  `region`, `cancel`) and `requires` rights. Capability instructions,
+  allocation/region/borrow instructions, atomics, explicit `move`, panic,
+  result propagation/conversion, unsupported constructs, match payload
+  projections and unknown instruction kinds all reject with reasons.
+- **Calls and termination.** Only direct local calls to non-generic functions
+  (`callee: "f<n>"`) are considered; `dispatch`, `dispatch_external`,
+  `call_indirect`, `fn_ref`, specialization/unknown callees, generic functions
+  and impl/trait methods reject. The local call graph is checked for cycles;
+  any recursive cycle rejects (`recursion`), and callers of non-pure-total
+  callees reject with propagated reasons. Acyclic functions get a bounded call
+  depth, and a function-level `resource_quota` call-depth check is proven when
+  that depth is at most the module recursion budget
+  (`metadata.recursion_budget`, default 1024 when absent). Stage A has no
+  bounded-recursion or bounded-loop proof: all call cycles and all CFG cycles
+  or `loop_body` regions reject.
+- **Checked arithmetic and runtime checks.** i64 `add`, `sub`, `mul`, `div`,
+  `rem` are accepted only when every operand is a compile-time i64 constant
+  (through `const`, `let` aliases, `const_ref` and pure constant operations)
+  and the checked operation is proven in range, with a defined non-zero
+  divisor for `div`/`rem`. Its associated `overflow`/`divide_by_zero`
+  runtime-check records are then proven safe; such a check is reported as
+  `proven_safe` with the constant proof. Any other checked i64 arithmetic is
+  rejected with `checked_arithmetic_potential_trap` or
+  `division_or_remainder_potential_trap` and the associated check IDs in the
+  reason; the check remains `unproven`. `f64` arithmetic is accepted as total
+  because TIR emits no overflow or divide-by-zero runtime-check obligation for
+  it (the backend emits IEEE `fadd`/`fsub`/`fmul`/`fdiv`); any check record
+  attached to an f64 instruction is still rejected as unproven. Every runtime
+  check other than the call-depth `resource_quota` and constant-proven
+  arithmetic checks makes the function non-pure-total; missing check records
+  also reject.
+- **Independence.** For each binding RHS and call argument, a backward SSA
+  slice is computed from the defining instruction value, stopping at function
+  arguments, block parameters and `let` bindings. A `let` group must be
+  contiguous straight-line binding statements (new RHS instructions start
+  after the previous `let`), RHS slices must be pairwise disjoint, and no
+  binding may read a `let` defined by another RHS in the same group (a
+  dependency splits the group; a pair that cannot form an independent group is
+  rejected with `dependent_let_rhs`). For call arguments, backward slices stop
+  at `let` bindings, argument computation slices must be pairwise disjoint,
+  and overlapping computations reject with
+  `shared_computation_between_arguments`. Values read from outside the slices
+  (arguments, earlier bindings, block parameters) are read-only SSA inputs and
+  are listed in the proof as `shared_read_only_inputs`. There is no mutable
+  state, capability use or effect in a candidate function.
+- **Cost heuristic.** Work units are 1 per non-call instruction in a slice and
+  `4 + min(inline_units(callee), 64)` for a direct local call, where
+  `inline_units` counts the callee body's instructions and weights nested
+  calls as 4. The default `min_cost` is 4; each binding RHS or non-trivial
+  argument computation must reach the threshold and at least two computations
+  are required. Trivial arguments with an empty slice are read-only inputs and
+  do not count as parallel work. The threshold is only a heuristic: it can
+  disable work, never make an unsound region a candidate. `--min-cost` changes
+  the threshold and the chosen value is recorded in the report.
+
+**Explicit reason codes.** Every rejection is reported as `{code, detail}`;
+the stable codes are grouped here:
+
+| Group | Reason codes |
+|---|---|
+| Effects and coverage | `declared_effects`, `effectful_callee`, `incomplete_coverage`, `coverage_not_negative`, `low_level_unchecked`, `obligations_partial` |
+| Traps and checks | `checked_arithmetic_potential_trap`, `division_or_remainder_potential_trap`, `runtime_check_not_proven`, `call_depth_exceeds_recursion_budget`, `unresolved_runtime_check`, `explicit_panic`, `panic_or_result_propagation` |
+| Loops, recursion and calls | `loop_or_back_edge`, `recursion`, `call_to_non_pure_total_callee`, `specialized_or_unknown_callee` |
+| Tasks, capabilities and memory | `structured_task_or_scope`, `capability_or_resource_parameter`, `capability_or_region_value`, `capability_operation`, `allocation_or_region_mutation`, `atomic_or_memory_mutation`, `linear_or_ownership_operation` |
+| Dynamic/generic/unsupported | `dynamic_or_external_call`, `indirect_call_or_function_value`, `generic_or_impl_function`, `lifetime_or_region_parameter`, `partial_projection_or_match_payload`, `unsupported_construct`, `unknown_instruction_kind` |
+| Region independence and heuristic | `function_not_pure_total`, `dependent_let_rhs`, `shared_computation_between_arguments`, `below_cost_threshold` |
+
+Proof fact codes include `declared_effects_empty`, `coverage_complete`,
+`no_loop_or_back_edge`, `call_graph_acyclic`, `call_depth_bounded`,
+`local_calls_pure_total`, `call_closure_pure_total`,
+`runtime_checks_proven_safe`, `no_capability_region_or_task_construct`,
+`no_dynamic_or_external_calls`, `no_generic_or_impl_scope`,
+`pure_value_parameters_and_results`,
+`checked_arithmetic_proven_safe_by_constants`,
+`f64_arithmetic_total_without_runtime_check`, `independent_let_rhs`,
+`independent_call_arguments`, `independence_disjoint_ssa_slices`,
+`cost_threshold_met` and `call_target_pure_total`.
+
+**Limits and non-claims.** Stage A is analysis evidence only: it is not wired
+into `themis-build`, the scheduler, package builds or artifact emission; it
+does not change default output bytes and is not a published specification
+artifact. It analyzes only the enclosing-module TIR given to it (no
+interprocedural summaries beyond the local call graph's purity/recursion and
+runtime-check propagation), has no bounded-loop/bounded-recursion proof, no
+fixed-range reduction candidate, no parallel-for form, no runtime loader and no
+package/import-aware interface proof. i64 arithmetic is proven only for
+constants, not for ranges inferred from path conditions or callers. The
+cost model is a deterministic heuristic, not a latency measurement. Stage B
+(auto-spawn/codegen) remains disabled and unimplemented, and explicit
+structured tasks/scopes are unchanged.
+
+**Tests and evidence.** `tests/auto-parallel/` records 11 fixtures and 7 CLI
+checks: positive fixtures `pure_lets`, `pure_call_args`,
+`pure_const_arithmetic` and `pure_float_arithmetic`; negative fixtures
+`effects_memory_mutate`, `checked_arithmetic_trap`, `loop_not_bounded`
+(derived from `spec/tir/fixtures/TIR-27.json`), `recursion_factorial`,
+`structured_tasks` (derived from `TIR-39.json`), `dependent_let_pair` and
+`below_threshold`. The runner asserts canonical/deterministic report bytes,
+`--out`, `--min-cost`, fail-closed invalid input, proof facts and explicit
+reason codes. `compiler/crates/tir-opt/tests/auto_parallel.rs` adds 9
+integration tests (golden reports, determinism, proof facts, trap/effect/loop/
+recursion/task rejection, independence/threshold, invalid inputs and CLI
+`--version`/`--out`). Existing `tir-opt` tests remain in
+`cargo test -p themis-tir-opt`; the manifest/TCB tests there depend on the
+`themis-llvm` source tree and the `TCB-TIR-OPT` source digest, which this slice
+does not refresh (adding `src/parallel.rs` changes that source file set/count;
+the tracked `tcb-manifest.*.json` files are owned by the lead/preservation
+workstream). The lead/preservation refresh must bind the new TIR-OPT and LLVM
+source digests together.
+
 ### 6.5 Examples
 
-Safe candidate (would still require the pure-total proof; not enabled in M1):
+Safe candidate shape (Stage A reports it as a candidate only after the
+pure-total proof; Stage B code generation/auto-spawn is not enabled):
 
 ```themis
 // f is verified effects none and total; a and b are independent pure totals.
@@ -1277,7 +1458,7 @@ functions that record thread identities, atomics and timing.
 | M1 | Add `scheduler.rs` (pool, deques, admission, completion, join helping, stats, config parser, detection, worker count/queue/memory policy). Hook `lib.rs`: replace `task_spawn` and `task_join`, drop `TaskData.thread`, add `TaskCompletion::try_status`; `task_cancel`, `task_set_deadline`, `task_checkpoint` unchanged. Add `mod scheduler;` and Rust re-exports. | 11 existing task tests green; new local scheduler tests for worker bound, nested single worker, queue/memory bound, stealing, panic survival and stress green; host-runtime crate tests green; no ABI change |
 | M2 | Add worker startup affinity attempt and QoS priority setting; add per-worker reports; add `process_init` flag consumption (including `macos::process_init` filtering of the captured snapshot) and `SchedulerConfig`/`scheduler_configure`; add flag/env integration tests and worker reports test; optional scheduler log line and `finish_runtime` summary hook | Flag test green (argv > env > API > auto); affinity/priority test records fallback; 11 task tests still green; default runs silent |
 | M3 | Run the full regression gates when the memory constraint permits: stdlib 363, effect 42, detached 28, runtime-evolution 54, native groups; record results; update the closure/semantics wording that says a child runs on "its own host thread" to say a pool worker or a helping joiner (a documentation follow-up owned by the lead, since those files are outside this task's write scope) | All gates green; results recorded; stale thread-per-task wording removed in the owning docs |
-| M4 | Compiler automatic-parallelization stages A/B of section 6.4, behind an explicit flag and separate specification/TIR review | Not part of this task; no automatic parallelization ships in M1-M3 |
+| M4 | Compiler automatic-parallelization of section 6.4, behind an explicit flag and separate specification/TIR review | Stage A opt-in report-only analysis landed 2 January 2027 (section 6.4.1: `themis-parallel-analyze`, 11 fixtures, 7 CLI checks, 9 Rust tests); Stage B code generation/auto-spawn is not enabled and requires separate specification/TIR/ABI review |
 
 Landed status (1 January 2027):
 
@@ -1360,6 +1541,13 @@ Rollout and rollback:
 - A temporary legacy thread-per-task mode is deliberately not kept: maintaining
   two join models would keep unbounded thread creation reachable and double the
   semantic surface. The ABI is stable enough to revert the commit if needed.
+- Stage A automatic-parallelization analysis landed 2 January 2027 in
+  `compiler/crates/tir-opt/src/parallel.rs` and the separate report-only
+  `themis-parallel-analyze` binary, with `tests/auto-parallel/` evidence
+  (11 fixtures, 7 CLI checks, 9 Rust integration tests). It is opt-in and
+  report-only: no host-runtime, scheduler, ABI, TIR schema, LLVM emission or
+  default output change; every report records `auto_spawn: false` and
+  `codegen_enabled: false`. Stage B auto-spawn/codegen is not implemented.
 
 ## 10. Declared limitations and open decisions
 
@@ -1371,8 +1559,12 @@ Rollout and rollback:
   structured scope; it does not preempt a body. Applications that need more
   concurrent blocking operations than `workers_effective` must structure them
   with non-blocking operations or a larger explicit worker count (up to 256).
-- **Auto-parallelization is not implemented.** Section 6 defines the scope; the
-  scheduler only executes explicit spawns.
+- **Auto-parallelization code generation is not implemented.** Stage A is an
+  opt-in, report-only pure-total analysis over TIR (section 6.4.1); it reports
+  candidates and explicit do-not-parallelize reasons but never spawns or
+  reorders work. Stage B auto-spawn/codegen is not enabled; the scheduler only
+  executes explicit spawns, and loops/recursion are always rejected by Stage A
+  because bounded-loop/bounded-recursion proofs are not implemented.
 - **CPU budget is checkpointed and monitor-backed, not preemptive.** A loop that
   never reaches a checkpoint, an allocating/blocking host call or the monitor
   interval can run past a sub-second budget until one of those points; the
@@ -1430,7 +1622,7 @@ Rollout and rollback:
 | Whether the scheduler log summary at `finish_runtime` is wanted or the init line alone is enough | init line plus one summary line only when enabled | lead and release evidence owners |
 | Whether `THREAD_PRECEDENCE_POLICY` gets an opt-in tier after a documented scale is agreed | no; QoS classes only for now | runtime owner |
 | Per-task priority or per-scope priority | not in this increment; requires an ABI revision and language surface | lead and ABI owner |
-| Whether automatic parallelization first targets pure arguments or a pure parallel-for form | pure arguments first behind a flag; separate specification | lead and compiler owners |
+| Whether automatic parallelization first targets pure arguments or a pure parallel-for form | pure arguments first behind a flag; separate specification. Stage A currently analyzes pure call arguments and independent let RHS only, as a report-only pass; reductions/parallel-for and Stage B codegen remain future | lead and compiler owners |
 | Whether low-memory detection should sample available pages and use `min(available, 85 percent)` | future M2/M3 if measurements justify the probe | runtime owner |
 | Follow-up wording in `docs/design/post-v1-closure.md`, `std/sync/task.themis` and `std/http/server.themis` ("own host thread") | update to "pool worker or helping joiner" in the owning files | lead (outside this task's write scope) |
 | `THEMIS_RESOURCE_*` versus `THEMIS_RUNTIME_*` env name family | **Decided (lead, 1 January 2027):** `THEMIS_RESOURCE_*` is canonical; the scheduler reads the canonical names first and keeps the `THEMIS_RUNTIME_*` aliases only as fallback when canonical names are absent | resolved |
@@ -1462,3 +1654,4 @@ Rollout and rollback:
 | Version | Date | Change |
 |---|---|---|
 | 0.0.1 | 1 January 2027 | Initial design proposal: current thread-per-task state and tests, bounded worker pool with per-worker deques, work stealing and target-first join helping, 85 percent worker/memory policy with flags and fallbacks, measured macOS arm64 affinity/QoS probe and best-effort policy, conservative automatic-parallelization scope, observability, test plan and M0-M4 migration stages. |
+| 0.0.2 | 2 January 2027 | Stage A opt-in automatic-parallelization analysis landed: `themis-parallel-analyze` and `themis_tir_opt::parallel`, `themis.auto_parallel_report.v1`, conservative pure-total candidates/reasons, cost and `--min-cost` heuristic, 11 fixtures + 7 CLI checks + 9 Rust tests in `tests/auto-parallel`; Stage B codegen/auto-spawn not enabled; scheduler/ABI/TIR/host-runtime unchanged. |

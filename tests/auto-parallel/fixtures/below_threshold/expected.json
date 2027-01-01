@@ -1,0 +1,169 @@
+{
+  "analysis": {
+    "auto_spawn": false,
+    "codegen_enabled": false,
+    "pass_id": "themis-tir-opt-auto-parallel",
+    "pass_version": "0.1.0",
+    "stage": "A"
+  },
+  "candidates": [],
+  "do_not_parallelize": [
+    {
+      "bindings": [
+        {
+          "cost_units": 3,
+          "let_id": "v3",
+          "name": "x",
+          "rhs_instruction_ids": [
+            "v0",
+            "v1",
+            "v2"
+          ],
+          "rhs_value": "v2"
+        },
+        {
+          "cost_units": 3,
+          "let_id": "v7",
+          "name": "y",
+          "rhs_instruction_ids": [
+            "v4",
+            "v5",
+            "v6"
+          ],
+          "rhs_value": "v6"
+        }
+      ],
+      "block_id": "b0",
+      "cost": {
+        "meets_threshold": false,
+        "threshold": 4,
+        "units": 6
+      },
+      "display_name": "themis_main",
+      "function_id": "f0",
+      "instruction_ids": [
+        "v0",
+        "v1",
+        "v2",
+        "v4",
+        "v5",
+        "v6"
+      ],
+      "reasons": [
+        {
+          "code": "below_cost_threshold",
+          "detail": "each binding RHS must reach the work-unit threshold 4; binding `x` = 3 units, binding `y` = 3 units"
+        }
+      ],
+      "region_id": "region.f0.b0.lets.0",
+      "region_kind": "independent_let_rhs",
+      "scope": "region",
+      "symbol_id": "auto.par.tiny/fn#0",
+      "tir_region_id": "r0",
+      "tir_region_kind": "function_body"
+    }
+  ],
+  "functions": [
+    {
+      "call_depth": 1,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": true,
+      "calls": [],
+      "candidate_regions": [],
+      "checks": [
+        {
+          "block_id": "b0",
+          "check_id": "rc.f0.b0.0",
+          "check_kind": "resource_quota",
+          "failure_behavior": "panic_record",
+          "proof": "call graph is acyclic and max call depth 1 <= recursion budget 1024",
+          "status": "proven_safe"
+        }
+      ],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "obligations": "absent",
+        "regions": "absent"
+      },
+      "display_name": "themis_main",
+      "effects": [],
+      "facts": [
+        {
+          "code": "call_depth_bounded",
+          "detail": "max call depth 1 <= recursion budget 1024 (source default)"
+        },
+        {
+          "code": "call_graph_acyclic",
+          "detail": "function `f0` does not reach a recursive call cycle; max call depth 1"
+        },
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=absent capabilities=absent regions=absent obligations=absent"
+        },
+        {
+          "code": "declared_effects_empty",
+          "detail": "function `f0` declares effects []"
+        },
+        {
+          "code": "local_calls_pure_total",
+          "detail": "function makes no local calls"
+        },
+        {
+          "code": "no_capability_region_or_task_construct",
+          "detail": "no capability, allocation, borrow, atomic, linear or task/scope parameter or instruction"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f0` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "pure_value_parameters_and_results",
+          "detail": "arguments, block parameters, instruction types and result contain only pure value types"
+        },
+        {
+          "code": "runtime_checks_proven_safe",
+          "detail": "rc.f0.b0.0 proved safe (call graph is acyclic and max call depth 1 <= recursion budget 1024)"
+        }
+      ],
+      "function_id": "f0",
+      "low_level": false,
+      "pure_total": true,
+      "reasons": [],
+      "recursive": false,
+      "rejected_regions": [
+        "region.f0.b0.lets.0"
+      ],
+      "symbol_id": "auto.par.tiny/fn#0",
+      "visibility": "public"
+    }
+  ],
+  "options": {
+    "min_cost": 4
+  },
+  "record_kind": "auto_parallel_analysis",
+  "schema_version": "themis.auto_parallel_report.v1",
+  "summary": {
+    "candidate_regions": 0,
+    "do_not_parallelize_entries": 1,
+    "functions": 1,
+    "not_pure_total_functions": 0,
+    "pure_total_functions": 1,
+    "rejected_regions": 1
+  },
+  "tir": {
+    "canonical_form_version": "0.0.9",
+    "module_id": "auto.par.tiny",
+    "module_name": "m",
+    "source_revision": "sha256:31117b5469c15d95b9c4b51f84f60b25ba76c47b33240058e676b8ab6aab9fe8",
+    "tir_schema_version": "0.0.9"
+  }
+}

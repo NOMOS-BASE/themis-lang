@@ -1,0 +1,7 @@
+module m id "auto.par.tiny" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Bool = 1 lt 2
+    let y: Bool = 3 lt 4
+    ret if x and y then 1 else 0
+  end
+end

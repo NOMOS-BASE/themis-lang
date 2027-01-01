@@ -1,0 +1,159 @@
+{
+  "analysis": {
+    "auto_spawn": false,
+    "codegen_enabled": false,
+    "pass_id": "themis-tir-opt-auto-parallel",
+    "pass_version": "0.1.0",
+    "stage": "A"
+  },
+  "candidates": [],
+  "do_not_parallelize": [
+    {
+      "display_name": "run_scope",
+      "function_id": "f0",
+      "reasons": [
+        {
+          "code": "declared_effects",
+          "detail": "function `f0` declares effects [cancel, task_control]"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "function `f0` contains scope region `r1` (policy `collect_all`, cancel_token `tok_s`); structured scopes are explicit concurrency"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "function `f0` contains task region `r2` (name `t0`, parent_scope `s0`); explicit tasks are never auto-parallelized"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v0` in `f0.b0` is `cancel` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v1` in `f0.b0` is `task_spawn` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v2` in `f0.b0` is `task_join` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v3` in `f0.b0` is `scope_join` (explicit task/scope/cancellation control)"
+        }
+      ],
+      "scope": "function",
+      "symbol_id": "sym.scope.run"
+    }
+  ],
+  "functions": [
+    {
+      "call_depth": 1,
+      "call_depth_limit": 1024,
+      "call_graph_acyclic": true,
+      "calls": [],
+      "candidate_regions": [],
+      "checks": [],
+      "coverage": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "regions": "absent"
+      },
+      "display_name": "run_scope",
+      "effects": [
+        "cancel",
+        "task_control"
+      ],
+      "facts": [
+        {
+          "code": "call_depth_bounded",
+          "detail": "max call depth 1 <= recursion budget 1024 (source default)"
+        },
+        {
+          "code": "call_graph_acyclic",
+          "detail": "function `f0` does not reach a recursive call cycle; max call depth 1"
+        },
+        {
+          "code": "coverage_complete",
+          "detail": "coverage effects=absent capabilities=absent regions=absent obligations=absent"
+        },
+        {
+          "code": "no_dynamic_or_external_calls",
+          "detail": "only direct local non-generic calls are present"
+        },
+        {
+          "code": "no_generic_or_impl_scope",
+          "detail": "function has no generic/lifetime parameters and is not an impl method"
+        },
+        {
+          "code": "no_loop_or_back_edge",
+          "detail": "function `f0` has no loop_body region and no CFG cycle"
+        },
+        {
+          "code": "pure_value_parameters_and_results",
+          "detail": "arguments, block parameters, instruction types and result contain only pure value types"
+        },
+        {
+          "code": "runtime_checks_proven_safe",
+          "detail": "no runtime checks are associated with this function"
+        }
+      ],
+      "function_id": "f0",
+      "low_level": false,
+      "pure_total": false,
+      "reasons": [
+        {
+          "code": "declared_effects",
+          "detail": "function `f0` declares effects [cancel, task_control]"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "function `f0` contains scope region `r1` (policy `collect_all`, cancel_token `tok_s`); structured scopes are explicit concurrency"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "function `f0` contains task region `r2` (name `t0`, parent_scope `s0`); explicit tasks are never auto-parallelized"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v0` in `f0.b0` is `cancel` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v1` in `f0.b0` is `task_spawn` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v2` in `f0.b0` is `task_join` (explicit task/scope/cancellation control)"
+        },
+        {
+          "code": "structured_task_or_scope",
+          "detail": "instruction `v3` in `f0.b0` is `scope_join` (explicit task/scope/cancellation control)"
+        }
+      ],
+      "recursive": false,
+      "rejected_regions": [],
+      "symbol_id": "sym.scope.run",
+      "visibility": "public"
+    }
+  ],
+  "options": {
+    "min_cost": 4
+  },
+  "record_kind": "auto_parallel_analysis",
+  "schema_version": "themis.auto_parallel_report.v1",
+  "summary": {
+    "candidate_regions": 0,
+    "do_not_parallelize_entries": 1,
+    "functions": 1,
+    "not_pure_total_functions": 1,
+    "pure_total_functions": 0,
+    "rejected_regions": 0
+  },
+  "tir": {
+    "canonical_form_version": "0.0.9",
+    "module_id": "m.themis.fixture.scope_task",
+    "module_name": "scope_task",
+    "source_revision": "fixture:tir-39",
+    "tir_schema_version": "0.0.9"
+  }
+}

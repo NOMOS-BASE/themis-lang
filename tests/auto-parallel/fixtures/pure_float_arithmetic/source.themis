@@ -1,0 +1,10 @@
+module m id "auto.par.float" generation 1 aliasing tree_borrows do
+  fn half (x: Float) -> Float effects none do
+    ret x div 2.0
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Float = half(1.0)
+    let y: Float = half(2.0)
+    ret if x lt y then 1 else 0
+  end
+end

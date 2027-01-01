@@ -1,0 +1,10 @@
+module m id "auto.par.constadd" generation 1 aliasing tree_borrows do
+  fn c () -> Int effects none do
+    ret 2 add 3
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Int = c()
+    let y: Int = c()
+    ret if x eq y then 1 else 0
+  end
+end

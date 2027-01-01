@@ -1,0 +1,13 @@
+module m id "auto.par.effects" generation 1 aliasing tree_borrows do
+  fn side (allocator heap: Allocator, x: Int) -> Int effects memory_mutate do
+    ret x
+  end
+  fn caller (allocator heap: Allocator) -> Int effects memory_mutate do
+    let x: Int = side(heap, 1)
+    let y: Int = side(heap, 2)
+    ret x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 0
+  end
+end

@@ -1,0 +1,10 @@
+module m id "auto.par.dependent_pair" generation 1 aliasing tree_borrows do
+  fn is_small (x: Int) -> Bool effects none do
+    ret x lt 10
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let x: Bool = is_small(1)
+    let y: Bool = x and is_small(2)
+    ret if y then 1 else 0
+  end
+end
