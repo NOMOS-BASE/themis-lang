@@ -3247,6 +3247,38 @@ fn test_scope_body_value_used_by_continuation_block() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn test_record_field_assignment_rebuilds_record() {
+    // Lowering desugars field assignment to an immutable record rebuild. The
+    // native build must run the rebuilt record, not a field write to a value
+    // that was rebound to the assigned scalar.
+    let dir = TmpDir::new("record-field-assign");
+    let src = dir.path().join("record_assign.themis");
+    fs::write(
+        &src,
+        "module m id \"themis.test.record_assign\" generation 1 aliasing tree_borrows do\n  record Point { x: Int, y: Int }\n  export version 1 fn themis_main () -> Int effects none do\n    let mut p: Point = { x: 1, y: 2 }\n    p.x = 7\n    ret p.x\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let exe = dir.path().join("record_assign");
+    build(BuildRequest {
+        document,
+        span_table: table,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
+    })
+    .expect("record field assignment build succeeds");
+    let out = run_exe(&exe);
+    assert_eq!(
+        out.status.code(),
+        Some(7),
+        "the rebuilt record must expose the assigned field; stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn test_text_param_binding_passes_ptr_len() {
     let dir = TmpDir::new("log-text");
     let src = dir.path().join("logtext.themis");

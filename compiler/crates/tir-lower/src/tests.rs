@@ -167,6 +167,35 @@ fn record_literal_and_field_access_lower() {
     assert_eq!(schema_version(document), "0.0.9");
 }
 
+#[test]
+fn record_field_assignment_rebuilds_record() {
+    // TIR has no field-write instruction: `p.x = 7` reads the old record,
+    // rebuilds it with x replaced and rebinds the locals.
+    let outcome = assert_ok(
+        r#"  record point { x: Int, y: Int }
+  fn f () -> Int effects none do
+    let mut p: point = { x: 1, y: 2 }
+    p.x = 7
+    ret p.x
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let kinds = instruction_kinds(f);
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| kind.as_str() == "record_literal")
+            .count(),
+        2,
+        "the initial literal and the rebuilt record"
+    );
+    assert!(
+        kinds.iter().filter(|kind| kind.as_str() == "field").count() >= 2,
+        "the unchanged field is read from the old record and x is read after the update"
+    );
+}
+
 fn schema_version(document: &Value) -> &str {
     document
         .get("tir_schema_version")

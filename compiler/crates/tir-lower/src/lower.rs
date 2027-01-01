@@ -15,7 +15,7 @@ use themis_typeck::{
     CompileTimeBudgets, ConstValue, Limit, MonomorphizationCaps, Prim, SpecializationEntry, Ty,
     TypedArm, TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprExt, TypedExprKind,
     TypedFieldPattern, TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule,
-    TypedPattern, TypedPatternKind, TypedPlace, TypedStmt, TypedStmtKind,
+    TypedPattern, TypedPatternKind, TypedPlace, TypedPlaceStep, TypedStmt, TypedStmtKind,
 };
 
 use crate::types::{
@@ -2659,6 +2659,97 @@ impl<'a> Lowerer<'a> {
         !self.composite_handles.contains(id)
     }
 
+    fn value_tir_type(&self, id: &str) -> Option<Value> {
+        for argument in &self.arguments {
+            if argument.get("id").and_then(Value::as_str) == Some(id) {
+                return argument.get("type").cloned();
+            }
+        }
+        for region in &self.regions {
+            for block in &region.blocks {
+                for instruction in &block.instructions {
+                    if instruction.get("id").and_then(Value::as_str) == Some(id) {
+                        return instruction.get("type").cloned();
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Lower `place.field = value` as nested record rebuilds: read the current
+    /// record, replace the selected field (recursively for a nested path) and
+    /// rebind the base local to the rebuilt record. TIR has no field-write
+    /// instruction, so this is the canonical immutable-record update form.
+    fn rebuild_record(
+        &mut self,
+        base_id: &str,
+        steps: &[TypedPlaceStep],
+        rhs_id: &str,
+    ) -> Result<String, String> {
+        let step = steps
+            .first()
+            .ok_or_else(|| "record field assignment has no field path".to_string())?;
+        let base_ty = self
+            .value_tir_type(base_id)
+            .ok_or_else(|| format!("record field assignment base {:?} has no TIR type", base_id))?;
+        if base_ty.get("kind").and_then(Value::as_str) != Some("record") {
+            return Err(format!(
+                "record field assignment base {:?} is not a record value",
+                base_id
+            ));
+        }
+        let fields = base_ty
+            .get("fields")
+            .and_then(Value::as_array)
+            .cloned()
+            .ok_or_else(|| "record type has no fields array".to_string())?;
+        let mut out_fields = Vec::new();
+        let mut found = false;
+        for field in fields {
+            let name = field
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "record field has no name".to_string())?
+                .to_string();
+            let field_ty = field.get("type").cloned().unwrap_or(Value::Null);
+            let value_id = if name == step.field {
+                found = true;
+                if steps.len() == 1 {
+                    rhs_id.to_string()
+                } else {
+                    let old_value = self.emit_instr(
+                        "field",
+                        vec![("base", string(base_id)), ("field", string(&name))],
+                        field_ty,
+                    );
+                    self.rebuild_record(&old_value, &steps[1..], rhs_id)?
+                }
+            } else {
+                self.emit_instr(
+                    "field",
+                    vec![("base", string(base_id)), ("field", string(&name))],
+                    field_ty,
+                )
+            };
+            out_fields.push(object(vec![
+                ("name", string(&name)),
+                ("value", string(&value_id)),
+            ]));
+        }
+        if !found {
+            return Err(format!(
+                "record field {:?} does not exist on the assignment base",
+                step.field
+            ));
+        }
+        Ok(self.emit_instr(
+            "record_literal",
+            vec![("fields", Value::Array(out_fields))],
+            base_ty,
+        ))
+    }
+
     fn lower_stmts(&mut self, stmts: &[TypedStmt]) -> Result<(), String> {
         self.env.push(HashMap::new());
         for stmt in stmts {
@@ -2720,6 +2811,31 @@ impl<'a> Lowerer<'a> {
             }
             TypedStmtKind::Assign { target, value } => {
                 let value_id = self.lower_expr(value)?;
+                if !target.steps.is_empty() {
+                    let base_id = self.env_lookup(&target.binding.name).ok_or_else(|| {
+                        format!(
+                            "record field assignment base {:?} is not bound",
+                            target.binding.name
+                        )
+                    })?;
+                    let base_ty = self.value_tir_type(&base_id).ok_or_else(|| {
+                        format!(
+                            "record field assignment base {:?} has no TIR type",
+                            target.binding.name
+                        )
+                    })?;
+                    let updated = self.rebuild_record(&base_id, &target.steps, &value_id)?;
+                    let instruction_id = self.emit_instr(
+                        "let",
+                        vec![
+                            ("name", string(&target.binding.name)),
+                            ("value", string(&updated)),
+                        ],
+                        base_ty,
+                    );
+                    self.env_assign(&target.binding.name, instruction_id);
+                    return Ok(());
+                }
                 let ty = ty_to_tir(&value.ty)?;
                 let capability_binding =
                     if ty.get("kind").and_then(Value::as_str) == Some("capability") {
