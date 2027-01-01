@@ -185,6 +185,15 @@ fn sum_payload_size(ty: &Value, module: Option<&Value>) -> Result<u64, LowerErro
                 .and_then(Value::as_array)
                 .cloned()
                 .unwrap_or_default();
+            if let Some(module_id) = ty.get("module_id").and_then(Value::as_str) {
+                return Err(LowerError::new(
+                    "LLVM-E-ABI",
+                    format!(
+                        "external enum {}.{} has no layout definition in module.imports; imported enum definitions are not yet part of the first per-module object increment",
+                        module_id, name
+                    ),
+                ));
+            }
             // An enum layout needs the module enum declarations; without them the
             // payload size is unknown, so this is an error, never a silent 8-byte sum.
             let Some(module) = module else {

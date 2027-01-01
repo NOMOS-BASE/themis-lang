@@ -29,6 +29,7 @@ pub mod graph;
 pub mod interface;
 mod diag;
 mod merge;
+mod plan;
 mod split;
 
 use std::path::Path;
@@ -41,6 +42,7 @@ pub use interface::{
     VerifiedInterface, ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION,
     INTERFACE_HASH_ALGORITHM, MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
 };
+pub use plan::{build_plan_json, build_plan_value, verify_module_tir_set};
 pub use split::{split_per_module_tir, ModuleTirSet};
 use themis_parser::Diagnostic;
 use themis_tir::Value;

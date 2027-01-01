@@ -1,0 +1,6 @@
+module app id "imports.sep.app" generation 1 aliasing tree_borrows do
+  import "imports.sep.lib" as lib
+  export version 1 fn themis_main () -> Int effects none do
+    ret 0
+  end
+end

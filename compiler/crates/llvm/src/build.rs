@@ -1071,6 +1071,11 @@ fn flags_strings<T: AsRef<str>>(flags: &[T]) -> Value {
 enum Mode {
     Executable,
     Library,
+    /// One relocatable module object without host startup or linking
+    /// (stage 2c per-module object emission). Both entry (`themis_main`) and
+    /// library modules are accepted; the multi-object link enforces the
+    /// one-entry rule.
+    Module,
 }
 
 /// Build a native executable (ABI section 3.1): requires a `themis_main`
@@ -1103,6 +1108,103 @@ pub fn build_library_with_opt(
     build_mode(request, Mode::Library, opt_level)
 }
 
+/// Build one relocatable module object for a per-module workspace build. The
+/// entry module may export `themis_main`; library modules need not. No host
+/// startup object is compiled and no link runs. Uses `-O0`.
+pub fn build_module_object(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
+    build_module_object_with_opt(request, DEFAULT_OPT_LEVEL)
+}
+
+/// Build one relocatable module object at `opt_level`.
+pub fn build_module_object_with_opt(
+    request: BuildRequest,
+    opt_level: &str,
+) -> Result<BuildArtifacts, BuildError> {
+    build_mode(request, Mode::Module, opt_level)
+}
+
+/// Link per-module objects into a deterministic executable. `entry_meta` is
+/// the entry module's embedded `themis.module_meta.v1` record used by the host
+/// startup glue; `objects` must be in deterministic link order (dependency
+/// topological order, module ID ascending on ties). The startup object and the
+/// host runtime archive are compiled/embedded the same way as the single-module
+/// executable path, with the same fixed-basename intermediate and link flags so
+/// identical inputs produce identical executable bytes.
+pub fn link_module_objects(
+    entry_meta: &str,
+    objects: &[PathBuf],
+    output: &Path,
+    opt_level: &str,
+) -> Result<(), BuildError> {
+    verify_opt_level(opt_level)?;
+    if objects.is_empty() {
+        return Err(BuildError::new(
+            "BUILD-E-LINK",
+            "cannot link a module graph with no module objects",
+        ));
+    }
+    let parent = match output.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
+    fs::create_dir_all(&parent).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("cannot create {}: {}", parent.display(), e),
+        )
+    })?;
+    let temp = TempDir::new()?;
+    let startup_c = temp.path.join("themis_startup.c");
+    let startup_o = temp.path.join("themis_startup.o");
+    let host_runtime_a = temp.path.join("libthemis_host_runtime.a");
+    let startup_text = startup_c_source(entry_meta);
+    fs::write(&startup_c, startup_text.as_bytes()).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("write {}: {}", startup_c.display(), e),
+        )
+    })?;
+    fs::write(&host_runtime_a, HOST_RUNTIME_ARCHIVE).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("write {}: {}", host_runtime_a.display(), e),
+        )
+    })?;
+    let compile_startup: Vec<String> = vec![
+        "-target".to_string(),
+        TARGET_TRIPLE.to_string(),
+        "-O0".to_string(),
+        "-fno-color-diagnostics".to_string(),
+        "-c".to_string(),
+        startup_c.to_string_lossy().to_string(),
+        "-o".to_string(),
+        startup_o.to_string_lossy().to_string(),
+    ];
+    run_clang(&compile_startup)?;
+    let link_output = temp.path.join(LINK_INTERMEDIATE_NAME);
+    let mut link: Vec<String> = LINK_FLAGS.iter().map(|flag| flag.to_string()).collect();
+    for object in objects {
+        link.push(object.to_string_lossy().to_string());
+    }
+    link.push(startup_o.to_string_lossy().to_string());
+    link.push(host_runtime_a.to_string_lossy().to_string());
+    link.push("-o".to_string());
+    link.push(link_output.to_string_lossy().to_string());
+    run_clang(&link)?;
+    fs::copy(&link_output, output).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!(
+                "copy {} to {}: {}",
+                link_output.display(),
+                output.display(),
+                e
+            ),
+        )
+    })?;
+    Ok(())
+}
+
 fn build_mode(
     request: BuildRequest,
     mode: Mode,
@@ -1114,6 +1216,7 @@ fn build_mode(
     match mode {
         Mode::Executable => check_entry(&document)?,
         Mode::Library => check_library_entry(&document)?,
+        Mode::Module => {}
     }
 
     let (span_table_text, span_table_sha256) =
@@ -1196,7 +1299,7 @@ fn build_mode(
     // change only if the CLI contract for -o changes.
     let object_path = match mode {
         Mode::Executable => sidecar(&output_path, ".o"),
-        Mode::Library => output_path.clone(),
+        Mode::Library | Mode::Module => output_path.clone(),
     };
     let provenance_path = sidecar(&output_path, ".provenance.json");
     let build_record_path = sidecar(&output_path, ".build.json");
@@ -1375,6 +1478,14 @@ fn build_mode(
         ),
         Mode::Library => format!(
             "themis-build --lib --target {} --opt {} -g -gdwarf-5 --ir {} --assembly {} --object {}",
+            TARGET_TRIPLE,
+            opt_level,
+            name_of(&ir_path),
+            assembly_name,
+            object_name
+        ),
+        Mode::Module => format!(
+            "themis-build --module-object --target {} --opt {} -g -gdwarf-5 --ir {} --assembly {} --object {}",
             TARGET_TRIPLE,
             opt_level,
             name_of(&ir_path),

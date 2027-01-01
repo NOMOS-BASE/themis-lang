@@ -7,5 +7,6 @@
     "imports.chain.middle",
     "imports.chain.app"
   ],
-  "module_tir": true
+  "module_tir": true,
+  "separate": true
 }

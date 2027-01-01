@@ -206,6 +206,56 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                             f"{(check_out + check_err).strip()[:300]}"
                         )
             evidence.append("module-tir=" + ",".join(want_modules))
+        if expected.get("separate"):
+            separations = []
+            for suffix in ("sep1", "sep2"):
+                sep_dir = os.path.join(workdir, suffix)
+                os.makedirs(sep_dir, exist_ok=True)
+                objects_dir = os.path.join(sep_dir, "objects")
+                plan_json = os.path.join(sep_dir, "build-plan.json")
+                sep_exe = os.path.join(sep_dir, "app")
+                code, sep_out, sep_err = run_command(
+                    [
+                        bins["build"],
+                        "--workspace",
+                        case_dir,
+                        "--separate",
+                        "--emit-module-objects",
+                        objects_dir,
+                        "--emit-build-plan-json",
+                        plan_json,
+                        "-o",
+                        sep_exe,
+                    ]
+                    + entry_extra
+                )
+                if code != 0:
+                    return [
+                        f"separate build failed exit {code}: {sep_err.strip()[:700]}"
+                    ], evidence
+                sep_modules = modules_from_stdout(sep_out)
+                if "modules" in expected and sep_modules != expected["modules"]:
+                    problems.append(f"separate module order {sep_modules} != {expected['modules']}")
+                separations.append((sep_exe, objects_dir, plan_json))
+            sep_run, _, _ = run_command([separations[0][0]], timeout=120)
+            if sep_run != expected["exit"]:
+                problems.append(f"separate run exit {sep_run} != {expected['exit']}")
+            if sha256_file(separations[0][0]) != sha256_file(separations[1][0]):
+                problems.append("separate executables differ between two builds")
+            if sha256_file(separations[0][2]) != sha256_file(separations[1][2]):
+                problems.append("build plans differ between two builds")
+            obj_names_1 = sorted(os.listdir(separations[0][1]))
+            obj_names_2 = sorted(os.listdir(separations[1][1]))
+            if obj_names_1 != obj_names_2:
+                problems.append(f"separate object sets differ: {obj_names_1} vs {obj_names_2}")
+            for name in obj_names_1:
+                if not name.endswith(".o"):
+                    continue
+                if sha256_file(os.path.join(separations[0][1], name)) != sha256_file(
+                    os.path.join(separations[1][1], name)
+                ):
+                    problems.append(f"separate object {name} differs between two builds")
+            evidence.append("separate=yes")
         if expected.get("deterministic"):
             second = os.path.join(workdir, "rebuild")
             os.makedirs(second, exist_ok=True)

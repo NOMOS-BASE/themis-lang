@@ -191,6 +191,44 @@ fn float_hex(bits: u64) -> String {
     format!("0x{:016X}", bits)
 }
 
+fn import_fn_contract<'a>(
+    module: &'a Value,
+    module_id: &str,
+    export_name: &str,
+) -> Result<&'a Value, LowerError> {
+    let Some(imports) = module.get("imports").and_then(Value::as_array) else {
+        return Err(fail(
+            "LLVM-E-ABI",
+            format!(
+                "dispatch_external to {}.{} has no module.imports table",
+                module_id, export_name
+            ),
+        ));
+    };
+    for import in imports {
+        if import.get("module_id").and_then(Value::as_str) != Some(module_id) {
+            continue;
+        }
+        let Some(exports) = import.get("exports").and_then(Value::as_array) else {
+            continue;
+        };
+        for export in exports {
+            if export.get("kind").and_then(Value::as_str) == Some("fn")
+                && export.get("export_name").and_then(Value::as_str) == Some(export_name)
+            {
+                return Ok(export);
+            }
+        }
+    }
+    Err(fail(
+        "LLVM-E-ABI",
+        format!(
+            "unresolved imported fn export {}.{} in module.imports contract",
+            module_id, export_name
+        ),
+    ))
+}
+
 fn llvm_type_in(ty: &Value, module: Option<&Value>) -> Result<String, LowerError> {
     let kind = req_str(ty, "kind")?;
     match kind {
@@ -336,6 +374,9 @@ struct Emitter<'a> {
     const_global_lines: Vec<String>,
     const_emitted: BTreeMap<String, String>,
     dispatch_global_lines: Vec<String>,
+    /// External dispatch slots referenced by `dispatch_external` in this
+    /// module; declared as external globals and resolved at link time.
+    external_slot_symbols: BTreeSet<String>,
     runtime_global_lines: Vec<String>,
     meta_global_line: String,
     functions_lines: Vec<String>,
@@ -2191,6 +2232,7 @@ impl<'a> Emitter<'a> {
             "store_atomic" => self.lower_store_atomic(&id, instr, block_id, buf)?,
             "cas" => self.lower_cas(&id, instr, block_id, buf)?,
             "dispatch" => self.lower_dispatch(&id, instr, block_id, buf)?,
+            "dispatch_external" => self.lower_dispatch_external(&id, instr, buf)?,
             "call" => self.lower_call(&id, instr, block_id, buf)?,
             "fn_ref" => self.lower_fn_ref(&id, instr, block_id, buf)?,
             "call_indirect" => self.lower_call_indirect(&id, instr, block_id, buf)?,
@@ -2912,11 +2954,59 @@ impl<'a> Emitter<'a> {
             .filter(|(_, a)| is_grant_argument(a))
             .map(|(i, _)| i)
             .collect();
+        let _ = block_id;
+        self.lower_slot_call(id, instr, &params, &result_ty, &slot_symbol, &grant_indices, buf)
+    }
+
+    /// Call an imported exported function through the target module's
+    /// dispatch slot (`themis_slot_<module_id>__<export_name>`). The contract
+    /// signature comes from `module.imports`; grant parameters are not
+    /// represented in the import contract yet, so imported capability
+    /// signatures remain outside this increment.
+    fn lower_dispatch_external(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let module_id = req_str(instr, "module_id")?;
+        let export_name = req_str(instr, "export_name")?;
+        let export_version = req(instr, "export_version")?.as_i64().unwrap_or(0);
+        let contract = import_fn_contract(self.module, module_id, export_name)?;
+        if contract.get("export_version").and_then(Value::as_i64) != Some(export_version) {
+            return Err(fail(
+                "LLVM-E-ABI",
+                format!(
+                    "imported dispatch target {}.{} version {} does not match contract",
+                    module_id, export_name, export_version
+                ),
+            ));
+        }
+        let signature = req(contract, "signature")?;
+        let params = req_array(signature, "params")?.clone();
+        let result_ty = req(signature, "result")?.clone();
+        let slot_symbol = metadata::dispatch_slot_symbol(module_id, export_name)?;
+        self.external_slot_symbols.insert(slot_symbol.clone());
+        let grant_indices: BTreeSet<usize> = BTreeSet::new();
+        self.lower_slot_call(id, instr, &params, &result_ty, &slot_symbol, &grant_indices, buf)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lower_slot_call(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        params: &[Value],
+        result_ty: &Value,
+        slot_symbol: &str,
+        grant_indices: &BTreeSet<usize>,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
         let fp = self.fresh_temp();
         buf.push_str(&format!(
             "  {} = load ptr, ptr {}, align 8\n",
             fp,
-            llvm_symbol_ref(&slot_symbol)
+            llvm_symbol_ref(slot_symbol)
         ));
         let arg_ids = req_array(instr, "arguments")?.clone();
         let mut rendered_args = Vec::new();
@@ -2936,13 +3026,13 @@ impl<'a> Emitter<'a> {
             rendered_args.push(operand);
         }
         let args_text = rendered_args.join(", ");
-        let ret_layout = self.layout(&result_ty)?;
+        let ret_layout = self.layout(result_ty)?;
         if ret_layout.size == 0 {
             buf.push_str(&format!("  call void {}({})\n", fp, args_text));
             self.insert_repr(id, Repr::Unit);
             return Ok(());
         }
-        match self.ret_abi(&result_ty)? {
+        match self.ret_abi(result_ty)? {
             RetAbi::Sret(ret_llty) => {
                 let slot = format!("%{}.slot", id);
                 buf.push_str(&format!(
@@ -2956,7 +3046,7 @@ impl<'a> Emitter<'a> {
                 ));
                 self.insert_repr(id, Repr::Slot(slot));
             }
-            RetAbi::Native(ret_llty) => match self.regex_kind(&result_ty)? {
+            RetAbi::Native(ret_llty) => match self.regex_kind(result_ty)? {
                 ReprKind::Scalar => {
                     buf.push_str(&format!(
                         "  %{} = call {} {}({})\n",
@@ -2987,7 +3077,6 @@ impl<'a> Emitter<'a> {
                 }
             },
         }
-        let _ = block_id;
         Ok(())
     }
 
@@ -4907,6 +4996,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         const_global_lines: Vec::new(),
         const_emitted: BTreeMap::new(),
         dispatch_global_lines,
+        external_slot_symbols: BTreeSet::new(),
         runtime_global_lines,
         meta_global_line,
         functions_lines: Vec::new(),
@@ -5028,6 +5118,9 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     }
     for line in &emitter.const_global_lines {
         lines.push_str(line);
+    }
+    for symbol in &emitter.external_slot_symbols {
+        lines.push_str(&format!("{} = external global ptr\n", llvm_symbol_ref(symbol)));
     }
     for line in &emitter.dispatch_global_lines {
         lines.push_str(line);

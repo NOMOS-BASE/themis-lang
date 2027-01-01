@@ -90,6 +90,11 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
   module, with `module.imports` and `dispatch_external` external calls. The
   first increment supports exported functions only; other export surfaces are
   rejected with `MOD-ERR-UNSUPPORTED`.
+- `--separate`: opt-in per-module object build + link (TIR 0.0.10, link
+  verifier, deterministic multi-object link) instead of the merged default.
+  `--emit-module-objects <dir>` keeps the per-module objects; the build plan is
+  the existing text projection (`--emit-build-plan`) and
+  `--emit-build-plan-json <file>` writes `themis.build_plan.v1`.
 
 The stage 2a interface tool shares the driver's extractor:
 
@@ -138,6 +143,12 @@ requires exact equality with the pin; a mismatch is
   `manifest_modules` also emit one TIR document per module, validate each with
   `tir-check --document`, require byte-identical documents across two runs and
   check that `dispatch_external`/`module.imports` appear where expected.
+- Per-module objects/link (`--separate`): the same three function-only
+  workspaces build per-module objects and link an executable, run to the same
+  exit code as the merged build, and require byte-identical executables,
+  objects and `themis.build_plan.v1` files across two builds.
+  `negative/separate_unsupported` pins `MOD-ERR-UNSUPPORTED` for a workspace
+  that exports a record.
 - Determinism: identical TIR, build plan and executable across two builds and
   across reversed import declaration order.
 - Legacy compatibility: single-file `themis-build`, legacy multi-file
@@ -146,20 +157,18 @@ requires exact equality with the pin; a mismatch is
 
 ## What is not covered (first slice)
 
-- Separate compilation, per-module objects, ABI external slots, multi-object
-  linking and runtime loading. Interface records and hashes exist in the driver
-  and `themis-interface` tool (stage 2a); per-module TIR 0.0.10 emission with
-  `module.imports`/`dispatch_external` exists behind `--emit-module-tir`
-  (stage 2b) for exported-function modules, but the default build still links
-  the reachable modules into one synthetic module and compiles it with the
-  existing single-module pipeline. Per-module TIR is not yet compiled to
-  objects or linked; LLVM lowering of `dispatch_external` and external types
-  is the next slice.
-- Per-module TIR emission rejects exported constants, capabilities, records,
-  enums and traits, traits/impls, conversion relations and cross-module function
-  values with `MOD-ERR-UNSUPPORTED`; type checking still uses the merged module
-  and the TIR schema artifact still publishes 0.0.9 (0.0.10 is an approved
-  additive prototype).
+- Full separate compilation: `--separate` is opt-in and supports only the
+  exported-function subset. Per-module type checking still runs on the merged
+  module; a checker that reads only provider interface records, external
+  enum layout definitions, per-module object digests in build plan/provenance,
+  package/store resolution and runtime loading (`load`/unload) are not
+  implemented. The default build remains the merged single-module pipeline.
+- Per-module TIR/object emission rejects exported constants, capabilities,
+  records, enums and traits, traits/impls, conversion relations and
+  cross-module function values with `MOD-ERR-UNSUPPORTED`; `--lib --separate`
+  is not supported; external enum types fail object lowering with a clear
+  `LLVM-E-ABI` error. The TIR schema artifact still publishes 0.0.9 (0.0.10 is
+  an approved additive prototype).
 - Imported-type compatibility is checked only through exact manifest interface
   pins; the interface record is not yet consumed by a link verifier or runtime
   loader. Exported refinement types and non-literal exported constant
