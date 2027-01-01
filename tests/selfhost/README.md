@@ -1,15 +1,20 @@
-# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1 extension)
+# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1/R2 extension, THEMIS-SELFHOST-001 0.2.0)
 
 This directory holds the bootstrap test suite for the Themis-authored compiler
 in [`selfhost/compiler.themis`](../../selfhost/compiler.themis). The compiler
-implements the declared bootstrap subset **SB-0.1** plus the **R1 full-language
-extension** (Result, enums with payloads, general pattern matching, Float,
-general Option, Bytes) and emits canonical TIR 0.0.9 JSON; the design, the
-subsets and their limits are stated in
-[docs/design/selfhost-bootstrap.md](../../docs/design/selfhost-bootstrap.md); the
-construct-by-construct status and remaining gaps are tracked in the working
-selfhost full-language coverage matrix (outside the published docs). It is not a
-full V1 self-hosted compiler yet.
+implements the declared bootstrap subset **SB-0.1** plus the **R1/R2
+full-language extension** (Result, enums with payloads, general pattern matching,
+Float, general Option, Bytes, const declarations with bounded evaluation,
+single-level field assignment, let/if inference, panic and runtime-check
+records, general expression statements, multi-effect lists, arena/alloc, and
+tuple/array constructors) and emits canonical TIR 0.0.9 JSON. The design,
+subsets and limits are stated in
+[docs/design/selfhost-bootstrap.md](../../docs/design/selfhost-bootstrap.md) and
+the normative companion artifact
+[THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version
+0.2.0; the construct-by-construct status and remaining gaps are published in
+[docs/design/selfhost-full-language-coverage.md](../../docs/design/selfhost-full-language-coverage.md).
+It is not a full V1 self-hosted compiler yet.
 
 ## Run
 
@@ -33,13 +38,13 @@ wall-clock time is printed to standard output only. A repeated run from an
 identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
 files; `--json` prints the same deterministic record on stdout.
 
-The canonical run currently records **262 of 262 checks**: 105 SB-0.1 checks,
-the 156 R1 + R2 full-language corpus checks, and one corpus gate. The
-full-language gate alone records **156 checks** in
-`tests/selfhost/corpus/RESULTS.*`. Tracked records are deterministic (no timestamps or
-elapsed times); elapsed time is printed to stdout only. A clean-tree re-anchor is required
-after all tasks' commits land because other tasks' uncommitted changes make the working-tree
-dirty flag true.
+The canonical run records **262 of 262 checks** at clean revision `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588`
+(`working_tree_dirty: false`): 105 SB-0.1 checks, the 156 R1 + R2 full-language corpus checks,
+and one corpus gate. The full-language gate alone records **156 checks** at clean revision
+`eb688c745bc1b2e98f20b610c0fa198e910485c8` (`working_tree_dirty: false`) in `tests/selfhost/corpus/RESULTS.*`. Tracked records are
+deterministic (no timestamps or elapsed times); elapsed time is printed to stdout only.
+Re-run both gates on a clean tree and refresh the recorded revisions whenever the compiler,
+corpus or runners change.
 
 The runner uses the Python 3 standard library only, macOS Apple Silicon arm64
 with the pinned `/usr/bin/clang`, Rust (to build the host runtime static

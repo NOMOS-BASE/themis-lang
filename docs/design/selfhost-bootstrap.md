@@ -1,14 +1,16 @@
-# Self-hosted compiler bootstrap (SB-0.1 + R1/R2 full-language extension)
+# Self-hosted compiler bootstrap (SB-0.1 + R1/R2 full-language extension, THEMIS-SELFHOST-001 0.2.0)
 
-**Status:** Implemented experiment and bootstrap gate, not a full V1 self-hosted compiler.
+**Status:** Implemented experiment and bootstrap gate; published as THEMIS-SELFHOST-001 version 0.2.0 for the v0.3.0 release; not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
+**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.2.0 (MINOR additive R1/R2 extension; 0.1.0 covered the SB-0.1 baseline only).
 **Scope:** Themis-authored compiler front end for the declared bootstrap subset SB-0.1 plus
 the R1/R2 full-language extensions (Result, enums with payloads, general pattern matching,
 Float, general Option, Bytes, field assignment, const evaluation, panic, effect lists,
 arena/alloc, let inference, tuple/array constructors), built and checked by the existing Rust
 compiler (stage0), with a stage0 -> stage1 -> stage2 -> stage3 fixed point for the compiler's
-own source. R1 is recorded in section 9 and R2 in section 10; the full V1 language is not yet
-self-hosted. The construct-by-construct status is published in
+own source. R1 is recorded in section 9 and R2 in section 10; both are published in
+THEMIS-SELFHOST-001 0.2.0. The full V1 language is not yet self-hosted. The
+construct-by-construct status is published in
 [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 **Decision context:** DR-ARCH-D11 fixes the V1 compiler as Rust and non-self-hosted; self-hosting
 is a post-V1 step under a written gate. This document records a bounded bootstrap experiment.
@@ -239,7 +241,10 @@ built once from `compiler/crates/host-runtime/src/lib.rs` with `rustc --crate-ty
 > 9-program corpus, the artifact hashes then current). It is kept as the recorded SB-0.1
 > baseline history. R1 is recorded in section 9 (at R1 landing the canonical suite was 189
 > checks = 105 SB-0.1 + 83 R1 + 1 gate and the compiler self-TIR was 5,596,306 bytes); R2 is
-> recorded in section 10 and supersedes these counts and hashes for the current working tree.
+> recorded in section 10 and supersedes these counts and hashes. The current clean R2 records
+> are at repository revisions `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (canonical suite, 262/262) and
+> `eb688c745bc1b2e98f20b610c0fa198e910485c8` (full-language corpus, 156/156), both with `working_tree_dirty:
+> false`.
 
 Command:
 
@@ -341,21 +346,22 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 Related: [DR-ARCH-D11](../decisions/DR-ARCH-D11.md) (V1 host language and staged bootstrap),
 [build plan](../plan/build-plan.md) (non-goal: self-hosted compiler in V1),
 [`spec/selfhost/themis-selfhost-bootstrap.md`](../../spec/selfhost/themis-selfhost-bootstrap.md)
-(normative companion artifact, owned separately; read with this note).
+(normative companion artifact version 0.2.0, owned separately; read with this note).
 
 
-## 9. R1 full-language extension (landed 1 January 2027)
+## 9. R1 full-language extension (landed 1 January 2027; published in THEMIS-SELFHOST-001 0.2.0)
 
-**Status:** R1 landed and tested; this is an incremental extension of the declared bootstrap
-subset, not full V1 self-hosting. Commits `58f0db8` (compiler, corpus, R1 runner, coverage
-matrix), `697d945` (R1 runner JSON fix) and `12cd5c0` (R1 design/spec/README and canonical R1
-integration). The tracked records were generated at revision
-`22e55cbcec079bb6d6bd910e8238a091a8652ee4` (canonical suite, 189/189) and
-`e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (R1 gate, 83/83), both with `working_tree_dirty:
-true` because other tasks still carry uncommitted work; the lead/release process must
-re-anchor on a clean tree. The full construct inventory and every remaining gap are tracked in the selfhost full-language coverage matrix
-now published in [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md)
-(after the fact; see section 10 for the R2 record and the current matrix).
+**Status:** R1 landed and tested; this section is the historical R1 landing record of an
+incremental extension of the declared bootstrap subset, not full V1 self-hosting. Commits
+`58f0db8` (compiler, corpus, R1 runner, coverage matrix), `697d945` (R1 runner JSON fix) and
+`12cd5c0` (R1 design/spec/README and canonical R1 integration). At R1 landing (historical) the
+tracked records were generated at revision `22e55cbcec079bb6d6bd910e8238a091a8652ee4`
+(canonical suite, 189/189) and `e2fbb2136a12e33b59c5099ab42aa2b86fc931ac` (R1 gate, 83/83);
+the clean R2 records in section 10 (`8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` canonical, `eb688c745bc1b2e98f20b610c0fa198e910485c8`
+corpus, both `working_tree_dirty: false`) supersede them. The full construct inventory and
+every remaining gap are tracked in the selfhost full-language coverage matrix published in
+[`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md) (see
+section 10 for the R2 record and the current matrix).
 
 ### 9.1 What R1 adds to the self-hosted front end
 
@@ -406,15 +412,16 @@ now published in [`docs/design/selfhost-full-language-coverage.md`](selfhost-ful
   stdout). It compiles the R1 corpus through the same stage0 -> stage1 -> stage2 -> stage3
   bootstrap and checks canonical TIR, execution exits, stage1/stage2 byte-identical TIR,
   stage1/stage2 self-TIR equality, stage2/stage3 object identity, and three negative programs.
-- **R1 gate result: pass, 83 of 83 checks**, recorded in
+- **R1 gate result at R1 landing (historical): pass, 83 of 83 checks**, recorded in
   [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json) and
   [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md).
 - **Canonical suite** `python3 tests/selfhost/run_selfhost_suite.py` invokes the corpus runner
   with `--no-write --json` and merges its checks (currently with a `full::` prefix and one
   `full_language_corpus_suite` gate check; the R1 landing used `r1::`/`r1_full_corpus_suite`):
-  at R1 landing **pass, 189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 gate. Its
-  tracked record is [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) /
-  [`RESULTS.md`](../../tests/selfhost/RESULTS.md); current R2 counts are in section 10.2.
+  at R1 landing (historical) **pass, 189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks +
+  1 gate. Its tracked record is [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json)
+  / [`RESULTS.md`](../../tests/selfhost/RESULTS.md); the current clean R2 record is in
+  section 10.2.
 - **R1 corpus** (expected exits in parentheses): `result_ok_err` (43), `enums` (44),
   `patterns_themis` (35), `patterns_catchall` (42), `float_arith` (42), `option_general` (42)
   as native executables, and `bytes_lib` (42) as a Bytes library with a C driver; negatives
@@ -451,12 +458,12 @@ function values and `call_indirect`; `termination`; and all post-V1 syntax (`sec
 ownership/borrow checker, registered diagnostics (bootstrap `ERROR:` strings only) or source
 spans/source maps. **Full V1 self-hosting is not claimed.**
 
-## 10. R2 full-language extension (landed 1 January 2027)
+## 10. R2 full-language extension (landed 1 January 2027; published in THEMIS-SELFHOST-001 0.2.0)
 
-**Status:** R2 landed and tested (landing commit `791d00d`; tracked results at revision
-`f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1`, dirty=true pending clean-tree re-anchor); it
-extends the R1 working record. It remains an incremental extension of the declared bootstrap
-subset, not full V1 self-hosting. The full construct-by-construct matrix, staged plan and
+**Status:** R2 landed and tested (landing commit `791d00d`; clean tracked records at
+repository revisions `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` for the canonical suite and `eb688c745bc1b2e98f20b610c0fa198e910485c8` for
+the full-language corpus, both with `working_tree_dirty: false`); it extends the R1 record. It
+remains an incremental extension of the declared bootstrap subset, not full V1 self-hosting. The full construct-by-construct matrix, staged plan and
 R1/R2 landing records are published in
 [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 
@@ -493,13 +500,16 @@ R1/R2 landing records are published in
 
 - [`tests/selfhost/corpus/run_full_corpus.py`](../../tests/selfhost/corpus/run_full_corpus.py)
   is the deterministic full-language (R1 + R2) gate.
-- **R2 gate result: pass, 156 checks**, recorded in
+- **R2 gate result: pass, 156 checks** (14 positive: 12 native executables + 2 library programs
+  with generated C drivers; 8 negatives), clean record at revision
+  `eb688c745bc1b2e98f20b610c0fa198e910485c8` with `working_tree_dirty: false`, recorded in
   [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json) and
   [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md).
 - **Canonical suite** `python3 tests/selfhost/run_selfhost_suite.py` invokes the full-language
   runner with `--no-write --json` and merges its checks with a `full::` prefix:
   **pass, 262 of 262 checks** = 105 SB-0.1 checks + 156 corpus checks +
-  1 `full_language_corpus_suite` gate. Its tracked record is
+  1 `full_language_corpus_suite` gate; clean record at revision
+  `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` with `working_tree_dirty: false`. Its tracked record is
   [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) /
   [`RESULTS.md`](../../tests/selfhost/RESULTS.md).
 - **R2 corpus additions** (expected exits in parentheses): native executables `field_assign`
@@ -510,8 +520,7 @@ R1/R2 landing records are published in
   (`result_ok_err` 43, `enums` 44, `patterns_themis` 35, `patterns_catchall` 42, `float_arith`
   42, `option_general` 42, `bytes_lib` 42 library, negatives `bad_enum_syntax`,
   `bad_pattern_syntax`, `unknown_type`) remains in the same gate.
-- **Recorded hashes** (clean-tree re-anchor pending; tracked records at revision
-  `e800381b80277fd860ccf198c01b5f7eb98c9a8f`, dirty=true because other tasks carry uncommitted work): stage0-lowered selfhost
+- **Recorded hashes** (clean R2 records; unchanged by the clean re-anchor): stage0-lowered selfhost
   TIR 6,882,429 bytes sha256 `dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37`; stage1 object
   `35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be`; stage1 self TIR == stage2 self TIR 7,162,329 bytes sha256
   `9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b`; stage2 object == stage3 object `6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd`.

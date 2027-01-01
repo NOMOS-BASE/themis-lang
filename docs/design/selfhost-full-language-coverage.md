@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Working coverage record after rounds R1 and R2. Not a full V1 self-hosted compiler.
+**Status:** Coverage record after rounds R1 and R2, published with THEMIS-SELFHOST-001 version 0.2.0 (MINOR additive R1/R2 extension for the v0.3.0 release; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -220,15 +220,16 @@ meanwhile).
   record; general expression statements; tuple/array constructors; 7 new positive corpus programs
   + 5 new negatives; R2 record in §10.
 
-## 9. R1 landing record (1 January 2027)
+## 9. R1 landing record (1 January 2027; historical R1 landing, published in 0.2.0)
 
 **Commits:** `58f0db8` (compiler extension, corpus, R1 runner, matrix) and `697d945` (R1 runner
-prints JSON with `--no-write`); canonical suite integration and RESULTS are recorded at
-`697d945` with a working tree that also carries other tasks' uncommitted work (dirty=true), so a
-final re-anchor on a clean tree is still required by the lead/release process.
+prints JSON with `--no-write`); R1 landing evidence is historical: canonical suite integration
+and RESULTS were recorded at `697d945` (189/189 canonical; 83/83 R1 gate at `e2fbb21`). The
+clean R2 records in §10 supersede these counts.
 
-**Landed and tested in R1 (verified by `tests/selfhost/corpus/run_full_corpus.py` 83/83 and the
-canonical `tests/selfhost/run_selfhost_suite.py` 189/189, which invokes the R1 runner):**
+**Landed and tested in R1 (historical R1 landing; verified then by
+`tests/selfhost/corpus/run_full_corpus.py` 83/83 and the canonical
+`tests/selfhost/run_selfhost_suite.py` 189/189, which invokes the R1 runner):**
 
 - **General type encoding** in the selfhost front end: `opt(T)`, `res(O)(E)`, `enum:NAME`,
   `f64`, `bytes`, `arr(T)(N)`, `tup(T)(U)` internal codes; TIR type JSON for option, result,
@@ -266,8 +267,8 @@ canonical `tests/selfhost/run_selfhost_suite.py` 189/189, which invokes the R1 r
   (`bad_enum_syntax`, `bad_pattern_syntax`, `unknown_type`) rejected by stage1 and by the
   stage0 checker. Canonical suite check count: 189 = 105 SB-0.1 checks + 83 R1 checks + 1 R1
   gate check.
-- **Recorded hashes** (clean-tree re-anchor pending; current record at revision `697d945`,
-  dirty=true): stage0-lowered selfhost TIR 5,370,744 bytes sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`;
+- **Recorded hashes at the R1 landing (historical; superseded by the R2 hashes in §10):**
+  stage0-lowered selfhost TIR 5,370,744 bytes sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`;
   stage1 object `7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba`;
   stage1 self TIR == stage2 self TIR 5,596,306 bytes sha256
   `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b`;
@@ -288,18 +289,20 @@ effects/handlers/perform/resume, `detached task`, `impl special`). The compiler 
 type checker, no registered diagnostics (bootstrap `ERROR:` strings only), no ownership/borrow
 checking and no source spans/source maps. Full V1 self-hosting is **not** claimed.
 
-## 10. R2 landing record (1 January 2027)
+## 10. R2 landing record (1 January 2027; published in 0.2.0)
 
 **Commits:** R2 landing commit `791d00d` adds `selfhost/compiler.themis` R2 support, the R1/R2
-corpus, the full-language runner and this public matrix; docs/results commit `6219404` records
-tracked RESULTS and final revision references. Recorded at revision
-`f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1` with `working_tree_dirty: true` because other tasks
-still carry uncommitted work; a clean-tree re-anchor is required at final freeze. Results:
+corpus, the full-language runner and this public matrix; `6219404`, `5941bee` and `e898c4f`
+record results, cross-references and the corpus count. Clean-tree evidence: the corpus record
+was generated at `eb688c745bc1b2e98f20b610c0fa198e910485c8` (`working_tree_dirty: false`, 156/156, committed at `8814a86`), and the
+canonical suite record at `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (`working_tree_dirty: false`, 262/262, committed
+at `72bedd8`). Results:
 [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md) (**156 of 156**
-checks) and [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md) (**262 of 262**
-checks = 105 SB-0.1 + 156 corpus + 1 gate).
+checks = 14 positive [12 native + 2 libraries] + 8 negatives) and
+[`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md) (**262 of 262** checks = 105
+SB-0.1 + 156 corpus + 1 gate).
 
-**R2 fixed-point artifacts:** stage0-lowered selfhost TIR 6,882,429 bytes sha256
+**R2 fixed-point artifacts (unchanged by the clean re-anchor):** stage0-lowered selfhost TIR 6,882,429 bytes sha256
 `dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37`; stage1 object
 `35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be`; stage1 self TIR == stage2
 self TIR 7,162,329 bytes sha256
@@ -364,8 +367,11 @@ maps**; those are required (R6) before any full V1 self-hosting claim.
    emitter must be shared with the rest of the toolchain.
 3. **Full self-compile.** The richer front end must compile its own source (not only the SB-0.1
    fragment) with stage1==stage2 TIR and stage2==stage3 object byte-identical.
-4. **Clean-tree re-anchor.** Re-run the canonical selfhost suite and the full-language corpus
-   runner on a clean tree and update recorded revisions/hashes/counts.
+4. **Clean-tree evidence.** Keep clean-tree records for the canonical selfhost suite and the
+   full-language corpus runner current with any compiler, corpus or runner change, updating
+   recorded revisions, hashes and counts. R2 clean records are corpus `eb688c745bc1b2e98f20b610c0fa198e910485c8`
+   (156/156) and canonical `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262); later R3-R6 rounds and the
+   final freeze must refresh them.
 
 Until all four are real, this record claims only the declared SB-0.1 subset plus the landed
 R1/R2 extensions, verified by the corpus and fixed-point checks.
