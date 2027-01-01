@@ -931,6 +931,22 @@ All records in this subsection are part of one closure measurement at revision `
 - **Declared limitations:** as GATE-09 and GATE-15.
 - **Status: Passed.**
 
+#### GATE-11 — V1 acceptance (THEMIS-ASSURANCE-SPEC-001 §20) — Passed (re-recorded at `4632291`)
+
+- **Revision identity:** `4632291`, 1 January 2027. **Supersedes:** the `Passed` record at `88c5583`.
+- **Criteria:** 12 of 12 PASS. Item 11 is updated to the full-rule-coverage E14 campaign: DR-ASR-D15 revision 3, 129 mutants generated, 118 killed, 11 survived, 0 equivalent, 125/125 declared rules covered, thresholds unchanged (21/25, 19/25, 59/100), report SHA-256 `70c866f2e16e0ceda42041ec5061c9669a9dfc80d4cffc249c210fdcc9394e18`; application-code mutation is out of V1 scope by the DECIDED D-15 rev3 scope decision. Unsupported domains and known limitations remain published; no artifact claims universal verification.
+- **Check output:** assurance 35/35; policy 38/38; translator 51/51; all 19 conformance suites pass; preservation 22/22.
+- **Declared limitations:** the 11 mutation survivors, with `mut_ver_02` an equivalence candidate requiring per-mutant review; the verifier residual unknowns recorded under GATE-15; test evidence is `tested` only.
+- **Status: Passed.**
+
+#### GATE-12 — V1 acceptance (THEMIS-TRANSLATION-SPEC-001 §14) — Passed (re-recorded at `4632291`)
+
+- **Revision identity:** `4632291`, 1 January 2027. **Supersedes:** the `Passed` record at `88c5583`.
+- **Criteria:** 12 of 12 PASS; TCTL registry and report/review records unchanged, with TIR 0.0.9 compatibility in the translator (report and claim mapping consume TIR 0.0.9) and the E14 TCTL/claim-mapping mutation classes at 37/42 and 25/30.
+- **Check output:** translator 51/51; TCTL/registry checks; all 19 conformance suites pass.
+- **Declared limitations:** the translator remains a read-only report surface and never evidence or authorization; the residual limitations of the assurance/verifier record under GATE-11/GATE-15.
+- **Status: Passed.**
+
 #### GATE-13 — V1 standard library (normative under D-32) — Passed
 
 - **Revision identity:** `4632291`, 1 January 2027. **Specification:** THEMIS-STDLIB-001 version 0.0.8 under `spec/stdlib/`; ABI 0.5.0, 61 host runtime symbols and 137 host bindings.
