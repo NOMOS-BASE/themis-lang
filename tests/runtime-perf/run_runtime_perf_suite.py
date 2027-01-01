@@ -433,6 +433,7 @@ class Suite:
         except (OSError, ValueError) as exc:
             default_report = explicit_report = None
             problems.append("cannot parse reports: %s" % exc)
+        watchdog_problems: list[str] = []
         if default_report is not None:
             det = default_report.get("detected", {})
             eff = default_report.get("effective", {})
@@ -445,7 +446,7 @@ class Suite:
             expected_memory = min(available, 85 * total_ram // 100)
             if det.get("detection") != "os":
                 expected_memory = 128 * 1024 * 1024
-            if default_report.get("schema_version") != "1.0" or default_report.get("record_kind") != "build_resources":
+            if default_report.get("schema_version") != "1.1" or default_report.get("record_kind") != "build_resources":
                 problems.append("default report identity mismatch")
             if default_report.get("policy") != "auto":
                 problems.append("default report policy=%r" % default_report.get("policy"))
@@ -455,6 +456,16 @@ class Suite:
                 problems.append("default memory=%r expected=%d" % (eff.get("memory_limit_bytes"), expected_memory))
             if default_report.get("result", {}).get("exit_status") != 0:
                 problems.append("default report result=%r" % default_report.get("result"))
+            watchdog = default_report.get("watchdog", {})
+            if (watchdog.get("enabled") is not True or watchdog.get("interval_ms") != 50
+                    or watchdog.get("limit_bytes") != expected_memory
+                    or watchdog.get("scope") != "self-process"
+                    or watchdog.get("clang_children") != "not-sampled"):
+                watchdog_problems.append(
+                    "default auto-policy watchdog=%r expected enabled=True interval_ms=50 limit_bytes=%d scope=self-process clang_children=not-sampled"
+                    % (watchdog, expected_memory))
+        else:
+            watchdog_problems.append("default report unavailable")
         if explicit_report is not None:
             eff = explicit_report.get("effective", {})
             if explicit_report.get("policy") != "explicit":
@@ -475,6 +486,40 @@ class Suite:
         self.check("perf_stage0_build_flags_and_report", not problems,
                    "default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical"
                    if not problems else "; ".join(problems))
+        self.check("perf_stage0_default_watchdog_report", not watchdog_problems,
+                   "default auto policy arms the self-process RSS watchdog at the effective 85% limit (interval 50 ms)"
+                   if not watchdog_problems else "; ".join(watchdog_problems))
+
+        # Watchdog enforcement: the stage0 tools below use ~1.6 GB normally, so
+        # a 64 MiB effective budget must terminate them cleanly with exit 70 and
+        # RES-E-COMPILER-MEMORY (ordinary exit status, not SIGABRT/SIGSEGV).
+        watchdog_metrics: dict = {}
+        low_cap_problems: list[str] = []
+        for tool_name, command, cwd in (
+            ("themis-lower", [THEMIS_LOWER, "--memory-limit", "64MiB", "--json",
+                              "selfhost/compiler.themis"], ROOT),
+            ("themis-build", [THEMIS_BUILD, "--lib", "--memory-limit", "64MiB",
+                              "--host-bindings", HOST_BINDINGS,
+                              "selfhost/compiler.themis", "-o", work / "watchdog-stage1.o"], ROOT),
+            ("themis-check", [THEMIS_CHECK, "--memory-limit", "64MiB",
+                              "selfhost/compiler.themis"], ROOT),
+        ):
+            proc = run_measured(command, cwd=cwd, timeout=180)
+            watchdog_metrics[tool_name] = {
+                "seconds": proc["wall_seconds"],
+                "returncode": proc["returncode"],
+                "max_rss_bytes": proc["max_rss_bytes"],
+            }
+            if proc["returncode"] != 70:
+                low_cap_problems.append("%s exit %r, expected ordinary exit 70; stderr=%r" % (
+                    tool_name, proc["returncode"], proc["stderr"].strip()[-200:]))
+            if "RES-E-COMPILER-MEMORY" not in proc["stderr"]:
+                low_cap_problems.append("%s stderr lacks RES-E-COMPILER-MEMORY: %r" % (
+                    tool_name, proc["stderr"].strip()[-200:]))
+        self.check("perf_stage0_watchdog_low_cap", not low_cap_problems,
+                   "themis-lower/themis-build/themis-check under --memory-limit 64MiB exit 70 with RES-E-COMPILER-MEMORY (no signal)"
+                   if not low_cap_problems else "; ".join(low_cap_problems))
+        self.metrics.setdefault("compiler", {})["watchdog_low_cap"] = watchdog_metrics
 
         # Process-isolated executable bridge lower bound: spawning a tiny
         # Themis-built executable from a parent process. This is the OS spawn

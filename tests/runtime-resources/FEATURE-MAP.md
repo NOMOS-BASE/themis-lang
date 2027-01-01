@@ -27,18 +27,21 @@ runner checks that every check name below appears in this file.
 | ABI 0.6.0 closed set is 69 published symbols (61 + 4 direct-into + alloc_checked + 3 output-sink); binding layer `HOST_SYMBOLS` 69, artifact 0.6.0, harness manifest 0.6.0 and count 69 | 5.2, 9.1 | native fixtures compile with `--host-bindings std/host-bindings.json` at artifact 0.6.0; binding layer verified by `cargo test -p themis-llvm` and the stdlib harness | implemented in R1 (A landed 69/0.6.0; five bindings rebound here) |
 | Implicit allocations fail fast with clean diagnostic and exit 70/71, no abort/segfault, output before failure preserved | 5.3, 6.4 | `res_native_implicit_text_fail_fast` (both wrapper 16MiB and direct-env launch; prior stdout preserved; no signal status); wrapper `res_runtime_fail_fast_statuses` exercises status pass-through with the probe; runtime CPU budget fail-fast evidence in `tests/runtime-tasks` (`resource_limits`) and host-runtime tests | R1 text_concat fail-fast and R2 CPU budget fail-fast implemented (`363eb07`); invalid-argument implicit fail-fast covered by host-runtime tests |
 | Task/thread limits: `task_spawn` refuses beyond `max_tasks`/`max_threads` without crashing | 2.2, 9.1, 9.5 | host-runtime tests (`resource_limits`, `scheduler_*`, `host_runtime` task cases); scheduler suite `tests/runtime-tasks` (`resource_limits`) and `docs/design/runtime-task-scheduler.md`; this suite does not duplicate them | R2 live task/thread admission landed in `363eb07` (scheduler `d30d838` wired worker/queue limits to `resources::config()`) |
-| Safe no-crash and no-swap layers; declared residual unaccounted allocations | 6, 6.4 | wrapper status checks; R2 stress cases `res_native_low_cap_stress`, `res_native_swap_excluded` (native host-runtime low-cap/CPU-limit coverage exists; dedicated stress cases still pending) | wrapper + R1 memory fail-fast + R2 CPU/task enforcement now; stress/swap and unaccounted-allocation residual pending R2/R3 |
-| Native/VM/post/dist integration with the same environment contract | 9 | wrapper checks above; R2/R3 cases `res_vm_quota`, `res_post_quota`, `res_dist_invocation_quota` | planned |
+| Safe no-crash and no-swap layers; declared residual unaccounted allocations | 6, 6.4 | wrapper status checks; R2 CPU/task/live-admission coverage in `tests/runtime-tasks` and host-runtime `resource_limits`; R3 low-cap/soak stress in host-runtime `tests/resource_stress.rs` (8 tests: 16/17/64 MiB matrix, below-minimum exit 2, clean implicit exit 70 with preserved stdout/no signal, output-sink charge/refusal, 400-iteration zero-drift soak) — evidence in Rust targets, not duplicated in this Python suite | wrapper + R1 memory fail-fast + R2 CPU/task enforcement + R3 low-cap/soak slice (`faf76e7`); swap-exclusion stress, VM/post/dist heap accounting and unaccounted-Rust-allocation residual remain open |
+| Native/VM/post/dist integration with the same environment contract | 9 | wrapper checks above; R3 VM/post/dist contract slice in task-32 `faf76e7`: VM/post validate `THEMIS_RESOURCE_*` and enforce CPU budget exit 71 (post also enforces `MAX_TASKS`/`MAX_THREADS` detached caps); dist node validates ambient contract (usage exit 2) and maps CPU overrun to `DIST-ERR-RESOURCE` with node alive; VM/post/dist tests + shared `themis-runner::runtime_contract`; evidence in design sections 9.2-9.4/11 and their suites, not duplicated here | R3 contract/CPU slice landed (`faf76e7`); VM/post/dist heap memory accounting, dist per-invocation overrides and spec/design drift wording remain open |
 | Help and version | 3.1 | `res_help_and_version` | wrapper implemented |
 
 ## Not covered by this suite at this record
 
-- Low-cap stress and swap-exclusion stress remain R2/R3; the wrapper CPU
-  backstop is covered by `res_cpu_backstop`, and R2 runtime CPU budget/rate and
-  task/thread admission are implemented in `363eb07` with evidence in
-  `tests/runtime-tasks` and the host-runtime suite (136/136); this suite does
-  not duplicate the runtime checkpoint/admission tests.
-- VM, `themis-post-run` and distributed evaluator quota enforcement are R2/R3.
+- The wrapper CPU backstop is covered by `res_cpu_backstop`. R2 runtime CPU
+  budget/rate and task/thread admission (`363eb07`) and the R3 low-cap/soak
+  stress target (`faf76e7`, `tests/resource_stress.rs`) are evidenced in their
+  own Rust targets; this suite does not duplicate them. Low-cap/soak matrix
+  extensions across VM/post/dist and memory-pressure/swap checks remain open.
+- VM, `themis-post-run` and `themis-dist` resource-contract/CPU slices landed in
+  R3 `faf76e7`; their value/heap memory accounting, implicit memory fail-fast,
+  distributed per-invocation overrides and record fields remain open and are
+  documented in `docs/design/runtime-resource-manager.md` sections 9.2-9.4/11.
 - The stdlib read error mappings of `-11` to `STD-E-MEM-01` and the four
   direct-into reads landed in zero-copy slot `ccd4054` (preserving R1's five
   allocator rebindings and producer `-11`); the R1 checks here prove the

@@ -29,7 +29,8 @@ fn report_diagnostics(diagnostics: &[themis_parser::Diagnostic]) {
 }
 
 fn write_output(path: &Path, contents: &str) -> Result<(), String> {
-    std::fs::write(path, contents).map_err(|error| format!("cannot write {}: {}", path.display(), error))
+    std::fs::write(path, contents)
+        .map_err(|error| format!("cannot write {}: {}", path.display(), error))
 }
 
 fn json_escape(value: &str) -> String {
@@ -352,7 +353,6 @@ fn run_workspace(
     }
 }
 
-
 /// Build per-module objects from an already verified per-module TIR set and
 /// link them deterministically with the host startup/runtime archive.
 #[allow(clippy::too_many_arguments)]
@@ -451,9 +451,7 @@ fn build_separate_link(
                                 driver_version: themis_llvm::PASS_VERSION.to_string(),
                                 host_bindings: host_bindings.clone(),
                             };
-                            match themis_llvm::build::build_module_object_with_opt(
-                                request, level,
-                            ) {
+                            match themis_llvm::build::build_module_object_with_opt(request, level) {
                                 Ok(artifacts) => Ok((
                                     artifacts.object_path,
                                     if module_id == entry_id {
@@ -548,7 +546,14 @@ fn run() -> i32 {
         for warning in &computed.warnings {
             eprintln!("themis-build: {}: {}", warning.code, warning.message);
         }
-        eprintln!("{}", compiler_resource::summary_line("themis-build", effective));
+        eprintln!(
+            "{}",
+            compiler_resource::summary_line("themis-build", effective)
+        );
+    }
+    if let Err(error) = compiler_resource::start_memory_watchdog("themis-build", effective) {
+        eprintln!("themis-build: {}", error.rendered());
+        return error.exit_code;
     }
     let mut source: Option<PathBuf> = None;
     let mut tir: Option<PathBuf> = None;
@@ -740,7 +745,11 @@ fn run() -> i32 {
             diagnostics_json,
             effective.jobs,
         );
-        let primary_code = if status == 0 { None } else { Some("BUILD-E-FAILED") };
+        let primary_code = if status == 0 {
+            None
+        } else {
+            Some("BUILD-E-FAILED")
+        };
         if let Err(error) = compiler_resource::write_report_if_requested(
             cli.report.as_deref(),
             "themis-build",

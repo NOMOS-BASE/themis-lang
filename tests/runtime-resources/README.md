@@ -37,11 +37,13 @@ The Rust unit and black-box tests of the wrapper are run separately:
 cargo test -p themis-host-runtime
 ```
 
-At the post-zero-copy record this is 120/120 passing (22 lib unit + 53
-host_runtime + 16 network + 14 network_closure + 1 resources + 1 scheduler_env
-+ 1 scheduler_flags + 3 scheduler_global + 9 zero_copy). `cargo test -p
-themis-llvm --test host_bindings` is 13/13, including
-`host_runtime_archive_exports_exact_abi_names` with all 69 ABI 0.6.0 symbols.
+After task-32 (R3 slice) this is **151/151** passing: 27 lib unit tests
+(11 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
+`network_closure`, 17 `resource_limits`, 8 `resource_stress` (new low-cap/soak
+target), 1 `resources`, 1 `scheduler_env`, 1 `scheduler_flags`, 3
+`scheduler_global` and 10 `zero_copy`. `cargo test -p themis-llvm --test
+host_bindings` is 13/13, including `host_runtime_archive_exports_exact_abi_names`
+with all 69 ABI 0.6.0 symbols.
 
 R2 slot `363eb07` landed in-process CPU budget/rate enforcement and live
 task/thread admission in the host runtime (scheduler `d30d838` wired the worker
@@ -63,8 +65,27 @@ rejected as `RES-E-CPU-BUDGET-FORMAT` exit 2. The host runtime rejects explicit
 `0` and accepts absent/`auto`/empty as no-cap. The run record still reports the
 numeric `cpu_budget_us: 0` for no cap.
 
-R2/R3 items not claimed by this record: low-cap and swap-exclusion stress, VM /
-`themis-post-run` / distributed quota enforcement, and the unaccounted-Rust-
-allocation residual. CPU budget/rate and task/thread admission are implemented
-in the native host runtime (R2, `363eb07`) and are covered by
-`tests/runtime-tasks` and the host-runtime tests.
+R3 slice (`faf76e7`, task-32) landed the native low-cap/soak stress and the
+VM/post/dist resource-contract slice: `tests/resource_stress.rs` (8 tests:
+16/17/64 MiB matrix, below-minimum exit 2, clean implicit exit 70 with preserved
+stdout/no signal, output-sink charge/refusal, 400-iteration zero-drift soak),
+VM/post runtime contract validation and CPU-budget fail-fast exit 71 (post also
+enforces `MAX_TASKS`/`MAX_THREADS` detached caps), and dist node ambient-contract
+validation (usage exit 2) plus CPU overrun mapped to `DIST-ERR-RESOURCE` while
+the node stays alive. Shared safe contract/CPU reader lives in
+`themis-runner::runtime_contract` (runner 47 lib + 16 integration tests); VM 31,
+post 19 and dist 47 tests are green. `tests/runtime-resources` remains at **26
+checks** by agreement: the Rust stress/VM/post/dist evidence is in
+`tests/resource_stress.rs`, the VM/post/dist test targets and
+`docs/design/runtime-resource-manager.md` sections 9.2-9.4, 10.2, 11 and 12; this
+suite does not duplicate it.
+
+Remaining R3 gaps (recorded in the design section 11 and 12): VM/post/dist
+value/heap memory accounting and implicit memory fail-fast; distributed
+per-invocation overrides and invocation record fields; distributed spec/design
+wording for `DIST-ERR-RESOURCE` and the `themis-runner` dependency; runtime-side
+memory-pressure/swap checks; low-cap/soak matrix extensions across VM/post/dist;
+and the unaccounted-Rust-allocation residual. CPU budget/rate and task/thread
+admission are implemented in the native host runtime (R2 `363eb07` + R3
+`faf76e7`) and are covered by `tests/runtime-tasks`, `tests/resource_stress.rs`
+and the host-runtime tests.

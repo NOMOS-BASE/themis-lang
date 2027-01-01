@@ -70,6 +70,10 @@ fn run() -> i32 {
             compiler_resource::summary_line("themis-lower", effective)
         );
     }
+    if let Err(error) = compiler_resource::start_memory_watchdog("themis-lower", effective) {
+        eprintln!("themis-lower: {}", error.rendered());
+        return error.exit_code;
+    }
     let mut json_mode = false;
     let mut hash_mode = false;
     let mut profile_path: Option<String> = None;

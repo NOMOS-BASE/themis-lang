@@ -97,6 +97,10 @@ fn run() -> i32 {
             compiler_resource::summary_line("tir-check", effective)
         );
     }
+    if let Err(error) = compiler_resource::start_memory_watchdog("tir-check", effective) {
+        eprintln!("tir-check: {}", error.rendered());
+        return error.exit_code;
+    }
     let args: Vec<String> = cli
         .rest
         .iter()

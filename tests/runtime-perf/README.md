@@ -16,7 +16,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py
 
 The runner builds the release stage0 tools
 (`themis-build`, `themis-lower`, `themis-check`, `tir-check`, `themis-run`) and
-the standalone Rust benchmark fixture, runs 19 deterministic checks, and prints
+the standalone Rust benchmark fixture, runs 21 deterministic checks, and prints
 one line per check. `--write-results` rewrites `RESULTS.json` / `RESULTS.md`;
 `--write-baseline` rewrites the non-normative `BASELINE.json` / `BASELINE.md`;
 `--no-build` reuses existing release stage0 binaries (the Rust fixture is still
@@ -46,6 +46,7 @@ host-runtime archive.
 | Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists | wall time, peak RSS, output/object bytes and SHA-256 |
 | Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`adfd1b66...` expected at this revision) |
 | Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
+| Stage0 watchdog | default auto policy report arms the 50 ms own-process RSS watchdog at effective 85% limit; `themis-lower`/`themis-build --lib`/`themis-check` on selfhost source under `--memory-limit 64MiB` | default report `watchdog` fields match effective budget; 64 MiB runs exit ordinary 70 with `RES-E-COMPILER-MEMORY` (no signal) | low-cap time-to-fail recorded in BASELINE.json `compiler.watchdog_low_cap` |
 | Parallel workspace | `themis-build --workspace fixtures/workspace_parallel --separate --emit-module-objects` at `--jobs 1` vs `--jobs 3` | 3 module objects + executable byte-identical; 3 objects present | median wall time, speedup, peak RSS for each job count |
 | App runtime memory/allocator | native Themis fixtures built from `std.mem.allocator`: 64 MiB allocate/release (`hold_64mib`) and 512 x 4 MiB churn | both exit 0; direct and `themis-run`-wrapped churn exit 0 | median wall time, peak RSS, allocation ops/s, wrapper overhead |
 | Scheduler | host-runtime public task ABI: 262144 explicit tasks in 64-task batches, `THEMIS_RESOURCE_JOBS=8`, `THEMIS_RESOURCE_MAX_TASKS=256` | all tasks spawned+joined, refused=0, bad_join=0 | tasks/s, wall time, peak RSS |
@@ -81,10 +82,15 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   application work; the fs benchmark reads a page-cached file and measures host
   path/copy overhead, not disk bandwidth; the TCP loopback benchmark is a
   single-host memory copy through the kernel, not a physical network.
-- Stage0 `--memory-limit` is policy/validation/reporting in R1: the tools do
-  not yet set `RLIMIT` or enforce admission, so the memory flag does not bound
-  in-process allocations yet. `--jobs` bounds only the parallel `--separate`
-  module-object pool; single-file tools have effective concurrency 1.
+- Stage0 `--memory-limit` (or the default 85% effective budget) is enforced on
+  the compiler **driver process** by a 50 ms own-process RSS watchdog: a breach
+  emits `RES-E-COMPILER-MEMORY` and exits 70 (ordinary status, no abort). The
+  watchdog samples the driver only; `clang`/linker child processes are not
+  sampled, no `RLIMIT`/driver-reserve admission is set, and partial outputs/no
+  report are possible on asynchronous watchdog exit (see
+  `docs/design/compiler-resource-manager.md` section 5.7). `--jobs` bounds only
+  the parallel `--separate` module-object pool; single-file tools have effective
+  concurrency 1.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
   document; only the low-risk parallel `--separate` and stage0 resource flags
   are implemented here.

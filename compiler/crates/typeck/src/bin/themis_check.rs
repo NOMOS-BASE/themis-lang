@@ -45,6 +45,10 @@ fn main() {
             compiler_resource::summary_line("themis-check", effective)
         );
     }
+    if let Err(error) = compiler_resource::start_memory_watchdog("themis-check", effective) {
+        eprintln!("themis-check: {}", error.rendered());
+        exit(error.exit_code);
+    }
     let mut json_mode = false;
     let mut check = false;
     let mut profile_path: Option<String> = None;

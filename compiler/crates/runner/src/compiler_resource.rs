@@ -10,10 +10,14 @@
 //! `memory = min(available, floor(85 * total RAM / 100))`), validates
 //! `--jobs`/`-j`, `--memory-limit` (with the compiler minimum of 64 MiB), and
 //! formats the stable resource summary line and the
-//! `themis.build_resources.v1` report. It does not spawn workers or enforce a
-//! process memory cap: R1 compiles one module per invocation, so the reported
-//! worker slots are policy/effective slots and the actual concurrency is one
-//! unit (stated in the stage0 help text).
+//! `themis.build_resources.v1` schema 1.1 report. It also owns the stage0
+//! in-process RSS watchdog: a 50 ms daemon thread samples the tool process's
+//! live resident/footprint bytes and exits with ordinary status 70 and
+//! `RES-E-COMPILER-MEMORY` when the effective budget is exceeded. The watchdog
+//! covers only the driver process, not clang/linker children. R1 compiles one
+//! module per invocation, so the reported worker slots are policy/effective
+//! slots and the actual concurrency is one unit (stated in the stage0 help
+//! text).
 
 use std::ffi::OsString;
 use std::fs;
@@ -29,9 +33,16 @@ pub const FALLBACK_MEMORY: u64 = 128 * 1024 * 1024;
 /// Hard cap on worker slots (same constant as the runtime policy).
 pub const MAX_COMPILER_JOBS: u32 = 256;
 /// Report schema version emitted by [`render_report`].
-pub const REPORT_SCHEMA_VERSION: &str = "1.0";
+pub const REPORT_SCHEMA_VERSION: &str = "1.1";
 /// Estimate-table version recorded in reports and reserved for R2 admission.
 pub const ESTIMATE_TABLE_VERSION: &str = "res-estimates-v1";
+/// Exit status of the stage0 in-process memory watchdog (ordinary exit, not a
+/// signal/abort; same memory-resource status as the runtime fail-fast).
+pub const COMPILER_MEMORY_EXIT: i32 = 70;
+/// Diagnostic code emitted by the stage0 memory watchdog.
+pub const COMPILER_MEMORY_CODE: &str = "RES-E-COMPILER-MEMORY";
+/// Sampling interval of the stage0 own-process RSS watchdog in milliseconds.
+pub const WATCHDOG_INTERVAL_MS: u64 = 50;
 
 /// Usage fragment appended to each stage0 tool's existing help text.
 pub const USAGE_FRAGMENT: &str =
@@ -253,6 +264,84 @@ pub fn resolve_compiler(
 /// Convenience helper: detect the current machine and resolve the policy.
 pub fn detect_and_resolve(requested: &CompilerRequested) -> Result<CompilerComputed, RunnerError> {
     resolve_compiler(&detect(), requested)
+}
+
+/// Configuration of the stage0 in-process memory watchdog recorded in the
+/// report and used by [`start_memory_watchdog`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WatchdogPlan {
+    pub enabled: bool,
+    pub interval_ms: u64,
+    pub limit_bytes: u64,
+    pub scope: &'static str,
+    pub clang_children: &'static str,
+}
+
+/// The watchdog always enforces the effective budget, whether it came from
+/// `--memory-limit` or from the default 85 percent policy.
+pub fn watchdog_plan(effective: &CompilerEffective) -> WatchdogPlan {
+    WatchdogPlan {
+        enabled: true,
+        interval_ms: WATCHDOG_INTERVAL_MS,
+        limit_bytes: effective.memory_limit_bytes,
+        scope: "self-process",
+        clang_children: "not-sampled",
+    }
+}
+
+/// Start a daemon thread that samples the tool process's own live RSS every
+/// [`WATCHDOG_INTERVAL_MS`] milliseconds and terminates cleanly with exit 70
+/// and a deterministic `RES-E-COMPILER-MEMORY` diagnostic when the effective
+/// memory budget is exceeded.
+///
+/// Scope: the compiler driver process itself (including in-process LLVM
+/// emission, TIR documents, buffers and allocator slack). It does **not**
+/// sample `clang`/linker child processes; those are a declared residual until
+/// process-group accounting lands. The thread is daemon-like: it is never
+/// joined and dies with the process on normal exit.
+pub fn start_memory_watchdog(
+    tool: &'static str,
+    effective: &CompilerEffective,
+) -> Result<(), RunnerError> {
+    let plan = watchdog_plan(effective);
+    let limit = plan.limit_bytes;
+    let policy = effective.policy;
+    std::thread::Builder::new()
+        .name(format!("{}-memory-watchdog", tool))
+        .spawn(move || {
+            let budget = limit;
+            loop {
+                if let Some(rss) = crate::sys::sample_self_rss() {
+                    if rss > budget {
+                        use std::io::Write as _;
+                        let message = format!(
+                            "{}: {}: process resident memory {} bytes exceeded effective memory budget {} bytes (policy={}, interval_ms={}); terminating with exit {}\n",
+                            tool,
+                            COMPILER_MEMORY_CODE,
+                            rss,
+                            budget,
+                            policy,
+                            plan.interval_ms,
+                            COMPILER_MEMORY_EXIT
+                        );
+                        let mut stderr = std::io::stderr().lock();
+                        let _ = stderr.write_all(message.as_bytes());
+                        let _ = stderr.flush();
+                        let _ = std::io::stdout().flush();
+                        std::process::exit(COMPILER_MEMORY_EXIT);
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(plan.interval_ms));
+            }
+        })
+        .map(|_handle| ())
+        .map_err(|error| {
+            RunnerError::new(
+                COMPILER_MEMORY_CODE,
+                format!("cannot start memory watchdog: {}", error),
+                COMPILER_MEMORY_EXIT,
+            )
+        })
 }
 
 /// Stable one-line resource summary printed on stderr at startup
@@ -563,6 +652,7 @@ pub fn render_report(
             "    \"driver_reserve_bytes\": {driver_reserve},\n",
             "    \"estimate_table_version\": {estimate_table}\n",
             "  }},\n",
+            "  \"watchdog\": {{\"enabled\": {watchdog_enabled}, \"interval_ms\": {watchdog_interval}, \"limit_bytes\": {watchdog_limit}, \"scope\": {watchdog_scope}, \"clang_children\": {watchdog_clang}}},\n",
             "  \"events\": [{events}],\n",
             "  \"units\": [{{\"unit\": {unit}, \"kind\": \"module\", \"estimated_bytes\": null, \"peak_bytes\": null, \"state\": {unit_state}}}],\n",
             "  \"result\": {{\"exit_status\": {exit_status}, \"primary_code\": {result_code}}}\n",
@@ -594,6 +684,11 @@ pub fn render_report(
         hard_ceiling = effective.hard_memory_ceiling_bytes,
         driver_reserve = effective.driver_reserve_bytes,
         estimate_table = json_string(ESTIMATE_TABLE_VERSION),
+        watchdog_enabled = "true",
+        watchdog_interval = WATCHDOG_INTERVAL_MS,
+        watchdog_limit = effective.memory_limit_bytes,
+        watchdog_scope = json_string("self-process"),
+        watchdog_clang = json_string("not-sampled"),
         events = events.join(","),
         unit = json_string(unit),
         unit_state = json_string(state),
@@ -889,10 +984,35 @@ mod tests {
             None,
         );
         assert!(report.contains("\"record_kind\": \"build_resources\""));
-        assert!(report.contains("\"schema_version\": \"1.0\""));
+        assert!(report.contains("\"schema_version\": \"1.1\""));
         assert!(report.contains("\"jobs\": 8"));
         assert!(report.contains("\"memory_limit_bytes\": 12884901888"));
         assert!(report.contains("\"unit\": \"demo.core\""));
         assert!(report.contains("\"exit_status\": 0"));
+        assert!(report.contains("\"watchdog\": {\"enabled\": true, \"interval_ms\": 50"));
+        assert!(report.contains("\"limit_bytes\": 12884901888"));
+    }
+
+    #[test]
+    fn watchdog_plan_enforces_default_and_explicit_effective_budgets() {
+        let det = detected(10, 10, 16 * 1024 * 1024 * 1024, 12 * 1024 * 1024 * 1024);
+        let default = resolve_compiler(&det, &CompilerRequested::default()).expect("policy");
+        let plan = watchdog_plan(&default.effective);
+        assert!(plan.enabled);
+        assert_eq!(plan.interval_ms, WATCHDOG_INTERVAL_MS);
+        assert_eq!(plan.limit_bytes, 12 * 1024 * 1024 * 1024);
+        assert_eq!(plan.scope, "self-process");
+        assert_eq!(plan.clang_children, "not-sampled");
+
+        let requested = CompilerRequested {
+            jobs: Some(2),
+            memory_limit_bytes: Some(64 * 1024 * 1024),
+            jobs_flag_present: true,
+            memory_flag_present: true,
+        };
+        let explicit = resolve_compiler(&det, &requested).expect("explicit policy");
+        let plan = watchdog_plan(&explicit.effective);
+        assert_eq!(plan.limit_bytes, 64 * 1024 * 1024);
+        assert_eq!(plan.limit_bytes, explicit.effective.memory_limit_bytes);
     }
 }

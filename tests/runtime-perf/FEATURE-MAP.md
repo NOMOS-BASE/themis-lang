@@ -16,7 +16,7 @@ and
 | Task scheduler throughput (explicit tasks) | `perf_scheduler_explicit_tasks` (262144 explicit spawn/join tasks, 8 workers, batch 64) | `scheduler.tasks_per_second`, wall seconds, peak RSS, samples | implemented via public task ABI |
 | Zero-copy large reads | `perf_zero_copy_large_read` (2 GiB direct 1 MiB chunks vs 2 GiB host-buffer fallback 64 KiB chunks; counters and EOF verified) | `zero_copy.direct`, `zero_copy.fallback`, `direct_vs_fallback_speedup` | implemented |
 | TLS/network | `perf_tls_loopback_handshakes` (512 TLS loopback handshakes), `perf_network_tcp_loopback` (1 GiB loopback TCP) | `tls.handshakes_per_second`, `network.mib_per_second`, wall/RSS | implemented |
-| Stage0 compiler resource manager R1: `--jobs`/`-j`, `--memory-limit`, default 85%, report effective values | `perf_stage0_build_flags_and_report` (default policy report arithmetic from detected values, explicit `--jobs 3 --memory-limit 64MiB`, summary line, artifacts/provenance byte-identical), `perf_stage0_lower_check_tir_flags`, `perf_stage0_flags_validation`, `perf_stage0_flags_help`; runner unit tests `compiler_resource::tests::*`; design `docs/design/compiler-resource-manager.md` | stage0 flag checks are behavioral; no timing metric | implemented for `themis-build`, `themis-lower`, `themis-check`, `tir-check`; memory enforcement/default sidecar deferred R2 |
+| Stage0 compiler resource manager R1: `--jobs`/`-j`, `--memory-limit`, default 85%, report effective values, real memory bound | `perf_stage0_build_flags_and_report` (default policy report arithmetic from detected values, explicit `--jobs 3 --memory-limit 64MiB`, summary line, artifacts/provenance byte-identical), `perf_stage0_default_watchdog_report` (default auto policy arms RSS watchdog at 85% effective limit), `perf_stage0_watchdog_low_cap` (lower/build/check under 64MiB exit 70 with `RES-E-COMPILER-MEMORY`, no signal), `perf_stage0_lower_check_tir_flags`, `perf_stage0_flags_validation`, `perf_stage0_flags_help`; runner unit tests `compiler_resource::tests::*`; design `docs/design/compiler-resource-manager.md` sections 5.7/8.2 | `compiler.watchdog_low_cap` time-to-fail per tool; normal compiler stages in `compiler.*` | implemented for four tools: policy/flags/report + 50 ms own-process RSS watchdog (explicit or default limit), ordinary exit 70; clang-child sampling, RLIMIT/admission and default sidecar remain R2 residual |
 | Low-risk parallel win: bounded `--jobs` for workspace `--separate` module objects | `perf_parallel_separate_build` (3 module objects + executable byte-identical across `--jobs 1` vs `--jobs 3`) | `workspace_parallel.jobs_1_seconds`, `jobs_3_seconds`, `speedup`, samples, peak RSS | implemented; measured speedup recorded |
 | PGO/LTO/SIMD/backend pass tuning investigation | `docs/design/runtime-performance-plan.md` sections 4-5; toolchain capability probe and optional LTO/PGO measurements; `--opt O0/O1/O2` existing opt-in | measured where run (see plan/baseline notes) | investigated; no default build-profile/TCB change adopted |
 | Async/non-blocking I/O investigation | `docs/design/runtime-performance-plan.md`; TLS/TCP/fs baseline provides before numbers | `tls`, `network`, `zero_copy` | investigated/plan; no async rewrite (host-runtime/std out of scope) |
@@ -27,10 +27,11 @@ and
 
 - Timing/RSS values are non-normative and environment-dependent; no check fails
   on a timing threshold. Burn-in/soak and cross-host comparison are future work.
-- Stage0 `--memory-limit` does not yet cap in-process allocations or clang
-  children (no `RLIMIT`/admission enforcement); `--jobs` applies to the
-  `--separate` worker pool, and single-module tools report effective
-  concurrency 1.
+- Stage0 `--memory-limit`/default effective budget is enforced on the driver
+  process by a 50 ms RSS watchdog (`RES-E-COMPILER-MEMORY`, exit 70); clang and
+  linker children are not sampled, sampling can miss sub-50 ms spikes, and
+  `RLIMIT`/driver-reserve admission remains R2. `--jobs` applies to the
+  `--separate` worker pool; single-module tools report effective concurrency 1.
 - The scheduler benchmark uses an empty child body (scheduling overhead, not
   application work); the fs benchmark reads page-cached data; TCP loopback is a
   single-host kernel copy, not a physical network.

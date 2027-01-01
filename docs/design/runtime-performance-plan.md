@@ -113,10 +113,24 @@ and `tir-check`:
   `themis.build_resources.v1` record on success (`themis-build` also on build
   failure). `HOST_SYMBOLS`/ABI/build provenance are unchanged; executables and
   provenance bytes are identical with and without resource flags.
-- `--jobs` on single-module tools is validated and reported with
-  `jobs_effective: 1`, `units: 1`; `--memory-limit` is policy/report only in R1
-  (no `RLIMIT`, admission or clang-child isolation yet). This is stated in the
-  design and README so accepted flags are not mistaken for enforcement.
+- `--memory-limit` (or the default 85% effective budget) is enforced on the
+  compiler driver process by a 50 ms daemon-thread RSS watchdog: it samples
+  own-process live RSS (`proc_pid_rusage` footprint on macOS, `/proc` VmRSS on
+  Linux) and on exceed writes the deterministic `RES-E-COMPILER-MEMORY`
+  diagnostic and exits with ordinary status 70 (no abort/signal). The
+  `themis.build_resources.v1` report is schema 1.1 and records the armed
+  watchdog plan (`enabled`, `interval_ms`, `limit_bytes`, `scope=self-process`,
+  `clang_children=not-sampled`). Environment-independent tests cover the
+  default-auto arming, low-cap clean exit 70 for lower/build/check, and
+  unchanged artifacts/provenance.
+- Residual limits: the watchdog covers only the driver process, not `clang` or
+  the linker child; it samples every 50 ms (a shorter transient spike can pass)
+  and exits asynchronously, so partial files may remain and no report is written
+  on a watchdog exit. No `RLIMIT`, driver-reserve admission or clang-child
+  isolation is implemented; platforms other than macOS/Linux have no sample and
+  the watchdog is inactive. `--jobs` on single-module tools is validated and
+  reported with `jobs_effective: 1`, `units: 1`; only `--separate` uses the
+  bounded parallel object pool.
 
 ### 3.2 Bounded parallel `--separate` module-object builds
 
@@ -264,10 +278,12 @@ added to the distributed suite record before changing defaults.
 
 ## 6. Not implemented / limits and next steps
 
-- Stage0 `--memory-limit` does not set `RLIMIT` or enforce admission/admission
-  reserve; stage0 `--jobs` applies only to the `--separate` worker pool. The
-  full module-graph scheduler and per-child isolation remain R2 (compiler
-  resource manager design).
+- Stage0 `--memory-limit`/default 85% budget is enforced for the driver process
+  by the in-process RSS watchdog; it does not set `RLIMIT`, enforce
+  driver-reserve admission or sample clang/linker children (declared residuals
+  in the compiler resource design section 5.7). Stage0 `--jobs` applies only to
+  the `--separate` worker pool. The full module-graph scheduler, family
+  accounting and per-child isolation remain R2.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
 - Async/non-blocking I/O and exec-bridge polling changes are investigated only;
@@ -275,7 +291,7 @@ added to the distributed suite record before changing defaults.
 - Baseline timings are single-host snapshots; a repeated/soak or cross-host
   matrix is future work.
 - Next measurable targets (in priority order): (a) stage0 `themis-build
-  --lib --tir` on the selfhost source (~36 s) — profile where time goes before
+  --lib --tir` on the selfhost source (~36 s) - profile where time goes before
   changing compiler build flags; (b) parallel `--separate` with larger module
   graphs and memory admission; (c) TLS session reuse/connection pooling if
   network-bound workloads become representative; (d) optional LTO experiment on

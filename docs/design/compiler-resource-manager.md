@@ -5,12 +5,16 @@ design; implementation is tracked in `tests/runtime-perf` and the stage0
 tools). `themis-build`, `themis-lower`, `themis-check` and `tir-check` accept
 `--jobs`/`-j`, `--memory-limit` and `--resource-report`; the shared policy,
 parser, summary and report live in `compiler/crates/runner/src/compiler_resource.rs`.
-The 85 percent default policy and clamps are implemented and reported; memory
-enforcement/admission, the full module-graph scheduler and the default
-`<output>.resources.json` sidecar are not (R2). Workspace `--separate` builds
-already run up to `--jobs` independent module-object workers with byte-identical
-outputs (measured in `tests/runtime-perf`). No grammar, TIR, ABI, diagnostics,
-package or release artifact change accompanies it.
+The 85 percent default policy and clamps are implemented and reported. A
+50 ms in-process RSS watchdog enforces the effective budget (explicit **or**
+default 85 percent) on the compiler driver process for all four tools: exceeding
+it emits `RES-E-COMPILER-MEMORY` and terminates with ordinary exit 70 (no
+abort/signal). Per-child `RLIMIT`/admission, the clang-child budget, the full
+module-graph scheduler and the default `<output>.resources.json` sidecar are not
+implemented (R2). Workspace `--separate` builds run up to `--jobs` independent
+module-object workers with byte-identical outputs and a measured 1.85x on the
+tiny fixture. No grammar, TIR, ABI, diagnostics, package or release artifact
+change accompanies it.
 **Date:** 1 January 2027
 **Scope:** The owner requirement that the compiler use free hardware safely,
 without crashing, with user flags for cores and RAM, and with a default policy
@@ -96,10 +100,15 @@ These facts are from the current tree and frame the staging in section 8.
   FFI module for macOS `sysctlbyname`/`host_statistics64`/`getloadavg`, Linux
   `/proc` and cgroup reads); stage0 tools link the std-only `themis-runner`
   crate for `compiler_resource::{parse_args, detect_and_resolve, render_report}`.
-  Stage0 tools themselves do not call `setrlimit`, do not spawn a watchdog and
-  do not enforce memory admission in R1; `--memory-limit` is policy/report
-  only until R2 enforcement. `#![forbid(unsafe_code)]` remains on the tool
-  binaries.
+  Stage0 tools arm an in-process 50 ms daemon-thread RSS watchdog for the
+  effective budget (explicit or default 85 percent) and exit 70 with
+  `RES-E-COMPILER-MEMORY` when the sampled driver RSS exceeds it. The probe is
+  `themis_runner::sys::sample_self_rss`: macOS
+  `proc_pid_rusage(RUSAGE_INFO_V4)` physical footprint (resident fallback),
+  Linux `/proc/self/status` `VmRSS`. Stage0 tools do not set `RLIMIT`, do not
+  enforce driver-reserve admission, and do not sample `clang`/linker child
+  processes in R1; those remain R2. `#![forbid(unsafe_code)]` remains on the
+  tool binaries (the FFI lives in the runner's audited `sys` module).
 - The build provenance record `themis.build_provenance.v1` is a closed JSON
   object with fixed fields (THEMIS-ABI-001 section 6.1); adding a field to it is
   an ABI/schema change, not a local edit. The build record `.build.json` and
@@ -385,6 +394,7 @@ Parsing rules:
 | Explicit `--jobs` above `C_usable` but at most 256 | none (informational event) | continues | Honoured as a user override; recorded; memory admission still applies. No warning is required. |
 | Explicit memory at least 64 MiB but `H` below 64 MiB after clamping | `RES-E-MEMORY-TOO-LOW` | 1 | Machine cannot support the minimum; refuse before compiling |
 | `--resource-report` path cannot be written | `RES-E-IO` | 1 | Report write failure is a resource error; build output is not committed |
+| Sampled driver RSS exceeds the effective budget | `RES-E-COMPILER-MEMORY` | 70 | In-process 50 ms watchdog terminates cleanly with its diagnostic; no abort/signal; partial outputs possible (section 5.7) |
 
 The record always carries `requested` and `effective` values plus `policy`
 (`auto` or `explicit`) and any clamp events, so a log reader can tell what the
@@ -423,14 +433,16 @@ diagnostic order remain deterministic by module order. R1 measures a 3-module
 tiny workspace at about 1.9x with `--jobs 3` vs `--jobs 1` with byte-identical
 objects and executable (`tests/runtime-perf/BASELINE.md`).
 
-`--memory-limit` is currently a policy/validation/reporting value: stage0 tools
-do not yet set `RLIMIT_AS`/`RLIMIT_RSS`, do not run the driver-reserve admission
-scheduler, and do not isolate clang children. The report records
-`reserve_bytes`/driver reserve and the effective budget for R2, and `--jobs`
-should be lowered when a workspace has large modules. The default sidecar
-`<output>.resources.json` is also deferred; `--resource-report FILE` writes the
-`themis.build_resources.v1` record explicitly. This is stated in the docs so a
-user is not misled by accepted flags that are not yet enforced.
+`--memory-limit` now bounds the compiler driver process at runtime through the
+50 ms RSS watchdog described in section 5.7; this applies to the default 85
+percent effective budget as well as explicit values. Stage0 tools do not yet set
+`RLIMIT_AS`/`RLIMIT_RSS`, do not run the driver-reserve admission scheduler, and
+do not sample or cap `clang`/linker children. The report records driver reserve,
+the effective budget and the watchdog plan (`limit_bytes`, `interval_ms`,
+`scope=self-process`, `clang_children=not-sampled`). The default sidecar
+`<output>.resources.json` is deferred; `--resource-report FILE` writes the
+`themis.build_resources.v1` (schema 1.1) record explicitly. `--jobs` should be
+lowered when a workspace has large modules.
 
 ## 4. Scheduler architecture
 
@@ -643,7 +655,8 @@ Warnings are log lines and record events, not registry codes.
 | `RES-E-MEMORY-FORMAT` | CLI (2) | `--memory-limit` has a malformed size, arithmetic overflow or unknown unit |
 | `RES-E-MEMORY-RANGE` | CLI (2) | Explicit `--memory-limit` is below `MIN_COMPILER_MEMORY` |
 | `RES-E-MEMORY-TOO-LOW` | run (1) | The effective budget is below the minimum compiler working set, or the hard ceiling is below it; refused before compiling |
-| `RES-E-MEMORY-EXHAUSTED` | run (1) | A hard breach: sampled footprint beyond the budget, emergency free-memory floor crossed, or an overrun that cannot be admitted within budget |
+| `RES-E-MEMORY-EXHAUSTED` | run (1) | Future coordinator hard breach: sampled unit/family footprint beyond the budget, emergency free-memory floor crossed, or an overrun that cannot be admitted within budget |
+| `RES-E-COMPILER-MEMORY` | stage0 watchdog (70) | Implemented R1: the in-process 50 ms RSS watchdog sampled the driver process above the effective budget (explicit or default 85 percent); ordinary exit 70, deterministic diagnostic |
 | `RES-E-ALLOCATION-FAILED` | run (1) | A fallible allocation (`try_reserve` and the like) returned failure and the phase propagated it |
 | `RES-E-UNIT-TOO-LARGE` | run (1) | One unit's reservation (or a single mandatory link reservation) exceeds `B - driver_reserve`; the unit is not started |
 | `RES-E-WORKER-SIGNAL` | run (1) | A worker child died from a signal (including SIGKILL by the OS, for example an OOM killer) or disappeared; the parent reports and cleans up |
@@ -703,10 +716,15 @@ that decision the codes are emitted by the driver only.
      in-process worker pool cannot be individually capped by the kernel. That is
      why the in-process layer uses reservations and a family-wide footprint,
      and why process isolation is the target for memory-heavy phases.
-5. **Watchdog and emergency stop.** The coordinator (and each isolated child for
-   its own allowance) samples footprint and free memory at the poll interval.
-   Crossing the hard conditions triggers cancellation and a resource error. A
-   second signal (SIGINT/SIGTERM) during cleanup terminates immediately.
+5. **Watchdog and emergency stop (R1 stage0 own-process watchdog; R2 family
+   coordinator).** In R1 each stage0 tool runs an in-process daemon thread that
+   samples its own live RSS every 50 ms against the effective budget and exits
+   70 with `RES-E-COMPILER-MEMORY` on a breach (section 5.7). In R2 the
+   coordinator (and each isolated child for its own allowance) will sample the
+   family's footprint and free memory at the poll interval; crossing the hard
+   conditions triggers cancellation and a resource error (`RES-E-MEMORY-EXHAUSTED`
+   / `RES-E-WORKER-SIGNAL`). A second signal (SIGINT/SIGTERM) during cleanup
+   terminates immediately.
 6. **Parent containment.** On any worker failure the coordinator reaps children,
    removes temp artifacts, writes the record and exits. Orphans are avoided by
    placing each child in its own process group, terminating the group on
@@ -800,12 +818,64 @@ Cleanup is structured so every failure path runs it:
 | 130 | SIGINT received and handled: cancellation and cleanup completed, then exit with 130 |
 | 143 | SIGTERM received and handled: cancellation and cleanup completed, then exit with 143 |
 
+| 70 | Stage0 in-process RSS watchdog: `RES-E-COMPILER-MEMORY` (ordinary exit, not a signal/abort; same memory-resource status family as the runtime) |
+
 A worker killed by a signal is not the driver's signal: the driver reports
-`RES-E-WORKER-SIGNAL` and exits 1. Existing tool-specific statuses are
-unchanged when no resource failure occurs (`themis-check` still exits 1 only
-with `--check` on a diagnostic, `themis-parse` still exits 0 without `--check`,
-and so on); the flags add resource failures to exit 1 and validation failures to
-exit 2.
+`RES-E-WORKER-SIGNAL` and exits 1 in the R2 coordinator path. The R1 in-process
+stage0 watchdog uses ordinary exit 70 with `RES-E-COMPILER-MEMORY`. Existing
+tool-specific statuses are unchanged when no resource failure occurs
+(`themis-check` still exits 1 only with `--check` on a diagnostic,
+`themis-parse` still exits 0 without `--check`, and so on); the flags add
+resource failures to exit 1 (validation, compile and R2 coordinator errors) and
+exit 2 (validation), plus the watchdog's exit 70.
+
+### 5.7 Stage0 in-process RSS watchdog (R1, implemented)
+
+All four stage0 tools (`themis-build`, `themis-lower`, `themis-check`,
+`tir-check`) start a daemon thread after resolving the compiler policy, before
+any compilation work. The thread:
+
+- samples the tool process's live resident/footprint bytes every 50 ms via
+  `themis_runner::sys::sample_self_rss()` (macOS `proc_pid_rusage` V4 footprint,
+  resident fallback; Linux `/proc/self/status` `VmRSS`);
+- compares against the effective budget `B` (`--memory-limit` when explicit, or
+  the default `min(available, floor(0.85 * total RAM))` when auto) -- the same
+  value reported in `effective.memory_limit_bytes`, so the default policy is
+  enforced, not only explicit flags;
+- on `sampled_rss > B`, writes one deterministic diagnostic
+  `<tool>: RES-E-COMPILER-MEMORY: process resident memory <rss> bytes exceeded effective memory budget <budget> bytes (policy=<auto|explicit>, interval_ms=50); terminating with exit 70`
+  to stderr and exits with ordinary status 70 (not an abort or signal). The run
+  report records the armed plan under `watchdog` (`enabled`, `interval_ms`,
+  `limit_bytes`, `scope: self-process`, `clang_children: not-sampled`).
+
+Deterministic/behavioral checks in `tests/runtime-perf`: the default auto policy
+report arms the watchdog at the 85 percent effective limit; a 64 MiB explicit
+limit on the selfhost source makes `themis-lower`, `themis-build --lib` and
+`themis-check` exit 70 with `RES-E-COMPILER-MEMORY`; normal default builds keep
+their previous exit 0, edit stderr behavior and byte-identical artifacts.
+
+Limits and residuals (deliberate, stated precisely):
+
+- **Driver process only.** `clang`, the linker and any other child process are
+  not in the sampled RSS; their memory is outside this watchdog. Stage0 memory
+  enforcement therefore bounds the Rust driver (including in-process LLVM
+  emission, TIR documents, buffers and allocator slack) but not the toolchain
+  child. Selfhost launcher has its own watchdog; process-group/family
+  accounting and child `RLIMIT` are R2.
+- **Sampling window.** A transient spike shorter than the 50 ms interval, or a
+  process that finishes before the first sample, can pass without triggering;
+  the watchdog is a fail-fast guard, not a hard allocator cap. Sampling wakes
+  once per interval and reads the OS probe; overhead is negligible in the
+  measured baselines.
+- **Asynchronous exit.** Exit happens from the watchdog thread; partial output
+  or temp files may remain, and no resource report is written on a watchdog
+  exit (the process terminates immediately). That is acceptable for a
+  fail-fast memory guard and is not claimed as cleanup.
+- **Platform.** The probe is implemented for macOS and Linux; other targets
+  have no sample and the watchdog is inactive (not claimed as enforced).
+- **Post-exit cleanup.** Threads/children are reclaimed by process exit; the
+  watchdog does not kill clang children (they see the parent exit and may be
+  reparented/exit; no process-group kill in R1).
 
 ## 6. Surfacing limits: records, logs and provenance
 
@@ -827,7 +897,7 @@ Fields (draft; values below are illustrative):
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "record_kind": "build_resources",
   "tool": "themis-build",
   "policy": "auto",
@@ -853,6 +923,13 @@ Fields (draft; values below are illustrative):
     "driver_reserve_bytes": 67108864,
     "estimate_table_version": "res-estimates-v1"
   },
+  "watchdog": {
+    "enabled": true,
+    "interval_ms": 50,
+    "limit_bytes": 12884901888,
+    "scope": "self-process",
+    "clang_children": "not-sampled"
+  },
   "events": [
     { "seq": 0, "kind": "policy", "detail": "auto: jobs=min(usable=8,floor(85*8/100)=6)" },
     { "seq": 1, "kind": "admission", "unit": "demo.core", "estimated_bytes": 50331648 }
@@ -877,7 +954,9 @@ Rules:
 - Fixed policy values and the estimate-table version are recorded so a reader
   can re-derive the effective jobs and memory from the detected inputs. The
   record is canonical JSON with stable field ordering and a fixed top-level
-  field set for schema 1.0; new fields bump the record schema version.
+  field set for schema 1.1; schema 1.1 adds the `watchdog` object described in
+  section 5.7 to the schema 1.0 draft (an additive draft extension; the record
+  is not hashed into artifacts). New fields bump the record schema version.
 - On failure the record is still written (if a record path is available), with
   the primary code, cancelled unit states and the events that led to the stop.
 - Tests compare deterministic subsets (policy arithmetic, validation, unit
@@ -1116,20 +1195,26 @@ implemented; memory enforcement deferred to R2).**
   outside the audited probe module; docs updated for the flags.
 - Known limit: no parallel speedup for one module; `jobs_effective` is 1 for
   one module; in-process allocator abort residual declared.
-- **R1 implementation status (2027-01-01):** `compiler/crates/runner/src/compiler_resource.rs`
+- **R1 implementation status (2027-01-02):** `compiler/crates/runner/src/compiler_resource.rs`
   implements detection/policy/flag parsing/summary/`themis.build_resources.v1`
-  report (7 unit tests); `themis-build`, `themis-lower`, `themis-check` and
-  `tir-check` accept `--jobs`/`-j`, `--memory-limit`, `--resource-report`, print
-  the stable resource summary when a resource flag/report is requested (the
-  default silent path keeps existing stderr-determinism gates green), and write
-  the report on success (themis-build also on build failure). `--jobs` bounds
-  the parallel `--separate` module-object pool; single-module tools keep
-  effective concurrency 1. Not yet implemented: `RLIMIT`/child limits, driver
-  reserve admission, default sidecar, failure-path reports for lower/check,
-  and the module-graph scheduler. `tests/runtime-perf` exercises the flags,
-  report arithmetic, artifact identity across limits and the parallel separate
-  build; stage0 compile/selfhost compile timings are in its non-normative
-  `BASELINE.md`.
+  schema 1.1 report and the 50 ms in-process RSS watchdog (8 unit tests;
+  `sys::sample_self_rss` is the audited macOS/Linux probe); `themis-build`,
+  `themis-lower`, `themis-check` and `tir-check` accept `--jobs`/`-j`,
+  `--memory-limit`, `--resource-report`, arm the watchdog at the effective
+  budget (explicit or default 85 percent), print the stable resource summary
+  when a resource flag/report is requested (the default silent path keeps
+  existing stderr-determinism gates green), and write the report on success
+  (`themis-build` also on build failure). A watchdog breach emits
+  `RES-E-COMPILER-MEMORY` and exits 70 (ordinary status, section 5.7).
+  `--jobs` bounds the parallel `--separate` module-object pool; single-module
+  tools keep effective concurrency 1. Not yet implemented: `RLIMIT`/child
+  limits, clang-child/family sampling, driver-reserve admission, default
+  sidecar, failure-path reports for lower/check and watchdog exits, and the
+  module-graph scheduler. `tests/runtime-perf` has 21 deterministic checks
+  covering flags/report arithmetic, default-policy watchdog arming, low-cap
+  watchdog clean exit 70 for lower/build/check, artifact identity across
+  limits, normal builds and the parallel separate build; stage0/selfhost
+  compile timings are in its non-normative `BASELINE.md`.
 
 **R2: module-graph parallel driver.**
 - After the module and import build plan lands: consume
@@ -1239,11 +1324,18 @@ implemented; memory enforcement deferred to R2).**
 
 ### 9.1 Non-claims
 
-- No implementation, flag, record, schema, registry code, scheduler, test or
-  release record exists because of this note. All are proposals.
-- The current compiler is single-file or single-module and single-threaded.
-  This design does not make it parallel; R2 does, and only after the module
-  graph exists. `--jobs` on a one-module build means effective concurrency 1.
+- R1 implements the stage0 policy/flags/report, the own-process RSS watchdog
+  and bounded parallel `--separate` module-object builds; R2/R3 items remain
+  proposals. No registry code change exists: `RES-E-COMPILER-MEMORY` is emitted
+  by the driver (as are the other run-class codes) until the registry decision
+  below.
+- Single-file tools remain single-unit and single-threaded; `--jobs` on a
+  one-module build means effective concurrency 1. Only workspace `--separate`
+  uses the bounded parallel object pool today.
+- The stage0 RSS watchdog bounds only the driver process and only after
+  sampling; clang/linker children, sub-50 ms transient spikes, platforms other
+  than macOS/Linux, and partial files/no-report on asynchronous watchdog exit
+  are stated residuals in section 5.7.
 - 85 percent is an upper bound from a snapshot of free memory and total online
   cores, not a reservation, a guarantee of utilisation, a guarantee against
   swap, or a guarantee against an external process taking memory after the
@@ -1285,7 +1377,8 @@ implemented; memory enforcement deferred to R2).**
 | Whether `--jobs` above usable cores should warn or stay silent | stay silent, record an informational event | CLI owners |
 | Whether explicit `--memory-limit` above the hard ceiling is clamped with a warning or rejected | clamp with `RES-W-MEMORY-CLAMPED` and record requested vs effective; the hard ceiling is not user-overridable | safety and CLI owners |
 | Load guard as a future opt-in flag | deferred, lower-only, never default | lead |
-| Resource record written by default for `themis-build` as a new sidecar | yes in R1 for the build driver; `themis-check`/`themis-lower` only with `--resource-report` | release evidence owners |
+| Resource record written by default for `themis-build` as a new sidecar | deferred to R2: R1 writes it only with explicit `--resource-report` (schema 1.1); `themis-check`/`themis-lower`/`tir-check` only with the flag | release evidence owners |
+| Stage0 memory enforcement mechanism | **resolved for R1**: in-process 50 ms RSS watchdog on the driver, `RES-E-COMPILER-MEMORY`, ordinary exit 70; clang-child/family sampling and `RLIMIT`/admission remain R2 | compiler/runtime owners (R1 implemented; task-24 follow-up) |
 | Binding a resource record hash into package or release evidence | not in this design; separate record and decision if wanted | release and package owners |
 
 ## 10. Related documents
