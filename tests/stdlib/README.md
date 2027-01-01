@@ -899,12 +899,14 @@ Closed clauses and their fixtures:
   executable whose derived handle passes a capability check, is revoked by an
   injected TIR `capability_revoke`, and fails the next check. The 0.3.0
   closure below records the compiler emitting `capability_revoke` at lexical
-  scope exits for non-composite derived handles and the corrected composite
-  semantics (returned composites keep their capability handles live); no
+  scope exits only for non-composite handles derived in straight-line code and
+  the conservative keep-live policy (returned composites, capability-typed
+  call results, handles derived in `if`/`match` branches, handles embedded in
+  or extracted through composites and root grants are never auto-revoked); no
   stdlib fixture observes a dead handle because a source-observable escape is
-  composite-carried and therefore kept live. Automatic-revoke runtime
-  evidence is in the tir-lower tests, the LLVM build test (mid-scope revoke)
-  and the host-runtime tests.
+  composite-carried or a capability-typed call result and is kept live.
+  Automatic-revoke runtime evidence is in the tir-lower tests, the LLVM build
+  test (mid-scope revoke) and the host-runtime tests.
 - `FEATURE-MAP.md`: the duplicated "## Module map" block was deduplicated to one
   copy; `STD-AGT-01`..`STD-AGT-06` and the system rows list the new fixtures
   and are `implemented` except where noted below.
@@ -1010,19 +1012,21 @@ conflict; the earlier gate records are kept as history.
   unreachable, while the module mapping applied to it is now observable.
   `std.os.system/negative/unmappable_error` covers the public unmappable
   `STD-E-OS-06` result.
-- **WP-25 lexical `capability_revoke` at scope exit (corrected composite
-  semantics).** The compiler emits `capability_revoke` at lexical scope exits
-  for non-composite handles derived by `attenuate` (function, region, task and
-  `scope` statement exits, after the scope's task joins; return exits schedule
-  revokes after the joins). The composite semantics are:
+- **WP-25 lexical `capability_revoke` at scope exit (conservative policy).**
+  Automatic revocation applies ONLY to non-composite handles derived by
+  `attenuate`/`capability_derive` in straight-line code of a function, region,
+  task or `scope` statement (after the scope's task joins), not returned or
+  forwarded and not placed in a composite. Everything else is kept live:
   a returned capability handle (directly or through `let`/`move` aliases)
   transfers to the caller and is not revoked;
-  a capability carried in a returned composite (record, `Option`, tuple or
-  composite call result) keeps its handle live and is outside the linear
-  capability fragment (composite-carried handles are not auto-revoked;
-  ownership is untracked), traced through the returned composite's operands;
-  and a capability-typed call result is caller-owned, revoked at the caller's
-  scope exit if dropped unless returned or forwarded.
+  capability-typed call results are NOT auto-revoked (they may alias a
+  provisioned root grant or an outer-owned handle) and stay live for program
+  lifetime unless a new derived handle is created from them;
+  handles derived inside `if`/`match` branches are opaque and not auto-revoked
+  (they do not dominate the join);
+  handles embedded in or extracted through composites (record, `Option`,
+  tuple or composite call result) are outside ownership tracking and are never
+  auto-revoked; and root grants are never auto-revoked.
   New native fixtures: `std.agent.policy/positive/returned_derived_capability`
   (direct returned derived capability is admitted at the caller),
   `std.agent.policy/positive/returned_receipt_capability_live` (a helper
@@ -1036,19 +1040,19 @@ conflict; the earlier gate records are kept as history.
   escape). The existing attenuation fixtures
   (`std.agent.{policy,tool}/positive/attenuated_rights_allowed`,
   `negative/attenuated_rights_denied`, `std.fs.{file,dir}/negative/attenuated_write_denied`)
-  continue to execute through `capability_derive` and now also run the
-  automatic exit revoke after their host checks. Automatic-revoke runtime
-  evidence remains the tir-lower tests, the LLVM build test (mid-scope revoke)
-  and the host-runtime tests; there is no source-observable dead handle
-  without a composite escape, so no stdlib fixture claims to observe one.
-  The capability value carrier remains the boundary grant
-  `policy_cap filesystem` plus the receipt APIs that carry the
-  supplied/attenuated capability value; no distinct runtime capability value
-  representation is introduced (a §14.2/§14.4 reopening condition). The
-  scope-statement reassignment shape builds after the LLVM emitter fix
-  `4b1c0b3` (reverse-postorder block layout, regression
-  `test_scope_body_value_used_by_continuation_block`); the corrected
-  keep-live semantics are from `fb0b12e`.
+  continue to execute through `capability_derive` and, for straight-line
+  non-composite derived handles, run the automatic exit revoke after their
+  host checks. Automatic-revoke runtime evidence remains the tir-lower tests,
+  the LLVM build test (mid-scope revoke) and the host-runtime tests; there is
+  no source-observable dead handle without a composite or capability-call
+  escape, so no stdlib fixture claims to observe one. The capability value
+  carrier remains the boundary grant `policy_cap filesystem` plus the receipt
+  APIs that carry the supplied/attenuated capability value; no distinct runtime
+  capability value representation is introduced (a §14.2/§14.4 reopening
+  condition). The scope-statement reassignment shape builds after the LLVM
+  emitter fix `4b1c0b3` (reverse-postorder block layout, regression
+  `test_scope_body_value_used_by_continuation_block`); the conservative
+  keep-live policy is recorded in `fb0b12e` and `e2fbb21`.
 - **Crypto deferred-note closure.** The stale deferred notes in
   `std/crypto/digest.themis` (allocating hex-Text operations "cannot be called
   from a call-mode fixture driver"; raw-Bytes returns "deferred") and
@@ -1060,9 +1064,12 @@ conflict; the earlier gate records are kept as history.
   published SHA-256/HMAC-SHA-256 vectors and the `STD-E-CRY-02` key bound,
   alongside the existing digest32, hex-character and Bytes paths.
 - **Docs and spec.** `spec/stdlib/themis-stdlib.md` records the `os.system`/
-  `os.process` split in section 9.2 and the source-level lexical revocation,
-  direct returned-handle transfer, composite-carried keep-live semantics and
-  caller-owned capability-typed call results in sections 14.4 and 14.5. The artifact version stays 0.0.8: the normative
+  `os.process` split in section 9.2 and the conservative source-level lexical
+  revocation policy in sections 14.4 and 14.5 (only non-composite
+  straight-line `attenuate`-derived handles not returned/forwarded or placed
+  in a composite are auto-revoked; returned handles transfer, capability-typed
+  call results, `if`/`match`-branch derivations, composite-embedded or
+  composite-extracted handles and root grants stay live). The artifact version stays 0.0.8: the normative
   MUST text, module inventory, error codes and conformance IDs did not
   change; the edits are implementation-conformance clarifications. A version
   bump, if wanted, needs the release-document pins updated together.
