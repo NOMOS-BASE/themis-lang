@@ -16,7 +16,7 @@ The gates below follow the stage order of [Architecture §19](../spec/architectu
 | Gate | Stage | Work packages | Exit condition (short) | Status |
 |---|---|---|---|---|
 | GATE-01 | Readiness, before Stage 0 | WP-21; baseline | Every Definition of Ready item is true and checked; the documentation check exits 0 and its self-test passes; the continuous integration (CI) workflow runs the check on every change. | Passed (gate record at revision `2e9b86f9537de0f11448b7bceba87a5a269545c1`, 31 December 2026; `repository-layout` rule passes: 12 of 12 rules and 38 of 38 self-tests) |
-| GATE-02 | Stage 0 | WP-01 | One decision record selects one grammar and one punctuation allowlist from measured agent performance, with every required metric measured (re-based by plan change record `BP-CHG-01`: semantic metrics measured on the selected grammar C2; per-family semantic metric of the five rejected candidates `N/A`). | Passed (gate record at revision `cc729ae63890291baa779357d33dcc7a8d33abce`, 1 January 2027; plan change record `BP-CHG-01`) |
+| GATE-02 | Stage 0 | WP-01 | One decision record selects one grammar and one punctuation allowlist from measured agent performance, with every required metric measured (fixed by decision D-33: syntax metrics for all six candidate families; semantic metrics on the selected candidate C2 only; per-family semantic metrics of the five rejected candidates retired). | Passed (gate record at revision `cc729ae63890291baa779357d33dcc7a8d33abce`, 1 January 2027; decision D-33) |
 | GATE-03 | Stage A | WP-02, WP-03, WP-04, WP-05, WP-06 | Deterministic parse, type check and TIR (Themis Intermediate Representation) round trip for the supported subset; the supported subset list is closed and mapped to suites. | Passed (revision `9e90d49`) |
 | GATE-04 | Stage B | WP-07, WP-08, WP-09, WP-10 | Positive and negative suites reject invalid safe programs; the independent verifier rejects malformed and non-canonical TIR without trusting the compiler. | Passed (revision `3755fdc`) |
 | GATE-05 | Stage C | WP-11, WP-12, WP-13, WP-20 | Reference evaluator, verified VM and native ARM64 execution agree on the corpus; each critical pass is validated or named in the trusted computing base (TCB) manifest. | Passed (revision `6631d40`) |
@@ -69,8 +69,8 @@ The authoritative decision register is [Documentation Index §3](../spec/documen
 
 | Measure | Count |
 |---|---:|
-| Register rows, total | 80 |
-| Rows with status `DECIDED` | 80 |
+| Register rows, total | 81 |
+| Rows with status `DECIDED` | 81 |
 | Rows with status `OPEN` | 0 |
 
 No row has status `OPEN` at this release: the last open row O-15 is closed by record [DR-LDS-O15](decisions/DR-LDS-O15.md). Each `DECIDED` row outside the language-domain register has a decision record under [`docs/decisions/`](decisions/README.md); the documentation check verifies that pairing ([Documentation style standard](documentation-style.md) §7). Decision D-31 (the cryptographic digest and keyed message authentication algorithm suite of `std.crypto.digest`, SHA-256 and HMAC-SHA-256) is DECIDED with record [DR-LDS-D31](decisions/DR-LDS-D31.md).

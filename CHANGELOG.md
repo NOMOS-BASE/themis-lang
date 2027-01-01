@@ -10,12 +10,13 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 - Decision record [DR-LDS-D32](docs/decisions/DR-LDS-D32.md) (decision `D-32`): the standard-library delivery is a normative V1 acceptance criterion. [THEMIS-LANG-LDS-001 §20](spec/language/themis-language-design-spec.md) gains AC-15, [THEMIS-ARCH-LANG-001 §20](spec/architecture/themis-architecture-spec.md) gains criterion 11, and GATE-13 becomes the normative standard-library gate; the GATE-09 and GATE-10 re-records at the V1.1 revision cite 15 and 11 criteria.
 - Public V1.1 work package `WP-26` (editor language server) and plan-level gate `GATE-14` in the [build plan](docs/plan/build-plan.md); the LSP diagnostic server is promoted from an out-of-plan crate to a public work package and the editor-integration rows of the [feature roadmap](docs/feature-roadmap.md) record the V1.1 status.
+- Decision record [DR-LDS-D33](docs/decisions/DR-LDS-D33.md) (decision `D-33`): the grammar-selection measurement scope is fixed permanently. GATE-02 keeps syntax-surface metrics for all six candidate families and semantic metrics on the selected candidate C2 only; the per-family semantic metric obligation for the five rejected candidates is retired and `BP-CHG-01` becomes the permanent GATE-02 definition.
 
 ### Changed
 
 - Closed build plan open item `BP-Q-09` by decision `D-32` and open item `BP-Q-11` by the landed language-prerequisite cards (`c2e852d`, `ed649a3`, `b1e07fc`); the build plan revision history records the closures.
 - Closed the contribution-process open items: [CONTRIBUTING.md](CONTRIBUTING.md) records the `spec/` review and approval rule, the issue triage process and response times, and the scope of automated checks; [GOVERNANCE.md](GOVERNANCE.md) records the maintainer appointment and removal process; [SECURITY.md](SECURITY.md) updates the supported-version statement and the security response commitment.
-- Decision register counts recorded in the live documentation: 80 register rows, 80 DECIDED and 0 OPEN, with 47 decision records after adding `D-32`.
+- Decision register counts recorded in the live documentation: 81 register rows, 81 DECIDED and 0 OPEN, with 48 decision records after adding `D-32` and `D-33`.
 
 ## [0.1.0] - 2027-01-01
 

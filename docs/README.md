@@ -97,7 +97,7 @@ Normative companion artifacts, owned by the specification set:
 
 ## Decisions
 
-The decision register is [Documentation Index §3](../spec/documentation-index.md). At this release all 80 register rows are DECIDED and 0 are OPEN. Each DECIDED `O-` or `D-` row has one record file under [`docs/decisions/`](decisions/README.md): 47 decision records.
+The decision register is [Documentation Index §3](../spec/documentation-index.md). At this release all 81 register rows are DECIDED and 0 are OPEN. Each DECIDED `O-` or `D-` row has one record file under [`docs/decisions/`](decisions/README.md): 48 decision records.
 
 | Document | Audience | Nature | Path |
 |---|---|---|---|
