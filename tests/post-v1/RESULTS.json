@@ -35,6 +35,20 @@
       "kind": "artifact",
       "name": "tracked runtime-evolution conformance results",
       "ok": true
+    },
+    {
+      "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0; fresh status=complete fixtures=358/358 failed=0",
+      "kind": "suite",
+      "name": "stdlib suite re-run (JSON mode)",
+      "ok": true
+    },
+    {
+      "command": "python3 tests/runtime-evolution/run_runtime_evolution_suite.py",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0; fresh total=58 passed=58 failed=0",
+      "kind": "suite",
+      "name": "runtime-evolution suite re-run",
+      "ok": true
     }
   ],
   "cargo_runs": [
@@ -181,7 +195,7 @@
   ],
   "evidence": {
     "files": 54,
-    "sha256": "bb24768ac78b44570927ebbb7e1503c1293e87e04e90bb4a2e5f0cbd2e67b263"
+    "sha256": "3752116c964ce11c46b982e5f008ba871238c84d392651c6a75f338542106db6"
   },
   "gaps": [],
   "items": [
@@ -278,7 +292,7 @@
           "ok": true
         },
         {
-          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "4/4 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -429,7 +443,7 @@
           "ok": true
         },
         {
-          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "5/5 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -556,7 +570,7 @@
           "ok": true
         },
         {
-          "detail": "7/7 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "7/7 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -639,7 +653,7 @@
           "ok": true
         },
         {
-          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "4/4 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -731,7 +745,7 @@
           "ok": true
         },
         {
-          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "5/5 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -914,7 +928,7 @@
           "ok": true
         },
         {
-          "detail": "6/6 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "detail": "6/6 fixtures pass in tracked RESULTS and the fresh --json run",
           "evidence": [
             "tests/stdlib/RESULTS.json"
           ],
@@ -1086,30 +1100,43 @@
       "title": "Process-isolated native executable bridge"
     }
   ],
-  "measured_head": "a9fae976095316743fc8fed0235d1d20e51b902b",
+  "measured_head": "cf29734b683d7de0989e35f903b06ab6cb3d43a5",
   "measured_worktree": {
     "clean": false,
-    "status_sha256": "6a78803f7413966b5cbf7f071f26b527917398a88891ede9d12baa82e875c195",
-    "tracked_changes": 440
+    "status_sha256": "afe9ad0b32a07ac27e57c9014f1cdb715daccc454e1099ced684ead31986fe50",
+    "tracked_changes": 19
   },
   "options": {
     "cargo_tests": true,
-    "conformance_suites": false
+    "conformance_suites": true
   },
   "runner": "tests/post-v1/run_post_v1_suite.py",
   "schema_version": "1.0",
   "status": "complete",
   "suite": "post-v1",
-  "suite_runs": [],
+  "suite_runs": [
+    {
+      "command": "python3 tests/stdlib/run_stdlib_suite.py --json",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0",
+      "exit_code": 0,
+      "ok": true
+    },
+    {
+      "command": "python3 tests/runtime-evolution/run_runtime_evolution_suite.py",
+      "detail": "exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0",
+      "exit_code": 0,
+      "ok": true
+    }
+  ],
   "summary": {
     "cargo_runs": 14,
     "cargo_runs_failed": 0,
     "checks_failed": 0,
-    "checks_passed": 97,
+    "checks_passed": 99,
     "checks_skipped": 0,
-    "checks_total": 97,
+    "checks_total": 99,
     "conformance_suites_failed": 0,
-    "conformance_suites_run": 0,
+    "conformance_suites_run": 2,
     "gaps": 0,
     "items_failed": 0,
     "items_passed": 7,

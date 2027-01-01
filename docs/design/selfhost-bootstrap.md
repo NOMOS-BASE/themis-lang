@@ -206,7 +206,7 @@ rows). Source maps from source-path builds remain the stage0 path.
 
 ## 5. The raised bootstrap recursion budget (declared build setting)
 
-The compiler is a recursive-descent compiler over its own ~74 KB source module (193 functions).
+The compiler is a recursive-descent compiler over its own 80,583-byte source module (201 fn/export declarations).
 Stage0 lowers that source with `themis-lower --json`. The default `resource_quota` call-depth
 budget is 1024 nested frames, which the compiler exceeds when it compiles itself (it fails closed
 with a resource-quota panic). For the compiler's own build only, the bootstrap build rewrites the

@@ -23,7 +23,7 @@ Read this manual together with:
 
 ## 1. Tool map
 
-The workspace under `compiler/crates/` has 27 crates. Twenty of them build 25 executables; 7 are libraries only (`themis-lexer`, `themis-tir`, `themis-bytecode`, `themis-vm`, `themis-host-runtime`, `themis-diag` (whose command is built by `themis-diag-adapt`) and `themis-post` (whose command is `themis-post-run`)).
+The workspace under `compiler/crates/` has 27 crates. Twenty-one of them build 25 executables; 6 are libraries only (`themis-lexer`, `themis-tir`, `themis-bytecode`, `themis-vm`, `themis-host-runtime` and `themis-diag`, whose command is built by `themis-diag-adapt`). `themis-post` builds `themis-post-run`.
 
 | Binary | Crate (`compiler/crates/`) | Purpose | Stage |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Run every command in this manual from the repository root unless a step says oth
 |---|---|
 | `compiler/` | Cargo workspace. `compiler/Cargo.toml` lists the crates; `compiler/rust-toolchain.toml` pins the toolchain. |
 | `compiler/crates/` | One directory per compiler crate; see the tool map in §1. |
-| `compiler/target/release/` | The 22 release binaries after `cargo build --release`. |
+| `compiler/target/release/` | The 25 release binaries after `cargo build --release`. |
 | `spec/` | Normative specifications and companion artifacts, including `spec/diagnostics/registry.json`, `spec/diagnostics/fixtures/`, `spec/agent/fixtures/`, `spec/policy/fixtures/`, `spec/evidence/`, `spec/packaging/`, `spec/runtime/fixtures/` and `spec/tir/fixtures/`. |
 | `tests/` | One conformance suite directory per subject, each with a `run_*.py` runner, `RESULTS.md` and fixtures. |
 | `std/` | The 27 delivered standard-library modules. |
@@ -84,7 +84,7 @@ Install the Rust toolchain with `rustup` and put cargo on the path for the shell
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-Build all 22 binaries:
+Build all 25 binaries:
 
 ```
 cd compiler
@@ -376,10 +376,10 @@ themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--spa
 | `--tir <tir.json>` | Skip parse, type check and lowering and build from a canonical TIR document. |
 | `--span-table <json>` | Read a span table. |
 | `--source-root <dir>` | Root against which source coordinates are made relative. A source file outside the root fails with `BUILD-E-SOURCE-PATH`. |
-| `--opt O0\|O1\|O2` | Optimisation level: `O0` (default), `O1` or `O2`; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. The build record carries `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`, and the pass set is declared in the TCB manifests (`TCB-LLVM-PASSES`). Release set 0.2.1 supports all three levels; the 0.1.0 release recorded `-O0` only. |
+| `--opt O0\|O1\|O2` | Optimisation level: `O0` (default), `O1` or `O2`; any other value fails with `BUILD-E-UNSUPPORTED-OPT`. The build record carries `opt_level`, `llvm_pass_flags` and the declared `llvm_passes`, and the pass set is declared in the TCB manifests (`TCB-LLVM-PASSES`). Release set 0.3.0 supports all three levels; the 0.1.0 release recorded `-O0` only. |
 | `--host-bindings <FILE>` | Read the host bindings file. |
 
-Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors. At release set 0.2.1 the linked executable is byte-reproducible (`provenance.reproducible` and `build.json.reproducible_binary` are `true`); the 0.1.0 release recorded `reproducible_binary=false` because the Mach-O UUID differed between builds.
+Output on success: one line `themis-build: ok exe=<path> provenance=<path>.provenance.json source_map=<path>.sourcemap.json span_table=<path>.span_table.json`, plus the sidecar files `.ll`, `.o`, `<module_id>.s`, `.provenance.json`, `.sourcemap.json`, `.span_table.json` and `.build.json` next to the output. Exit status: `0` on success, `1` on a build error (`themis-build: BUILD-E-...`), `2` on usage errors. Since release set 0.2.1 the linked executable is byte-reproducible (`provenance.reproducible` and `build.json.reproducible_binary` are `true`); the 0.1.0 release recorded `reproducible_binary=false` because the Mach-O UUID differed between builds.
 
 ```
 $ $B/themis-build examples/hello.themis -o out/hello --source-root .; echo "exit=$?"

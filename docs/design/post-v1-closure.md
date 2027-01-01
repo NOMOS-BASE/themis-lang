@@ -34,13 +34,16 @@ evidence at the measured revision, not proof of universal correctness.
 
 ## 1. Measured state
 
-- Release set: 0.2.1 (verifier pass-3 release set on the 0.2.0 V1.1/V1.2
+- Release set: 0.3.0 (post-V1 expansion release set on the 0.2.x V1.1/V1.2
   closure line).
-- Measured revision: `a9fae976095316743fc8fed0235d1d20e51b902b` as recorded by
+- Measured revision: `cf29734b683d7de0989e35f903b06ab6cb3d43a5` as recorded by
   `measured_head` in `tests/post-v1/RESULTS.json`. The same file records the
   tracked working-tree modification count and status digest at the run
   (`measured_worktree`) and the digest over the evidence files read by the
-  checks (`evidence`); a re-run records the state it measures.
+  checks (`evidence`); a re-run records the state it measures. The recorded run
+  measured the R2 commit with 19 tracked documentation and result-file updates
+  pending in the tree; the closure items themselves were measured by the
+  targeted cargo runs and by the two live conformance suites.
 - ABI artifact: [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) version
   0.5.0, 61 closed host runtime symbols in section 3.4; the host bindings
   table [std/host-bindings.json](../../std/host-bindings.json) records schema

@@ -2,10 +2,10 @@
 
 **Document ID:** THEMIS-GRAMMAR-001  
 **Version:** 0.0.40  
-**Release set:** 0.2.1  
+**Release set:** 0.3.0  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 1 January 2027  
-**Language version:** Themis V1 supported subset plus post-V1 language syntax surface, release set 0.2.1 (provisional Stage 0 syntax-only selection; grammar v1.3)  
+**Language version:** Themis V1 supported subset plus post-V1 language syntax surface, release set 0.3.0 (provisional Stage 0 syntax-only selection; grammar v1.3)  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.2; §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 

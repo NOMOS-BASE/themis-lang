@@ -19,7 +19,7 @@
 #
 # The compiler's own TIR metadata recursion budget is raised from the default
 # 1024 frames to BOOTSTRAP_RECURSION_BUDGET because the compiler is a recursive
-# descent compiler over a ~74 KB module and exceeds 1024 nested calls when it
+# descent compiler over an 80,583-byte module and exceeds 1024 nested calls when it
 # compiles itself. This is a declared resource-budget metadata setting of the
 # bootstrap build only; programs emitted by the compiler keep the default 1024.
 # See docs/design/selfhost-bootstrap.md.

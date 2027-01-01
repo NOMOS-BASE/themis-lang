@@ -179,7 +179,7 @@
     ]
   },
   "grammar_v1_3_post_v1_syntax_plan": {
-    "release_set": "0.2.1",
+    "release_set": "0.3.0",
     "artifact_version": "0.0.40",
     "grammar_version": "v1.3",
     "design_note": "docs/design/post-v1-language-syntax.md",
@@ -190,7 +190,7 @@
     "registry_version": "0.0.4",
     "registry_codes": 120,
     "diagnostic_schema_version": "1.2",
-    "status": "syntax surface only: parser, AST and canonical printer accept the post-V1 forms; V1 semantics are conservative (secret/refine erase to base, unsupported forms rejected by the checker or lowering with a clear error)",
+    "status": "syntax surface plus the bounded post-V1 static and runtime tiers of docs/design/post-v1-static-semantics.md and docs/design/post-v1-runtime-semantics.md; V1 TIR lowering erases secret/refine and treats declassify as its operand, and rejects the guarded post-V1 constructs with a clear error",
     "added_keywords": [
       "refine", "where", "secret", "dependent", "special", "detached",
       "handler", "declassify", "effect", "with", "perform", "resume", "return"

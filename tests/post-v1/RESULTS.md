@@ -4,10 +4,10 @@ Deterministic record of the last run of `tests/post-v1/run_post_v1_suite.py`; no
 
 ## Source state
 
-- Repository HEAD at the recorded run: `a9fae976095316743fc8fed0235d1d20e51b902b`.
-- Tracked working-tree modifications at the recorded run: 440 (status sha-256 `6a78803f7413966b5cbf7f071f26b527917398a88891ede9d12baa82e875c195`; untracked files excluded).
-- Evidence files hashed at the recorded run: 54 (sha-256 `bb24768ac78b44570927ebbb7e1503c1293e87e04e90bb4a2e5f0cbd2e67b263`; each check names its evidence files).
-- Options: cargo tests `enabled`; conformance suites re-run `not re-run`.
+- Repository HEAD at the recorded run: `cf29734b683d7de0989e35f903b06ab6cb3d43a5`.
+- Tracked working-tree modifications at the recorded run: 19 (status sha-256 `afe9ad0b32a07ac27e57c9014f1cdb715daccc454e1099ced684ead31986fe50`; untracked files excluded).
+- Evidence files hashed at the recorded run: 54 (sha-256 `3752116c964ce11c46b982e5f008ba871238c84d392651c6a75f338542106db6`; each check names its evidence files).
+- Options: cargo tests `enabled`; conformance suites re-run `enabled`.
 
 ## Replay
 
@@ -21,9 +21,9 @@ python3 tests/post-v1/run_post_v1_suite.py --self-test
 
 - Status: `complete`
 - Items: 7 total, 7 pass, 0 pass with skips, 0 fail.
-- Checks: 97 total, 97 passed, 0 failed, 0 skipped.
+- Checks: 99 total, 99 passed, 0 failed, 0 skipped.
 - Cargo runs: 14 (0 failed).
-- Conformance suites re-run: 0 (0 failed).
+- Conformance suites re-run: 2 (0 failed).
 - Gaps: 0.
 
 | Item | Claim | Status | Checks passed | Checks failed | Checks skipped |
@@ -44,6 +44,8 @@ python3 tests/post-v1/run_post_v1_suite.py --self-test
 | host bindings table at ABI 0.5.0 | artifact | PASS | abi_artifact_version=0.5.0; 137 bindings (expected 137) |
 | tracked stdlib conformance results | artifact | PASS | status=complete spec=0.0.8 fixtures=358/358 failed=0 not_implemented=0 abi_symbols=61 |
 | tracked runtime-evolution conformance results | artifact | PASS | total=58 passed=58 failed=0 |
+| stdlib suite re-run (JSON mode) | suite | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0; fresh status=complete fixtures=358/358 failed=0 |
+| runtime-evolution suite re-run | suite | PASS | exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0; fresh total=58 passed=58 failed=0 |
 
 ## PV-1 - Real TLS provider
 
@@ -61,7 +63,7 @@ Claim: tls_handshake/tls_accept/tls_loopback perform a real TLS 1.2 handshake th
 | local certificate fixtures for the loopback provider | source | PASS | 5/5 files contain the expected evidence |
 | cargo: host-runtime network_closure TLS tests | test | PASS | 14 passed, 0 failed, 0 ignored; required tests 8/8 present |
 | cargo: host-runtime network TLS policy and timeout test | test | PASS | 16 passed, 0 failed, 0 ignored; required tests 1/1 present |
-| stdlib fixtures: real TLS handshake, untrusted chain, opt-in disable | artifact | PASS | 4/4 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: real TLS handshake, untrusted chain, opt-in disable | artifact | PASS | 4/4 fixtures pass in tracked RESULTS and the fresh --json run |
 
 Residual limits:
 
@@ -91,7 +93,7 @@ Claim: The TIR 0.0.9 byte_text constructor, SHA-1 and base64 in pure Themis sour
 | WebSocket SHA-1/base64 fixture holds the RFC 6455 and RFC 3174 vectors | source | PASS | 8/8 files contain the expected evidence |
 | codec encode side over byte_text/bytes_from_text/bytes_concat | source | PASS | 8/8 required tokens in std/proto/codec.themis |
 | codec encode fixture exercises the encode functions and bounds | source | PASS | 8/8 files contain the expected evidence |
-| stdlib fixtures: SHA-1/base64, WebSocket frames and codec encode | artifact | PASS | 5/5 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: SHA-1/base64, WebSocket frames and codec encode | artifact | PASS | 5/5 fixtures pass in tracked RESULTS and the fresh --json run |
 | recorded DB-1.0 boundary for byte_text | source | PASS | 1/1 required tokens in tests/native/RESULTS.md |
 
 Residual limits:
@@ -116,7 +118,7 @@ Claim: Receive, file-read, directory-name and DNS address bytes are observable i
 | stdlib directory module reads host buffers | source | PASS | 4/4 required tokens in std/fs/dir.themis |
 | stdlib DNS module reads host buffers | source | PASS | 2/2 required tokens in std/net/dns.themis |
 | cargo: host-runtime host-buffer lifecycle tests | test | PASS | 14 passed, 0 failed, 0 ignored; required tests 6/6 present |
-| stdlib fixtures: receive, file, directory, DNS and protocol read-back bytes | artifact | PASS | 7/7 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: receive, file, directory, DNS and protocol read-back bytes | artifact | PASS | 7/7 fixtures pass in tracked RESULTS and the fresh --json run |
 | recorded host-buffer limits | source | PASS | 2/2 required tokens in spec/abi/themis-abi-arm64.md |
 
 Residual limits:
@@ -137,7 +139,7 @@ Claim: themis_rt_task_spawn runs the child body on its own host thread; task_joi
 | host bindings map the task runtime symbols | artifact | PASS | host bindings verified for 5 symbols |
 | stdlib task module registers the deadline with the host setter | source | PASS | 10/10 required tokens in std/sync/task.themis |
 | cargo: host-runtime task thread and deadline tests | test | PASS | 53 passed, 0 failed, 0 ignored; required tests 10/10 present |
-| stdlib fixtures: task scope lifecycle, deadline expiry and child failure | artifact | PASS | 4/4 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: task scope lifecycle, deadline expiry and child failure | artifact | PASS | 4/4 fixtures pass in tracked RESULTS and the fresh --json run |
 | recorded cooperative-cancellation limit | source | PASS | 2/2 required tokens in std/sync/task.themis |
 
 Residual limits:
@@ -159,7 +161,7 @@ Claim: themis_rt_capability_class returns the closed class tag of a live capabil
 | std.agent.policy compares the observed class tag with the policy class | source | PASS | 5/5 required tokens in std/agent/policy.themis |
 | std.agent.tool compares the observed class tag with the tool policy class | source | PASS | 4/4 required tokens in std/agent/tool.themis |
 | cargo: host-runtime capability class, check and revoke tests | test | PASS | 53 passed, 0 failed, 0 ignored; required tests 3/3 present |
-| stdlib fixtures: class mismatch refused and policy class checks | artifact | PASS | 5/5 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: class mismatch refused and policy class checks | artifact | PASS | 5/5 fixtures pass in tracked RESULTS and the fresh --json run |
 | recorded class-tag closed set and dead-handle result | source | PASS | 3/3 required tokens in std/agent/policy.themis |
 
 Residual limits:
@@ -192,7 +194,7 @@ Claim: A source attenuate expression lowers to TIR capability_derive (parent, ca
 | cargo: LLVM capability_derive lowering and runtime test | test | PASS | 1 passed, 0 failed, 0 ignored; required tests 1/1 present |
 | host runtime capability_derive narrows rights and refuses widening | source | PASS | 4/4 required tokens in compiler/crates/host-runtime/src/lib.rs |
 | cargo: host-runtime capability_derive runtime test | test | PASS | 53 passed, 0 failed, 0 ignored; required tests 1/1 present |
-| stdlib fixtures: attenuated rights allowed and denied | artifact | PASS | 6/6 fixtures pass in tracked tests/stdlib/RESULTS.json |
+| stdlib fixtures: attenuated rights allowed and denied | artifact | PASS | 6/6 fixtures pass in tracked RESULTS and the fresh --json run |
 | recorded source-level capability_revoke limitation | source | PASS | 1/1 required tokens in CHANGELOG.md |
 | recorded source-level capability_revoke limitation in the build plan | source | PASS | 1/1 required tokens in docs/plan/build-plan.md |
 
@@ -251,7 +253,10 @@ Residual limits:
 
 ## Conformance suite re-runs
 
-Not re-run in this invocation. Use `--with-suites` to re-run `tests/stdlib/run_stdlib_suite.py --json` and `tests/runtime-evolution/run_runtime_evolution_suite.py`.
+| Command | Exit | Result | Detail |
+|---|---:|---|---|
+| `python3 tests/stdlib/run_stdlib_suite.py --json` | 0 | PASS | exit 0; tracked RESULTS unchanged: yes; status=complete fixtures=358/358 failed=0 not_implemented=0 |
+| `python3 tests/runtime-evolution/run_runtime_evolution_suite.py` | 0 | PASS | exit 0; tracked RESULTS unchanged: yes; total=58 passed=58 failed=0 |
 
 ## Gaps
 

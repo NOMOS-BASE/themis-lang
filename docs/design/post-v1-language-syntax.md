@@ -1,15 +1,16 @@
 # Post-V1 language syntax surface (grammar v1.3 / artifact 0.0.40)
 
-Status: implemented syntax/AST/canonical surface with conservative V1 semantics
-Task: task-5 (post-V1 language syntax surface)
+Status: implemented syntax/AST/canonical surface; final bounded post-V1 static and runtime semantics are recorded in the companion design notes below
+Task: task-5 (post-V1 language syntax surface); static semantics task-7; runtime task-8
 Grammar artifact: `spec/grammar/themis-grammar-v1.ebnf`, `themis-grammar-v1.md`,
 `lexer-allowlist.json`, `canonical-format.md`, `conformance.json`, `grammar-reference.md`
-(version 0.0.40, grammar v1.3, release set 0.2.1).
+(version 0.0.40, grammar v1.3, release set 0.3.0).
 
 This note is the exact reference for the post-V1 syntax surface accepted by
 `themis-lexer`, `themis-parser` and the canonical printer. It records the AST
 names, the canonical spelling, the diagnostic behaviour for malformed forms,
-and what the V1 type checker and TIR lowering do with each construct.
+and what the static tier (`themis-check`), the post-V1 execution tier
+(`themis-post-run`) and V1 TIR lowering do with each construct.
 
 ## 1. Summary of the surface
 
@@ -243,59 +244,94 @@ No new `SYN-*` template is introduced. The parser reuses:
 All codes above are existing rows of `spec/grammar/diagnostics.md`, so the
 tracked negative suite accepts the new fixtures without a template bump.
 
-## 6. V1 semantic handling (conservative)
+## 6. Semantic tiers and handling
 
-The syntax surface is stable independently of the post-V1 semantic tasks.
-At the time of writing:
+The syntax surface is stable independently of the post-V1 semantic and runtime
+tasks. The final bounded semantics are recorded in
+[`post-v1-static-semantics.md`](post-v1-static-semantics.md) (static),
+[`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) (runtime) and the
+normative companion
+[`spec/language/themis-post-v1-extensions.md`](../../spec/language/themis-post-v1-extensions.md).
+Within this note's scope:
 
 - **Lexer / parser / canonical / symbols**: fully implemented for all forms
   above. V1 input is parsed and canonicalized byte-identically (all existing
   golden, conformance, round-trip and determinism suites pass).
-- **V1 type resolution (`typeck`)**: `secret T` and `refine T where ...`
-  resolve to the base type (`T`), so simple programs using them can be checked
-  with the base type. Post-V1 static semantics live in `ifc.rs` (task-7) and
-  `specialization.rs` (task-7): `ifc.rs` tracks secret labels per value and
-  rejects secret flows into public sinks and secret control flow at public
-  sinks with `TYP-MISMATCH`; `declassify expr` is the explicit lowering to a
-  public value. `declassify` is a runtime identity. Handler expressions are
-  checked conservatively (body first, return clause determines the handler
-  type, operation clauses bind fresh opaque variables); `perform` and `resume`
-  check their operands and leave the result type open (`Ty::Error`), and the
-  IFC pass checks effect-operation arguments and handler clauses. Effect
-  declarations are parsed and skipped by the typed declaration stream;
-  declared effect names in `effects` lists flow through as effect strings. An
-  identifier-indexed array size is rejected with `TYP-ARRAY-SIZE` by the V1
-  checker (positive integer literals only). `impl special` is handled by the
-  coherence/specialization pass: a special impl is coherent with an impl it
-  overlaps only when strictly more specific, and selection prefers the unique
-  most specific special impl; otherwise `COH-OVERLAP` is reported. A
-  `detached task` is carried as a task in the typed model and may be rejected
-  by the V1 structured-scope checker when outside a scope.
-- **V1 TIR lowering (`tir-lower`)**: `secret`/`refine` type wrappers erase to
-  the base type (matching type resolution) and `declassify` lowers as its
-  operand (identity). Any construct whose runtime/TIR semantics are not
-  implemented is rejected **before** lowering with a clear
-  `unsupported post-V1 construct in V1 TIR lowering: ...` error:
-  handler expressions, `perform`, `resume`, detached tasks, user effect
-  declarations and user effect names in `effects` lists, `dependent fn`
-  declarations/types, identifier-indexed array sizes, and `impl special`.
-  This guard exists because the conservative typed stream carries handlers as
-  their body and `perform` arguments as tuples; without the guard a handler's
-  clauses would be silently dropped. A program using only `secret`/`refine`
-  types and `declassify` (and no post-V1 control-flow construct) still lowers,
-  with the labels erased and the IFC check already done by `typeck`.
-  `tir-lower` tests assert both the erasure path and the clear rejection
-  messages.
+- **Static tier (`themis-check` / `themis-typeck`)**: the V1 pipeline runs
+  unchanged, then three post-V1 analyses run over the parsed build.
+  - `ifc.rs` checks `secret T` labels and `declassify expr`, the only explicit
+    lowering. It tracks a per-value public/secret label and a secret control
+    label (PC), rejects secret flows and secret control flow at public sinks
+    with `TYP-MISMATCH`, and rejects observable operations under a secret PC.
+    Labels are erased from `Ty`/TIR and are not re-derived by the verifier.
+  - `refinement.rs` checks the bounded `refine Int where P` fragment (base
+    `Int`, possibly through `secret`; affine-interval predicates over `it`; proof
+    obligations at let annotations, assignments, returns, call arguments,
+    refined record fields, const initializers and `convert_to`; unproven or
+    unsupported cases are `TYP-MISMATCH`) and the bounded indexed-array /
+    dependent-function fragment (`array T IDENT` only in module-level
+    `dependent fn` signatures and body lets, with earlier-`Int` or immutable
+    size identities and size-equality obligations at lets, assignments,
+    returns and call arguments; invalid or unproven sizes are `TYP-ARRAY-SIZE`).
+    `secret`/`refine` wrappers erase to the base type and identifier-indexed
+    sizes erase to the sentinel `0` in `Ty`; the AST pass is authoritative.
+  - `specialization.rs` (inside coherence and impl selection) enforces
+    `impl special`: overlap is coherent only when one head is strictly more
+    specific than the other and the more specific impl is marked `special`;
+    otherwise `COH-OVERLAP`. Selection prefers the unique most specific special
+    impl; ambiguity is `COH-OVERLAP`. Method signature conformance remains
+    `TYP-IMPL-SIGNATURE-MISMATCH`.
+  - Handler expressions are checked conservatively: the handled body is
+    checked; the `return` clause determines the handler type (without one the
+    body type is used); operation clauses bind fresh opaque inference variables
+    and are checked without an expected type. `perform` and `resume` check
+    their operands and leave the result type open (`Ty::Error`). Effect
+    declarations are accepted and skipped by the V1 typed declaration stream;
+    user effect names in `effects` lists flow through as effect strings. The
+    static tier does not validate effect/operation existence, arity agreement,
+    handler presence or replay purity; those are runtime validations. Runtime
+    builtins are not in the static value namespace and draw `TYP-UNKNOWN-NAME`.
+  - A `detached task` body is checked as a task body with return type `Unit`
+    (a non-unit `ret` is `TYP-RETURN-MISMATCH`), is an explicit unstructured
+    scope escape, and is walked by the V1 effect, ownership and region passes,
+    the IFC pass and the refinement pass. There is no static scheduling or
+    join-discipline check.
+- **Execution tier (`themis-post-run` / `themis-post`)**: interprets a declared
+  pure/structured subset of the parser AST directly. It executes effect
+  declarations, `handler`, `perform` and `resume` (deep, replay-based handlers
+  with the enforced replay-purity precondition), and detached tasks on real OS
+  threads with real joins. It performs dynamic typing, effect-structure
+  validation and its own replay-safety check, reporting `POST-RUN-*` errors. It
+  does not call `themis-check` and does not require a `themis-check`-clean
+  module; type annotations are ignored, a refinement predicate is never
+  evaluated, IFC is not enforced and `declassify` is outside its subset. See
+  [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md).
+- **V1 TIR lowering (`themis-lower` / `themis-build`)**: `secret`/`refine` type
+  wrappers erase to the base type (matching V1 type resolution) and
+  `declassify` lowers as its operand (identity). The lowering guard rejects
+  **before** lowering with a clear
+  `unsupported post-V1 construct in V1 TIR lowering: ...` error: handler
+  expressions, `perform`, `resume`, detached tasks, user effect declarations
+  and user effect names in `effects` lists, `dependent fn` declarations and
+  types, identifier-indexed array sizes, and `impl special`. The guard exists
+  because the conservative typed stream carries handlers as their body and
+  `perform` arguments as tuples; without the guard handler clauses would be
+  silently dropped. A program using only `secret`/`refine` types and
+  `declassify` (and no guarded construct) still lowers, with labels and
+  predicates erased after the static checks. `tir-lower` tests assert both the
+  erasure path and the rejection messages. There is no TIR, VM, LLVM or native
+  execution tier for handlers, detached tasks or specialization.
 - **Agent query/analysis crate**: new AST nodes are visited/ignored
   conservatively so query/inspect operations compile; `secret`/`refine` erase
   to base in type text, and `SymbolKind::Effect` maps to `"type"`.
-- **Post-V1 runtime**: owned by the post-V1 runtime task (`compiler/crates/post`
-  consuming the parser AST directly); this document only fixes the surface.
 
-Other post-V1 semantic tasks own the real semantics for IFC label flow,
-refinement checking, dependent/indexed arrays, specialization dispatch, detached
-task scheduling and effect handlers; they can extend the typed model and TIR
-lowering without changing the parser AST or canonical forms.
+The bounded fragments, their static checks and their limits are owned by
+[`post-v1-static-semantics.md`](post-v1-static-semantics.md),
+[`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) and the
+normative companion
+[`spec/language/themis-post-v1-extensions.md`](../../spec/language/themis-post-v1-extensions.md).
+This syntax note does not extend those fragments beyond what those documents
+state.
 
 ## 7. Compatibility and fixtures
 
@@ -368,33 +404,82 @@ required for cargo in this environment.
 
 ## 8. Deviations and limitations
 
-1. **Semantics not implemented here.** IFC label flow, refinement predicate
-   checking, dependent/indexed array sizes, specialization dispatch, detached
-   task scheduling and effect handler runtime are post-V1 semantic/runtime
-   tasks. This task fixes syntax, AST, canonical form, conservative compile
-   handling and clear unsupported lowering errors.
+1. **Bounded semantics are implemented in the post-V1 tiers, not by the syntax
+   surface.** This note fixes the syntax, AST, canonical form and symbol surface.
+   The final static semantics are implemented in
+   `compiler/crates/typeck/src/ifc.rs`, `refinement.rs` and `specialization.rs`
+   (task-7); the runtime semantics are implemented in `compiler/crates/post`
+   (`themis-post-run`, task-8). The exact fragments, tiers and limits are owned
+   by [`post-v1-static-semantics.md`](post-v1-static-semantics.md),
+   [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md) and the
+   normative companion
+   [`spec/language/themis-post-v1-extensions.md`](../../spec/language/themis-post-v1-extensions.md).
+   Section 6 summarizes them and does not extend them. The syntax surface adds
+   no full type checker, ownership/borrow checker, scheduler or verifier.
 2. **No await/join surface for detached tasks.** The planned surface only
    specified `detached task NAME do ... end`; `join` remains the scope-exit
    marker. No named join or await syntax was invented. Runtime task ownership
-   and completion semantics are left to the post-V1 runtime task and must be
-   documented there.
-3. **Refinement predicate is not enforced yet.** `refine T where <expr>`
-   preserves the predicate in the AST/canonical text and erases to `T` in V1
-   type resolution/lowering. At this revision the post-V1 `typeck` has
-   `ifc.rs` and `specialization.rs` but no refinement-predicate checker, so a
-   program with `refine Int where it ge 0` is accepted at the base type; the
-   post-V1 semantic task owns predicate enforcement.
-4. **`dependent` marker accepted in three places.** The plan named
-   `FnDecl.dependent`; `TraitSig.dependent` and `Type::Fn.dependent` were also
-   added so `dependent fn` is uniform on declarations, signatures and function
-   types. The V1 checker ignores the marker for typing; TIR lowering rejects
-   it with a clear unsupported error.
-5. **`declassify` is a runtime identity in V1.** The V1 checker treats the
-   operand's base type as the result; no secrecy flow analysis exists yet.
-6. **Effect declarations are not in the V1 typed/TIR model.** The typed model
-   skips `Item::Effect`; TIR lowering rejects effect declarations and user
-   effect names. This is intentional: there is no V1 TIR representation for
-   user effects and silently dropping them would miscompile.
+   and completion semantics are recorded in
+   [`post-v1-runtime-semantics.md`](post-v1-runtime-semantics.md):
+   `detached task` is a statement with no value; tasks are fire-and-forget and
+   are joined only by `join_tasks()`, a parent task's exit or program exit; a
+   task body returns `Unit` (`POST-RUN-TASK-RET` otherwise); tasks cannot be
+   cancelled, time-limited or interrupted at checkpoints; effect operations are
+   thread-local.
+3. **Bounded refinement fragment only.** `refine Int where P` is enforced by
+   `refinement.rs` in the bounded affine-interval fragment: base `Int`
+   (possibly through `secret`), boolean combinations of comparisons over `it`
+   and affine integer expressions with constant multipliers/divisors, and
+   obligations at let annotations, assignments, returns, call arguments,
+   refined record fields, const initializers and `convert_to`, with unproven or
+   unsupported cases rejected as `TYP-MISMATCH`. General dependent types (Pi
+   types, arbitrary term indices, theorem proving), relational reasoning,
+   disjunctions outside interval unions, SMT, loop/recursion invariants,
+   function summaries beyond declared refined return types, and refinements in
+   nested, trait, effect, impl, enum or generic positions are not implemented;
+   such cases are rejected or outside the fragment. Refinement predicates are
+   erased in `Ty`/TIR, are not evaluated by `themis-post-run` and are not
+   re-derived by the verifier.
+4. **`dependent` marker accepted in three places; bounded indexed-array slice
+   only.** The plan named `FnDecl.dependent`; `TraitSig.dependent` and
+   `Type::Fn.dependent` were also added so `dependent fn` is uniform on
+   declarations, signatures and function types. `refinement.rs` enforces the
+   bounded indexed-array slice only for module-level `dependent fn`
+   declarations (including exported functions): symbolic `array T n` sizes are
+   allowed only at top-level positions of such a function, with an earlier
+   `Int` parameter or an in-scope immutable `Int` binding as the size identity,
+   and size-equality obligations at lets, assignments, returns and call
+   arguments; invalid or unproven relations are `TYP-ARRAY-SIZE`. The marker in
+   trait/effect signatures and function types is accepted syntactically, but
+   dependent typing there is not implemented and dependent functions are
+   module-level only. There is no general dependent type system: no indexed
+   element type families, size arithmetic in result types, dependent indexing
+   expressions or dependent records/enums/traits. Identifier-indexed sizes and
+   `dependent fn` are rejected by V1 TIR lowering.
+5. **IFC is a source front-end check; `declassify` is the only explicit
+   lowering.** `ifc.rs` enforces per-value public/secret labels and a secret
+   control label (PC): secret flows and secret control flow at public sinks are
+   `TYP-MISMATCH`, and observable operations under a secret PC are rejected
+   fail-closed. Limits: labels are per-value, not per-field; generic parameters
+   are not secret-polymorphic; there is no flow-sensitive branch refinement
+   beyond the PC join; effect labels are not interprocedural; function-value
+   labels are tracked only from local annotations; a secret PC is cleared only
+   by `declassify` on the value feeding a sink; labels are erased from
+   `Ty`/TIR and are not rechecked by the verifier. `themis-post-run` does not
+   enforce IFC, ignores type annotations and rejects `declassify` as outside
+   its subset. V1 TIR lowering treats `declassify` as the identity on its
+   operand after the static check.
+6. **Effect declarations and handler forms are not in the V1 typed/TIR model.**
+   Effect declarations are accepted and skipped by the V1 typed declaration
+   stream; handler expressions, `perform` and `resume` receive conservative
+   static typing (section 6). Effect handler semantics and operation result
+   typing belong to `themis-post-run`, which executes deep, replay-based
+   handlers with an enforced replay-purity precondition; they are not a static
+   effect system. TIR lowering rejects effect declarations and user effect
+   names, and rejects handler expressions, `perform` and `resume`. This is
+   intentional: there is no V1 TIR representation for user effects and
+   silently dropping them would miscompile. `themis-post-run` is not a V1
+   compiler tier.
 7. **Spec keyword counts in older historical notes.** Grammar v1.1/v1.2 notes
    in `themis-grammar-v1.md` and `lexer-allowlist.json` retain their historical
    counts (e.g. 112 keywords / 18 excluded words at v1.2); the current counts
@@ -403,6 +488,18 @@ required for cargo in this environment.
 8. **No new diagnostic codes.** All malformed new forms reuse existing
    `SYN-*` rows (`SYN-EXPECTED-TOKEN`, `SYN-EXPECTED-IDENT`,
    `SYN-EXPECTED-KEYWORD`, `SYN-UNEXPECTED-TOKEN`, `SYN-UNKNOWN-EFFECT`,
-   `SYN-RESERVED-KEYWORD`); `spec/grammar/diagnostics.md` keeps the same 41
-   template ids (only wording/count/expected-set text was aligned for grammar
-   v1.3) and the diagnostics registry is unchanged.
+   `SYN-RESERVED-KEYWORD`); the post-V1 static checks reuse existing
+   `TYP-MISMATCH`, `TYP-ARRAY-SIZE`, `COH-OVERLAP` and
+   `TYP-IMPL-SIGNATURE-MISMATCH`, and the runtime uses its `POST-RUN-*`
+   namespace. `spec/grammar/diagnostics.md` keeps the same 41 template ids
+   (only wording/count/expected-set text was aligned for grammar v1.3) and the
+   diagnostics registry is unchanged.
+9. **No TIR, VM, LLVM, native or verifier tier for the new execution forms.**
+   Only `secret`/`refine` erasure and the `declassify` identity lower to V1 TIR
+   after the static checks. Handler expressions, `perform`, `resume`, effect
+   declarations and user effect names, detached tasks, `dependent fn` and
+   identifier-indexed array sizes, and `impl special` are rejected by the
+   lowering guard before lowering. There is no post-V1 TIR representation,
+   bytecode, VM, LLVM or native lowering, or verifier obligation for them;
+   specialization is static coherence and selection only, and the runtime does
+   not execute traits or impls.

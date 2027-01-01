@@ -64,7 +64,7 @@ You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
 each level's pass set is declared in the build record and in the TCB manifests
 (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
-Release set 0.2.1 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
+Release set 0.3.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
 
 ## 2. Build the compiler
 
@@ -628,7 +628,7 @@ State your expectations against these recorded limits.
   narrower subset and is kept as history in
   [THEMIS-PRES-001 §5.1](../spec/preservation/themis-preservation-and-tcb.md).
 - **One target.** Native execution targets macOS Apple Silicon ARM64 with
-  `/usr/bin/clang` Apple clang 21.0.0. Release set 0.2.1 supports `-O0`
+  `/usr/bin/clang` Apple clang 21.0.0. Release set 0.3.0 supports `-O0`
   (default), `-O1` and `-O2` with the pass sets declared in the build record and
   TCB manifests; the 0.1.0 release recorded `-O0` only. `DB-1.0` is reached: the
   native, reference-evaluator and VM paths agree on the WP-27 constructs in the
@@ -647,7 +647,7 @@ State your expectations against these recorded limits.
 - **Varargs are outside the profile.** A variadic declaration is rejected at
   parse time with `SYN-EXPECTED-IDENT` (case `ABI-25` in
   [`tests/native/FEATURE-MAP.md`](../tests/native/FEATURE-MAP.md)).
-- **Executable bytes.** At release set 0.2.1 the linked executable is
+- **Executable bytes.** Since release set 0.2.1 the linked executable is
   byte-reproducible (`provenance.reproducible` and
   `build.json.reproducible_binary` are `true`); the recorded run is in
   [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was

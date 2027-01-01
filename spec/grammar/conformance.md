@@ -1,9 +1,9 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.38  
+**Version:** 0.0.40  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 31 December 2026  
+**Date:** 1 January 2027  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -12,7 +12,8 @@ English, ASCII-only. This file defines the positive, negative, ambiguity and rou
 conformance suites for the grammar and records the Stage 0 results for candidate C2 from the
 frozen experiment bundle under `experiments/grammar-v1/runs/main/aggregates/`. The suites
 under `tests/grammar/` required by [THEMIS-LANG-LDS-001 §20 AC-01](../language/themis-language-design-spec.md)
-remain to be implemented in Stage A.
+are implemented and tracked; their recorded results for grammar v1.3 are in section 7 and
+`tests/grammar/RESULTS.md`.
 
 ## 1. Suite definitions
 
@@ -79,9 +80,11 @@ Stage A and O-15 work.
 
 - The Stage 0 results are syntax-surface results only. Semantic verification, TIR identity
   and the TIR hash round-trip are N/A — requires Stage A compiler, and carry to O-15.
-- The suites above are external experiment fixtures under `experiments/grammar-v1/`; the
-  tracked `tests/grammar/` suite required by AC-01 is implemented in Stage A and is not
-  claimed by this artifact.
+- Sections 2 and 3 record the external Stage 0 experiment fixtures under
+  `experiments/grammar-v1/`. The tracked `tests/grammar/` suites required by AC-01 are
+  implemented; the grammar v1.3 recorded results are in section 7 and
+  `tests/grammar/RESULTS.md`. The Stage 0 results remain the record of the original
+  experiment and are not a claim about the tracked suite.
 - The 0.0.23 re-check is a local syntax check on the published artifact and the Stage 0
   fixtures; it is test observation, not a proof, and it does not establish semantic
   correctness.
@@ -138,7 +141,53 @@ capability, abort/unwind boundary mixing) carry the `EFX-*`, `CAP-*`, `ERR-*`,
 `OWN-*`, `BRW-*`, `RGN-*` and `SCP-*` registry codes and are not asserted by these
 grammar fixtures.
 
-## 7. Revision history
+## 7. Fixture plan and recorded results for grammar v1.3 (artifact 0.0.40)
+
+Grammar v1.3 (artifact version 0.0.40, release set 0.3.0) publishes the post-V1
+language syntax surface described in `docs/design/post-v1-language-syntax.md`:
+IFC `secret T` / `declassify expr`, refinement `refine T where <expr>`, indexed
+and dependent arrays `array T IDENT` with `dependent fn`, trait specialization
+`impl special [generics] Trait for Type do ... end`, detached tasks
+`detached task NAME do ... end`, and user effects with
+`effect NAME do ... end`, `handler EXPR with { ... }`, `perform` and `resume`.
+The 13 new keywords (`refine`, `where`, `secret`, `dependent`, `special`,
+`detached`, `handler`, `declassify`, `effect`, `with`, `perform`, `resume`,
+`return`) take the keyword count from 112 to 125; seven words leave the
+reserved excluded list (18 to 11). The 13 punctuation tokens and the 41
+diagnostic templates are unchanged. Grammar v1.2 source remains accepted
+unchanged.
+
+Fixture plan: the existing suite ids `GX-CON-POS-01`, `GX-CON-NEG-01`,
+`GX-CON-AMB-01`, `GX-CON-RT-01` and `GX-CON-CAN-01` are reused; no new suite id
+is added. Five positive samples are added:
+`post_v1_ifc_refinement.themis`,
+`post_v1_indexed_arrays_dependent_fn.themis`,
+`post_v1_special_impl.themis`, `post_v1_detached_task.themis` and
+`post_v1_effect_handler.themis`. Seven negative rejects are added:
+`post_v1_neg_missing_where`, `post_v1_neg_missing_with`,
+`post_v1_neg_unknown_effect`, `post_v1_neg_handler_clause_shape`,
+`post_v1_neg_handler_missing_binding`, `post_v1_neg_detached_missing_task` and
+`post_v1_neg_dependent_missing_fn`. The negative fixtures assert existing
+`SYN-*` templates only; no new diagnostic template is added. The old C2 reject
+`handler h = 1` remains rejected, now as `SYN-UNEXPECTED-TOKEN` because
+`handler` is a keyword.
+
+Recorded results for the tracked suites with
+`python3 tests/grammar/run_conformance.py` (see `tests/grammar/RESULTS.md`):
+
+| Suite | Result |
+|---|---|
+| `GX-CON-POS-01` | 146/146 inputs parsed |
+| `GX-CON-NEG-01` | 151/151 inputs rejected; 28 of 41 diagnostic templates observed |
+| `GX-CON-AMB-01` | 2/2 probes clean |
+| `GX-CON-RT-01` | 146/146 inputs round-trip |
+| `GX-CON-CAN-01` | 146/146 inputs canonical-deterministic |
+
+All five suites pass; two consecutive runs produced identical output and exit
+code 0. The positive set of 146 includes the five grammar v1.3 samples; the
+negative set of 151 includes the seven grammar v1.3 malformed-form rejects.
+
+## 8. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
@@ -159,3 +208,5 @@ grammar fixtures.
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no suite definition changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.37 | 31 December 2026 | Added the fixture plan for grammar v1.1 part 1 (§5): positive, negative and round-trip fixtures for lifetime/region parameters and references (DR-LDS-O05), region and arena blocks with explicit allocator argument (DR-LDS-O06), structured scope with policy, timeout, cancel token, task and join (DR-LDS-O10), two-tier atomic operations (DR-LDS-D04) and the `low_level` marker; suite definitions and recorded Stage 0 results unchanged. | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.38 | 31 December 2026 | Added the fixture plan for grammar v1.1 part 2 (§6): positive, negative and round-trip fixtures for explicit effect sets (DR-LDS-O14, DR-LDS-O13), capability type, class, grant audit marker and attenuation (DR-LDS-O13), `Result`/`Option` and postfix `propagate` (DR-LDS-O07), `convert_to` (DR-LDS-O08) and panic classes with the boundary termination clause (DR-LDS-O09); suite definitions and recorded Stage 0 results unchanged. | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.39 | 1 January 2027 | Grammar v1.2 (`requires` keyword and `grant_requires` grant capability parameter annotation): recorded the tracked v1.2 fixture additions under the existing suites, one positive sample (`stage_b_grant_requires.themis`) and three negative rejects (`stage_b_neg_requires_right_invalid`, `stage_b_neg_requires_duplicate`, `stage_b_neg_requires_non_grant`) asserting `SYN-INVALID-CAPABILITY-RIGHT`, `SYN-DUPLICATE-RIGHT` and `SYN-UNEXPECTED-TOKEN`; no new suite id. | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.40 | 1 January 2027 | Version aligned to the 0.0.40 / grammar v1.3 artifact and release set 0.3.0; added section 7 fixture plan and recorded results for the five post-V1 positive samples and seven post-V1 negative rejects under the existing five suites (`GX-CON-POS-01` 146/146, `GX-CON-NEG-01` 151/151 with 28/41 templates observed, `GX-CON-AMB-01` 2/2, `GX-CON-RT-01` 146/146, `GX-CON-CAN-01` 146/146); suite definitions unchanged. | THEMIS-GRAMMAR-CONF-001 |
