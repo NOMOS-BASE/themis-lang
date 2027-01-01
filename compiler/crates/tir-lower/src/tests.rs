@@ -2807,6 +2807,75 @@ fn capability_class_grant_audit_and_attenuate_round_trip() {
 }
 
 #[test]
+fn derived_capability_is_revoked_at_scope_exit_after_consumption() {
+    // The derived capability is moved into `use_cap` inside the scope; the
+    // lexical scope exit then emits capability_revoke for the derived handle.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn use_cap (move v: capability fs) -> capability fs effects none do
+    ret v
+  end
+  fn run (c: capability fs) -> Int effects filesystem do
+    let mut answer: Int = 0
+    scope s do
+      let d: capability fs = attenuate c { read }
+      use_cap(move d)
+      answer = 1
+    end
+    ret answer
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let run = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("run"))
+        .expect("run");
+    let derive = instruction_of_kind(run, "capability_derive");
+    let revoke = instruction_of_kind(run, "capability_revoke");
+    assert_eq!(
+        revoke.get("value").and_then(Value::as_str),
+        derive.get("id").and_then(Value::as_str),
+        "the scope exit revokes the derived capability handle"
+    );
+}
+
+#[test]
+fn returned_derived_capability_is_transferred_not_revoked() {
+    // Returning a derived capability transfers it to the caller; the callee
+    // must not emit a capability_revoke for the returned handle.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn narrow (c: capability fs) -> capability fs effects filesystem do
+    let local: capability fs = attenuate c { read }
+    ret local
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let narrow = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("narrow"))
+        .expect("narrow");
+    assert!(narrow.get("regions").is_some());
+    for region in narrow
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                assert_ne!(
+                    instruction.get("kind").and_then(Value::as_str),
+                    Some("capability_revoke"),
+                    "a returned capability handle must remain live for the caller"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn region_and_arena_alloc_round_trip() {
     let items = r#"  fn region_use (heap: Allocator) -> Int effects memory_mutate do
     region rr alloc heap do

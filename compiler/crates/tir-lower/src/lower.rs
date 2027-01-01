@@ -2004,6 +2004,16 @@ struct ScopeFrame {
     ret_blocks: Vec<(usize, usize)>,
 }
 
+/// One lexical scope for capability values (function body, region, task or
+/// `scope` statement). `derived` holds `capability_derive` instruction ids
+/// minted in the scope, which are revoked when the scope exits. The live
+/// capability-value map is snapshotted on entry so a derived handle never
+/// outlives its lexical binding.
+struct CapabilityScope {
+    derived: Vec<String>,
+    saved_values: HashMap<String, String>,
+}
+
 struct Lowerer<'a> {
     function: &'a TypedFunction,
     ast_fn: &'a FnDecl,
@@ -2057,6 +2067,18 @@ struct Lowerer<'a> {
     /// module.conversion_relations by lower_module.
     extra_relations: Vec<(String, Value, Value)>,
     next_extra_relation: u64,
+    /// Lexical capability scopes for source-level `capability_revoke`.
+    capability_scopes: Vec<CapabilityScope>,
+    /// Inline capability value aliases (`let`/assignment result -> value) so
+    /// a returned capability can be recognised even through moves and rebinds.
+    capability_aliases: HashMap<String, String>,
+    /// Stack of indices into `capability_scopes` at task entry, so a task-local
+    /// `ret` revokes only capabilities derived inside the task.
+    task_capability_bases: Vec<usize>,
+    /// Deferred revocations at return blocks. A function or task return may
+    /// leave through blocks whose pending task joins are emitted later; finish
+    /// appends these revocations after all joins.
+    return_revokes: Vec<((usize, usize), String)>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -2103,6 +2125,10 @@ impl<'a> Lowerer<'a> {
             emitted_failure_relation: None,
             extra_relations: Vec::new(),
             next_extra_relation: 0,
+            capability_scopes: Vec::new(),
+            capability_aliases: HashMap::new(),
+            task_capability_bases: Vec::new(),
+            return_revokes: Vec::new(),
         }
     }
 
@@ -2325,6 +2351,7 @@ impl<'a> Lowerer<'a> {
         pending: &[String],
         structured: bool,
         name: &str,
+        revokes: &[String],
     ) {
         for task in pending {
             self.emit_instr_at(
@@ -2339,6 +2366,16 @@ impl<'a> Lowerer<'a> {
                 loc,
                 "scope_join",
                 vec![("scope", string(name))],
+                Self::unit_type(),
+            );
+        }
+        // Lexical revocation runs after the scope's tasks are joined, so a
+        // task can still use a capability derived in the enclosing scope.
+        for id in revokes.iter().rev() {
+            self.emit_instr_at(
+                loc,
+                "capability_revoke",
+                vec![("value", string(id))],
                 Self::unit_type(),
             );
         }
@@ -2427,6 +2464,8 @@ impl<'a> Lowerer<'a> {
                 // binder passes the derived handle instead of the boundary
                 // grant handle.
                 if let Some(capability) = capability_binding {
+                    self.capability_aliases
+                        .insert(instruction_id.clone(), value_id);
                     self.capability_values.insert(capability, instruction_id);
                 }
                 Ok(())
@@ -2450,12 +2489,53 @@ impl<'a> Lowerer<'a> {
                 );
                 self.env_assign(&target.binding.name, instruction_id.clone());
                 if let Some(capability) = capability_binding {
+                    self.capability_aliases
+                        .insert(instruction_id.clone(), value_id);
                     self.capability_values.insert(capability, instruction_id);
                 }
                 Ok(())
             }
             TypedStmtKind::Ret { value } => {
                 let value_id = self.lower_expr(value)?;
+                // A capability value returned from a task or function is
+                // transferred to the caller and must stay live. Resolve a
+                // local binding or explicit move to the derived handle id.
+                let escaped = if capability_name_of_ty(&value.ty).is_some() {
+                    let mut handle = value_id.clone();
+                    let mut seen = HashSet::new();
+                    while let Some(source) = self.capability_aliases.get(&handle) {
+                        if !seen.insert(handle.clone()) {
+                            break;
+                        }
+                        handle = source.clone();
+                    }
+                    Some(handle)
+                } else {
+                    None
+                };
+                // Revoke every capability derived in the lexical scopes that
+                // this return leaves. Scope frames inside the current task are
+                // processed innermost-first; outer tasks keep their values.
+                // The instructions are deferred to finish (see return_revokes)
+                // so task joins emitted at the return block run first.
+                let base = if self.task_body_depth > 0 {
+                    self.task_capability_bases.last().copied().unwrap_or(0)
+                } else {
+                    0
+                };
+                let loc = self.current;
+                let mut revokes: Vec<String> = Vec::new();
+                for frame in self.capability_scopes[base..].iter_mut().rev() {
+                    let derived = std::mem::take(&mut frame.derived);
+                    for id in derived.into_iter().rev() {
+                        if escaped.as_deref() != Some(id.as_str()) {
+                            revokes.push(id);
+                        }
+                    }
+                }
+                for id in revokes {
+                    self.return_revokes.push((loc, id));
+                }
                 // Every active scope opened in the current task context must
                 // join its pending tasks before this return leaves the scope.
                 for frame in self.scope_stack.iter_mut().rev() {
@@ -2622,15 +2702,26 @@ impl<'a> Lowerer<'a> {
             ret_blocks: Vec::new(),
         });
         self.pending_task_joins.push(Vec::new());
+        self.capability_scopes.push(CapabilityScope {
+            derived: Vec::new(),
+            saved_values: self.capability_values.clone(),
+        });
         self.lower_stmts(body)?;
         let body_terminated = self.block_terminated() || self.scope_terminated;
         let frame = self.scope_stack.pop().expect("scope frame");
         let pending = self.pending_task_joins.pop().unwrap_or_default();
+        let capability_scope = self.capability_scopes.pop().expect("capability scope");
         let mut emitted_blocks: Vec<(usize, usize)> = Vec::new();
         let had_ret_blocks = !frame.ret_blocks.is_empty();
         for loc in frame.ret_blocks {
             if !emitted_blocks.contains(&loc) {
-                self.emit_scope_exit_joins_at(loc, &pending, frame.structured, &frame.name);
+                self.emit_scope_exit_joins_at(
+                    loc,
+                    &pending,
+                    frame.structured,
+                    &frame.name,
+                    &capability_scope.derived,
+                );
                 emitted_blocks.push(loc);
             }
         }
@@ -2639,8 +2730,15 @@ impl<'a> Lowerer<'a> {
         // nested scope), the enclosing continuation block is unreachable; do
         // not duplicate the exit joins there.
         if !had_ret_blocks && !emitted_blocks.contains(&current) {
-            self.emit_scope_exit_joins_at(current, &pending, frame.structured, &frame.name);
+            self.emit_scope_exit_joins_at(
+                current,
+                &pending,
+                frame.structured,
+                &frame.name,
+                &capability_scope.derived,
+            );
         }
+        self.capability_values = capability_scope.saved_values;
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -2673,6 +2771,12 @@ impl<'a> Lowerer<'a> {
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
         self.env.push(HashMap::new());
+        self.task_capability_bases
+            .push(self.capability_scopes.len());
+        self.capability_scopes.push(CapabilityScope {
+            derived: Vec::new(),
+            saved_values: self.capability_values.clone(),
+        });
         self.task_body_depth += 1;
         let mut lower_error: Result<(), String> = Ok(());
         for stmt in body {
@@ -2689,6 +2793,18 @@ impl<'a> Lowerer<'a> {
         }
         self.task_body_depth -= 1;
         lower_error?;
+        self.task_capability_bases.pop();
+        let capability_scope = self.capability_scopes.pop().expect("capability scope");
+        if !self.block_terminated() {
+            for id in capability_scope.derived.iter().rev() {
+                self.emit_instr(
+                    "capability_revoke",
+                    vec![("value", string(id))],
+                    Self::unit_type(),
+                );
+            }
+        }
+        self.capability_values = capability_scope.saved_values;
         self.env.pop();
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
@@ -2746,11 +2862,26 @@ impl<'a> Lowerer<'a> {
         self.region_stack
             .push((kind, name.to_string(), allocator.to_string()));
         self.env.push(HashMap::new());
+        self.capability_scopes.push(CapabilityScope {
+            derived: Vec::new(),
+            saved_values: self.capability_values.clone(),
+        });
         for stmt in body {
             self.lower_stmt(stmt)?;
         }
         self.env.pop();
         self.region_stack.pop();
+        let capability_scope = self.capability_scopes.pop().expect("capability scope");
+        if !self.block_terminated() {
+            for id in capability_scope.derived.iter().rev() {
+                self.emit_instr(
+                    "capability_revoke",
+                    vec![("value", string(id))],
+                    Self::unit_type(),
+                );
+            }
+        }
+        self.capability_values = capability_scope.saved_values;
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -3603,7 +3734,7 @@ impl<'a> Lowerer<'a> {
                 let parent_id = self.env_lookup(parent).ok_or_else(|| {
                     format!("attenuate parent {:?} is not bound during lowering", parent)
                 })?;
-                Ok(self.emit_instr(
+                let id = self.emit_instr(
                     "capability_derive",
                     vec![
                         ("parent", string(&parent_id)),
@@ -3614,7 +3745,11 @@ impl<'a> Lowerer<'a> {
                         ),
                     ],
                     ty_to_tir(&expr.ty)?,
-                ))
+                );
+                if let Some(frame) = self.capability_scopes.last_mut() {
+                    frame.derived.push(id.clone());
+                }
+                Ok(id)
             }
         }
     }
@@ -4214,6 +4349,39 @@ impl<'a> Lowerer<'a> {
         mut self,
         function_id: &str,
     ) -> Result<(Value, Vec<Value>, Vec<(String, Value, Value)>), String> {
+        // Deferred lexical revocations at return blocks are appended after all
+        // task joins and scope joins that lower_scope recorded on those blocks.
+        let return_revokes = std::mem::take(&mut self.return_revokes);
+        for (loc, id) in return_revokes {
+            let value_id = self.new_value();
+            self.regions[loc.0].blocks[loc.1]
+                .instructions
+                .push(object(vec![
+                    ("kind", string("capability_revoke")),
+                    ("id", string(&value_id)),
+                    ("value", string(&id)),
+                    ("type", Self::unit_type()),
+                ]));
+        }
+        // A function body that falls through without `ret` revokes the
+        // capabilities derived in the function scope before the unreachable
+        // terminator that finish installs.
+        if let Some(frame) = self.capability_scopes.pop() {
+            let loc = self.current;
+            if self.regions[loc.0].blocks[loc.1].terminator.is_none() {
+                for id in frame.derived.into_iter().rev() {
+                    let value_id = self.new_value();
+                    self.regions[loc.0].blocks[loc.1]
+                        .instructions
+                        .push(object(vec![
+                            ("kind", string("capability_revoke")),
+                            ("id", string(&value_id)),
+                            ("value", string(&id)),
+                            ("type", Self::unit_type()),
+                        ]));
+                }
+            }
+        }
         for region in &mut self.regions {
             for block in &mut region.blocks {
                 if block.terminator.is_none() {
@@ -4271,6 +4439,10 @@ impl<'a> Lowerer<'a> {
         self.current = (body_region, entry_block);
         let entry_block_id = self.block_id(body_region, entry_block);
         self.push_depth_check(&entry_block_id);
+        self.capability_scopes.push(CapabilityScope {
+            derived: Vec::new(),
+            saved_values: HashMap::new(),
+        });
         let mut seen_names: HashSet<String> = HashSet::new();
         if self.function.params.len() != self.ast_fn.params.len() {
             return Err(format!(

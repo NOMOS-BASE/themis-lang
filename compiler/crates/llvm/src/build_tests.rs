@@ -2970,17 +2970,19 @@ fn test_capability_grant_library_metadata_and_asm() {
 fn test_capability_derive_and_revoke_lowering_and_runtime() {
     // Source: a boundary grant is attenuated to read only (TIR
     // capability_derive); two host capability checks observe the derived handle
-    // (1 before the injected revoke, 0 after it). The test injects a
-    // capability_revoke instruction between the two calls (no source construct
-    // emits it yet) and asserts that the native executable observes the revoked
-    // handle: exit status 0 means before == 1 and after == 0.
+    // (1 before the revoke, 0 after it). Source lowering now emits
+    // capability_revoke automatically at lexical scope exit; the test also
+    // injects an earlier revoke between the two calls so the native executable
+    // observes the handle die mid-scope: exit status 0 means before == 1 and
+    // after == 0, and the automatic exit revoke is idempotent on a dead handle.
     let dir = TmpDir::new("cap-derive-revoke");
     let manifest_path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../std/host-bindings.json");
     let host_bindings = parse_host_bindings(&fs::read(&manifest_path).unwrap()).unwrap();
 
     // Library source (no program entry): the attenuate expression lowers to
-    // capability_derive and, before the revoke injection, no revoke is emitted.
+    // capability_derive and the function return emits the lexical
+    // capability_revoke for the derived handle.
     let lib_src = dir.path().join("cap_derive_lib.themis");
     fs::write(
         &lib_src,
@@ -3003,13 +3005,14 @@ fn test_capability_derive_and_revoke_lowering_and_runtime() {
         lib.assembly_text
     );
     assert!(
-        !lib.assembly_text.contains("_themis_rt_capability_revoke"),
+        lib.assembly_text.contains("_themis_rt_capability_revoke"),
         "{}",
         lib.assembly_text
     );
 
     // Program source: two host capability checks on the derived handle; a
-    // capability_revoke instruction is injected between them below.
+    // capability_revoke instruction is additionally injected between them
+    // below, while the automatic lexical revoke is emitted at the return.
     let src = dir.path().join("cap_derive_main.themis");
     fs::write(
         &src,
