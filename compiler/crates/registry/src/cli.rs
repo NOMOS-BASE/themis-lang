@@ -21,7 +21,8 @@ use crate::json::{canonical, canonical_string, is_token_form};
 use crate::records::SCHEMA_VERSION;
 use crate::server::{
     self, ServeConfig, DEFAULT_BIND, DEFAULT_DRAIN_TIMEOUT_MS, DEFAULT_MAX_BODY_BYTES,
-    DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_ROOT, MAX_DRAIN_TIMEOUT_MS, MAX_TIMEOUT_MS,
+    DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_RESPONSE_TIMEOUT_MS, DEFAULT_ROOT, MAX_DRAIN_TIMEOUT_MS,
+    MAX_TIMEOUT_MS,
 };
 
 const DEFAULT_CLIENT_TIMEOUT_MS: u64 = 10_000;
@@ -31,7 +32,8 @@ themis-registry <command> [options]
 
 Commands:
   serve --root DIR [--bind 127.0.0.1:0] [--token TOKEN] [--admin-token TOKEN]
-        [--read-only] [--max-body-bytes N] [--request-timeout-ms N] [--drain-timeout-ms N]
+        [--read-only] [--max-body-bytes N] [--request-timeout-ms N]
+        [--response-timeout-ms N] [--drain-timeout-ms N]
   publish --registry URL --package DIR [--token TOKEN] [--timeout-ms N]
   fetch --registry URL --name NAME --version VERSION --out DIR [--timeout-ms N]
   verify --registry URL --name NAME [--version VERSION] [--timeout-ms N]
@@ -210,6 +212,7 @@ fn cmd_serve(args: &[String]) -> Result<()> {
             "admin-token",
             "max-body-bytes",
             "request-timeout-ms",
+            "response-timeout-ms",
             "drain-timeout-ms",
         ],
         &["read-only"],
@@ -233,6 +236,17 @@ fn cmd_serve(args: &[String]) -> Result<()> {
             request_timeout_ms, MAX_TIMEOUT_MS
         )));
     }
+    let response_timeout_ms =
+        parse_u64(&flags, "response-timeout-ms", DEFAULT_RESPONSE_TIMEOUT_MS)?;
+    if response_timeout_ms == 0 {
+        return Err(usage_error("--response-timeout-ms must be at least 1"));
+    }
+    if response_timeout_ms > MAX_TIMEOUT_MS {
+        return Err(usage_error(format!(
+            "--response-timeout-ms {} exceeds the {} ms limit",
+            response_timeout_ms, MAX_TIMEOUT_MS
+        )));
+    }
     let drain_timeout_ms = parse_u64(&flags, "drain-timeout-ms", DEFAULT_DRAIN_TIMEOUT_MS)?;
     if drain_timeout_ms > MAX_DRAIN_TIMEOUT_MS {
         return Err(usage_error(format!(
@@ -246,6 +260,7 @@ fn cmd_serve(args: &[String]) -> Result<()> {
     config.read_only = flags.has("read-only");
     config.max_body_bytes = max_body_bytes;
     config.request_timeout_ms = request_timeout_ms;
+    config.response_timeout_ms = response_timeout_ms;
     config.drain_timeout_ms = drain_timeout_ms;
     server::serve(config)
 }
@@ -599,5 +614,23 @@ mod tests {
     fn unknown_command_is_usage() {
         assert_eq!(run(&["bogus".to_string()]), 2);
         assert_eq!(run(&["--help".to_string()]), 0);
+    }
+
+    #[test]
+    fn response_timeout_flag_is_bounded() {
+        let base = [
+            "serve".to_string(),
+            "--root".to_string(),
+            "/tmp/themis-registry-flag-test".to_string(),
+            "--bind".to_string(),
+            "127.0.0.1:0".to_string(),
+            "--response-timeout-ms".to_string(),
+        ];
+        let mut zero = base.to_vec();
+        zero.push("0".to_string());
+        assert_eq!(run(&zero), 2);
+        let mut too_large = base.to_vec();
+        too_large.push("3600001".to_string());
+        assert_eq!(run(&too_large), 2);
     }
 }

@@ -368,12 +368,83 @@ pub fn reason_phrase(status: u16) -> &'static str {
     }
 }
 
+/// Outcome of writing one HTTP response under the response-write deadline.
+/// The server observes this outcome and reports failures on standard error
+/// instead of discarding them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WriteError {
+    /// The whole response head and body did not fit in the response-write
+    /// deadline (for example a client that stopped reading).
+    Timeout,
+    /// The connection failed while the response was being written.
+    Io(String),
+}
+
+impl std::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WriteError::Timeout => write!(f, "timed out"),
+            WriteError::Io(reason) => write!(f, "I/O error ({})", reason),
+        }
+    }
+}
+
+fn write_error_from_http(error: HttpError) -> WriteError {
+    match error {
+        HttpError::Timeout => WriteError::Timeout,
+        HttpError::BadRequest(message)
+        | HttpError::TooLarge(message)
+        | HttpError::Connection(message) => WriteError::Io(message),
+    }
+}
+
+/// Write all of `bytes` before `deadline`, deriving each per-call socket write
+/// timeout from the remaining budget. This keeps the response head and body
+/// inside one wall-clock response-write deadline instead of reusing the
+/// request-read deadline or resetting a per-call timeout on every partial
+/// write.
+fn write_all_until(
+    stream: &mut TcpStream,
+    mut bytes: &[u8],
+    deadline: Instant,
+) -> std::result::Result<(), WriteError> {
+    while !bytes.is_empty() {
+        set_write_deadline(stream, deadline).map_err(write_error_from_http)?;
+        match stream.write(bytes) {
+            Ok(0) => return Err(WriteError::Io("write returned zero bytes".to_string())),
+            Ok(count) => bytes = &bytes[count..],
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) if io_error_kind(&error) => {
+                if Instant::now() >= deadline {
+                    return Err(WriteError::Timeout);
+                }
+            }
+            Err(error) => return Err(WriteError::Io(error.kind().to_string())),
+        }
+    }
+    Ok(())
+}
+
+/// Write one complete HTTP/1.1 response under a response-write deadline that
+/// is separate from the request-read deadline. `timeout` is the total budget
+/// for the head, the body and the final flush. The stream is switched to
+/// blocking mode and each write timeout is derived from the remaining budget.
 pub fn write_response(
     stream: &mut TcpStream,
     status: u16,
     content_type: &str,
     body: &[u8],
-) -> std::io::Result<()> {
+    timeout: Duration,
+) -> std::result::Result<(), WriteError> {
+    stream.set_nonblocking(false).map_err(|error| {
+        WriteError::Io(format!(
+            "cannot switch socket to blocking mode: {}",
+            error.kind()
+        ))
+    })?;
+    let deadline = Instant::now()
+        .checked_add(timeout)
+        .ok_or_else(|| WriteError::Io("response timeout is too large".to_string()))?;
     let head = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n",
         status,
@@ -381,9 +452,16 @@ pub fn write_response(
         content_type,
         body.len()
     );
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(body)?;
-    stream.flush()
+    write_all_until(stream, head.as_bytes(), deadline)?;
+    write_all_until(stream, body, deadline)?;
+    set_write_deadline(stream, deadline).map_err(write_error_from_http)?;
+    stream.flush().map_err(|error| {
+        if io_error_kind(&error) {
+            WriteError::Timeout
+        } else {
+            WriteError::Io(error.kind().to_string())
+        }
+    })
 }
 
 /// A parsed loopback registry base URL.
@@ -724,5 +802,82 @@ mod tests {
         assert!(parse_headers(&["Content-Length : 5"]).is_err());
         assert!(parse_headers(&["Bad Header: 1"]).is_err());
         assert!(parse_headers(&["X-Test: a\u{0007}b"]).is_err());
+    }
+
+    #[test]
+    fn response_write_succeeds_within_its_deadline() {
+        use std::io::Read;
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(addr).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let body = b"{\"ok\":true}";
+        write_response(
+            &mut server,
+            200,
+            "application/json",
+            body,
+            Duration::from_millis(500),
+        )
+        .unwrap();
+        drop(server);
+        let mut response = Vec::new();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        client.read_to_end(&mut response).unwrap();
+        let text = String::from_utf8(response).unwrap();
+        assert!(
+            text.starts_with("HTTP/1.1 200 OK\r\n"),
+            "response: {}",
+            text
+        );
+        assert!(text.ends_with("{\"ok\":true}"), "response: {}", text);
+    }
+
+    #[test]
+    fn response_write_times_out_against_a_non_reading_peer() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = TcpStream::connect(addr).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let body = vec![b'x'; 16 * 1024 * 1024];
+        let started = Instant::now();
+        let error = write_response(
+            &mut server,
+            200,
+            "application/octet-stream",
+            &body,
+            Duration::from_millis(50),
+        )
+        .unwrap_err();
+        assert_eq!(error, WriteError::Timeout);
+        assert!(started.elapsed() < Duration::from_secs(5));
+        drop(client);
+    }
+
+    #[test]
+    fn response_write_reports_io_error_when_the_peer_is_gone() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = TcpStream::connect(addr).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        drop(client);
+        let body = vec![b'x'; 8 * 1024 * 1024];
+        let error = write_response(
+            &mut server,
+            200,
+            "application/octet-stream",
+            &body,
+            Duration::from_millis(500),
+        )
+        .unwrap_err();
+        match error {
+            WriteError::Io(reason) => assert!(!reason.is_empty(), "empty I/O reason"),
+            WriteError::Timeout => panic!("closed peer should not report a write timeout"),
+        }
     }
 }

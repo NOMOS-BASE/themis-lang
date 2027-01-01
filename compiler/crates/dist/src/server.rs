@@ -41,6 +41,7 @@ pub const DEFAULT_BIND: &str = "127.0.0.1:0";
 pub const DEFAULT_MAX_BODY_BYTES: usize = 64 * 1024;
 pub const DEFAULT_MAX_TIMEOUT_MS: u64 = 30_000;
 pub const DEFAULT_REQUEST_TIMEOUT_MS: u64 = 5000;
+pub const DEFAULT_RESPONSE_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_DRAIN_TIMEOUT_MS: u64 = 5000;
 pub const MAX_CLIENT_TIMEOUT_MS: u64 = 3_600_000;
 /// Upper bound on `--max-timeout-ms` and `--request-timeout-ms`.
@@ -61,6 +62,7 @@ pub struct ServeConfig {
     pub max_body_bytes: usize,
     pub max_timeout_ms: u64,
     pub request_timeout_ms: u64,
+    pub response_timeout_ms: u64,
     pub drain_timeout_ms: u64,
 }
 
@@ -73,6 +75,7 @@ impl ServeConfig {
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             max_timeout_ms: DEFAULT_MAX_TIMEOUT_MS,
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
+            response_timeout_ms: DEFAULT_RESPONSE_TIMEOUT_MS,
             drain_timeout_ms: DEFAULT_DRAIN_TIMEOUT_MS,
         }
     }
@@ -90,6 +93,7 @@ struct ServerState {
     max_body_bytes: usize,
     max_timeout_ms: u64,
     request_timeout: Duration,
+    response_timeout: Duration,
     drain_timeout_ms: u64,
     port: u16,
     active: Mutex<BTreeMap<String, Active>>,
@@ -501,6 +505,39 @@ fn route(state: &ServerState, request: &Request) -> Result<(u16, Value)> {
     }
 }
 
+/// Deterministic diagnostic text for a failed response write. The outcome is
+/// reported on standard error; the connection is then closed.
+fn response_write_failure_message(error: &http::WriteError, timeout: Duration) -> String {
+    match error {
+        http::WriteError::Timeout => format!(
+            "response write failed: timed out after {} ms",
+            timeout.as_millis()
+        ),
+        http::WriteError::Io(reason) => format!("response write failed: I/O error ({})", reason),
+    }
+}
+
+fn report_response_write_error(error: &http::WriteError, timeout: Duration) {
+    eprintln!(
+        "themis-dist: {}",
+        response_write_failure_message(error, timeout)
+    );
+}
+
+fn write_http_response(
+    stream: &mut TcpStream,
+    state: &ServerState,
+    status: u16,
+    content_type: &str,
+    body: &[u8],
+) {
+    if let Err(error) =
+        http::write_response(stream, status, content_type, body, state.response_timeout)
+    {
+        report_response_write_error(&error, state.response_timeout);
+    }
+}
+
 fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
     match http::read_request(&mut stream, state.request_timeout, state.max_body_bytes) {
         Ok(request) => {
@@ -516,7 +553,7 @@ fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
                     (status, http::error_body(&error))
                 }
             };
-            let _ = http::write_response(&mut stream, status, "application/json", &body);
+            write_http_response(&mut stream, &state, status, "application/json", &body);
         }
         Err(error) => {
             let dist_error = http::http_error_to_dist(&error, state.request_timeout);
@@ -526,7 +563,7 @@ fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
             } else {
                 dist_error.status
             };
-            let _ = http::write_response(&mut stream, status, "application/json", &body);
+            write_http_response(&mut stream, &state, status, "application/json", &body);
         }
     }
 }
@@ -641,6 +678,21 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
             ),
         ));
     }
+    if config.response_timeout_ms == 0 {
+        return Err(DistError::new(
+            crate::error::DIST_ERR_USAGE,
+            "--response-timeout-ms must be at least 1",
+        ));
+    }
+    if config.response_timeout_ms > MAX_TIMEOUT_MS {
+        return Err(DistError::new(
+            crate::error::DIST_ERR_USAGE,
+            format!(
+                "--response-timeout-ms {} exceeds the {} ms limit",
+                config.response_timeout_ms, MAX_TIMEOUT_MS
+            ),
+        ));
+    }
     if config.drain_timeout_ms > MAX_DRAIN_TIMEOUT_MS {
         return Err(DistError::new(
             crate::error::DIST_ERR_USAGE,
@@ -657,6 +709,7 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
         max_body_bytes: config.max_body_bytes,
         max_timeout_ms: config.max_timeout_ms,
         request_timeout: Duration::from_millis(config.request_timeout_ms),
+        response_timeout: Duration::from_millis(config.response_timeout_ms),
         drain_timeout_ms: config.drain_timeout_ms,
         port,
         active: Mutex::new(BTreeMap::new()),
@@ -814,6 +867,21 @@ mod tests {
         assert_eq!(error.code, DIST_ERR_BIND);
         let error = parse_bind("not-an-address").unwrap_err();
         assert_eq!(error.code, DIST_ERR_USAGE);
+    }
+
+    #[test]
+    fn response_write_failure_messages_are_deterministic() {
+        assert_eq!(
+            response_write_failure_message(&http::WriteError::Timeout, Duration::from_millis(250)),
+            "response write failed: timed out after 250 ms"
+        );
+        assert_eq!(
+            response_write_failure_message(
+                &http::WriteError::Io("BrokenPipe".to_string()),
+                Duration::from_millis(250)
+            ),
+            "response write failed: I/O error (BrokenPipe)"
+        );
     }
 
     #[test]

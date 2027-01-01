@@ -7,7 +7,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -23,15 +22,13 @@ use crate::json::{
 use crate::protocol::{DispatchRequest, SCHEMA_VERSION};
 use crate::server::{
     self, ServeConfig, DEFAULT_BIND, DEFAULT_DRAIN_TIMEOUT_MS, DEFAULT_MAX_BODY_BYTES,
-    DEFAULT_MAX_TIMEOUT_MS, DEFAULT_REQUEST_TIMEOUT_MS, MAX_DRAIN_TIMEOUT_MS, MAX_TIMEOUT_MS,
+    DEFAULT_MAX_TIMEOUT_MS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_RESPONSE_TIMEOUT_MS,
+    MAX_DRAIN_TIMEOUT_MS, MAX_TIMEOUT_MS,
 };
 
 const DEFAULT_CALL_TIMEOUT_MS: u64 = 5000;
 const DEFAULT_CLIENT_TIMEOUT_MS: u64 = 10_000;
 const DEFAULT_CANCEL_AFTER_RETRY_MS: u64 = 20;
-/// Upper bound on how long a completed dispatch waits for the cancel helper
-/// thread before returning; the helper is detached if it is mid-request.
-const CANCEL_JOIN_WAIT_MS: u64 = 250;
 
 const USAGE: &str = "\
 themis-dist <command> [options]
@@ -39,7 +36,7 @@ themis-dist <command> [options]
 Commands:
   serve --config FILE [--bind 127.0.0.1:0] [--admin-token TOKEN]
         [--max-body-bytes N] [--max-timeout-ms N] [--request-timeout-ms N]
-        [--drain-timeout-ms N]
+        [--response-timeout-ms N] [--drain-timeout-ms N]
   call --node URL --export NAME [--args JSON] [--caller ID] [--capability TOKEN]
        [--request-id ID] [--timeout-ms N] [--cancel-after-ms N] [--client-timeout-ms N]
   cluster --node URL [--node URL]... --export NAME [--args JSON] [--caller ID]
@@ -262,6 +259,7 @@ fn cmd_serve(args: &[String]) -> Result<()> {
             "max-body-bytes",
             "max-timeout-ms",
             "request-timeout-ms",
+            "response-timeout-ms",
             "drain-timeout-ms",
         ],
         &[],
@@ -287,12 +285,15 @@ fn cmd_serve(args: &[String]) -> Result<()> {
     let max_timeout_ms = bounded_timeout(&flags, "max-timeout-ms", DEFAULT_MAX_TIMEOUT_MS)?;
     let request_timeout_ms =
         bounded_timeout(&flags, "request-timeout-ms", DEFAULT_REQUEST_TIMEOUT_MS)?;
+    let response_timeout_ms =
+        bounded_timeout(&flags, "response-timeout-ms", DEFAULT_RESPONSE_TIMEOUT_MS)?;
     let drain_timeout_ms = bounded_drain(&flags)?;
     let mut config = ServeConfig::new(bind, config_path);
     config.admin_token = admin_token;
     config.max_body_bytes = max_body_bytes;
     config.max_timeout_ms = max_timeout_ms;
     config.request_timeout_ms = request_timeout_ms;
+    config.response_timeout_ms = response_timeout_ms;
     config.drain_timeout_ms = drain_timeout_ms;
     server::serve(config)
 }
@@ -319,8 +320,7 @@ fn run_dispatch(
             let cancel_capability = capability.to_string();
             let cancel_request_id = request.request_id.clone();
             let cancel_timeout = client_timeout_ms.min(500).max(100);
-            let (finished_tx, finished_rx) = mpsc::channel::<()>();
-            let handle = thread::spawn(move || {
+            let helper = thread::spawn(move || {
                 let body = || {
                     // Wait until the delay elapses, polling the done flag so a
                     // fast dispatch never leaves a lingering thread.
@@ -362,15 +362,14 @@ fn run_dispatch(
                     }
                 };
                 body();
-                let _ = finished_tx.send(());
             });
             let outcome = client.dispatch(&request);
             done.store(true, Ordering::SeqCst);
-            // Do not block the success path on a cancel helper that is inside
-            // its own bounded HTTP request: wait briefly, then detach it. The
-            // helper observes `done` and exits after its request or retry sleep.
-            let _ = finished_rx.recv_timeout(Duration::from_millis(CANCEL_JOIN_WAIT_MS));
-            drop(handle);
+            // Do not join the cancel helper on either outcome. The helper
+            // observes `done` and exits after its in-flight request (bounded
+            // by its own client timeout) or its retry sleep; the command
+            // returns as soon as the dispatch itself completes.
+            drop(helper);
             let response = outcome?;
             print_json(&response)
         }
@@ -668,6 +667,24 @@ mod tests {
         assert!(indexes.iter().all(|index| *index < 3));
         assert!(run(&["bogus".to_string()]) == 2);
         assert!(run(&["--help".to_string()]) == 0);
+    }
+
+    #[test]
+    fn response_timeout_flag_is_bounded() {
+        let base = [
+            "serve".to_string(),
+            "--config".to_string(),
+            "/tmp/themis-dist-flag-test.json".to_string(),
+            "--bind".to_string(),
+            "127.0.0.1:0".to_string(),
+            "--response-timeout-ms".to_string(),
+        ];
+        let mut zero = base.to_vec();
+        zero.push("0".to_string());
+        assert_eq!(run(&zero), 2);
+        let mut too_large = base.to_vec();
+        too_large.push("3600001".to_string());
+        assert_eq!(run(&too_large), 2);
     }
 
     #[test]

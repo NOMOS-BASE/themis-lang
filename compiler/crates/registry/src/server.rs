@@ -37,6 +37,7 @@ pub const DEFAULT_BIND: &str = "127.0.0.1:0";
 pub const DEFAULT_ROOT: &str = ".themis/registry";
 pub const DEFAULT_MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 pub const DEFAULT_REQUEST_TIMEOUT_MS: u64 = 5000;
+pub const DEFAULT_RESPONSE_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_DRAIN_TIMEOUT_MS: u64 = 5000;
 /// Upper bound on `--request-timeout-ms` and the client `--timeout-ms`.
 pub const MAX_TIMEOUT_MS: u64 = 3_600_000;
@@ -53,6 +54,7 @@ pub struct ServeConfig {
     pub read_only: bool,
     pub max_body_bytes: usize,
     pub request_timeout_ms: u64,
+    pub response_timeout_ms: u64,
     pub drain_timeout_ms: u64,
 }
 
@@ -66,6 +68,7 @@ impl ServeConfig {
             read_only: false,
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             request_timeout_ms: DEFAULT_REQUEST_TIMEOUT_MS,
+            response_timeout_ms: DEFAULT_RESPONSE_TIMEOUT_MS,
             drain_timeout_ms: DEFAULT_DRAIN_TIMEOUT_MS,
         }
     }
@@ -78,6 +81,7 @@ struct ServerState {
     read_only: bool,
     max_body_bytes: usize,
     request_timeout: Duration,
+    response_timeout: Duration,
     drain_timeout_ms: u64,
     port: u16,
     stop: AtomicBool,
@@ -454,6 +458,39 @@ fn route(state: &ServerState, request: &Request) -> Result<(u16, Reply)> {
     }
 }
 
+/// Deterministic diagnostic text for a failed response write. The outcome is
+/// reported on standard error; the connection is then closed.
+fn response_write_failure_message(error: &http::WriteError, timeout: Duration) -> String {
+    match error {
+        http::WriteError::Timeout => format!(
+            "response write failed: timed out after {} ms",
+            timeout.as_millis()
+        ),
+        http::WriteError::Io(reason) => format!("response write failed: I/O error ({})", reason),
+    }
+}
+
+fn report_response_write_error(error: &http::WriteError, timeout: Duration) {
+    eprintln!(
+        "themis-registry: {}",
+        response_write_failure_message(error, timeout)
+    );
+}
+
+fn write_http_response(
+    stream: &mut TcpStream,
+    state: &ServerState,
+    status: u16,
+    content_type: &str,
+    body: &[u8],
+) {
+    if let Err(error) =
+        http::write_response(stream, status, content_type, body, state.response_timeout)
+    {
+        report_response_write_error(&error, state.response_timeout);
+    }
+}
+
 fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
     match http::read_request(&mut stream, state.request_timeout, state.max_body_bytes) {
         Ok(request) => {
@@ -475,7 +512,7 @@ fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
                     (status, "application/json", http::error_body(&error))
                 }
             };
-            let _ = http::write_response(&mut stream, status, content_type, &body);
+            write_http_response(&mut stream, &state, status, content_type, &body);
         }
         Err(error) => {
             let registry_error = match &error {
@@ -494,7 +531,7 @@ fn handle_connection(state: Arc<ServerState>, mut stream: TcpStream) {
             } else {
                 registry_error.status
             };
-            let _ = http::write_response(&mut stream, status, "application/json", &body);
+            write_http_response(&mut stream, &state, status, "application/json", &body);
         }
     }
 }
@@ -568,6 +605,21 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
             ),
         ));
     }
+    if config.response_timeout_ms == 0 {
+        return Err(RegistryError::new(
+            REG_ERR_SCHEMA,
+            "response-timeout-ms must be at least 1",
+        ));
+    }
+    if config.response_timeout_ms > MAX_TIMEOUT_MS {
+        return Err(RegistryError::new(
+            crate::error::REG_ERR_USAGE,
+            format!(
+                "response-timeout-ms {} exceeds the {} ms limit",
+                config.response_timeout_ms, MAX_TIMEOUT_MS
+            ),
+        ));
+    }
     if config.drain_timeout_ms > MAX_DRAIN_TIMEOUT_MS {
         return Err(RegistryError::new(
             crate::error::REG_ERR_USAGE,
@@ -585,6 +637,7 @@ fn build_state(config: &ServeConfig, port: u16) -> Result<Arc<ServerState>> {
         read_only: config.read_only,
         max_body_bytes: config.max_body_bytes.max(1),
         request_timeout: Duration::from_millis(config.request_timeout_ms),
+        response_timeout: Duration::from_millis(config.response_timeout_ms),
         drain_timeout_ms: config.drain_timeout_ms,
         port,
         stop: AtomicBool::new(false),
@@ -722,6 +775,21 @@ mod tests {
         assert!(host_is_loopback("localhost"));
         assert!(host_is_loopback("::1"));
         assert!(!host_is_loopback("evil.example"));
+    }
+
+    #[test]
+    fn response_write_failure_messages_are_deterministic() {
+        assert_eq!(
+            response_write_failure_message(&http::WriteError::Timeout, Duration::from_millis(250)),
+            "response write failed: timed out after 250 ms"
+        );
+        assert_eq!(
+            response_write_failure_message(
+                &http::WriteError::Io("BrokenPipe".to_string()),
+                Duration::from_millis(250)
+            ),
+            "response write failed: I/O error (BrokenPipe)"
+        );
     }
 
     #[test]
