@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.4.0  
+**Version:** 0.5.0  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -954,3 +954,4 @@ The governing principle is:
 | 0.2.1 | 1 January 2027 | PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no language rule, §1, §19.1 or §20 AC-12 value changed (DR-LDS-O15 revision 2 pins stand: oracle TIR 0.0.9, ruleset `themis-verify.obligations.v3` 0.2.0, seed-1 baseline `report_content_hash` `b1f599bd4e30fb8ce4347d7fd178726b737907d4cadec357603d6fad8e210aa4`, thresholds unchanged). | THEMIS-LANG-LDS-001 |
 | 0.3.0 | 1 January 2027 | MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; §3.4 records the grammar artifact at version 0.0.40 (grammar v1.3, 125 keywords, 11 reserved excluded words) and the bounded post-V1 extension syntax of decision [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
 | 0.4.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.4.0; version header aligned to 0.4.0; §3.4 records the published grammar artifact 0.0.40 (grammar v1.3) and TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission remains 0.0.9); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
+| 0.5.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; §3.4 records the published grammar artifact 0.0.40 (grammar v1.3) and TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission remains 0.0.9); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |

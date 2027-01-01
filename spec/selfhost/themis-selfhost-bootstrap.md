@@ -1,11 +1,11 @@
-# Themis Self-Hosted Compiler Bootstrap, version 0.5.0
+# Themis Self-Hosted Compiler Bootstrap, version 0.6.0
 
 ## Companion artifact: the SB-0.1 subset compiler plus the R1/R2/R3 full-language extension written in Themis, the stage0/stage1/stage2/stage3 bootstrap protocol, fixed-point checks, launcher boundary and declared limits
 
 **Document ID:** THEMIS-SELFHOST-001  
-**Version:** 0.5.0  
+**Version:** 0.6.0  
 **Status:** Normative companion artifact; additive post-V1 bounded self-hosted bootstrap path; the V1 non-self-hosted compiler is unchanged  
-**Date:** 1 January 2027  
+**Date:** 2 January 2027  
 **Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1-R4 full-language front-end extension, R5 post-V1 IFC/refinement subset and R6.0-R6.6 bounded checker acceptance (59/59 corpus; section 8.4): declared SB-0.1 fragment, R1-R4 extension (section 8.2-8.3), R5 post-V1 subset and R6 checker (section 8.4), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)) bootstrap backend post-V1 track  
 **Companion artifacts:** [THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md) (bootstrap backend and TIR), [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) (source language), [THEMIS-GRAMMAR-001 v1.3](../grammar/themis-grammar-v1.md) (source syntax), [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) (TIR schema and canonical form 0.0.9), [THEMIS-ABI-001](../abi/themis-abi-arm64.md) (fat `Text` value, default heap handle and host runtime symbols)  
@@ -34,8 +34,11 @@ simple scope regions, and the module termination clause), and R4 (bounded: expor
 MINOR additive extension: it adds front-end coverage and evidence without
 changing the stage0/stage1/stage2/stage3 protocol, the launcher boundary, the
 bootstrap recursion budget or any V1 decision. Version 0.5.0 adds the R5 post-V1
-IFC/refinement subset and the R6.0-R6.6 bounded selfhost checker (registered
-diagnostics with spans; 59/59 bounded acceptance corpus on stage1 and stage2). Full V1
+IFC/refinement subset and the R6.0-R6.5 bounded selfhost checker under the earlier
+40-case acceptance corpus. Version 0.6.0 adds the bounded R6.6 traits/impls/coherence
+and generic-inference slice and publishes the clean R6.6 evidence (registered
+diagnostics with spans; 59/59 bounded acceptance corpus on stage1 and stage2; canonical
+447/447, full-language corpus 340/340 and workspace bridge 16/16 clean records). Full V1
 self-hosting, a full borrow/lifetime/effect/coherence checker, diagnostic-text
 and exact-span parity, and source maps remain outside this version (section 8
 declared gaps). The plain-language
@@ -712,8 +715,8 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-SELFHOST-001` |
-| Artifact version | `0.5.0` |
-| Bootstrap subset | SB-0.1 plus R1-R4 full-language extension, R5 post-V1 IFC/refinement subset, and R6.0-R6.5 checker acceptance (40/40 bounded corpus; stage1 and stage2) |
+| Artifact version | `0.6.0` |
+| Bootstrap subset | SB-0.1 plus R1-R4 full-language extension, R5 post-V1 IFC/refinement subset, and R6.0-R6.6 checker acceptance (59/59 bounded corpus; stage1 and stage2) |
 | Emitted TIR | TIR schema and canonical form `0.0.9` (the implementation also accepts TIR `0.0.10` per-module external references from imports stage 2b/2c; selfhost output remains canonical 0.0.9) |
 | Compiler source module | `selfhost_compiler` (`selfhost.compiler`); exported `compile_program(Text, Allocator) -> Text` and `check_program(Text, Allocator) -> Text` |
 | Launcher | `selfhost/launcher.c`; ABI fat `Text`; default heap handle 0; supports `--json --check FILE` (length-bounded output search) and `--jobs`/`--memory-limit` resource flags (last value wins) |
@@ -721,9 +724,9 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Bootstrap recursion budget | 4,000,000 frames in the compiler's own TIR metadata; default 1024 for emitted programs |
 | Stage tools | `themis-lower`, `themis-build`, `tir-check` (Rust, stage0) and `/usr/bin/clang` (macOS ARM64 link) |
 | Corpus | 9 SB-0.1 programs under `examples/` and `tests/selfhost/programs/` plus 31 positive (28 native executables + 3 libraries), 16 negative and 4 `negative_postv1` R1-R5 programs under `tests/selfhost/corpus/` (340 corpus checks); 59-case R6 typecheck corpus (9 positive, 50 negative; 36 distinct codes, including the R6.6 slice); negative `examples/invalid.themis` |
-| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; `tests/selfhost/RESULTS.*`; dirty tree; pre-R6.6 record, re-run after R6.6 pending tracked refresh), full-language corpus **340/340** (`tests/selfhost/corpus/RESULTS.*`; re-verified after R6.6); canonical revision `c2818d63fd896131c14b44b5a0bb612e51291602`, corpus revision `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12` (refresh at freeze); R6 checker **59/59** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`) |
-| Option A aggregate | `selfhost/compiler.themis` generated from `selfhost/src/` fragments + `ORDER.txt` + `_template.themis`; `scripts/build_selfhost.py --check` ok; sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes |
-| Fixed point (current) | stage1==stage2 TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes); stage2==stage3 object sha256 `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`; stage1 lowered TIR `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes); stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169` |
+| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; `tests/selfhost/RESULTS.*`; clean at `f9b935e987ca49cc007803231638bec5d066f997`, `RESULTS` committed at `0ae29f0`), full-language corpus **340/340** (`tests/selfhost/corpus/RESULTS.*`; clean at `b4e198f9a0e5fc9e96da701474076ecb307bbe16`, `RESULTS` committed at `87dc24e`), workspace bridge **16/16** (clean at `0ae29f0fdccd65ddac9710a2f91439831c91322a`, `RESULTS` committed at `b4e198f`); R6 checker **59/59** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`) |
+| Option A aggregate | `selfhost/compiler.themis` generated from 7 `selfhost/src/` fragments (including `55_r66_traits.themis`) + `ORDER.txt` + `_template.themis`; `scripts/build_selfhost.py --check` ok; 369,295 bytes, sha256 `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`; the pre-R6.6 aggregate was 321,855 bytes sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` |
+| Fixed point (current) | stage1==stage2 TIR sha256 `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes); stage2==stage3 object sha256 `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8`; stage1 lowered TIR `9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd` (24,100,669 bytes); stage1 object `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
 | Design record | [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md) |
 | Coverage matrix | [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md) |
 | Decision records | DR-IDX-D34, DR-ARCH-D11 |
@@ -762,6 +765,7 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | 0.3.0 | 1 January 2027 | MINOR additive R3 full-language extension for the v0.4.0 release: capability/grant declarations and grant parameters, attenuation and lexical capability_revoke, identity conversion relations with propagate/convert_to, Region/linear/atomic/borrow/slice/fn/capability types, move/borrow, atomic load/store/cas, fn values with fn_ref/call_indirect, simple scope regions, and module termination abort; 7 new native positives / 5 negatives (21 positive / 13 negative total); declared partials remain for tasks/cancel/checkpoint, non-identity conversion execution (LLVM backend), general traits/impls, and capability entry_grants metadata; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 | 0.4.0 | 1 January 2027 | MINOR additive bounded R4 extension for the next release: `export const`, `low_level` blocks/module flags, `dispatch` with exported-target validation, and `load`/`unload` `unsupported_construct` TIR markers (TIR-only); plus reviewer fixes for conservative capability revoke, grant boundary/audit propagation, exported capability runtime grant, coverage obligations absent and corrected negatives; 7 new positives / 2 negatives (28 positive / 15 negative total); declared gaps remain for general traits/impls/generics and monomorphization, forward refs/nested patterns, scope task/cancel/checkpoint, load/unload native execution, post-V1 syntax and R6 checks/diagnostics/spans; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 | 0.5.0 | 1 January 2027 | MINOR additive R5/R6 working record for the next release: R5 post-V1 IFC/refinement parsing/erasure and honest rejection of handlers/dependent/detached/special forms; R6.0-R6.5 selfhost type/ownership/borrow/capability/scope/error checker with registered span-carrying diagnostics and `--json --check` launcher mode, **40/40** bounded typecheck corpus on stage1 and stage2; full-language corpus **340/340**, canonical suite **447/447**, Option A aggregate sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`; ABI 0.6.0 / 69 host runtime symbols / 149 bindings; declared R6 limits (not a full borrow/lifetime/effect/coherence checker; no diagnostic-text/exact-span parity or source maps) and no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
+| 0.6.0 | 2 January 2027 | MINOR additive R6.6 slice and clean evidence record for release set 0.5.0: traits/impls/coherence and generic-inference acceptance (`55_r66_traits.themis`) with `COH-*`/`TYP-*` diagnostics; typecheck corpus grows from 40 to **59/59** (9 positive, 50 negative; 36 distinct codes; 5 built+run, 4 check-only) on stage1 and stage2; clean canonical **447/447** at `f9b935e` (`RESULTS` committed `0ae29f0`), full-language corpus **340/340** at `b4e198f` (`RESULTS` committed `87dc24e`) and workspace bridge **16/16** at `0ae29f0` (`RESULTS` committed `b4e198f`); 7-fragment Option A aggregate 369,295 bytes sha256 `7f3dba60...`; fixed point TIR `af024902...` (24,810,615 bytes) and object `dcbc015e...`; declared R6 limits (`COH-ORPHAN`, `COH-GEN-OVERLAP`, trait/impl method bodies, generic record/enum types, diagnostic-text/span parity and compiler-source checker acceptance remain open); no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 
 
 ## 8. R1, R2 and R3 full-language extension (published in versions 0.2.0 and 0.3.0)
@@ -1002,9 +1006,9 @@ scope `task`/cancel/`join`/`checkpoint`; native `load`/`unload`; post-V1 syntax;
 tier (selfhost type/borrow/linearity/effects/capabilities checks, registered diagnostics,
 source spans/source maps). Full V1 language self-hosting is not claimed.
 
-### 8.4 R5 post-V1 subset and R6.0-R6.6 bounded checker acceptance (working record for version 0.5.0)
+### 8.4 R5 post-V1 subset and R6.0-R6.6 bounded checker acceptance (published in version 0.6.0)
 
-**Status:** Working record; not a release and not full V1 self-hosting or a full checker.
+**Status:** Published in version 0.6.0; bounded acceptance evidence and not full V1 self-hosting or a full checker.
 R5 accepts `secret T`/`declassify`/`refine T where expr` and erases them to the underlying
 TIR type (matching stage0; `post_v1_ifc_refinement` exits 42) and honestly rejects
 user effects/handlers, dependent fn/arrays, detached task and `impl special` (stage1 exit 1
@@ -1018,7 +1022,7 @@ move-of-borrowed, mutable/shared borrow alias and dangling-local-reference check
 sibling task access/data-race analysis and R6.5 error-model propagation/conversion cases
 are implemented.
 
-**R6.6 bounded slice (post-0.5.0 working-tree addition, not yet in a release):** a new
+**R6.6 bounded slice (added in version 0.6.0):** a new
 fragment `selfhost/src/55_r66_traits.themis` adds generic function parameter binding and
 call inference (pattern unification over the text type codes, `TYP-CONFLICTING-INFERENCE`
 for conflicting bindings, `TYP-UNRESOLVED-INFERENCE` for unbound return parameters),
@@ -1064,12 +1068,14 @@ corrected negatives, dispatch export pre-scan with `dispatch_forward`, executabl
 `composite_ret`/`branch_derive`, TIR-only revoke/load-unload fixtures, documented
 conservative revoke and coverage heuristic).
 
-**R5/R6 evidence (working tree, 1 January 2027; R6.6 re-run 2 January 2027):** full-language
-gate **340/340** checks (re-run after the R6.6 slice: pass, 340/340); canonical suite
-**447/447** checks = 105 SB-0.1 + 340 corpus + 1 generator check + 1 gate (pre-R6.6
-recorded revisions `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12` corpus and
-`c2818d63fd896131c14b44b5a0bb612e51291602` canonical, dirty tree; refresh at freeze);
-R6 checker **59/59** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`).
+**R5/R6 evidence (published in version 0.6.0; clean records, 2 January 2027):**
+full-language gate **340/340** checks (clean at `b4e198f9a0e5fc9e96da701474076ecb307bbe16`,
+`RESULTS` committed at `87dc24e`); canonical suite **447/447** checks = 105 SB-0.1 +
+340 corpus + 1 generator check + 1 gate (clean at
+`f9b935e987ca49cc007803231638bec5d066f997`, `RESULTS` committed at `0ae29f0`);
+workspace bridge **16/16** checks (clean at `0ae29f0fdccd65ddac9710a2f91439831c91322a`,
+`RESULTS` committed at `b4e198f`); R6 checker **59/59** on stage1 and stage2
+(`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`).
 Host runtime/ABI boundary is ABI **0.6.0** with **69** closed host runtime symbols and
 149 bindings in `std/host-bindings.json`; TIR 0.0.10 acceptance for per-module external
 references is stage0-only (selfhost output remains deterministic canonical 0.0.9). Full
@@ -1105,22 +1111,32 @@ SIGALRM exit 124). `THEMIS_SELFHOST_MEMORY_LIMIT_MB` (0 disables only the local 
 The runtime allocation ledger is indexed by allocator so `release_allocator` is linear
 rather than scanning every live record per arena destroy. Runner stage1/stage2/stage3
 builds pass `--host-bindings std/host-bindings.json`; the gates were run with
-`--memory-limit 3072 --jobs 2`. Measured: stage1 self-compile 1.75-2.04 GB peak RSS in
-12-14 s (down from ~27 GB+swap before the streaming fix); stage2 self-compile ~2.04 GB in
-12.6 s; stage1==stage2 TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d`
-(22,917,571 bytes); stage2==stage3 object sha256
-`d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`; stage1 lowered TIR
-`232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes);
-stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`.
+`--memory-limit 3072 --jobs 2`. Clean R6.6 fixed point: stage1==stage2 TIR sha256
+`af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes);
+stage2==stage3 object sha256
+`dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8`; stage1 lowered TIR
+`9c2d0cf432cf77e0d14226fc96b5ed8e3265d318477a70d52ac128fdcb1ed0fd` (24,100,669 bytes);
+stage1 object `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391`.
+The pre-R6.6 fixed point was TIR `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d`
+(22,917,571 bytes) and object `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`,
+with stage1 lowered TIR `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d`
+(22,259,585 bytes) and stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`.
 
-Current-tree re-measure (with the allocator-indexed resource ledger, `--memory-limit 3072 --jobs 2`, TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d`): stage1 **2,034,991,104 bytes peak RSS / 12.778 s**; stage2 **2,035,040,256 bytes / 12.602 s**. The Option A aggregate is regenerated from `selfhost/src/`; real modules and a self-contained backend plan are tracked in [the self-contained backend plan](../../docs/design/selfhost-self-contained-backend-plan.md).
+Memory and compile-time evidence: the earlier allocator-indexed re-measure (with the
+allocator-indexed resource ledger, `--memory-limit 3072 --jobs 2`, pre-R6.6 TIR sha256
+`adfd1b66...`) recorded stage1 **2,034,991,104 bytes peak RSS / 12.778 s** and stage2
+**2,035,040,256 bytes / 12.602 s**. The optimized host-runtime archive baseline at clean
+revision `a6963c1` (`tests/runtime-perf/BASELINE.md`) records stage1 self-compile
+**11.85 s / 2.03 GB RSS** with the same pre-R6.6 TIR and byte-identical TIR between opt0 and
+opt2 archives. The Option A aggregate is regenerated from `selfhost/src/`; real modules and
+a self-contained backend plan are tracked in [the self-contained backend plan](../../docs/design/selfhost-self-contained-backend-plan.md).
 
 **Workspace bridge (stage-5 preparation):** `tests/selfhost/run_workspace_suite.py`
 uses stage0 `themis-build --workspace tests/selfhost/workspace --check --emit-merged-source`
 to resolve the import graph and emit one canonical linked single module, then compiles
-that module with stage1 and stage2. Recorded result: 16/16 checks at revision
-`591122a57a1b05c60284db15740dae198009ebae` (dirty tree); stage0 emitted 999 bytes of
-merged source; workspace stage1==stage2 TIR sha256
+that module with stage1 and stage2. Clean recorded result: 16/16 checks at revision
+`0ae29f0fdccd65ddac9710a2f91439831c91322a` (`RESULTS` committed at `b4e198f`); stage0
+emitted 999 bytes of merged source; workspace stage1==stage2 TIR sha256
 `1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796` (9,238 bytes), native
 exit 42. This is a bridge only: the selfhost parser does not yet consume `import`,
 qualified names or interface records; stage0 remains the module resolver until the

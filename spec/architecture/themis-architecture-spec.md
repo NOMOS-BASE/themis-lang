@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.4.0  
+**Version:** 0.5.0  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -839,3 +839,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.2.1 | 1 January 2027 | PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no decision value, status or normative rule changed. | THEMIS-ARCH-LANG-001 |
 | 0.3.0 | 1 January 2027 | MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; the additive post-V1 companion artifacts (LSP 0.1.0, registry 0.1.1, distributed runtime 0.1.1) and the bounded post-V1 language extensions of decision [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
 | 0.4.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.4.0; version header aligned to 0.4.0; the additive post-0.3.0 increments (ABI 0.6.0 with 69 host runtime symbols, TIR schema 0.0.10 published (54 instruction kinds; 50 positive + 46 negative = 96 fixture files; no-import V1 emission stays 0.0.9), registry 0.1.2 and distributed 0.1.3, selfhost 0.5.0 working record) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
+| 0.5.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; the additive post-0.4.0 increments (package-aware build driver and `themis.build_plan.v2`, R9 syscall target runtime and Themis-owned driver, runtime R3 memory accounting, optimized host-runtime archive, selfhost 0.6.0 with R6.6 and refreshed TCB manifests) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |

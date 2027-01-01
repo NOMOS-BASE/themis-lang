@@ -5,6 +5,27 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
+Post-0.4.0 / release 0.5.0 note: this document remains the historical independent
+audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
+addendum recorded in section 10 (commit `6c45e91`; no blocking finding). Release set
+0.5.0 (2 January 2027) is a MINOR release-set milestone that adds no gate; its
+increments are recorded in [CHANGELOG 0.5.0](../../CHANGELOG.md#050---2027-01-02),
+the [build plan](../plan/build-plan.md) 0.5.0 record and the
+[release notes](../releases/v0.5.0.md). The 0.3.0 audit and the 0.4.0 addendum do
+not cover those 0.5.0 increments. Release set 0.5.0 is final at this commit; the
+annotated tag `v0.5.0` and GitHub release are created by the maintainer after the
+independent 0.5.0 audit addendum is appended. The independent 0.5.0 audit addendum
+is not yet recorded at this commit: reviewer-dev appends it to this file after the
+release commit (build-plan lead-update item), and no 0.5.0 audit sign-off is claimed
+here. Final release-engine evidence at source revision `a6a24bf`: 37/37 conformance
+suites (0 failed, 1028.8 s); `cargo test --workspace --no-fail-fast` 2217 passed /
+0 failed / 0 ignored across 172 test binaries; E14 mutation clean at `a6a24bf`
+(129/129/0/0; 125/125 rules; 275856 ms; report SHA-256 `f8dbebd3...`; report commit
+`f9b935e`); `cargo fmt --all --check` is not clean on several new files (formatting
+residual declared). TCB manifests are refreshed for the LLVM driver source digest
+`0eac7bc4...`; selfhost is THEMIS-SELFHOST-001 0.6.0 with clean canonical 447/447,
+corpus 340/340 and workspace 16/16 records and R6.6 typecheck 59/59.
+
 Post-0.3.0 / release 0.4.0 note: this document is the historical independent
 audit of release set 0.3.0 at the frozen release tree. Release set 0.4.0
 (2 January 2027) is a MINOR release-set milestone that adds no gate; its

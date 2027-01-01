@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.4.0  
+**Version:** 0.5.0  
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -541,3 +541,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.2.1 — 1 January 2027: PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases.
 - 0.3.0 — 1 January 2027: MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases and the mutation campaign re-run leaves no surviving mutant.
 - 0.4.0 — 2 January 2027: MINOR (release-set milestone): 0.4.0 working release set; version header aligned to 0.4.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is unchanged and the E14 mutation re-anchor for 0.4.0 is pending final verification.
+- 0.5.0 — 2 January 2027: MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases and the E14 mutation campaign is clean at `a6a24bf` (report SHA-256 `f8dbebd3ae4394ba7a71b22280dc3e113b6c8bcb17a0a648907d28051e6d0fd6`; 275856 ms), re-anchored in [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) revision 3.

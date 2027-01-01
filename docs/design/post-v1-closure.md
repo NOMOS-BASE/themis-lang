@@ -784,3 +784,83 @@ is finalized (2 January 2027) and none of these is a new gate re-record.
   [post-v1-audit.md](post-v1-audit.md) (commit `6c45e91`; no blocking finding).
   No new release version beyond 0.4.0 is set; the next release version remains
   undecided.
+
+## 12. Post-0.4.0 release-set 0.5.0 status
+
+Sections 1 to 10 remain the measured release-set 0.3.0 audit; section 11 records the
+release-set 0.4.0 status and remains history. This section records the additive
+post-0.4.0 increments included in release set 0.5.0. Release set 0.5.0 is finalized
+(2 January 2027); no new gate, work package or decision record is created.
+
+- **Package-aware build driver and build plan v2.** `themis-build --workspace`
+  consumes the canonical package module table (schema 1.0/1.1) with
+  `--lock`/`--store`/`--root-dir`, checks module header IDs against the table, and
+  emits `themis.build_plan.v2` with root manifest/content hashes, lock and
+  module-table hashes, package records, module package/table bindings and extracted
+  interface/import hashes (`c258d9a`). The v1 plan remains unchanged for
+  prototype-manifest and directory-scan workspaces. `tests/imports` records 50 of 50
+  cases (11 positive, 37 negative) and `tests/packages` 66 of 66 cases (including 10
+  driver cases). Limits: not build provenance; object digests and per-artifact
+  package fields are not bound; data-only packages are omitted from plan `packages`;
+  schema 1.1 module entries carry no interface pins; `themis-interface workspace`
+  does not consume the table; merged lowering remains the default; no runtime loader.
+- **R9 syscall target runtime and Themis-owned driver.** The Mach-O emitter now
+  produces a syscall-only target runtime core (startup/argv, `write`, `exit`, `mmap`
+  allocator, `Text` concatenation, `rt_*` reserved calls) and a broader TIR subset;
+  TIR-mode images are 66,560 bytes (template mode 16,640 bytes). `tests/selfcontained`
+  records 13 target cases (12 supported + 1 fail-closed), 13 audited artifacts PASS
+  and 12 target hashes; the Themis-owned driver (`driver_fragment.themis` plus
+  entry/runtime assembly; `themis-driver` 477,088 bytes) passes 13 driver cases with
+  12 outputs byte-identical to the C-harness path (`ca00452`). The R9 chain verifier
+  (`2d27957`) records 24/24 mock self-tests only; its real run fails closed with
+  `COMPILE-FAIL`. Limits: the driver is stage0/clang-built with `libSystem` and is
+  not a Tier A0 target; no `compile <source> -o` CLI, no C1/C2/C3 fixed point, no
+  clean-env compile path or clean VM; R9.0-R9.7 remain unimplemented and no
+  self-contained compiler claim is made.
+- **Runtime R3 memory accounting.** VM module/frame/environment/value accounting
+  exits 70 (`RES-E-MEMORY-QUOTA`); post environment/frame/value accounting exits 70;
+  dist request/result payload accounting maps overrun to `DIST-ERR-RESOURCE` with the
+  node alive; host-runtime adds memory-pressure/swap sampling at task checkpoints and
+  `try_reserve` for argument/environment copies and handle-table growth (`ff04900`).
+  `cargo test -p themis-host-runtime` records 152 passing tests; VM/post/dist record
+  35/23/49 crate tests. Remaining gaps: exact per-allocation tracking, post
+  replay/task/report JSON, dist parsed buffers and temporary expressions,
+  per-invocation overrides/records, real pressure tests and low-cap soak.
+- **Optimized host-runtime archive and performance.** Production archives build with
+  `-C opt-level=2 -C codegen-units=1`, are byte-deterministic for the fixed basename,
+  export the same 69 ABI 0.6.0 symbols and shrink from 21,457,168 to 19,663,496
+  bytes; `tests/runtime-perf` records 24/24 deterministic checks; the non-normative
+  baseline at clean `a6963c1` records archive-linked scheduler 1.26x, fallback fs
+  1.56x, TCP 1.17x, TLS 1.05x, direct fs 1.07x and allocator churn 2.0x, with
+  selfhost stage1 compile 13.23 s → 11.85 s and byte-identical TIR `adfd1b66...`.
+  `tests/native` records 147/147 with 65 executable hash pins refreshed at `a6a24bf`;
+  `lto=fat` is measured but not adopted; PGO/SIMD/async/exec-bridge are investigation
+  only and the baseline is non-normative.
+- **Selfhost R6.6.** THEMIS-SELFHOST-001 0.6.0 adds the bounded R6.6
+  traits/impls/coherence and generic-inference slice (`b84a745`); typecheck corpus
+  59/59 (9 positive, 50 negative; 36 distinct codes; 5 build/run, 4 check-only) on
+  stage1 and stage2. Clean records: canonical 447/447 at `f9b935e` (`RESULTS`
+  committed `0ae29f0`), corpus 340/340 at `b4e198f` (`RESULTS` committed `87dc24e`),
+  workspace 16/16 at `0ae29f0` (`RESULTS` committed `b4e198f`); 7 fragments
+  369,295 bytes sha256 `7f3dba60...`; fixed point TIR 24,810,615 bytes sha256
+  `af024902...` and object sha256 `dcbc015e...`. `COH-ORPHAN`, `COH-GEN-OVERLAP`,
+  trait/impl method bodies, generic record/enum types, diagnostic-text/exact-span
+  parity, full registered-diagnostics parity, TIR spans/source maps and full checker
+  acceptance on the compiler source remain open; no full V1 self-hosting claim.
+- **TCB, mutation and final verification.** The three design and three seed TCB
+  manifests are refreshed for the changed LLVM driver source (`c258d9a`; LLVM digest
+  `0eac7bc4...`). E14 mutation is clean at measured revision `a6a24bf` (report commit
+  `f9b935e`): 129/129/0/0, 125/125 rules, 275856 ms (132592/85432/57814), report
+  SHA-256 `f8dbebd3ae4394ba7a71b22280dc3e113b6c8bcb17a0a648907d28051e6d0fd6`;
+  DR-ASR-D15 revision 3 is re-anchored and THEMIS-POLICY-001 remains 0.0.6
+  (release-set pin 0.5.0 candidate). Final release-engine evidence at `a6a24bf`:
+  conformance 37/37 suites passed, 0 failed, 1028.8 s; `cargo test --workspace
+  --no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries;
+  `cargo fmt --all --check` is not clean on several new files (formatting residual
+  declared; no formatting-clean claim). Release set 0.5.0 is finalized; the
+  annotated tag `v0.5.0` and GitHub release are created by the maintainer after the
+  independent 0.5.0 audit addendum is appended. The independent 0.4.0 audit addendum
+  remains recorded in section 10 of [post-v1-audit.md](post-v1-audit.md); the
+  independent 0.5.0 audit addendum is handled separately per the build-plan
+  lead-update item and is not claimed recorded at this commit. No new release
+  version beyond 0.5.0 is set; the next release version remains undecided.
