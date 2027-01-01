@@ -430,7 +430,7 @@ def write_results(suite, ok, out_dir):
     lines.append("payloads, general patterns (wildcard, ident catch-all, int, bool, variant binders, record")
     lines.append("fields, ok/err, some/none), Float, general Option and Bytes (library + C driver). It is")
     lines.append("not the full V1 language; remaining constructs are tracked in")
-    lines.append("`internal/selfhost-full-matrix.md`. The self-hosted compiler still lacks a type checker,")
+    lines.append("the selfhost full-language coverage matrix (working tracking record). The self-hosted compiler still lacks a type checker,")
     lines.append("registered diagnostics, capabilities/effects, generics/traits/impls and the other R2-R5")
     lines.append("rows; the stage0 Rust backend/runtime remain the trusted seed and backend.")
     lines.append("")

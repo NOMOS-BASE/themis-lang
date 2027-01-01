@@ -712,7 +712,7 @@ def write_results(suite, ok, out_dir):
     lines.append("The self-hosted compiler implements the declared SB-0.1 bootstrap subset plus the R1")
     lines.append("full-language extension (Result, enums with payloads, general patterns, Float, general")
     lines.append("Option, Bytes, and the R1 negative cases checked by the R1 full-corpus runner); see")
-    lines.append("`docs/design/selfhost-bootstrap.md` and `internal/selfhost-full-matrix.md`. It is not")
+    lines.append("`docs/design/selfhost-bootstrap.md` and the selfhost full-language coverage matrix (working tracking record). It is not")
     lines.append("a full self-hosted Themis compiler; R2-R5 rows remain open.")
     lines.append("The C launcher (`selfhost/launcher.c`) performs only file I/O around the exported")
     lines.append("`compile_program(Text, Allocator) -> Text` function; parsing, checks and TIR emission")

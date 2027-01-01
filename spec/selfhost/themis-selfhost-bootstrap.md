@@ -21,7 +21,10 @@ self-hosted compiler bootstrap path of the post-V1 expansion. Version 0.1.0
 records exactly the declared bootstrap subset SB-0.1, the stage0/stage1/stage2
 build protocol and stage3 object-identity check, the fixed-point evidence on the
 declared corpus, the launcher I/O boundary, the bootstrap recursion budget and
-the declared limits.
+the declared limits. **Section 8 is a working addendum recording the R1
+extension (Result, enums, general patterns, Float, general Option, Bytes) on the
+current working tree; it does not change version 0.1.0 and requires a release
+version bump and re-anchor by the owning release process.**
 
 It does not change the V1 compiler host or architecture. Under
 [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) and
@@ -710,3 +713,65 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.1.0 | 1 January 2027 | Initial publication of THEMIS-SELFHOST-001: the declared SB-0.1 subset; Themis-authored compiler `selfhost/compiler.themis`; C I/O launcher; stage0/stage1/stage2 bootstrap with stage3 object-identity check; fixed-point equations on a 9-program corpus and the compiler self-source; `tir-check` validation and execution agreement; bootstrap recursion budget 4,000,000 frames; recorded 105-of-105 pass; declared limits and non-goals. | THEMIS-SELFHOST-001 |
+
+
+## 8. R1 extension working addendum (not a published version)
+
+**Status:** Working-tree record of the R1 extension; the published artifact version remains
+0.1.0 and sections 1-7 remain the 0.1.0 SB-0.1 record. Per section 7.2, promoting the compiler
+beyond SB-0.1 requires a new artifact version; this addendum is the technical record for that
+promotion and is not a release. The owning release process must bump the artifact version and
+update cross-references when re-anchoring.
+
+**R1 scope added to the self-hosted front end** (the full construct matrix and remaining
+gaps are tracked in the working selfhost coverage matrix outside the published docs; the
+declared gaps are listed at the end of this section): `Float` (`f64`) decimal literals `d.d`, f64 arithmetic
+and comparisons; `Bytes` type, `bytes_from_text`, `text_from_bytes`, `bytes_len`, `bytes_get`,
+`bytes_slice`, `bytes_concat`, and `bytes_eq` for `eq`/`ne`; `Result<O, E>` with `ok`/`err`
+constructors and general `Option<T>` with `some`/`none`; user `enum` declarations with payload
+variants, variant constructors (`variant`), and `variant_payload` binders; a general pattern
+matcher for wildcard `_`, identifier catch-all, integer, boolean and string (TIR-emission only)
+literals, enum variants with binders/`_` payload wildcards, record patterns with ident/wildcard
+fields (`scrutinee_field`), `ok`/`err`, and `some`/`none`, including conversion nodes,
+conversion relations and failure-path records for `err`/`none`. Array/tuple type syntax and
+type JSON are accepted but R1 has no array/tuple expression constructor or element access.
+Match block ordering was corrected and the general matcher allocates its join block before arm
+blocks (a producer-chosen block-id difference from stage0); R1 programs are verified by
+execution agreement, `tir-check`, and byte-identical stage1/stage2 TIR rather than by the
+SB-0.1 structural projection, which remains the nine-program SB-0.1 differential check.
+
+**R1 evidence and recorded run (working tree, 1 January 2027):**
+
+- R1 gate: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass, **83 of 83 checks**;
+  seven positive programs (six native executables: `result_ok_err` 43, `enums` 44,
+  `patterns_themis` 35, `patterns_catchall` 42, `float_arith` 42, `option_general` 42; one
+  Bytes library `bytes_lib` 42 with a generated C driver) and three negative programs
+  (`bad_enum_syntax`, `bad_pattern_syntax`, `unknown_type`) rejected by stage1 (`ERROR:` +
+  exit 1, no output) and by the stage0 checker. Results:
+  `tests/selfhost/corpus/RESULTS.json` and `RESULTS.md`.
+- Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` invokes the R1 gate with
+  `--no-write --json` and merges its checks (`r1::` prefix and one `r1_full_corpus_suite`
+  check): pass, **189 of 189 checks** = 105 SB-0.1 checks + 83 R1 checks + 1 R1 gate check.
+  Recorded at revision `697d9453d4...` with a working tree that also carries other tasks'
+  uncommitted changes (`working_tree_dirty: true`); the release owner must re-anchor this
+  record on a clean tree. Results: `tests/selfhost/RESULTS.json` and `RESULTS.md`.
+- Fixed-point artifacts at the R1 working record: stage0-lowered selfhost TIR 5,370,744 bytes
+  sha256 `4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861`; stage1 object
+  `7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba`; stage1 self TIR == stage2
+  self TIR 5,596,306 bytes sha256
+  `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b`; stage2 object == stage3
+  object `c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c`.
+- The compiler source remains in SB-0.1 (so the Themis-authored compiler still compiles its
+  own source); the R1 features are accepted from user source and emitted as TIR. The stage0
+  Rust seed, LLVM backend, host runtime, `tir-check` and launcher remain unchanged and are not
+  self-hosted.
+
+**R1 declared gaps (not full V1 self-hosting):** `const` evaluation; `let` inference; `panic`
+and expression statements; multi-effect lists; `arena`/`alloc`; array/tuple constructors and
+element access; `move`/`borrow`/`linear`/`atomic`/`slice`/`Region`; capabilities, grants,
+attenuation and `entry_grants`; `propagate`/`convert_to` with conversion relations;
+traits/impls/generics and monomorphization; `low_level`; `scope`/`task`/`cancel`/`checkpoint`;
+`dispatch`/`load`/`unload`; function values/`call_indirect`; `termination`; post-V1 syntax
+(`secret`, `declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume,
+`detached task`, `impl special`); type/borrow checking; registered diagnostics; source spans
+and source maps. Full V1 language self-hosting is not claimed.
