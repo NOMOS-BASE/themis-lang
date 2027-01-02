@@ -25,9 +25,9 @@ historical, not 0.8.0 measurements. TCB manifests are unchanged; `cargo fmt --al
 audit addenda do not cover the 0.8.0 increments. Release set 0.8.0 is finalized as an
 experimental candidate at this commit; the annotated tag `v0.8.0` and GitHub release
 are created by the maintainer after the independent 0.8.0 audit addendum is appended.
-The independent 0.8.0 audit addendum is pending reviewer and is not yet recorded at
-this commit: reviewer-dev appends it after the release commit and the lead replaces
-the build-plan lead-update line with the recorded confirmation. The S29 memory
+The independent 0.8.0 audit addendum is recorded in section 14. It is scoped to the
+0.8.0 experimental-candidate release at release commit `8b323e8`; it does not replace
+the 0.3.0 whole-repo audit or the 0.4.0-0.7.0 addenda. The S29 memory
 optimization was not landed and was reverted; C1 compile S peaks at ~2.62 GB RSS and
 the `themis-run` footprint guard currently blocks the C0'->C1 regression run.
 
@@ -1746,3 +1746,131 @@ memory admission and bounded network/TLS optimization. This addendum is bounded:
 it does not certify the final totals independently, does not claim a
 clean-format release, and does not claim a full self-hosted or self-contained
 compiler or a C1/C2/C3 chain.
+
+## 14. Independent 0.8.0 experimental-candidate audit addendum (2 January 2027)
+
+### 14.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.8.0 documentation audit of the release
+set that packages the S28 Option A C1 subset compiler as an **experimental
+candidate**. It is not a new whole-repo audit: sections 0 to 9 remain the
+independent 0.3.0 whole-repo audit, and sections 10 to 13 remain the 0.4.0,
+0.5.0, 0.6.0 and 0.7.0 addenda. This review relies on those results and the
+recorded S28 chain/audit evidence, including the second independent review in
+section 9 of [option-a-c1-audit.md](option-a-c1-audit.md). The audit was read-only
+except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `8b323e84e5c49939b1856e1c37ce61c661d71f23` (clean tree) |
+| Code/source revision | `01209e9a84f7b7bbc9a5ff0c0330423ec5246a64` (S28 Option A C1 subset compiler) |
+| Independent audits | first `7433c64f` (`selfcontained-dev`); second independent review `60f0727a` (`reviewer-dev`) |
+| Candidate artifacts | C0' 1,180,544 B SHA-256 `53a9a77d...`; S 122,507 B / 2,203 lines / 272 functions SHA-256 `aae5cc83...`; C1 = C2 = C3 4,767,744 B SHA-256 `c695bc46...` |
+| Evidence status | `release_evidence=false`; experimental candidate; not full V1 or full self-hosted |
+| Release-set / addendum date | 2 January 2027 / 2 January 2027 |
+
+This was a light documentation and consistency audit. No heavy C1 compile of S
+was rerun for this addendum because of the declared memory caution; the audit
+relies on the recorded S28 chain (`complete=True`, `fixed_point=True`,
+`release_evidence=false`) and first/second independent audit records. No full
+conformance, cargo or E14 mutation run was performed for 0.8.0 after S28; the
+v0.7.0 records remain historical.
+
+### 14.2 Verified release framing, pins and boundaries
+
+- **Experimental/candidate framing and evidence status.** [v0.8.0 release
+  notes](../releases/v0.8.0.md) are titled experimental candidate and state
+  `release_evidence=false`, "not a full V1 compiler", "not production-ready",
+  and "not a clean-VM/third-party-certified artifact" in the status block and
+  honest limits. [README](../../README.md), [CHANGELOG](../../CHANGELOG.md),
+  [docs hub](../README.md), [feature](../feature-roadmap.md) and
+  [technical](../technical-roadmap.md) roadmaps, [manual](../manual.md),
+  [getting started](../getting-started.md),
+  [build plan](../plan/build-plan.md) (0.0.41), [documentation
+  index](../../spec/documentation-index.md), and the six release-set documents
+  (all version 0.8.0, with 0.8.0 experimental-candidate revision rows) are
+  aligned. No current 0.8.0 release claim says `release_evidence=true` or
+  claims a full V1 self-hosted compiler.
+- **Artifact pins.** The release pages consistently record C0' **1,180,544 B,
+  SHA-256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`**;
+  source S **122,507 B / 2,203 lines / 272 functions, SHA-256
+  `aae5cc83649fcad5f36f0d7f9dcaa48d5e00ef3d4ce78bd55146a6255d707eac`**; and
+  C1 = C2 = C3 **4,767,744 B, SHA-256
+  `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`**. The
+  checked tree at `8b323e8` has S at the S28 hash (`aae5cc83...`), confirming
+  S29 is not present in the release tree.
+- **Audits, clean-env and R7/R8.** The release notes and [option-a-c1
+  audit](option-a-c1-audit.md) §10 record the first independent audit
+  (`7433c64f`) and second independent review (`60f0727a`), Tier A0 pass,
+  codesign strict/tamper `-9`, 0 source findings over 7 files, 35 clean-env
+  checks with `all_path_isolated: true` and `forbidden_tools_resolvable: false`,
+  and four fixtures at all four stages. They explicitly leave **R7 external /
+  third-party sign-off pending** and **R8 clean-VM / hidden-dependency closure
+  pending**; no clean-VM or external-certification claim is made. The release
+  does not claim a new TCB refresh or E14 run; TCB manifests are unchanged.
+- **Subset and unsupported matrix.** The release notes and audit record list
+  the supported subset (Int/Bool/Text, functions/recursion, let/assignment,
+  expression if/match, records and record-literal call arguments, field
+  access/assignment, Text operations/equality/ABI, bitwise builtins, argv/fs
+  runtime calls, region/allocator heap and the compiler's own source S) and the
+  unsupported constructs (loops, imports, traits, generics, enums, arrays,
+  bytes, closures, full match forms, string escapes, bump heap, full
+  standard-library/package/module system, TIR 0.0.10/diagnostic parity). It is
+  not the full V1 language/toolchain, and no full self-hosted V1 claim is made.
+- **Memory and S29.** The docs consistently state that C1 compile-S is O(n²)
+  and peaks at about **2.62 GB RSS** (recorded audit; reviewer run 2.21 GB), that
+  S29 memory/scalability work was **not landed and was reverted**, and that the
+  `themis-run` footprint guard (~2–3x RSS; hard ceiling about 3.67 GB on the
+  recorded host, clamping a 4096 MB request) currently blocks the C0'->C1
+  regression run. This is a candidate limitation, not a release-evidence claim.
+- **Verification boundary.** The release notes, README, CHANGELOG, build plan
+  and closure record repeatedly state that **no full conformance, cargo or E14
+  mutation run was performed for 0.8.0 after S28**, and that the v0.7.0 records
+  (39/39 conformance at 1054.1 s, `20decc6`; cargo 2253/176 at `9830f5c`;
+  mutation 129/129/0/0 at `20decc6`, report `1c86268`, SHA-256 `9c376969...`)
+  are historical and not 0.8.0 measurements. No new 0.8.0 full-suite totals are
+  claimed.
+- **Policy release-set pin.** THEMIS-POLICY-001 0.0.6 remains unchanged and
+  retains its recorded 0.7.0 release-set pin; the 0.8.0 release notes and
+  documentation index explicitly state that no policy release-set pin is
+  recorded for 0.8.0. This is an intentional unchanged-artifact statement, not a
+  missing 0.8.0 pin.
+- **Release context and known separate cleanup.** [option-a-c1-audit.md](option-a-c1-audit.md)
+  §10 (release-set 0.8.0 experimental-candidate status) and
+  [post-v1-closure.md](post-v1-closure.md) §15 align with the release notes and
+  the audit sections. The stale top-of-file status in
+  `selfhost/selfcontained/OPTION-A.md` and `selfhost/selfcontained/option_a/README.md`
+  is a known separate selfcontained-dev cleanup and is not used as a 0.8.0
+  release claim; the release pages and audit records carry the accurate S28
+  candidate status.
+
+`python3 scripts/check-docs.py` reports **12/12** rules passed at `8b323e8`.
+No blocking finding was found in the release documentation or claim boundary.
+
+### 14.3 Limits and recommendation
+
+- This addendum is a light documentation/claim audit; it does not independently
+  rerun the S28 C1 compile, full conformance, cargo, E14 mutation, TCB refresh
+  or network/perf suites. The recorded S28 chain/audit results and the prior
+  reviewer reproduction (task-115) are relied on, including the memory caution.
+- The candidate remains bounded: Option A C1 subset only, S29 not landed,
+  O(n²)/~2.62 GB compile-S footprint and footprint-guard regression block, R7
+  external sign-off pending, R8 clean-VM/hidden-dependency closure pending,
+  no full V1 or full self-hosted claim, no clean-machine or third-party
+  certification claim, and `release_evidence=false`.
+- The release documents at `8b323e8` correctly state that the independent
+  0.8.0 audit addendum was not yet recorded at that commit and identify the
+  build-plan lead-update item. The maintainer owns replacing that item and any
+  release-document wording intended to describe the tagged revision after this
+  addendum is committed.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.8.0
+experimental-candidate release documentation/claim boundary. Release set 0.8.0
+may proceed as an **experimental/candidate** release only, within the declared
+limits above. This addendum is bounded: it does not certify full V1
+self-hosting, a production/stable release, independent full-suite measurements,
+clean-VM closure or external sign-off, and `release_evidence` remains false.
