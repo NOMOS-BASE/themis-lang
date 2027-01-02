@@ -502,3 +502,12 @@ codesign strict valid. Running C1 exits 134 (SIGABRT) with no artifact
 (ret42 or S), so no C2/fixed point yet; runtime abort cause not isolated.
 Bump-heap allocation and string escapes pending. S 121,663 B / 2,190 lines /
 270 fns. No C1/C2/C3 claim.
+
+## S23: wide pool absolute addressing; C1 still aborts
+
+g_string_code uses movz/movk absolute pool address (1024+helper+2048+off)
+when helper != 980992; narrow/ext keep ADR. C0' 1,163,872 B sha256
+`cb822d8c703a1b3ceaf5cbe819f34b89e44febc11276d6a548d573a85ff330d1`;
+C1 still 9,519,104 B sha256 `d4457a8c...`; C1 still aborts 134 on run
+(ret42 or S), no artifact. Next: debug C1 startup/argv/helper offsets or
+dyld rejection with early-exit probes/trace. No C1/C2/C3 claim.

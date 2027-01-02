@@ -1660,7 +1660,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       x.nval = dst add 1
       let code_abs: Int = 16 add (x.fid mul x.stride) add x.base add text_len(x.cur)
       let delta: Int = x.helper add 2048 add off sub code_abs
-      x = g_emit(x, u32le(g_adrword(0, delta), heap), heap)
+      let absaddr: Int = 1024 add x.helper add 2048 add off
+      let hiword: Int = 4070572032 add (int_shr(absaddr, 16) mul 32)
+      x = if x.helper ne 980992 then g_emit(g_emit(x, u32le(g_movz(0, int_and(absaddr, 65535)), heap), heap), u32le(hiword, heap), heap) else g_emit(x, u32le(g_adrword(0, delta), heap), heap)
       x = g_emit(x, u32le(g_movz(1, text_len(lit)), heap), heap)
       x = g_emit(x, g_str(0, dst, heap), heap)
       x = g_emit(x, g_str8(1, dst, heap), heap)

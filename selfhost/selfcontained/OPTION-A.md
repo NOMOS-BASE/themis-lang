@@ -1017,7 +1017,34 @@ Verified wide geometry (all offsets in code/file bytes):
 - S 121,663 B / 2,190 lines / 270 functions. `self_source_clean_fail` in S5-S11 runners now accepts either clean exit 1/no artifact or exit 0 + non-empty artifact (C0' now emits C1). No C1/C2/C3 claim.
 - Likely C1 runtime-abort cause (next fix): with wide stride 32768, functions are up to ~8.9 MB from the string pool, but g_string_code emits ADR (±1 MB range) for the pool pointer; use an absolute movz/movk pair for the pool base (or pool per function) in wide mode, then retest C1.
 
-## 29. Open questions / risks
+
+## 29. S23 design notes (wide pool addressing fix; C1 still aborts)
+
+- g_string_code now uses absolute `movz x0,#lo; movk x0,#hi,lsl16` for the
+  pool pointer whenever x.helper != 980992 (wide mode): abs = 1024 +
+  helper + 2048 + off (1024 + pool_offset + off). Narrow/ext paths still use
+  ADR (helper==980992) so their bytes are unchanged. `and` must be
+  `int_and` in S (Bool `and` typing).
+- Rebuilt C0' 1,163,872 B sha256
+  `cb822d8c703a1b3ceaf5cbe819f34b89e44febc11276d6a548d573a85ff330d1`;
+  `C0' compile S` exits 0 (~16.7s) and writes **C1 = 9,519,104 B sha256
+  `d4457a8c0ffbb3a131c8e81b...`** (full hash in build log; 32 bytes). C1 is
+  codesign-strict-valid as before (same geometry).
+- **C1 still aborts 134 (SIGABRT) on run** (`C1 compile ret42 -o out`, no
+  artifact). So ADR range was not the (only) cause. Next suspects to test
+  with a crash trace/early exits: (a) startup `x19 = x1` for LC_MAIN argv
+  may be wrong for this large image / x1 not argv; test by making C1 exit
+  early (e.g., patch startup or add a probe), (b) ext helper base under
+  hbase: g_ext_bl target = g_ext_off + helper - 980992 = helper+1024 (ext
+  base) and attach writes ext at hbase+1024..hbase+2048; verify offsets by
+  inspecting the wide image, (c) wide startup BL delta (12 + 269*32768) and
+  function slot placement, (d) dyld rejection (SIGABRT) of the 9 MiB layout
+  despite codesign passing. Needs a debugger/core or early-exit probes.
+- S 121,668 B / 2,190 lines / 270 functions; no C1/C2/C3 claim; S2-S20
+  narrow/ext tests/hashes unchanged by the gated ADR change (not re-run
+  this turn). No C2/fixed point.
+
+## 30. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
