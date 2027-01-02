@@ -6,7 +6,7 @@ Status: **candidate / experimental evidence only**. `release_evidence` remains
 not claim a clean-VM run, a full V1 self-hosted compiler, or a production
 release.
 
-Current status note: this document is the S28 independent audit record (sections 1-9) with the 0.8.0 release-context status in section 10. Section 11 records the current 0.9.0 experimental-candidate status at S31 (source code `417d5665`; release baseline `20041874`); the independent 0.9.0 audit addendum is pending reviewer at this commit and is not claimed recorded.
+Current status note: this document is the S28 independent audit record (sections 1-9) with the 0.8.0 release-context status in section 10. Section 11 records the current 0.9.0 experimental-candidate status at S31 (source code `417d5665`; release baseline `20041874`); the independent 0.9.0 audit addendum is recorded in section 15 of [post-v1-audit.md](post-v1-audit.md) (commit `1a071e8f`; audited release commit `20600254`; source code `417d5665`; release baseline `20041874`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); release set 0.9.0 is finalized as an experimental candidate at this commit and the annotated tag `v0.9.0` and GitHub release are created by the maintainer from this release commit.
 
 ## 1. Scope and claim boundary
 
@@ -365,8 +365,11 @@ self-contained toolchain, clean-VM or external third-party sign-off claim is mad
 The S28 audit in sections 1-9 was performed at code revision `01209e9a` and
 recorded at commit `7433c64f`; the second independent review is recorded at commit
 `60f0727a` (section 9), and section 10 records the 0.8.0 status. Those remain
-history and are not rewritten. The independent 0.9.0 audit addendum is pending
-reviewer at this commit and is not claimed recorded.
+history and are not rewritten. The independent 0.9.0 audit addendum is recorded in
+section 15 of [post-v1-audit.md](post-v1-audit.md) (commit `1a071e8f`; audited release
+commit `20600254`; source code `417d5665`; release baseline `20041874`;
+experimental candidate; `release_evidence=false`; no blocking finding; limits
+declared); no pending audit addendum remains.
 
 - **Pins and chain.** C0' **1,329,872 B**, SHA-256
   `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S
@@ -432,8 +435,11 @@ reviewer at this commit and is not claimed recorded.
   S28; the v0.7.0 full records (39/39 at 1054.1 s; cargo 2253/0/176; E14 129/129
   at `20decc6`/`9830f5c`) are historical. TCB manifests are unchanged; no new
   E14 campaign or TCB refresh; formatting residual declared.
-- **Release status.** Release set 0.9.0 is prepared as an experimental candidate
-  at this commit. The independent 0.9.0 audit addendum is pending reviewer at
-  this commit and is not claimed recorded; the annotated tag `v0.9.0` and GitHub
-  release follow after that addendum is appended. Release set 0.8.0, its S28
-  candidate and its section 14 audit addendum remain history.
+- **Release status.** Release set 0.9.0 is finalized as an experimental candidate
+  at this commit. The independent 0.9.0 audit addendum is recorded in section 15
+  of [post-v1-audit.md](post-v1-audit.md) (commit `1a071e8f`; audited release
+  commit `20600254`; source code `417d5665`; release baseline `20041874`;
+  experimental candidate; `release_evidence=false`; no blocking finding; limits
+  declared); no pending audit addendum remains. The annotated tag `v0.9.0` and
+  GitHub release are created by the maintainer from this release commit. Release
+  set 0.8.0, its S28 candidate and its section 14 audit addendum remain history.
