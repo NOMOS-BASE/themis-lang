@@ -1096,7 +1096,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
       let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
-      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4304404480, vmsize: 16384, fileoff: 9437184, filesize: 81920 }, 1, 1, 0, heap)
+      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4304404480, vmsize: 81920, fileoff: 9437184, filesize: 81920 }, 1, 1, 0, heap)
       let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(9437184, heap), u32le(81920, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
       let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)

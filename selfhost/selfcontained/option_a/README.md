@@ -511,3 +511,13 @@ when helper != 980992; narrow/ext keep ADR. C0' 1,163,872 B sha256
 C1 still 9,519,104 B sha256 `d4457a8c...`; C1 still aborts 134 on run
 (ret42 or S), no artifact. Next: debug C1 startup/argv/helper offsets or
 dyld rejection with early-exit probes/trace. No C1/C2/C3 claim.
+
+## S24: C1 dyld abort fixed (__LINKEDIT vmsize 16384 -> 81920); now SIGSEGV
+
+Captured dyld stderr: `segment '__LINKEDIT' filesize exceeds vmsize`.
+Wide emit_image_wide had LINKEDIT vmsize 16384 / filesize 81920; fixed
+vmsize 81920. C0' 1,163,872 B sha256 `776874f4...`; C1 9,519,104 B sha256
+`ca323d4b...`. C1 now loads and runs, but `C1 compile ret42` exits 139
+SIGSEGV (was 134); no artifact. Next: bisect wide startup/argv/ext-helper
+offsets or C1 runtime (record mmap/argv-fs helpers). No C2/fixed point; no
+C1/C2/C3 claim.

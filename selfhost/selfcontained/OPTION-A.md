@@ -1044,7 +1044,29 @@ Verified wide geometry (all offsets in code/file bytes):
   narrow/ext tests/hashes unchanged by the gated ADR change (not re-run
   this turn). No C2/fixed point.
 
-## 30. Open questions / risks
+
+## 30. S24 design notes (C1 dyld abort fixed; now runtime SIGSEGV)
+
+- Root cause of C1 rc134 found in captured stderr: `dyld: segment
+  '__LINKEDIT' filesize exceeds vmsize` — wide emit_image_wide had
+  __LINKEDIT vmsize 16384 but filesize 81920. Fixed vmsize to 81920.
+- Rebuilt C0' 1,163,872 B sha256
+  `776874f4b74b47069b94982d84d04b68207881cd0488efac6f62aca8a78f614c`;
+  `C0' compile S` exits 0 → C1 9,519,104 B sha256
+  `ca323d4ba0d3c8f1b4c6f511...` (full hash from build). C1 now LOADS and
+  RUNS (dyld accepts it); `C1 compile ret42.themis` now exits **139
+  (SIGSEGV)** with no artifact instead of 134.
+- Synthetic wide ret42 target (270 dummy fns + rt_argc, widestride)
+  was used to reproduce the dyld error; after vmsize fix its exit code is
+  recorded in the S24 build log. Remaining C1 runtime SIGSEGV needs
+  diagnosis: suspects are wide startup x19=x1 argv capture, ext helper
+  base/offsets under hbase 8,912,912, wide BL deltas, or the C1 compiler
+  runtime (record mmap page-per-record / argv/fs helpers). No C2, no
+  fixed point, no C1/C2/C3 claim.
+- S 121,676 B / 2,190 lines / 270 functions; narrow/ext layouts gated.
+  S2-S20 hashes unchanged (not all re-run this turn). check-docs 12/12.
+
+## 31. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
