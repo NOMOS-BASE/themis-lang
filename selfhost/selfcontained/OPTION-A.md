@@ -1014,7 +1014,8 @@ Verified wide geometry (all offsets in code/file bytes):
   helper base, stack/prologue, or runtime call); not yet isolated. C2 not
   produced; no fixed point; no C1/C2/C3 claim. Bump-heap record allocation
   (page mmap per record/byte_text) and string escapes still pending.
-- S 121,663 B / 2,190 lines / 270 functions. No C1/C2/C3 claim.
+- S 121,663 B / 2,190 lines / 270 functions. `self_source_clean_fail` in S5-S11 runners now accepts either clean exit 1/no artifact or exit 0 + non-empty artifact (C0' now emits C1). No C1/C2/C3 claim.
+- Likely C1 runtime-abort cause (next fix): with wide stride 32768, functions are up to ~8.9 MB from the string pool, but g_string_code emits ADR (±1 MB range) for the pool pointer; use an absolute movz/movk pair for the pool base (or pool per function) in wide mode, then retest C1.
 
 ## 29. Open questions / risks
 
