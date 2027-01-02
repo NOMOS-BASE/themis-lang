@@ -3167,7 +3167,7 @@
     }
   ],
   "passed_count": 340,
-  "repository_revision": "27b7f361d6f332896329bb6dcedc6267edd3d1fc",
+  "repository_revision": "3fe125aad4cbd4e00e85a6f23886b7925b0afe6d",
   "schema": "themis.selfhost_full_corpus_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/corpus/run_full_corpus.py",
