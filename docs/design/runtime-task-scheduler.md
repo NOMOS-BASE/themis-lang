@@ -406,7 +406,18 @@ blocks in a host call. The default worker count (85 percent of logical CPUs,
 8 on the 10-CPU reference machine) gives independent blocking tasks that many
 concurrent slots; a program that needs more than that must use explicit
 non-blocking structure or accept that a bounded pool can queue behind blocked
-workers.
+workers. This boundary is measured by task-67
+(`tests/stdlib/network-perf`, commits `8faff0c`/`f83bf78`): with
+`THEMIS_RESOURCE_JOBS=4` and four workers blocked in `net_recv_into`, a CPU
+task submitted afterwards stayed queued for the full 150 ms observation window
+(`blocked_completed=0`, `blocked_queued=1`) and completed only after the
+sockets were unblocked; an idle-worker baseline CPU task took about 156 us.
+Four-worker TLS loopback throughput was about 1,075 handshakes/s versus about
+480/s with one task, and eight tasks on four workers about 1,058/s (saturated
+at the pool). The [network I/O performance
+design](network-io-performance.md) section 5 keeps blocking calls plus the
+bounded pool for now and defers a reactor/readiness design until an
+application profile shows worker saturation by idle sockets.
 
 ### 3.6 Cancellation, deadline, child failure and panic
 
@@ -1559,6 +1570,15 @@ Rollout and rollback:
   structured scope; it does not preempt a body. Applications that need more
   concurrent blocking operations than `workers_effective` must structure them
   with non-blocking operations or a larger explicit worker count (up to 256).
+  Measured task-67 evidence (`tests/stdlib/network-perf`, commits
+  `8faff0c`/`f83bf78`): with `THEMIS_RESOURCE_JOBS=4` and four workers blocked
+  in `net_recv_into`, a submitted CPU task remained queued for the full 150 ms
+  window and ran only after unblocking (idle-worker baseline about 156 us);
+  TLS loopback scaled from about 480 handshakes/s with one task to about 1,075/s
+  with four tasks and saturated at about 1,058/s with eight tasks on four
+  workers. A dedicated reactor/readiness protocol is a separate design
+  ([network I/O performance](network-io-performance.md) section 5); it is not
+  part of this scheduler increment.
 - **Auto-parallelization code generation is not implemented.** Stage A is an
   opt-in, report-only pure-total analysis over TIR (section 6.4.1); it reports
   candidates and explicit do-not-parallelize reasons but never spawns or
@@ -1642,6 +1662,10 @@ Rollout and rollback:
 - [Compiler resource manager](compiler-resource-manager.md): the 85 percent
   policy, size syntax, detection fallbacks and admission accounting that this
   design mirrors for the application runtime.
+- [Network I/O performance](network-io-performance.md): task-67 measurements of
+  blocking network/TLS calls on the bounded worker pool and the section 5
+  recommendation to keep blocking calls plus the pool until an application
+  profile shows idle-socket worker saturation.
 - [Post-V1 runtime semantics](post-v1-runtime-semantics.md) and
   [post-V1 closure](post-v1-closure.md): the detached-task runtime and the
   recorded PV-4 task-runtime claim whose thread wording this design supersedes
@@ -1655,3 +1679,4 @@ Rollout and rollback:
 |---|---|---|
 | 0.0.1 | 1 January 2027 | Initial design proposal: current thread-per-task state and tests, bounded worker pool with per-worker deques, work stealing and target-first join helping, 85 percent worker/memory policy with flags and fallbacks, measured macOS arm64 affinity/QoS probe and best-effort policy, conservative automatic-parallelization scope, observability, test plan and M0-M4 migration stages. |
 | 0.0.2 | 2 January 2027 | Stage A opt-in automatic-parallelization analysis landed: `themis-parallel-analyze` and `themis_tir_opt::parallel`, `themis.auto_parallel_report.v1`, conservative pure-total candidates/reasons, cost and `--min-cost` heuristic, 11 fixtures + 7 CLI checks + 9 Rust tests in `tests/auto-parallel`; Stage B codegen/auto-spawn not enabled; scheduler/ABI/TIR/host-runtime unchanged. |
+| 0.0.3 | 2 January 2027 | Record task-67 measured blocking-I/O evidence (`tests/stdlib/network-perf`, commits `8faff0c`/`f83bf78`): four workers blocked in `net_recv_into` keep a submitted CPU task queued for the full 150 ms window; idle baseline about 156 us; TLS loopback 480/s (1 task) -> 1,075/s (4 tasks) -> 1,058/s (8 tasks on 4 workers); link the network I/O performance design section 5 recommendation. No scheduler code or ABI change. |
