@@ -631,7 +631,7 @@ GATE-16 record for the full list of bounded slices and retained limits.
 
 ### Release set 0.6.0 quick tour
 
-These commands exercise the increments included in release set 0.6.0. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0` and GitHub release are created by the maintainer after the independent 0.6.0 audit addendum is appended. Final release-engine verification at source revision `a46ea4c` records 39 of 39 conformance suites passed with 0 failures (949.2 s total) and `cargo test --workspace --no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries; the E14 mutation campaign is clean at `a46ea4c` (report commit `ab1bddb`; 129/129/0/0; 125/125 rules; 311207 ms; report SHA-256 `a75449db...`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.6.0 records; 0.5.0/0.4.0/0.3.0 pins remain historical.
+These commands exercise the increments included in release set 0.6.0. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0` and GitHub release are created by the maintainer from this release commit. Final release-engine verification at source revision `a46ea4c` records 39 of 39 conformance suites passed with 0 failures (949.2 s total) and `cargo test --workspace --no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries; the E14 mutation campaign is clean at `a46ea4c` (report commit `ab1bddb`; 129/129/0/0; 125/125 rules; 311207 ms; report SHA-256 `a75449db...`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.6.0 records; 0.5.0/0.4.0/0.3.0 pins remain historical. The independent 0.5.0 audit addendum is recorded in section 11 and the independent 0.6.0 audit addendum in section 12 of [post-v1-audit.md](design/post-v1-audit.md) (0.6.0 addendum: commit `d089ea5`; audited release commit `43649f0`; verification source `a46ea4c`; mutation `a46ea4c`; no blocking finding; limits declared).
 
 ```
 # Selfhost 0.7.0 R6.6 continuation: 81/81 typecheck corpus, 7 fragments 385,620 B
@@ -737,7 +737,7 @@ State your expectations against these recorded limits.
   GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.6.0 is a MINOR
   release-set milestone that adds no gate; release set 0.6.0 is final at this
   commit and the annotated tag `v0.6.0` and GitHub release are created by the
-  maintainer after the independent 0.6.0 audit addendum is appended. Do not treat the compiler as
+  maintainer from this release commit. Do not treat the compiler as
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and

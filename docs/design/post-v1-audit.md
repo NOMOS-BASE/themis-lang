@@ -21,9 +21,11 @@ TIR-OPT digests; the spec seed development manifest carries LLVM only and keeps
 TIR-OPT pending; the seed staging/production manifests omit the bound entries).
 The earlier audit addenda do not cover those 0.6.0
 increments. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0`
-and GitHub release are created by the maintainer after the independent 0.6.0 audit
-addendum is appended. The independent 0.6.0 audit addendum is recorded in section 12.
-It is scoped to the 0.6.0 release increments at release commit `43649f0`; it does
+and GitHub release are created by the maintainer from this release commit. The
+independent 0.6.0 audit addendum is recorded in section 12 (commit `d089ea5`; audited
+release commit `43649f0`; verification source `a46ea4c`; mutation `a46ea4c`; no
+blocking finding; limits declared). It is scoped to the 0.6.0 release increments at
+release commit `43649f0`; it does
 not replace the 0.3.0 whole-repo audit or the 0.4.0/0.5.0 addenda. Final
 release-engine evidence at source revision `a46ea4c`: 39/39 conformance suites
 (0 failed, 949.2 s); `cargo test --workspace --no-fail-fast` 2235 passed / 0 failed /

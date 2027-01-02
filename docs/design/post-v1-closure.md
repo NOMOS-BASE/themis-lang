@@ -961,10 +961,10 @@ gate, work package or decision record is created.
   --no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries;
   `cargo fmt --all --check` is not clean on several new files (formatting residual
   declared; no formatting-clean claim). Release set 0.6.0 is finalized; the
-  annotated tag `v0.6.0` and GitHub release are created by the maintainer after the
-  independent 0.6.0 audit addendum is appended. The independent 0.4.0 and 0.5.0
-  audit addenda remain recorded in sections 10 and 11 of
-  [post-v1-audit.md](post-v1-audit.md); the independent 0.6.0 audit addendum is
-  handled separately per the build-plan lead-update item and is not claimed
-  recorded at this commit. No new release version beyond 0.6.0 is set; the next
-  release version remains undecided.
+  annotated tag `v0.6.0` and GitHub release are created by the maintainer from this
+  release commit. The independent 0.4.0 and 0.5.0 audit addenda remain recorded in
+  sections 10 and 11 of [post-v1-audit.md](post-v1-audit.md); the independent 0.6.0
+  audit addendum is recorded in section 12 (commit `d089ea5`; audited release commit
+  `43649f0`; verification source `a46ea4c`; mutation `a46ea4c`; no blocking finding;
+  limits declared); no pending audit addendum remains. No new release version
+  beyond 0.6.0 is set; the next release version remains undecided.
