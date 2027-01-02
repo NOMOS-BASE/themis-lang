@@ -990,7 +990,33 @@ Verified wide geometry (all offsets in code/file bytes):
   fix or split. Bump-heap record allocation and string escapes remain; no
   C1/C2/C3 claim.
 
-## 28. Open questions / risks
+
+## 28. S22 design notes (landed: C1 emitted; runtime abort)
+
+- Widened the wide layout to stride 32768 / maxf 272 (hbase=8,912,912;
+  pool=hbase+2048=8,914,960) so g_match_branch (24,008 B) fits without
+  splitting. Recomputed wide geometry: __TEXT 9,437,184 B (9 MiB; 2304 SHA
+  pages), __LINKEDIT vmaddr 4304404480, fileoff 9,437,184, filesize 81,920;
+  LC_CODE_SIGNATURE dataoff 9,437,184 datasize 81,920; CodeDirectory
+  99+2304*32=73,827 B; SuperBlob 73,847 B; sig padded 81,920; target
+  9,437,184+81,920 = 9,519,104 B. Narrow/ext 16,640/1,064,960 paths gated
+  and untouched (target hashes expected identical; S8 suite re-checked).
+- **C1 EMITTED**: `C0' compile S -o C1` (C0' 1,163,872 B sha256
+  `9c310486d125f3f233f5b544dd0e594b283bd6742156f4dbda1364d9ae34c4aa`? this
+  is the rebuilt C0' with wide geometry; see build output) exits 0 in ~16.7 s
+  and writes **C1 = 9,519,104 B sha256
+  `c5af7df1d0a97ae77f8e2317657c5061f0fb0b4b1259722a76b1bf56b7abec7c`**;
+  codesign --verify --strict passes ("valid on disk", "satisfies its
+  Designated Requirement"). C1 has NOT yet passed independent Tier A0 audit.
+- **C1 runtime abort**: running C1 (`C1 compile ret42.themis -o out` or
+  `C1 compile S -o C2`) exits 134 (SIGABRT) with no artifact. Needs
+  diagnosis (startup x19/argv capture, ext helper offsets under the new wide
+  helper base, stack/prologue, or runtime call); not yet isolated. C2 not
+  produced; no fixed point; no C1/C2/C3 claim. Bump-heap record allocation
+  (page mmap per record/byte_text) and string escapes still pending.
+- S 121,663 B / 2,190 lines / 270 functions. No C1/C2/C3 claim.
+
+## 29. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

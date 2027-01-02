@@ -489,3 +489,16 @@ next largest 6008 B). Next step: inspect how g_match_branch accumulates
 24 KB (per-line s.cur growth / branch assembly / slot or region mis-parse)
 and fix or split; then bump-heap and string escapes. S2-S20 suites/hashes
 unchanged; no C1/C2/C3 claim.
+
+## S22: wide stride 32768/272 + 9 MiB geometry — C1 emitted, runtime abort
+
+Wide layout widened to stride 32768 / maxf 272, hbase 8,912,912, pool
+8,914,960; recomputed 9 MiB geometry (__TEXT 9,437,184; 2304 SHA pages;
+__LINKEDIT vmaddr 4304404480 fileoff 9,437,184 filesize 81,920; CD 73,827;
+SB 73,847; sig 81,920; target 9,519,104). Narrow/ext paths gated.
+C1 EMITTED: `C0' compile S` exits 0 in ~16.7 s, C1 = 9,519,104 B sha256
+`c5af7df1d0a97ae77f8e2317657c5061f0fb0b4b1259722a76b1bf56b7abec7c`,
+codesign strict valid. Running C1 exits 134 (SIGABRT) with no artifact
+(ret42 or S), so no C2/fixed point yet; runtime abort cause not isolated.
+Bump-heap allocation and string escapes pending. S 121,663 B / 2,190 lines /
+270 fns. No C1/C2/C3 claim.

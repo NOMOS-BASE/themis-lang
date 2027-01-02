@@ -1091,29 +1091,29 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let code_size: Int = text_len(code)
       let pool_len: Int = text_len(pool)
       let pagezero: Text = seg("__PAGEZERO", { vmaddr: 0, vmsize: 4294967296, fileoff: 0, filesize: 0 }, 0, 0, 0, heap)
-      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: 2097152, fileoff: 0, filesize: 2097152 }, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: 9437184, fileoff: 0, filesize: 9437184 }, 5, 5, 1, heap), text_section(code_size, heap), heap)
       let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
       let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
-      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4297064448, vmsize: 16384, fileoff: 2097152, filesize: 32768 }, 1, 1, 0, heap)
-      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(2097152, heap), u32le(32768, heap), heap)
+      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4304404480, vmsize: 16384, fileoff: 9437184, filesize: 81920 }, 1, 1, 0, heap)
+      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(9437184, heap), u32le(81920, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
       let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
       let h0: Text = c2(header, cmds, heap)
       let h1: Text = c2(h0, zeros(1024 sub text_len(h0), heap), heap)
-      let head: Text = c2(c2(c2(c2(h1, code, heap), g_zeros_fast(2009104 sub code_size, heap), heap), pool, heap), g_zeros_fast(2097152 sub (1024 add 2009104 add pool_len), heap), heap)
-      let hashes: Text = g_pages(head, 0, 512, heap)
+      let head: Text = c2(c2(c2(c2(h1, code, heap), g_zeros_fast(8914960 sub code_size, heap), heap), pool, heap), g_zeros_fast(9437184 sub (1024 add 8914960 add pool_len), heap), heap)
+      let hashes: Text = g_pages(head, 0, 2304, heap)
       let mut cd: Text = ""
       cd = c2(cd, u32be(4208856066, heap), heap)
-      cd = c2(cd, u32be(16483, heap), heap)
+      cd = c2(cd, u32be(73827, heap), heap)
       cd = c2(cd, u32be(132096, heap), heap)
       cd = c2(cd, u32be(2, heap), heap)
       cd = c2(cd, u32be(99, heap), heap)
       cd = c2(cd, u32be(88, heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
-      cd = c2(cd, u32be(512, heap), heap)
-      cd = c2(cd, u32be(2097152, heap), heap)
+      cd = c2(cd, u32be(2304, heap), heap)
+      cd = c2(cd, u32be(9437184, heap), heap)
       cd = c2(cd, c4(bt(32, heap), bt(2, heap), bt(0, heap), bt(12, heap), heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
@@ -1121,14 +1121,14 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       cd = c2(cd, u32be(0, heap), heap)
       cd = c2(cd, u64be(0, heap), heap)
       cd = c2(cd, u64be(0, heap), heap)
-      cd = c2(cd, u64be(2097152, heap), heap)
+      cd = c2(cd, u64be(9437184, heap), heap)
       cd = c2(cd, u64be(1, heap), heap)
       cd = c2(cd, "themis_out", heap)
       cd = c2(cd, z1(heap), heap)
       cd = c2(cd, hashes, heap)
-      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(16503, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
-      let sig: Text = c2(sb, g_zeros_fast(32768 sub text_len(sb), heap), heap)
-      ret if (code_size le 2009104) and (pool_len le 65536) and (text_len(head) eq 2097152) and (text_len(sig) eq 32768) then c2(head, sig, heap) else ""
+      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(73847, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
+      let sig: Text = c2(sb, g_zeros_fast(81920 sub text_len(sb), heap), heap)
+      ret if (code_size le 8914960) and (pool_len le 65536) and (text_len(head) eq 9437184) and (text_len(sig) eq 81920) then c2(head, sig, heap) else ""
     end
   end
   fn g_ext_c0 (allocator heap: Allocator) -> Text effects memory_mutate do
@@ -2135,9 +2135,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
-      let stride: Int = if widestride then 7168 else if big then 2048 else 1024
-      let maxf: Int = if widestride then 280 else if big then 478 else 14
-      let hbase: Int = if widestride then 2007056 else 980992
+      let stride: Int = if widestride then 32768 else if big then 2048 else 1024
+      let maxf: Int = if widestride then 272 else if big then 478 else 14
+      let hbase: Int = if widestride then 8912912 else 980992
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext, helper: hbase }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code
