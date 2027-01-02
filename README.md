@@ -102,7 +102,7 @@ Full gate records and declared limitations: [build plan](docs/plan/build-plan.md
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a change; all participants follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 - **Governance:** roles, decision process and versioning policy are in [GOVERNANCE.md](GOVERNANCE.md); the ecosystem policies are indexed in [policy/README.md](policy/README.md).
 
-The rendered specification set is published at https://nomos-base.github.io/themis-lang/. Questions and proposals belong in [Discussions](https://github.com/NOMOS-BASE/themis-lang/discussions); issues go through the [issue templates](https://github.com/NOMOS-BASE/themis-lang/issues/new/choose).
+The rendered specification set is published at https://themislang.dev/. Questions and proposals belong in [Discussions](https://github.com/NOMOS-BASE/themis-lang/discussions); issues go through the [issue templates](https://github.com/NOMOS-BASE/themis-lang/issues/new/choose).
 
 ## Supporting documents
 
