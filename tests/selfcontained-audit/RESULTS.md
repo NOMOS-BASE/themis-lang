@@ -573,3 +573,43 @@ Recorded result:
 - Real `option-a --compile-only` with S19 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
 - Driver/emitter untouched at S19: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S19 changes only the Option A compiler source.
 - Remaining before C1: rerun the batch marker after the wide layout, isolate the next blocker (function-size or construct), emit and audit a wide target; bump-heap record allocation and string escapes remain; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+
+## 26. c77becb/b3adadb Option A S20/S21 audit (not C1/C2/C3 evidence)
+
+Commands: S20 pattern (`run_option_a_s11_test.py`, S2-S8 runners, audit 8 S11 positive targets, C0' audit, `compile S`, compile-only manifests, full option-a); S21 is docs-only.
+
+Recorded result:
+
+- S20 C0' **1,163,872 B**, SHA-256 `70524232d2dd3157b778e1aa5ca68dabb921368a7c78aff2c911312a77190c2b`; source S 121,660 B / 2,190 lines / 270 functions. C0' audit non-gating with the same 5 expected seed findings; codesign passes. S21 (b3adadb) is docs-only and keeps the pin.
+- S20 batch marker: emission stopped at fid202 after 203 functions with only `g_assign_scalar` exceeding 7168 B (8436 B); S20 splits it into `g_assign_scalar_parse` + `g_assign_scalar_done` + thin wrapper, widestride max 280 at stride 7168.
+- S20 S11 runner **14/14**; S2-S7 green. S8 initially showed 19/20 only because its runner rebuilt C0' from the working tree while S22 was landing (source 121,663); rerunning S8 in a clean c77becb worktree with the exact S20 C0' (`70524232...`) gave **20/20**. S11-runner targets are byte-identical to S19 (ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`, argv_fs `33176c61...`, call_record_arg `60fc232b...`); 8/8 positive targets pass audit.
+- S20 `C0' compile S` exits 1 cleanly with no artifact; `neg_unsupported` exits 1; compile-only hello/call_record_arg/argv_fs manifests PASS; source S compile-only `COMPILE-FAIL`. Full option-a hello_write: C1 audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12). No wide target yet at S20/S21.
+- S21 docs-only records the wide batch marker: 212/270 functions emitted; only `g_match_branch` exceeded 7168 B at 24,008 B (next largest g_assign_scalar_done 6008, emit_image_wide 5168, g_assign_done 4124); next step investigate/split.
+
+## 27. cc2b866/8060592/f0dc0e8 Option A S22-S24 wide C1 emitted, dyld fixed, C1 audit pass, runtime SIGSEGV (not C1/C2/C3 evidence)
+
+Commands: S22/S24 pattern plus `audit-selfcontained.py audit --artifact <C1> --tamper-exec`, `codesign --verify --strict`, direct C1 `compile ret42`, `compile S`, lldb crash trace, and `option-a` compile-only/full chain.
+
+Recorded result:
+
+- S22/S23: wide layout widened to stride 32768 / max 272 (hbase 8,912,912; pool 8,914,960; `__TEXT` 9,437,184; `__LINKEDIT` fileoff 9,437,184 filesize 81,920; CD 73,827; SB 73,847; sig 81,920; target 9,519,104). S22 C0' `9c310486...` (1,163,872 B), S 121,663 B / 2,190 lines / 270 functions; `C0' compile S` exits 0 (~16.7 s) and emitted **C1 9,519,104 B SHA-256 `c5af7df1d0a97ae77f8e2317657c5061f0fb0b4b1259722a76b1bf56b7abec7c`**; codesign --verify --strict passed but independent audit FAILED with `SEG-SIZE: segment __LINKEDIT filesize 0x14000 exceeds vmsize 0x4000`; running C1 exited 134 with dyld `segment '__LINKEDIT' filesize exceeds vmsize`. S22 S11 runner 14/14 and S8 20/20; targets unchanged. S23 (8060592) added absolute `movz/movk` wide pool addressing; selfhost-reported C0' `cb822d8c...` and C1 `d4457a8c...` were not independently rebuilt because S24 landed during the audit; C1 still exited 134.
+- S24 (f0dc0e8): fixed wide `__LINKEDIT` vmsize to 81,920. C0' **1,163,872 B SHA-256 `776874f4b74b47069b94982d84d04b68207881cd0488efac6f62aca8a78f614c`**; source S 121,924 B / 2,190 lines / 270 functions (build source hash `1b7b556e...`). `C0' compile S` exits 0 (~19 s) and writes **C1 9,519,104 B SHA-256 `ca323d4ba0d3c8f1b4c6f51111e971420f6bfd089efeea521f4acdbc80653852`**; independent audit **PASS** (0 findings, codesign strict pass, tamper killed `-9`); `C0'` audit non-gating (5 expected seed findings). C1 now loads/runs but `C1 compile ret42` and `C1 compile S` exit **139 SIGSEGV** with no artifact; lldb showed `ldrb w27,[x20,x26]` at `0x100880468` with `x20=0x880d8d`, i.e. the concat-helper copy loop read a low pool address that omitted the image base. S24 S11 runner 14/14; targets unchanged.
+- S24 `option-a --compile-only` with source S PASS as labelled partial evidence (C1 `ca323d4b...` audited, `chain.complete: false`); full `option-a` with source S fails at C1 -> C2 `COMPILE-FAIL` (compiler exited -11); full hello_write fails at C1 -> C2 (exit 12). No fixed point.
+- S25 (46a05f2) is docs-only and keeps the S24 pin. Its synthetic wide probes: wide_ext ret rt_argc(0) -> exit 1; wide_rec -> 42; wide_str text_len -> 2; wide_txt text_concat -> -11 (SIGSEGV).
+
+## 28. ff06805 Option A S27 PC-relative ADRP wide pool addressing (C1 audit PASS; C1 runtime still fails; not C1/C2/C3 evidence)
+
+Commands: same S27 pattern plus wide probes (`wp_pool`, `wp_txt`, `wp_ext`, `wp_len`, `wp_argv`, `wp_fs`, `wp_eq`, `wp_slice`, `wp_big`), `audit-selfcontained.py audit --artifact <C1> --tamper-exec`, direct C1 `compile ret42`/`compile S`, and debug marker builds (not committed).
+
+Recorded result:
+
+- Diagnosis of S24 C1 SIGSEGV: wide `g_string_code` emitted `movz x0,#lo; movk x0,#hi,lsl #16` with offset only (`1024+helper+2048+off` = e.g. 0x880d8d), which is not a valid address in a PIE image and omits the image base/slide. Fixed in ff06805 by emitting PC-relative `ADRP x0, page` + `ADD x0, x0, #low12` for the wide path (`g_adrpword`); narrow `ADR` is untouched.
+- S27 C0' **1,163,952 B SHA-256 `b1916b88de96cfc16949d6bc9b3891cca78e0eb3251388d9cac32c18004cb3a3`**; source S 122,132 B / 2,195 lines / 271 functions (new `g_adrpword`). C0' audit non-gating, same 5 expected seed findings; codesign passes.
+- Wide probes with S27 C0': `wp_pool` prints `ab` exit 2; `wp_txt` prints `abcd` exit 4 (both were EFAULT/SIGSEGV before); `wp_ext` 1; `wp_len` 2; `wp_argv hello` -> `hello` exit 5; `wp_fs` -> `hello` exit 42; `wp_eq` 42; `wp_slice` 42; `wp_big` (1 MiB buffer, read mini, search) 7.
+- `C0' compile S` exits 0 and writes **C1 9,519,104 B SHA-256 `ca5527505c4a4778ebc816bc5964aece10ed93119480e9bed8f26d06d06bac95`**; independent audit **PASS** (0 findings, codesign strict pass, tamper killed `-9`). No C0' geometry change beyond +80 B seed size.
+- **C1 still fails at runtime**: `C1 compile ret42` and `C1 compile hello_write` exit **1** with no artifact; `C1 compile S` exits **139**; C2 is not produced. Debug marker builds (reverted before commit) showed C1 receives the correct 144-byte mini source, parses args/read correctly, but its `g_compile_source` computes `ext=true`, `big=true`, `wide=true` for mini where C0' computes `noext/small/narrow`; a marker build emitted a corrupted 34,072-byte image. The remaining bug is therefore in C1's generated compiler logic (wide G codegen/runtime, e.g. text search/record-return/field or boolean handling), not pool addressing. Bump-heap record allocation and string escapes also remain.
+- S27 S2-S8 suites all green (5/17/23/16/18/21/20); S11 runner **14/14**; S8 and S11 targets are byte-identical to prior baselines (ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`, argv_fs `33176c61...`, call_record_arg `60fc232b...`); 8/8 S11 positive targets audit PASS.
+- Real `option-a --compile-only`: hello/text PASS (C1 `0b9da892...`/`23c75066...`); source S PASS as labelled partial evidence (`option-a-c0-compile-only`, C1 `ca552750...` audited, `chain.complete=false`, fixed_point=null). Full `option-a` source S: C1 audit PASS, then C1 -> C2 `COMPILE-FAIL` (compiler exited -11); full hello_write: C1 -> C2 `COMPILE-FAIL` (C1 exits 12). `chain.complete=false`; no fixed point.
+- Remaining: diagnose/fix C1's wide compiler-logic misbehavior so C1 compiles ret42/hello/S cleanly; then C1 -> C2 -> C3 with C1==C2==C3 and Tier A0 audit; bump-heap record allocation and string escapes remain. No C1/C2/C3, self-compile, fixed point, clean-env compiler path or clean VM claim.
