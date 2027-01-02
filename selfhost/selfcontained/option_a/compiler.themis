@@ -102,25 +102,34 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn sha_zero_ring () -> sha_ring effects none do
     ret { w0: 0, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, w12: 0, w13: 0, w14: 0, w15: 0 }
   end
-  fn sha_finish (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state) -> sha_state effects none do
-    ret { h0: sha_mask(st.h0 add a), h1: sha_mask(st.h1 add b), h2: sha_mask(st.h2 add c), h3: sha_mask(st.h3 add d), h4: sha_mask(st.h4 add e), h5: sha_mask(st.h5 add f), h6: sha_mask(st.h6 add g), h7: sha_mask(st.h7 add h) }
+  fn sha_finish (ws: sha_state, st: sha_state) -> sha_state effects none do
+    ret { h0: sha_mask(st.h0 add ws.h0), h1: sha_mask(st.h1 add ws.h1), h2: sha_mask(st.h2 add ws.h2), h3: sha_mask(st.h3 add ws.h3), h4: sha_mask(st.h4 add ws.h4), h5: sha_mask(st.h5 add ws.h5), h6: sha_mask(st.h6 add ws.h6), h7: sha_mask(st.h7 add ws.h7) }
   end
   fn sha_next_w (ring: sha_ring) -> Int effects none do
     ret sha_mask(sha_l1(ring.w14) add sha_l0(ring.w1) add ring.w0 add ring.w9)
   end
-  fn sha_block_step (t: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text, pos: Int, w: Int) -> sha_state effects none do
+  fn sha_block_step (t: Int, ring: sha_ring, ws: sha_state, st: sha_state, text: Text, pos: Int, w: Int) -> sha_state effects none do
+    let a: Int = ws.h0
+    let b: Int = ws.h1
+    let c: Int = ws.h2
+    let d: Int = ws.h3
+    let e: Int = ws.h4
+    let f: Int = ws.h5
+    let g: Int = ws.h6
+    let h: Int = ws.h7
     let t1: Int = sha_mask(h add sha_s1(e) add sha_ch(e, f, g) add sha_k(t) add w)
     let t2: Int = sha_mask(sha_s0(a) add sha_maj(a, b, c))
     let na: Int = sha_mask(t1 add t2)
     let nev: Int = sha_mask(d add t1)
     let nring: sha_ring = { w0: ring.w1, w1: ring.w2, w2: ring.w3, w3: ring.w4, w4: ring.w5, w5: ring.w6, w6: ring.w7, w7: ring.w8, w8: ring.w9, w9: ring.w10, w10: ring.w11, w11: ring.w12, w12: ring.w13, w13: ring.w14, w14: ring.w15, w15: w }
-    ret sha_block(t add 1, nring, na, a, b, c, nev, e, f, g, st, text, pos)
+    let nws: sha_state = { h0: na, h1: a, h2: b, h3: c, h4: nev, h5: e, h6: f, h7: g }
+    ret sha_block(t add 1, nring, nws, st, text, pos)
   end
-  fn sha_block (t: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text, pos: Int) -> sha_state effects none do
-    ret if t ge 64 then sha_finish(a, b, c, d, e, f, g, h, st) else sha_block_step(t, ring, a, b, c, d, e, f, g, h, st, text, pos, if t lt 16 then sha_word_be(text, pos add t mul 4) else sha_next_w(ring))
+  fn sha_block (t: Int, ring: sha_ring, ws: sha_state, st: sha_state, text: Text, pos: Int) -> sha_state effects none do
+    ret if t ge 64 then sha_finish(ws, st) else sha_block_step(t, ring, ws, st, text, pos, if t lt 16 then sha_word_be(text, pos add t mul 4) else sha_next_w(ring))
   end
   fn sha_blocks (blocks_left: Int, pos: Int, st: sha_state, text: Text) -> sha_state effects none do
-    ret if blocks_left le 0 then st else sha_blocks(blocks_left sub 1, pos add 64, sha_block(0, sha_zero_ring(), st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, text, pos), text)
+    ret if blocks_left le 0 then st else sha_blocks(blocks_left sub 1, pos add 64, sha_block(0, sha_zero_ring(), st, st, text, pos), text)
   end
   fn sha_pad_text (length: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
@@ -131,7 +140,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let st: sha_state = sha_blocks(length div 64, offset, sha_init(), text)
       let pad: Text = sha_pad_text(length, heap)
-      ret sha_block(0, sha_zero_ring(), st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, pad, 0)
+      ret sha_block(0, sha_zero_ring(), st, st, pad, 0)
     end
   end
   fn c2 (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -207,16 +216,16 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret c2(c2(c4(h0, h1, h2, h3, heap), c4(h4, h5, h6, h7, heap), heap), "", heap)
     end
   end
-  fn seg (name: Text, vmaddr: Int, vmsize: Int, fileoff: Int, filesize: Int, maxprot: Int, initprot: Int, nsects: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn seg (name: Text, v: g_segv, maxprot: Int, initprot: Int, nsects: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let mut out: Text = ""
       out = c2(out, u32le(25, heap), heap)
       out = c2(out, u32le(72 add nsects mul 80, heap), heap)
       out = c2(out, pad16(name, heap), heap)
-      out = c2(out, u64le(vmaddr, heap), heap)
-      out = c2(out, u64le(vmsize, heap), heap)
-      out = c2(out, u64le(fileoff, heap), heap)
-      out = c2(out, u64le(filesize, heap), heap)
+      out = c2(out, u64le(v.vmaddr, heap), heap)
+      out = c2(out, u64le(v.vmsize, heap), heap)
+      out = c2(out, u64le(v.fileoff, heap), heap)
+      out = c2(out, u64le(v.filesize, heap), heap)
       out = c2(out, u32le(maxprot, heap), heap)
       out = c2(out, u32le(initprot, heap), heap)
       out = c2(out, u32le(nsects, heap), heap)
@@ -245,13 +254,13 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn emit_image16k (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let code_size: Int = text_len(code)
-      let pagezero: Text = seg("__PAGEZERO", 0, 4294967296, 0, 0, 0, 0, 0, heap)
-      let textseg: Text = c2(seg("__TEXT", 4294967296, 16384, 0, 16384, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let pagezero: Text = seg("__PAGEZERO", { vmaddr: 0, vmsize: 4294967296, fileoff: 0, filesize: 0 }, 0, 0, 0, heap)
+      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: 16384, fileoff: 0, filesize: 16384 }, 5, 5, 1, heap), text_section(code_size, heap), heap)
       let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
       let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
-      let linkedit: Text = seg("__LINKEDIT", 4294983680, 16384, 16384, 256, 1, 1, 0, heap)
+      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4294983680, vmsize: 16384, fileoff: 16384, filesize: 256 }, 1, 1, 0, heap)
       let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(16384, heap), u32le(256, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
       let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
@@ -308,6 +317,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   record g_hdr { name: Text, env: Text, count: Int, ok: Bool, tenv: Text, types: Text, retty: Text }
   record g_tabs { rtab: Text, sigtab: Text }
   record g_matchres { st: g_st, res: Int, cond: Int, mty: Text, ok: Bool }
+  record g_hacc { env: Text, tenv: Text, types: Text, retty: Text }
+  record g_segv { vmaddr: Int, vmsize: Int, fileoff: Int, filesize: Int }
+  record g_reb { bslot: Int, base: Text, btype: Text, target: Text, rhs: Int, origline: Text }
   record g_argres { st: g_st, slots: Text, n: Int, ok: Bool }
   record g_ftab { table: Text, count: Int, mainfid: Int, ok: Bool, maxparams: Int }
   record g_fnres { code: Text, next: Int, ok: Bool }
@@ -591,17 +603,17 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let rs: Int = if ar lt 0 then 0 sub 1 else g_skip(t, ar add 2)
       let re: Int = if rs lt 0 then 0 sub 1 else g_ident_end(t, rs, n)
       let rty: Text = if (rs ge 0) and (re gt rs) then g_slice(t, rs, re, heap) else ""
-      ret if (p lt 0) or (nend le ns) or (rp lt 0) then { name: "", env: ";", count: 0, ok: false, tenv: ";", types: "", retty: "" } else g_hdr_params(name, ps, 0, ";", ";", "", 0, rty, heap)
+      ret if (p lt 0) or (nend le ns) or (rp lt 0) then { name: "", env: ";", count: 0, ok: false, tenv: ";", types: "", retty: "" } else g_hdr_params(name, ps, 0, { env: ";", tenv: ";", types: "", retty: rty }, 0, heap)
     end
   end
-  fn g_hdr_params (name: Text, ps: Text, i: Int, env: Text, tenv: Text, types: Text, count: Int, retty: Text, allocator heap: Allocator) -> g_hdr effects memory_mutate do
+  fn g_hdr_params (name: Text, ps: Text, i: Int, acc: g_hacc, count: Int, allocator heap: Allocator) -> g_hdr effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(ps)
       let st: Int = g_skip(ps, i)
-      ret if st ge n then { name: name, env: env, count: count, ok: true, tenv: tenv, types: types, retty: retty } else g_hdr_param(name, ps, st, env, tenv, types, count, retty, heap)
+      ret if st ge n then { name: name, env: acc.env, count: count, ok: true, tenv: acc.tenv, types: acc.types, retty: acc.retty } else g_hdr_param(name, ps, st, acc, count, heap)
     end
   end
-  fn g_hdr_param (name: Text, ps: Text, st: Int, env: Text, tenv: Text, types: Text, count: Int, retty: Text, allocator heap: Allocator) -> g_hdr effects memory_mutate do
+  fn g_hdr_param (name: Text, ps: Text, st: Int, acc: g_hacc, count: Int, allocator heap: Allocator) -> g_hdr effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(ps)
       let c: Int = g_find_char(ps, 44, st)
@@ -614,12 +626,10 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ptype: Text = if col lt 0 then "" else g_trim(g_slice(piece, col add 1, text_len(piece), heap), heap)
       let isgrant: Bool = (text_len(piece) ge 6) and (g_find_text(piece, "grant ", 0) eq 0)
       let valid: Bool = (text_len(piece) gt 0) and (not isgrant) and (col gt 0) and (text_len(pname) gt 0) and (text_len(ptype) gt 0)
-      let nenv: Text = if valid then g_env_add(env, pname, count, heap) else env
-      let ntenv: Text = if valid then g_tenv_add(tenv, pname, ptype, heap) else tenv
-      let ntypes: Text = if valid then (if count eq 0 then ptype else c3(types, ",", ptype, heap)) else types
+      let na: g_hacc = if valid then { env: g_env_add(acc.env, pname, count, heap), tenv: g_tenv_add(acc.tenv, pname, ptype, heap), types: (if count eq 0 then ptype else c3(acc.types, ",", ptype, heap)), retty: acc.retty } else acc
       let ncount: Int = if valid then count add 1 else count
       let next: Int = if c lt 0 then n else c add 1
-      ret if text_len(piece) eq 0 then { name: name, env: env, count: count, ok: true, tenv: tenv, types: types, retty: retty } else if (not isgrant) and (not valid) then { name: name, env: env, count: count, ok: false, tenv: tenv, types: types, retty: retty } else g_hdr_params(name, ps, next, nenv, ntenv, ntypes, ncount, retty, heap)
+      ret if text_len(piece) eq 0 then { name: name, env: acc.env, count: count, ok: true, tenv: acc.tenv, types: acc.types, retty: acc.retty } else if (not isgrant) and (not valid) then { name: name, env: acc.env, count: count, ok: false, tenv: acc.tenv, types: acc.types, retty: acc.retty } else g_hdr_params(name, ps, next, na, ncount, heap)
     end
   end
   fn g_ldr_word (reg: Int, slot: Int) -> Int effects none do
@@ -1087,13 +1097,13 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let code_size: Int = text_len(code)
       let pool_len: Int = text_len(pool)
-      let pagezero: Text = seg("__PAGEZERO", 0, 4294967296, 0, 0, 0, 0, 0, heap)
-      let textseg: Text = c2(seg("__TEXT", 4294967296, 1048576, 0, 1048576, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let pagezero: Text = seg("__PAGEZERO", { vmaddr: 0, vmsize: 4294967296, fileoff: 0, filesize: 0 }, 0, 0, 0, heap)
+      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: 1048576, fileoff: 0, filesize: 1048576 }, 5, 5, 1, heap), text_section(code_size, heap), heap)
       let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
       let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
-      let linkedit: Text = seg("__LINKEDIT", 4296015872, 16384, 1048576, 16384, 1, 1, 0, heap)
+      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4296015872, vmsize: 16384, fileoff: 1048576, filesize: 16384 }, 1, 1, 0, heap)
       let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(1048576, heap), u32le(16384, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
       let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
@@ -1278,31 +1288,31 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret g_field_emit(t, ftypek, off, heap)
     end
   end
-  fn g_assign_done (s: g_st, orig: g_st, fields: Text, slots: Text, base: Text, btype: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+  fn g_assign_done (s: g_st, rc: g_reb, fields: Text, slots: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
-      let mut x: g_st = g_rec_alloc_store(s, fields, slots, btype, heap)
-      x.env = g_env_add(x.env, base, x.rv, heap)
-      x.line = orig.line
+      let mut x: g_st = g_rec_alloc_store(s, fields, slots, rc.btype, heap)
+      x.env = g_env_add(x.env, rc.base, x.rv, heap)
+      x.line = rc.origline
       x.pos = 0
       x.want = ""
       x.ok = true
       ret x
     end
   end
-  fn g_assign_rebuild (s: g_st, orig: g_st, fields: Text, k: Int, nf: Int, bslot: Int, base: Text, btype: Text, target: Text, rhsSlot: Int, slots: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+  fn g_assign_rebuild (s: g_st, rc: g_reb, fields: Text, k: Int, nf: Int, slots: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
-      ret if k ge nf then g_assign_done(s, orig, fields, slots, base, btype, heap) else g_assign_one(s, orig, fields, k, nf, bslot, base, btype, target, rhsSlot, slots, heap)
+      ret if k ge nf then g_assign_done(s, rc, fields, slots, heap) else g_assign_one(s, rc, fields, k, nf, slots, heap)
     end
   end
-  fn g_assign_one (s: g_st, orig: g_st, fields: Text, k: Int, nf: Int, bslot: Int, base: Text, btype: Text, target: Text, rhsSlot: Int, slots: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+  fn g_assign_one (s: g_st, rc: g_reb, fields: Text, k: Int, nf: Int, slots: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let fnamek: Text = g_rt_fname_at(fields, k, heap)
       let ftypek: Text = g_rt_type_at(fields, k, heap)
       let off: Int = g_rt_foff(fields, fnamek, heap)
-      let t: g_st = if fnamek eq target then s else g_assign_read(s, bslot, ftypek, off, heap)
-      let part: Int = if fnamek eq target then rhsSlot else t.rv
+      let t: g_st = if fnamek eq rc.target then s else g_assign_read(s, rc.bslot, ftypek, off, heap)
+      let part: Int = if fnamek eq rc.target then rc.rhs else t.rv
       let nslots: Text = if text_len(slots) eq 0 then c2(g_intstr(part, heap), ";", heap) else c2(slots, c2(g_intstr(part, heap), ";", heap), heap)
-      ret g_assign_rebuild(t, orig, fields, k add 1, nf, bslot, base, btype, target, rhsSlot, nslots, heap)
+      ret g_assign_rebuild(t, rc, fields, k add 1, nf, nslots, heap)
     end
   end
   fn g_assign_field (s: g_st, lhs: Text, dot: Int, rhs: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -1319,7 +1329,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       es.want = ftype
       let er: g_st = g_parse_expr(es, heap)
       let nf: Int = g_nfields(fields)
-      ret if (bslot lt 0) or (text_len(btype) eq 0) or (text_len(ftype) eq 0) or (not er.ok) then g_fail(s) else g_assign_rebuild(er, s, fields, 0, nf, bslot, base, btype, fld, er.rv, "", heap)
+      let rc: g_reb = { bslot: bslot, base: base, btype: btype, target: fld, rhs: er.rv, origline: s.line }
+      ret if (bslot lt 0) or (text_len(btype) eq 0) or (text_len(ftype) eq 0) or (not er.ok) then g_fail(s) else g_assign_rebuild(er, rc, fields, 0, nf, "", heap)
     end
   end
   fn g_assign_scalar (s: g_st, lhs: Text, rhs: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -2085,5 +2096,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let n: Int = if okargs and (text_len(img) gt 0) then rt_write_file(a4, img) else 0
       ret if okargs and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
     end
+  end
+  fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    ret driver_main(heap)
   end
 end

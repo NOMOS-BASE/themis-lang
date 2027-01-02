@@ -1,4 +1,4 @@
-# Option A probes and compiler slices (S1-S8)
+# Option A probes and compiler slices (S1-S9)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
 target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
@@ -302,3 +302,20 @@ artifact). Blockers: S helper functions added in S5-S7 exceed the 8-argument
 ABI (`g_assign_one` 12 params, `g_assign_rebuild` 13), then nested field
 assignment, bump-heap allocation and string escapes. G still cannot compile
 S; no C1/C2/C3 claim.
+
+## S9: parameter-arity refactor and themis_main entry wrapper (landed, partial)
+
+`compiler.themis` now 116,214 B / 2,103 lines; C0' 1,113,408 B sha256
+`c1cb398afe4262a180bd5f0f9b665dfc61fac07e761bc7680a7165e10f5052a4`
+(stage0/clang seed, non-gating). All S functions now have <=8 parameters:
+SHA working vars packed into `sha_state`; `seg` takes a `g_segv` record;
+header accumulators packed into `g_hacc`; assignment rebuild context packed
+into `g_reb`. A non-exported `themis_main(heap)` wrapper calls
+`driver_main(heap)` (stage0 --lib rejects exported themis_main; G prescan
+needs a function named themis_main as target entry).
+
+`C0' compile S` still exits 1 cleanly (~0.4 s, no artifact); arities are no
+longer the blocker, and failure now occurs before function emission
+(prescan/gating or emitter) not yet isolated. S has no nested field
+assignment; bump-heap allocation and string escapes remain. All S2-S8
+suites re-run green with unchanged target hashes; no C1/C2/C3 claim.

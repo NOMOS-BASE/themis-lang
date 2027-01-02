@@ -651,7 +651,34 @@ Must not be reused as-is:
   field assignment, >8-param ABI/packing, bump-heap record allocation (page
   mmap per record / byte_text) and string escapes. No C1/C2/C3 claim.
 
-## 15. Open questions / risks
+
+## 15. S9 design notes (landed, partial slice)
+
+- S source: 116,214 B, lines 2103; C0' 1,113,408 B sha256
+  `c1cb398afe4262a180bd5f0f9b665dfc61fac07e761bc7680a7165e10f5052a4`
+  (stage0/clang seed, non-gating). CLI unchanged.
+- Parameter-arity refactor: all S functions now have <=8 parameters (was 8
+  functions >8): SHA working vars a..h packed into `sha_state` (sha_block
+  6 params, sha_block_step 7, sha_finish 2); `seg` takes a `g_segv` record
+  for vmaddr/vmsize/fileoff/filesize (6 params; 5 call sites updated);
+  header accumulation packed into `g_hacc` (g_hdr_params/g_hdr_param 6);
+  field-assignment rebuild context packed into `g_reb` (g_assign_rebuild/
+  g_assign_one 7, g_assign_done 5).
+- Entry wrapper: `fn themis_main (allocator heap: Allocator) -> Int` (NOT
+  exported; stage0 `themis-build --lib` rejects an exported themis_main)
+  calls `driver_main(heap)`. G's prescan requires a function named
+  `themis_main` as target entry; stage0's C0' still links `driver_main`.
+- First compile-S attempt after refactor: `C0' compile S` exits 1 cleanly
+  (~0.4 s, no artifact). Arities are no longer the blocker; failure now
+  occurs before function emission (prescan/gating or emitter); exact
+  construct not yet isolated (debug marker instrumentation needs a fixed
+  marker expression). S has no nested field assignment (`x.p.y = ...`
+  absent). Bump-heap record allocation and string escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20
+  all re-run green; all S2-S8 target hashes unchanged; results refreshed.
+  check-docs 12/12. No C1/C2/C3 claim.
+
+## 16. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
