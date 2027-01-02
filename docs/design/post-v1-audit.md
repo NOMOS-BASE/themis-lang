@@ -5,6 +5,32 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
+Post-0.7.0 / release 0.8.0 note: this document remains the historical independent
+audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
+addendum in section 10, the 0.5.0 addendum in section 11, the 0.6.0 addendum in
+section 12 and the 0.7.0 addendum in section 13 (all recorded; no blocking finding;
+limits declared). Release set 0.8.0 (2 January 2027) is an experimental/candidate
+MINOR release-set milestone for the Option A C1 subset compiler. Its new evidence is
+the S28 candidate: C0' 1,180,544 B sha256 `53a9a77d...`; S 122,507 B / 2,203 lines /
+272 functions; C1=C2=C3 4,767,744 B sha256 `c695bc46...`; chain `complete=True
+fixed_point=True`, `release_evidence=false`; first independent audit `7433c64f` and
+second independent review `60f0727a`; Tier A0 PASS, 35 clean-env checks; R7 external
+sign-off and R8 clean VM pending. It is not a full V1 self-hosted compiler, not a
+full release-grade claim and not production-ready. No full conformance, cargo or E14
+mutation run was performed for 0.8.0 after S28; the last full records remain v0.7.0
+(conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation
+129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are
+historical, not 0.8.0 measurements. TCB manifests are unchanged; `cargo fmt --all
+--check` is not clean on several new files (formatting residual declared). The earlier
+audit addenda do not cover the 0.8.0 increments. Release set 0.8.0 is finalized as an
+experimental candidate at this commit; the annotated tag `v0.8.0` and GitHub release
+are created by the maintainer after the independent 0.8.0 audit addendum is appended.
+The independent 0.8.0 audit addendum is pending reviewer and is not yet recorded at
+this commit: reviewer-dev appends it after the release commit and the lead replaces
+the build-plan lead-update line with the recorded confirmation. The S29 memory
+optimization was not landed and was reverted; C1 compile S peaks at ~2.62 GB RSS and
+the `themis-run` footprint guard currently blocks the C0'->C1 regression run.
+
 Post-0.6.0 / release 0.7.0 note: this document remains the historical independent
 audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
 addendum in section 10, the independent 0.5.0 audit addendum in section 11 and the

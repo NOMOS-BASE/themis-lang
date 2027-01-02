@@ -316,3 +316,30 @@ experimental only**, with the two non-blocking housekeeping items above noted
 for S29. This strengthens R7 to two independent in-project reviewers; external
 third-party sign-off and R8 clean-VM closure remain pending, and no full
 self-hosted V1 claim is made.
+
+## 10. Release-set 0.8.0 experimental-candidate status (2 January 2027)
+
+Release set 0.8.0 packages this S28 Option A C1 subset compiler as an **experimental
+candidate** release set. The record remains candidate/experimental evidence only:
+`release_evidence` stays **false**, C1/C2/C3 are byte-identical and Tier A0 clean, and
+no full V1 self-hosting, full self-contained toolchain, clean-VM or external
+third-party sign-off claim is made. The S28 audit in sections 1-9 was performed at
+code revision `01209e9a` and recorded at commit `7433c64f`; the second independent
+review is recorded at commit `60f0727a` (section 9).
+
+The v0.7.0 full conformance, cargo and E14 mutation records remain the last full
+records and were **not rerun for 0.8.0** after S28 due to the memory caution. The
+S29 memory/scalability optimization was **not landed and was reverted**; C1's
+compile of S remains O(n^2) and peaks at about 2.62 GB RSS (recorded audit peak
+2,618,523,648 B; the reviewer's independent run peaked at 2,206,646,272 B). The
+`themis-run` footprint guard (about 2-3x RSS; hard ceiling about 3.67 GB on the
+recorded host, clamping a 4096 MB request) currently blocks the C0'->C1 regression
+run. Memory/scalability work (bump heap, lower O(n^2) accumulation and a
+lower-memory regression path) is required before promotion.
+
+R7 external / third-party sign-off and R8 clean-VM / hidden-dependency closure remain
+pending. The two non-blocking observations in section 9.2 remain housekeeping for
+S29: stale C0' build-report limit strings and emitted targets written with mode
+`0644` (direct execution requires `chmod 0755`). The independent 0.8.0 audit addendum
+is pending reviewer and is not recorded at this commit; the release-set wording
+treats the S28 result as candidate evidence only.

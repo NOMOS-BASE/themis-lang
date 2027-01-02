@@ -1073,3 +1073,69 @@ status and does not replace the 0.6.0 record in section 13 or the audit addenda.
   mutation `20decc6`; no blocking finding; limits declared); no pending audit
   addendum remains. No new release version beyond 0.7.0 is set; the next release
   version remains undecided.
+
+## 15. Post-0.7.0 experimental candidate release set 0.8.0 status
+
+Release set 0.8.0 (2 January 2027) is a MINOR release-set milestone under
+[THEMIS-VERSION-001 §5.1](../../spec/compatibility/versioning-policy.md), recorded
+as an experimental/candidate release set for the Option A C1 subset compiler. It adds
+no gate, work package or decision record; the V1, post-V1 and earlier closure claims
+above are unchanged. No full conformance, cargo or E14 mutation rerun was performed
+for 0.8.0 after S28.
+
+- **Option A C1 subset compiler candidate (S28; code `01209e9a`).** The stage0-built
+  seed C0' (`option-a-compiler`, 1,180,544 B, SHA-256 `53a9a77d...`) compiles the
+  compact Option A source S (`selfhost/selfcontained/option_a/compiler.themis`,
+  122,507 B / 2,203 lines / 272 functions, source SHA-256 `aae5cc83...`) to C1; C1
+  compiles S to C2 and C2 to C3, with C1 = C2 = C3 = 4,767,744 B, SHA-256
+  `c695bc46...`. The real `option-a` chain reports `RESULT: PASS`, `MODE: chain`,
+  `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)` and
+  `CHAIN: complete=True fixed_point=True`. C0' is a stage0/clang-built non-gating seed
+  with 5 expected findings; C1/C2/C3 are Tier A0 targets (codesign strict, tamper
+  killed `-9`, no dylibs/undefined symbols/tool strings). This is the self-contained
+  Option A C1 subset compiler, distinct from the older R6 "Option A" fragment
+  composition, and is not a full V1 compiler or self-hosted claim.
+- **Independent audits and clean-environment qualification.** First independent
+  in-project audit commit `7433c64f` (`selfcontained-dev`) and second independent
+  review commit `60f0727a` (`reviewer-dev`), both at audit revision `01209e9a` on
+  macOS 27.3.1 arm64. The Tier A0 audit reports 0 errors and 0 source findings (7
+  source files scanned); the chain report records 35 clean-env checks,
+  `all_path_isolated: true` and `forbidden_tools_resolvable: false`; the four audit
+  fixtures (`hello_write`, `text_concat`, `call_record_arg`, `argv_fs`) pass at all
+  four stages with identical target hashes; an `env -i` run records C0'->C1 7.08 s /
+  2,079,113,216 B, C1->C2 21.59 s / 2,618,523,648 B and C2->C3 21.43 s /
+  2,351,742,976 B. Audit self-tests 45/45 and chain mock 26/26. **R7** external /
+  third-party sign-off is pending (two in-project independent reviewers); **R8**
+  clean-VM / hidden-dependency closure is pending.
+- **Subset and limits.** Int/Bool/Text, functions/recursion, let/assignment,
+  expression if/match, records and record-literal call arguments, field access and
+  assignment, Text operations/equality/ABI, bitwise builtins, argv/fs runtime calls,
+  region/allocator heap and the compiler's own source S are supported. Loops,
+  imports, traits, generics, enums, arrays, bytes, closures, full match forms, string
+  escapes and a bump heap are unsupported; the candidate is not the full V1 language,
+  standard library, package/module system or full toolchain and makes no full TIR
+  0.0.10/diagnostic parity claim. Emitted targets are written with mode `0644` and
+  require `chmod 0755` for direct execution; C0' build-report limit strings are stale
+  from earlier slices. `release_evidence` remains false.
+- **Memory and S29.** C1 compile-S remains O(n²) and peaks at about 2.62 GB RSS
+  (audit; reviewer independent run 2.21 GB). S29 memory/scalability work was not
+  landed and was reverted; the `themis-run` footprint guard (~2–3x RSS; hard ceiling
+  about 3.67 GB on the recorded host, clamping a 4096 MB request) currently blocks the
+  C0'->C1 regression run. Memory work is required before promotion.
+- **Verification boundary.** No full conformance, cargo or E14 mutation run was
+  performed for 0.8.0 after S28. The last full records remain v0.7.0: conformance
+  39/39 suites, 0 failed, 1054.1 s at `20decc6`; `cargo test --workspace
+  --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at
+  `9830f5c`; E14 mutation clean at `20decc6` (report `1c86268`; 129/129/0/0;
+  125/125 rules; 278008 ms; report SHA-256 `9c376969...`). These are historical and
+  not 0.8.0 measurements. TCB manifests are unchanged; no new E14 campaign or TCB
+  refresh was performed at 0.8.0; `cargo fmt --all --check` is not clean on several
+  files (formatting residual declared; no formatting-clean claim).
+- **Audit and final status.** Release set 0.8.0 is finalized as an experimental
+  candidate at this commit; the annotated tag `v0.8.0` and GitHub release are created
+  by the maintainer after the independent 0.8.0 audit addendum is appended. The
+  independent 0.7.0 audit addendum remains recorded in section 13 of
+  [post-v1-audit.md](post-v1-audit.md); the independent 0.8.0 audit addendum is
+  pending reviewer and is not claimed recorded at this commit; reviewer-dev appends
+  it after this release commit per the build-plan lead-update item. No new release
+  version beyond 0.8.0 is set; the next release version remains undecided.

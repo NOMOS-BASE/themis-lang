@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Status:** Normative design baseline for prototype implementation
 **Date:** 29 December 2026
 **Authority:** Source language and language semantics
@@ -957,3 +957,4 @@ The governing principle is:
 | 0.5.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; §3.4 records the published grammar artifact 0.0.40 (grammar v1.3) and TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission remains 0.0.9); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
 | 0.6.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.6.0; version header aligned to 0.6.0; no V1 language rule, decision value, criterion or threshold changed; records the bounded post-0.5.0 increments (selfhost 0.7.0 R6.6 continuation, R9 C0 source-subset compiler, Stage A auto-parallel analysis, package build record, dist 0.1.4 and task-56 build performance) without changing the V1 subset. | THEMIS-LANG-LDS-001 |
 | 0.7.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.7.0; version header aligned to 0.7.0; no V1 language rule, decision value, criterion or threshold changed; records the bounded post-0.6.0 increments (selfhost 0.8.0 R6.7 diagnostic parity and function-span sidecar, R9 C0 extended source-subset compiler with records/bitwise/divrem/Text bytes, THEMIS-PKG-001 0.2.1 consumer build-record verification, external enum references/layout witnesses, task-66 memory admission, task-67 network/TLS readiness and the TCB design-manifest refresh) without changing the V1 subset; the independent 0.7.0 audit addendum is pending reviewer at this commit. | THEMIS-LANG-LDS-001 |
+| 0.8.0 | 2 January 2027 | MINOR (release-set milestone, experimental candidate): final candidate/experimental release set 0.8.0; version header aligned to 0.8.0; no V1 language rule, decision value, criterion or threshold changed; records the Option A C1 subset compiler candidate (S28; code `01209e9a`; C1=C2=C3 fixed point; `release_evidence=false`; not full V1) and the release boundary that the v0.7.0 full verification records remain historical and were not rerun for 0.8.0; no new gate, work package or decision record; the independent 0.8.0 audit addendum is pending reviewer at this commit. | THEMIS-LANG-LDS-001 |

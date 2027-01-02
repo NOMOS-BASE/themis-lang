@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.7.0.** This guide describes release set 0.7.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 that consolidates the additive work after the 0.6.0 release. The pipeline, benchmark and verifier outputs below were refreshed with published TIR schema 0.0.10 (54 instruction kinds; 96 spec fixture files; no-import V1 emission 0.0.9; import-using per-module TIR 0.0.10), grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and ABI 0.6.0. Release 0.7.0 adds selfhost 0.8.0 (R6.7 diagnostic parity and function-span sidecar; 81/81 typecheck corpus), the extended R9 C0 source-subset compiler (22 source cases), THEMIS-PKG-001 0.2.1 consumer build-record verification (`themis-pkg verify-build-record`), external enum references/layout witnesses (imports 54/54), conservative parallel `--separate` memory admission (runtime-perf 28/28) and network/TLS readiness optimization (network-perf 13/13; TLS session reuse rejected). Release 0.6.0 and earlier remain history in the [CHANGELOG](../CHANGELOG.md); release notes: [v0.7.0](releases/v0.7.0.md).
+> **Release set 0.8.0 (experimental candidate).** This guide describes release set 0.8.0 (2 January 2027), an experimental/candidate MINOR release-set milestone under THEMIS-VERSION-001 §5.1 for the Option A C1 subset compiler candidate (`release_evidence=false`; not full V1 and not production-ready). The pipeline, benchmark and verifier outputs below retain the v0.7.0 refresh with published TIR schema 0.0.10 (54 instruction kinds; 96 spec fixture files; no-import V1 emission 0.0.9; import-using per-module TIR 0.0.10), grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and ABI 0.6.0; release 0.8.0 adds the Option A C1 candidate quick tour in section 5. No full conformance, cargo or E14 mutation rerun was performed for 0.8.0; the v0.7.0 full records are historical. Release 0.7.0 and earlier remain history in the [CHANGELOG](../CHANGELOG.md); release notes: [v0.8.0](releases/v0.8.0.md).
 
 ## 0. Purpose and scope
 
@@ -14,10 +14,10 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.7.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the
+0.8.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the
 bounded post-V1 expansion with declared limitations at release set 0.3.0;
-release set 0.7.0 is a MINOR release-set milestone that consolidates the
-additive post-0.6.0 increments and adds no gate. The
+release set 0.8.0 is an experimental/candidate MINOR release-set milestone for
+the Option A C1 subset compiler candidate and adds no gate. The
 V1.1/V1.2 closure work packages WP-26 to WP-35 are complete and WP-36 to WP-41
 record the post-V1 expansion. The project claims no production readiness and sets no
 1.0.0 version. The native path covers one target (macOS Apple Silicon ARM64)
@@ -66,7 +66,7 @@ You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
 each level's pass set is declared in the build record and in the TCB manifests
 (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
-Release set 0.7.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
+Release set 0.8.0 (with the retained v0.7.0 toolchain) supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
 
 ## 2. Build the compiler
 
@@ -629,6 +629,24 @@ is not full V1 self-hosting. See the
 [feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
 GATE-16 record for the full list of bounded slices and retained limits.
 
+### Release set 0.8.0 experimental candidate quick tour
+
+Release set 0.8.0 is an experimental/candidate release-set milestone for the **Option A C1 subset compiler** (`release_evidence=false`; not a full V1 or full self-hosted compiler and not production-ready). It is finalized as an experimental candidate at this commit; the annotated tag `v0.8.0` and GitHub release are created by the maintainer after the independent 0.8.0 audit addendum is appended. C0' is a stage0-built seed (1,180,544 B, sha256 `53a9a77d...`); S is 122,507 B / 2,203 lines / 272 functions; C1 = C2 = C3 are 4,767,744 B sha256 `c695bc46...`; the real chain reports `complete=True fixed_point=True` with `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)`. First independent audit `7433c64f` and second review `60f0727a` record Tier A0 PASS, 35 clean-env checks and four fixtures at all four stages; R7 external sign-off and R8 clean VM remain pending. C1 compile-S is O(n²) and peaks at ~2.62 GB RSS; S29 memory work was not landed/reverted and the `themis-run` footprint guard currently blocks the C0'->C1 regression run. No full conformance, cargo or E14 mutation rerun was performed for 0.8.0; the v0.7.0 full records (39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; E14 129/129 at `20decc6`, report `1c86268`) remain historical. `cargo fmt --all --check` is not clean on several files (formatting residual declared; no formatting-clean claim).
+
+```
+# Build the stage0 seed C0' (stage0/clang-built; non-gating; allowed only to produce C1)
+python3 scripts/build_option_a_compiler.py --out-dir /tmp/option-a-c0
+
+# Run the candidate Option A chain; expect release_evidence=false and C1=C2=C3
+python3 scripts/run_selfcontained_chain.py option-a \
+  --c0 /tmp/option-a-c0/option-a-compiler \
+  --source selfhost/selfcontained/option_a/compiler.themis \
+  --fixture examples/hello.themis \
+  --output-dir /tmp/option-a-chain --report /tmp/option-a-chain.json
+```
+
+The chain compiles S three times and is memory-heavy (recorded audit: C0'->C1 7.08 s / 2.08 GB, C1->C2 21.59 s / 2.62 GB, C2->C3 21.43 s / 2.35 GB; reviewer independent C1 compile 23.64 s / 2.21 GB). Expect the artifacts above and `RESULT: PASS`, `MODE: chain`, `BOOTSTRAP: option-a`, `CHAIN: complete=True fixed_point=True`. Use `--fixture-manifest` for the four audit fixtures (`hello_write`, `text_concat`, `call_record_arg`, `argv_fs`); the manifest format is in [`tests/selfcontained-audit/README.md`](../tests/selfcontained-audit/README.md). Emitted targets are mode `0644`; direct execution requires `chmod 0755`. The Option A subset supports Int/Bool/Text, functions/recursion, let/assignment, expression if/match, records and record-literal call arguments, field access/assignment, `text_concat`/`text_len`/`text_byte_at`/`text_slice`/`byte_text`, bitwise builtins, Text content equality/ABI, argv/fs runtime calls, region/allocator heap and S. Loops, imports, traits, generics, enums, arrays, bytes, closures, full match forms, string escapes and a bump heap are unsupported; the full V1 language, standard library, package/module system, full diagnostics and TIR 0.0.10 parity are not claimed. The 0.7.0 quick tour below remains retained as the last full-record tool tour.
+
 ### Release set 0.7.0 quick tour
 
 These commands exercise the increments included in release set 0.7.0. Release set 0.7.0 is final at this commit; the annotated tag `v0.7.0` and GitHub release are created by the maintainer from this release commit. Final release-engine verification at source revision `20decc6` records 39 of 39 suites passed, 0 failed, 1054.1 s total and `cargo test --workspace --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`; the E14 mutation campaign is clean at `20decc6` (report commit `1c86268`: 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199; report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim).
@@ -724,11 +742,11 @@ State your expectations against these recorded limits.
   (`docs/plan/build-plan.md`, Declared limitations).
 - **Standard library.** The 27 delivered standard-library modules under `std/`
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
-  (THEMIS-STDLIB-001 0.0.9 in release set 0.7.0; the 0.3.0 release recorded 0.0.8) with fixtures under
+  (THEMIS-STDLIB-001 0.0.9 in release set 0.8.0; the 0.3.0 release recorded 0.0.8) with fixtures under
   [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 367 of 367 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the current tracked run. The examples
   in this guide use only the core subset and none of the standard library.
-- **Design stage.** The specification set is at version 0.7.0; the project is an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.7.0 is a MINOR release-set milestone that adds no gate; release set 0.7.0 is final at this commit and the annotated tag `v0.7.0` and GitHub release are created by the maintainer from this release commit. Do not treat the compiler as production-ready. The post-V1 capabilities are bounded slices with declared limits: no general dependent types or theorem proving, no TIR lowering of user effects, loopback-only registry and distributed runtime with no TLS and no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1-R4/R5/R6.7 self-hosting (not full V1 self-hosting). Release-set 0.7.0 increments are bounded: selfhost 0.8.0 limits (parity for the remaining 62 cases, diagnostic ordering, function-only sidecar maps, `COH-GEN-OVERLAP`, mono caps/const budgets, compiler-source checker acceptance); R9 C0 is a stage0/clang-built `libSystem` bootstrap tool with a compile-only partial chain, no C1/C2/C3 or clean-env compiler self-compile, and the current compiler source exceeds the front-end and 6-function/16-block caps; consumer build-record verification hashes existing artifacts only and does not rebuild or attest; separate compilation keeps its export subset and external-enum witness/collision limits; memory admission is conservative with the link step and clang/linker children unsampled; task-67 keeps blocking calls and disables TLS session reuse, with non-blocking event-loop I/O design-only; the performance baseline is non-normative, thin LTO evaluated and not adopted, PGO not run; zero-copy, verifier, benchmark and native limits are unchanged. The independent 0.7.0 audit addendum is recorded in section 13 of [post-v1-audit.md](design/post-v1-audit.md) (commit `6db4443`; audited release commit `d4730ea`; verification source `20decc6`; cargo `9830f5c`; mutation `20decc6`; no blocking finding; limits declared); no pending audit addendum remains.
+- **Design stage.** The specification set is at version 0.8.0; the project is an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.8.0 is an experimental/candidate MINOR release-set milestone for the Option A C1 subset compiler and adds no gate; release set 0.8.0 is finalized as an experimental candidate at this commit and the annotated tag `v0.8.0` and GitHub release are created by the maintainer after the independent 0.8.0 audit addendum is appended. Do not treat the compiler as production-ready. The post-V1 capabilities are bounded slices with declared limits: no general dependent types or theorem proving, no TIR lowering of user effects, loopback-only registry and distributed runtime with no TLS and no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1-R4/R5/R6.7 self-hosting (not full V1 self-hosting). Release-set 0.8.0 adds only the Option A C1 subset compiler candidate: `release_evidence=false`; C0' is a stage0/clang-built non-gating seed with 5 expected findings; C1=C2=C3 are byte-identical 4,767,744 B subset artifacts; loops, imports, traits, generics, enums, arrays, bytes, closures, full match forms, string escapes and a bump heap are unsupported; not full V1/self-hosted, clean-VM or externally signed-off, or production-ready; C1 compile-S O(n²)/~2.62 GB RSS, S29 memory work not landed/reverted, and the `themis-run` footprint guard blocks the C0'->C1 regression run; R7 external sign-off and R8 clean VM pending. No full conformance/cargo/mutation rerun was performed for 0.8.0; last full records remain v0.7.0 (39/39 at 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; E14 129/129 at `20decc6`, report `1c86268`). TCB manifests and companion artifacts are unchanged; formatting residual declared. The independent 0.8.0 audit addendum is pending reviewer and is not claimed recorded at this commit; the 0.7.0 addendum remains in section 13 of [post-v1-audit.md](design/post-v1-audit.md).
 
 ## 7. Where to read next
 
@@ -745,5 +763,5 @@ State your expectations against these recorded limits.
 | [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |
 | [Examples](../examples/README.md) | The four example programs with their expected results. |
 | [LSP editor protocol](../spec/lsp/themis-lsp.md), [remote registry](../spec/registry/themis-registry.md) and [distributed runtime](../spec/distributed/themis-distributed-runtime.md) | The post-V1 companion artifacts and their bounded contracts. |
-| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.7.0 delivers, its evidence and its declared limitations. |
+| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.8.0 delivers as an experimental candidate, its evidence and its declared limitations. |
 | [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |
