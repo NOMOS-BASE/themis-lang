@@ -469,3 +469,31 @@ Recorded result:
 - Full `option-a` with call_record_arg source: C0' -> C1 compile 0; C1 `60fc232b...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S11/S12: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S11 changes only the Option A compiler source; S12 is docs-only.
 - Remaining before C1: resolve the 4992 B `emit_image16k` > 3584 B slot (2 MiB wide image or split); bump-heap record allocation (page per record/byte_text); string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 20. f15dc04 Option A S13 split image builders (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s11_test.py --work-dir <s13-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <8 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s13-dir>/c0-seed/option-a-compiler --no-tamper --json
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+<option-a-compiler> compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/programs/hello_write.themis --fixture-manifest <manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/argv_fs.themis --fixture-manifest <argv manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/programs/hello_write.themis --fixture-manifest <manifest> --output-dir <dir>
+```
+
+Recorded result:
+
+- C0' at S13: **1,113,568 B**, SHA-256 `b77b0314117efe5f6245a5b94a18f49895ed693e5c18b117d069904bdf74eac3`; source S is 117,060 B / 2,119 lines / 261 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- S13 splits the image builder into `emit_image16k` + `emit16k_cd` and `emit_image_big` + `emit_big_cd`; geometry/helper/pool offsets unchanged; ext wide stride is 3744 / max 261 (16+261*3744 = 977,200 <= 980,992).
+- S2-S8 suites re-run green (5/17/23/16/18/21/20); S11 runner 14/14. S8 and S11 target files under S13 C0' are byte-identical to the prior baseline; independent audit of the 8 S11 positive targets: **8/8 PASS**, 0 source findings, Tier A0, codesign strict, tamper killed (`-9`). No S13 target suite exists.
+- `C0' compile S` exits **1 cleanly with no artifact** (~0.5 s); marker diagnosis: emission passes `emit_image16k` and several functions (previous function finished 656 B ok=1), next failure inside `g_scan_tables` (statement not isolated). `neg_unsupported` exits 1 with no artifact; chain compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S13 C0': hello_write/text_concat manifest **PASS** with C1 `0b9da892...`/`23c75066...`; call_record_arg manifest **PASS** with C1 `60fc232b...`; argv_fs manifest **PASS** with C1 `33176c61...`; C0' apps audit PASS with expected exits/stdout; source S compile-only fails cleanly; no C2/C3.
+- Full `option-a` with hello_write source: C1 audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S13: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S13 changes only the Option A compiler source.
+- Remaining before C1: isolate `g_scan_tables` statement; measure `emit16k_cd`/`emit_big_cd` sizes (`emit_image_big` may need another split); bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
