@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Option A S34 guarded fixed-point, Tier A0 audit and real-chain measurement.
 
+Historical slice runner: it pins the S34 source/C0'/C1 hashes and is not run
+against later sources. S35 later implemented the 641..900 tier and moved the
+fail-closed boundary to 901 (see run_option_a_s35_guarded.py and
+OPTION-A-S35-GUARDED-RESULTS.json); the "no 641-900 tier" statements below
+describe the S34 slice state only.
+
 Heavy measurement runner for S34 (SHA-256 page-hashing garbage reduction plus
 seed bump allocator). It runs, strictly serially and one process at a time
 (no background jobs):

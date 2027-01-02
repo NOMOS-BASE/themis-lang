@@ -1,0 +1,446 @@
+{
+  "abi": {
+    "argument_registers": [
+      "x0",
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "x5",
+      "x6",
+      "x7",
+      "x8",
+      "x9",
+      "x10",
+      "x11"
+    ],
+    "body_scratch": "x9 (existing); x12 only in the >8-parameter prologue",
+    "caller_saved": [
+      "x8",
+      "x9",
+      "x10",
+      "x11",
+      "x12"
+    ],
+    "fail_closed": "header param_count > 12 rejected at g_prescan_hdr; call args > 12 (or count mismatch) rejected by g_args",
+    "frame": "g_frame(nval, big) = max(nval*16, 128 big / 96 narrow) rounded to 16; slots 0..nval-1",
+    "frame_size_scratch": {
+      "nparams<=8": "x9 (unchanged)",
+      "nparams>8": "x12"
+    },
+    "function_table": "entry = count*16 + param_count; low 4 bits hold 0..12",
+    "max_big_mode_parameters_before": 8,
+    "max_narrow_mode_parameters": 6,
+    "max_user_parameters": 12,
+    "parameter_slot_bytes": 16,
+    "prologue_stores": {
+      "x0_x2": "g_prologue (str x0..x2, [sp,#0..#32])",
+      "x3_x5": "g_prologue2 always; x6_x7 additionally when big",
+      "x8_x11": "only when declared parameter count > 8 (extra prefix before Text-parameter copies)"
+    },
+    "results": {
+      "Int/Bool/record": "x0",
+      "Text": "x0 pointer, x1 length"
+    },
+    "text_arguments": "x{k} holds the address of the caller's 16-byte Text slot; callee Text-parameter prefix copies ptr/len into its own slot k via x9 scratch"
+  },
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 1429024,
+      "compiler_sha256": "67fe8fc75615732668515a2a1684076d7a713843243a1651dff29fd2a3a1c93f",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "1ea43740d6dd46f335ec1fcd72ee98229b59e25f41d0af9bb26eab1ed664de2b",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 141966,
+      "source_sha256": "bc5f61b65d459b51e69ca7a3eafbaf8de5f2d9d5350a5912a42e213337a30a9b"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "artifact_dylibs": [
+        []
+      ],
+      "artifact_undefined_symbols": [
+        []
+      ],
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "55051662948dbf1a1f76ab9d261601aa7df098c4b4794bf215769dec91b59acc",
+      "expected_target_exit": 42,
+      "expected_target_stdout_hex": "4142434445464748494a4b",
+      "kind": "positive_12reg_abi",
+      "name": "args12",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "55051662948dbf1a1f76ab9d261601aa7df098c4b4794bf215769dec91b59acc",
+      "source": "tests/selfcontained/option_a/args12.themis",
+      "source_scan_findings": 0,
+      "source_scan_ok": true,
+      "source_sha256": "b6e7d990cab6b581bc84487e2bf42ab41159bbd6b89b7dc1408ebe6f4553fa64",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "tamper_status": [
+        "pass"
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stdout_hex": "4142434445464748494a4b"
+    },
+    {
+      "artifact_dylibs": [
+        []
+      ],
+      "artifact_undefined_symbols": [
+        []
+      ],
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "2d8f3d862375051008e7e08fcf3cc75a26a1f260950469144aeca21a1518f626",
+      "expected_target_exit": 42,
+      "expected_target_stdout_hex": "",
+      "kind": "positive_12reg_abi",
+      "name": "args9",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "2d8f3d862375051008e7e08fcf3cc75a26a1f260950469144aeca21a1518f626",
+      "source": "tests/selfcontained/option_a/args9.themis",
+      "source_scan_findings": 0,
+      "source_scan_ok": true,
+      "source_sha256": "983b736b5b28ba2ed819cf7b96679244d0b51e575a15674e0343735e6cb2e9c0",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "tamper_status": [
+        "pass"
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stdout_hex": ""
+    },
+    {
+      "artifact_dylibs": [
+        []
+      ],
+      "artifact_undefined_symbols": [
+        []
+      ],
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "cd2cf1bb3b22a39a3b4fcd10d6af6e7f889597a9204163b4832891907e9dd2de",
+      "expected_target_exit": 36,
+      "expected_target_stdout_hex": "",
+      "kind": "positive_12reg_abi",
+      "name": "args8",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "cd2cf1bb3b22a39a3b4fcd10d6af6e7f889597a9204163b4832891907e9dd2de",
+      "source": "tests/selfcontained/option_a/args8.themis",
+      "source_scan_findings": 0,
+      "source_scan_ok": true,
+      "source_sha256": "9fe3116cc79be16dc761761442af7b612b2f5b51d9e508cd34118cfdc826183a",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "tamper_status": [
+        "pass"
+      ],
+      "target_exit": 36,
+      "target_ok": true,
+      "target_stdout_hex": ""
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "13-parameter function (and 13-argument call) exceeds the 12-register ABI",
+      "kind": "negative_fail_closed",
+      "name": "neg_args13",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_args13.themis",
+      "source_sha256": "acc8d2b92d132fd9735c41b81c37d190fe12aac585d50d31d4f77f3b3f951176"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "12-parameter callee called with 13 arguments",
+      "kind": "negative_fail_closed",
+      "name": "neg_call13",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_call13.themis",
+      "source_sha256": "e8abf4df696d19ee428ee69145086ab810f8b5c1ecc7d50f6bf70c03f3bd3ea2"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "13-parameter function that is never called: prescan must reject the header",
+      "kind": "negative_fail_closed",
+      "name": "neg_generated_uncalled_13params",
+      "ok": true,
+      "source_sha256": "8b1dcfea9a11c2617a8b4ec35411fd0895f4c04be7a920bfcead0031a8457958"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "12-parameter callee called with only 11 arguments: count mismatch",
+      "kind": "negative_fail_closed",
+      "name": "neg_generated_short_call_11args",
+      "ok": true,
+      "source_sha256": "940259a04e2b02256e6fb9360a1b9d00eaf603c74133ecad0c542f57aeb69447"
+    },
+    {
+      "bytes": 16640,
+      "compile_exit": 0,
+      "expected_bytes": 16640,
+      "expected_sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "kind": "pre_s32_byte_identity",
+      "name": "ret42",
+      "ok": true,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "tests/selfcontained/option_a/ret42.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "kind": "pre_s32_byte_identity",
+      "name": "hello_write",
+      "ok": true,
+      "sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "source": "tests/selfcontained/programs/hello_write.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1",
+      "kind": "pre_s32_byte_identity",
+      "name": "argv_fs",
+      "ok": true,
+      "sha256": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1",
+      "source": "tests/selfcontained/option_a/argv_fs.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "kind": "pre_s32_byte_identity",
+      "name": "text_concat",
+      "ok": true,
+      "sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "source": "tests/selfcontained/programs/text_concat.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83",
+      "kind": "pre_s32_byte_identity",
+      "name": "call_record_arg",
+      "ok": true,
+      "sha256": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83",
+      "source": "tests/selfcontained/option_a/call_record_arg.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
+      "kind": "pre_s32_byte_identity",
+      "name": "string_escapes",
+      "ok": true,
+      "sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
+      "source": "tests/selfcontained/option_a/string_escapes.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea",
+      "kind": "pre_s32_byte_identity",
+      "name": "backslash_literal",
+      "ok": true,
+      "sha256": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea",
+      "source": "tests/selfcontained/option_a/backslash_literal.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4",
+      "kind": "pre_s32_byte_identity",
+      "name": "unicode_escapes",
+      "ok": true,
+      "sha256": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4",
+      "source": "tests/selfcontained/option_a/unicode_escapes.themis"
+    },
+    {
+      "arity_distribution": {
+        "10": 5,
+        "11": 5,
+        "12": 1,
+        "9": 3
+      },
+      "bad_call_args": [],
+      "call_arg_distribution": {
+        "10": 26,
+        "11": 23,
+        "12": 8,
+        "9": 10
+      },
+      "call_sites_total": 67,
+      "functions_9_12": 14,
+      "kind": "compatibility_target_shape",
+      "name": "rich_source_shape",
+      "observed_arities": {
+        "c10": 11,
+        "c11": 12,
+        "c8": 9,
+        "c9": 10,
+        "ck66_conform_tmethod": 10,
+        "ck66_conform_tmethods": 10,
+        "ck66_tunify_fields_typ": 9,
+        "ck7_diag_build": 11,
+        "ck7_diag_rich": 11,
+        "gm_arm": 11,
+        "gm_arm_body": 11,
+        "gm_finish": 9,
+        "rebuild_record": 10,
+        "rebuild_record_item": 10
+      },
+      "observed_call_sites": {
+        "c10": 3,
+        "c11": 8,
+        "c8": 8,
+        "c9": 20,
+        "ck66_conform_tmethod": 1,
+        "ck66_conform_tmethods": 2,
+        "ck66_tunify_fields_typ": 1,
+        "ck7_diag_build": 1,
+        "ck7_diag_rich": 15,
+        "gm_arm": 3,
+        "gm_arm_body": 1,
+        "gm_finish": 1,
+        "rebuild_record": 2,
+        "rebuild_record_item": 1
+      },
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "notes": "S32 changes are conditional: functions with <=8 parameters emit no extra stores and use the old x9 prologue scratch (pre-S32 target bytes preserved; the S32 validation report records a 41/41 byte-identical comparison against the pre-S32 C0' 3ae1d5f5...). args12/args9 fail closed on the pre-S32 C0' and compile with the S32 C0'. The C1=C2=C3 fixed point, guarded RSS, Tier A0 audit of C1/C2/C3, the real option-a chain and the pre-S32-C0' -> C1 cross-check are validated separately (OPTION-A.md section 35, OPTION-A-S32-GUARDED-RESULTS.json). Candidate/experimental subset only; release_evidence remains false; R7/R8 pending.",
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "rich_source_shape": {
+    "arity_distribution": {
+      "10": 5,
+      "11": 5,
+      "12": 1,
+      "9": 3
+    },
+    "bad_call_args": [],
+    "call_arg_distribution": {
+      "10": 26,
+      "11": 23,
+      "12": 8,
+      "9": 10
+    },
+    "call_sites_total": 67,
+    "expected_arities": {
+      "c10": 11,
+      "c11": 12,
+      "c8": 9,
+      "c9": 10,
+      "ck66_conform_tmethod": 10,
+      "ck66_conform_tmethods": 10,
+      "ck66_tunify_fields_typ": 9,
+      "ck7_diag_build": 11,
+      "ck7_diag_rich": 11,
+      "gm_arm": 11,
+      "gm_arm_body": 11,
+      "gm_finish": 9,
+      "rebuild_record": 10,
+      "rebuild_record_item": 10
+    },
+    "expected_call_sites": {
+      "c10": 3,
+      "c11": 8,
+      "c8": 8,
+      "c9": 20,
+      "ck66_conform_tmethod": 1,
+      "ck66_conform_tmethods": 2,
+      "ck66_tunify_fields_typ": 1,
+      "ck7_diag_build": 1,
+      "ck7_diag_rich": 15,
+      "gm_arm": 3,
+      "gm_arm_body": 1,
+      "gm_finish": 1,
+      "rebuild_record": 2,
+      "rebuild_record_item": 1
+    },
+    "functions_9_12": 14,
+    "note": "Read-only static shape check of the compatibility target; the rich source is not compiled by A-0/S32.",
+    "observed_arities": {
+      "c10": 11,
+      "c11": 12,
+      "c8": 9,
+      "c9": 10,
+      "ck66_conform_tmethod": 10,
+      "ck66_conform_tmethods": 10,
+      "ck66_tunify_fields_typ": 9,
+      "ck7_diag_build": 11,
+      "ck7_diag_rich": 11,
+      "gm_arm": 11,
+      "gm_arm_body": 11,
+      "gm_finish": 9,
+      "rebuild_record": 10,
+      "rebuild_record_item": 10
+    },
+    "observed_call_sites": {
+      "c10": 3,
+      "c11": 8,
+      "c8": 8,
+      "c9": 20,
+      "ck66_conform_tmethod": 1,
+      "ck66_conform_tmethods": 2,
+      "ck66_tunify_fields_typ": 1,
+      "ck7_diag_build": 1,
+      "ck7_diag_rich": 15,
+      "gm_arm": 3,
+      "gm_arm_body": 1,
+      "gm_finish": 1,
+      "rebuild_record": 2,
+      "rebuild_record_item": 1
+    },
+    "ok": true,
+    "source": "selfhost/compiler.themis",
+    "source_sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346"
+  },
+  "schema": "themis.option_a_s32_results.v1",
+  "slice": "S32 12-register user function/call ABI (x0-x11), x9-safe prologue scratch, >12 fail-closed; fixtures args12/args9/args8 and rich-shape static compatibility check; candidate/experimental subset only"
+}

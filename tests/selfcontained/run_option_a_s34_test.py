@@ -15,13 +15,14 @@ S34 changes S (still 280 functions; only existing sha_* / SHA callers modified):
   mapped 4 GiB reserve instead of one 4 KiB mmap per allocation (the C0'->C1
   and chain memory fix; see run_option_a_s34_guarded.py).
 
-This runner measures the existing tiers only: 280, 512 and 640 functions,
-plus the fail-closed 641 count-guard negative. No 641-900 tier is implemented
-and no >640 target is compiled or run. It compiles synthetic probes with 280,
-512 and 640 total functions (four rt_* ext stubs + dummy functions + a
-themis_main that calls the two highest-numbered dummy functions, calls
-rt_argc, writes "s33" through rt_write and returns 42 on success). Each probe
-must:
+This runner measures the S34-era tiers only: 280, 512 and 640 functions,
+plus the fail-closed 901 count-guard negative (S35 implemented the 641..900
+tier and moved the boundary from 641 to 901, so the S34-era 641 negative is
+now a positive 900-tier probe in run_option_a_s35_test.py). It compiles
+synthetic probes with 280, 512 and 640 total functions (four rt_* ext stubs +
+dummy functions + a themis_main that calls the two highest-numbered dummy
+functions, calls rt_argc, writes "s33" through rt_write and returns 42 on
+success). Each probe must:
 - compile twice by C1, byte-deterministically, to its tier target size
   (280: 4,767,744 B; 512: 8,601,600 B; 640: 10,715,136 B);
 - keep the recorded target SHA-256 pin (512 and 640 are the S33a/S33b pins,
@@ -30,7 +31,7 @@ must:
   (execution return code -9), no dylibs, no undefined symbols, no artifact
   string findings, expected __TEXT/__LINKEDIT/CD/SB geometry;
 - run standalone from a clean environment with exit 42 and stdout "s33".
-A 641-function source must fail closed: compiler exit 1, no artifact (count
+A 901-function source must fail closed: compiler exit 1, no artifact (count
 guard before codegen, ~32 KB RSS).
 
 Memory protocol (owner-directed after the S33 incident; S33b tightening):
@@ -75,7 +76,7 @@ THEMIS_RUN = s33.THEMIS_RUN
 SOURCE = s33.SOURCE
 
 PROBES = [280, 512, 640]
-NEGATIVES = [641]
+NEGATIVES = [901]
 
 # Geometry expected for each probed tier (from run_option_a_s33_test.py).
 PROBE_GEOMETRY = {
@@ -361,8 +362,9 @@ def main() -> int:
                                            "errors", "geometry_ok", "audit_error")}))
         cases.append(rec)
 
-    # 3. Fail-closed negative: 641 functions (one above the 640 boundary) must
-    # exit 1 with no artifact. Count-guard check only: exits before codegen.
+    # 3. Fail-closed negative: 901 functions (one above the moved 900 boundary;
+    # S35 implements the 641..900 tier) must exit 1 with no artifact.
+    # Count-guard check only: exits before codegen.
     if not stop_reasons:
         for n in NEGATIVES:
             cw = work / ("negative-%d" % n)
@@ -374,9 +376,9 @@ def main() -> int:
                                          cap_bytes=args.memory_limit_bytes,
                                          report_path=cw / "compile.resources.json",
                                          thresholds=thresholds)
-            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_640",
+            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_900",
                    "functions": n,
-                   "description": "%d functions exceed the 640-function wide tier and must fail closed (count-guard check only; exits before codegen; no 641-900 tier)" % n,
+                   "description": "%d functions exceed the 900-function wide tier and must fail closed (count-guard check only; exits before codegen)" % n,
                    "source_sha256": s33.sha256_file(src), "source_bytes": src.stat().st_size,
                    "compile": rn, "ok": False}
             if rn["stop_reasons"]:
@@ -411,7 +413,7 @@ def main() -> int:
     probe_recs = [c for c in cases if c.get("kind", "").startswith("positive_")]
     record = {
         "schema": "themis.option_a_s34_results.v1",
-        "slice": "S34 SHA-256 page-hashing garbage reduction (8-round unroll, direct schedule, scalar state, one ring record per 8 rounds; ~11.5x less SHA record garbage) and seed bump allocator; memory measurement of the existing 280/512/640 tiers (compiled twice by C1 under 3072 MiB) + 641 count-guard negative; candidate/experimental subset only",
+        "slice": "S35 revalidation of the S34 SHA-256 page-hashing garbage reduction (8-round unroll, direct schedule, scalar state, one ring record per 8 rounds; ~11.5x less SHA record garbage) and seed bump allocator; memory measurement of the 280/512/640 tiers (compiled twice by C1 under 3072 MiB) + 901 count-guard negative; candidate/experimental subset only",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "compiler": {"path": "./compiler/C1.macho", "bytes": compiler_bytes, "sha256": compiler_sha,
                      "role": "S34 candidate C1 (--compiler; guarded build in OPTION-A-S34-GUARDED-RESULTS.json)"},
@@ -471,7 +473,7 @@ def main() -> int:
         "failures": failures,
         "cases": cases,
         "probe_count": len(probe_recs),
-        "notes": "S34 keeps the existing 280/512/640 tiers, the 641 fail-closed boundary and all target bytes/pins (512 = S33a pin, 640 = S33b pin, 280 = new probe pin) while cutting SHA-256 page-hashing garbage ~11.5x and replacing the C0' seed per-allocation mmap with a lazy 4 GiB bump allocator. 512 and 640 compile RSS is far below S33b. No 641-900 tier is implemented and no >640 target is compiled or run; the 641 count-guard negative exits 1 with no artifact. Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled. Full S2-S8/S11 loop skipped for host safety.",
+        "notes": "S35 revalidation of S34: the 280/512/640 tiers keep their target bytes/pins (512 = S33a pin, 640 = S33b pin, 280 = S34 probe pin) and the SHA-256 page-hashing garbage cut (~11.5x) plus seed bump allocator are unchanged. 512 and 640 compile RSS is far below S33b. S35 implemented the 641..900 tier and moved the fail-closed boundary from 641 to 901; the 901 count-guard negative exits 1 with no artifact. The 641..900 probes are covered by run_option_a_s35_test.py. Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled. Full S2-S8/S11 loop skipped for host safety.",
     }
     _repl = [(str(work) + "/", "./"), (str(ROOT) + "/", "./"), (str(work), "."), (str(ROOT), ".")]
     if compiler.parent.is_absolute() and str(compiler.parent) not in ("/", ".") and not str(compiler.parent).startswith(str(work)) and not str(compiler.parent).startswith(str(ROOT)):
@@ -486,7 +488,7 @@ def main() -> int:
             extra = " exit=%s stdout=%r rss=%s bytes=%s" % (
                 c.get("target_exit"), c.get("target_stdout"),
                 c.get("compile1_peak_rss_bytes"), c.get("target_bytes"))
-        elif c.get("kind") == "negative_fail_closed_above_640":
+        elif c.get("kind") == "negative_fail_closed_above_900":
             extra = " exit=%s artifact_absent=%s rss=%s" % (
                 c.get("compile_exit"), c.get("artifact_absent"), c.get("peak_rss_bytes"))
         print("%s %s%s" % ("PASS" if c.get("ok") else "FAIL", c["name"], extra))

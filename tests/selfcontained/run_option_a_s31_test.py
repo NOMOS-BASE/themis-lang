@@ -149,6 +149,8 @@ def main() -> int:
     parser.add_argument("--work-dir")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--write-results", action="store_true")
+    parser.add_argument("--results-file", default="OPTION-A-S31-RESULTS.json",
+                        help="results file under tests/selfcontained when --write-results is given")
     parser.add_argument("--c0", help="Use an existing C0' binary instead of rebuilding")
     args = parser.parse_args()
     work = Path(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix="themis-option-a-s31-"))
@@ -310,7 +312,7 @@ def main() -> int:
         "notes": "Malformed-escape negatives are generated in the work dir (one literal per source) and must fail closed with exit 1 and no artifact; the checked-in unterminated fixture is neg_string_unterminated.themis. The C1=C2=C3 fixed point, guarded RSS and the real option-a chain are validated separately (OPTION-A.md section 34). Candidate/experimental subset only; release_evidence remains false.",
     }
     if args.write_results:
-        (HERE / "OPTION-A-S31-RESULTS.json").write_text(
+        (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for rec in records:
         print("%s %s%s" % ("PASS" if rec.get("ok") else "FAIL", rec["name"],

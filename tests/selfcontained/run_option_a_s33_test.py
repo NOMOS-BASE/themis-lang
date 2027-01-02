@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Option A S33b revalidation of the S33a probes (300..512) and boundary.
+"""Option A S35 revalidation of the S33a probes (300..512) and boundary.
 
 S33a introduced the derived wide-image geometry and the 280/512 function tiers.
-S33b keeps the 300..512 probe pins byte-identical and moves the fail-closed
-boundary from >512 to >640 (new 513..640 tier in run_option_a_s33b_test.py;
-no 641-900 tier is implemented). This runner revalidates the S33a positive
-probes 300/400/450/500/512 against their recorded pins, walks the same
-geometry/audit/run checks, and checks the moved fail-closed boundary with a
-641-function source (exit 1, no artifact). The 513..640 probes are tested by
-run_option_a_s33b_test.py; this runner does not compile any target with more
-than 512 functions.
+S33b keeps the 300..512 probe pins byte-identical and adds the 513..640 tier
+(run_option_a_s33b_test.py). S35 keeps the 300..512 probe pins byte-identical
+again and adds the 641..900 tier (run_option_a_s35_test.py), so the fail-closed
+boundary moves from >640 to >900 and is checked here with a 901-function source
+(exit 1, no artifact). This runner revalidates the S33a positive probes
+300/400/450/500/512 against their recorded pins, walks the same
+geometry/audit/run checks, and checks the moved fail-closed boundary. The
+513..640 probes are tested by run_option_a_s33b_test.py and the 641..900 tier
+by run_option_a_s35_test.py; this runner does not compile any positive target
+with more than 512 functions.
 
 S33b protocol: --compiler <C1> is the S33b candidate C1 (compiled from the
 S33b source); heavy compiles run serially through
@@ -41,11 +43,14 @@ The S33a compiler changes (history; still the same functions, now 280):
   maxf 280 / hbase 4,587,536; 281..512 functions use maxf 512 / hbase
   8,388,624 (16 + 512*16384) / stride 16 KiB; S33b adds 513..640 functions
   with maxf 640 / hbase 10,485,776 (16 + 640*16384) / stride 16 KiB (target
-  10,715,136 B, geometry checked in run_option_a_s33b_test.py); more than 640
-  functions fail the ft.count le maxf check, so the compiler exits 1 and
-  writes no artifact. Non-ext sources stay in big mode (maxf 478); sources
-  above 640 functions fail closed in every mode. The 280-tier wide target
-  (C1/C2/C3) maps a 4 GiB bump reserve; 512/640-tier targets keep 2 GiB.
+  10,715,136 B, geometry checked in run_option_a_s33b_test.py); S35 adds
+  641..900 functions with maxf 900 / hbase 14,745,616 (16 + 900*16384) /
+  stride 16 KiB (target 15,007,744 B, geometry checked in
+  run_option_a_s35_test.py); more than 900 functions fail the ft.count le
+  maxf check, so the compiler exits 1 and writes no artifact. Non-ext sources
+  stay in big mode (maxf 478); sources above 900 functions fail closed in
+  every mode. The 280-tier wide target (C1/C2/C3) maps a 4 GiB bump reserve;
+  512/640/900-tier targets keep 2 GiB.
 
 This runner compiles synthetic probes with 300, 400, 450, 500 and 512 total
 functions (four rt_* ext stubs + dummy functions + a themis_main that calls
@@ -56,11 +61,11 @@ rt_write and returns 42 on success). Each probe must:
   (execution return code -9), no dylibs, no undefined symbols, no artifact
   string findings, expected __TEXT/__LINKEDIT/CD/SB geometry;
 - run standalone from a clean environment with exit 42 and stdout "s33".
-The synthetic negative is now 641 functions (one above the moved 640
-boundary): it must fail closed with compiler exit 1 and no artifact. It fails
-at the function-count check before codegen (about 32 KB RSS, ~22 ms); no
-641-900 tier is implemented and this runner does not compile any target with
-more than 512 functions.
+The synthetic negative is now 901 functions (one above the moved 900
+boundary; S35 moved it from 641 after implementing the 641..900 tier): it must
+fail closed with compiler exit 1 and no artifact. It fails at the
+function-count check before codegen (about 32 KB RSS); this runner does not
+compile any positive target with more than 512 functions.
 
 Memory protocol (owner-directed; the host previously ran out of application
 memory during S33; S33b tightens the thresholds):
@@ -110,7 +115,7 @@ THEMIS_RUN = "compiler/target/release/themis-run"
 SOURCE = ROOT / "selfhost" / "selfcontained" / "option_a" / "compiler.themis"
 
 PROBES = [300, 400, 450, 500, 512]
-NEGATIVES = [641]
+NEGATIVES = [901]
 
 EXPECTED_TARGET_BYTES = 8601600
 EXPECTED_512 = {
@@ -571,7 +576,7 @@ def _sanitize_paths(value, replacements):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Option A S33b revalidation of S33a 300..512 probes and >640 fail-closed boundary")
+    parser = argparse.ArgumentParser(description="Option A S35 revalidation of S33a 300..512 probes and >900 fail-closed boundary")
     parser.add_argument("--work-dir")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--write-results", action="store_true")
@@ -769,9 +774,9 @@ def main() -> int:
                                            "errors", "geometry_ok", "audit_error")}))
         cases.append(rec)
 
-    # 4. Fail-closed negative: 641 functions (one above the moved 640 boundary)
-    # must exit 1 with no artifact. It fails at the count check before codegen;
-    # no 641-900 tier is implemented and no >640 target is compiled or run.
+    # 4. Fail-closed negative: 901 functions (one above the moved 900 boundary;
+    # S35 implements the 641..900 tier) must exit 1 with no artifact. It fails
+    # at the count check before codegen; no >900 target is compiled or run.
     if not stop_reasons:
         for n in NEGATIVES:
             cw = work / ("negative-%d" % n)
@@ -783,8 +788,8 @@ def main() -> int:
                                      cap_bytes=args.memory_limit_bytes,
                                      report_path=cw / "compile.resources.json",
                                      thresholds=thresholds)
-            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_640",
-                   "functions": n, "description": "%d functions exceed the 640-function wide tier and must fail closed (count-guard check only; exits before codegen)" % n,
+            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_900",
+                   "functions": n, "description": "%d functions exceed the 900-function wide tier and must fail closed (count-guard check only; exits before codegen)" % n,
                    "source_sha256": sha256_file(src), "source_bytes": src.stat().st_size,
                    "compile": rn, "ok": False}
             if rn["stop_reasons"]:
@@ -817,7 +822,7 @@ def main() -> int:
     ok = (not failures) and (not stop_reasons) and all(c.get("ok") for c in cases)
     record = {
         "schema": "themis.option_a_s33b_revalidation_results.v1",
-        "slice": "S33b revalidation of the S33a derived wide geometry probes 300/400/450/500/512 (byte-identical pins, 512 tier) with the fail-closed boundary moved above 640 (negative 641); candidate/experimental subset only",
+        "slice": "S35 revalidation of the S33a derived wide geometry probes 300/400/450/500/512 (byte-identical pins, 512 tier) with the fail-closed boundary moved above 900 (negative 901); candidate/experimental subset only",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "compiler": {"path": str(compiler), "bytes": compiler_bytes, "sha256": compiler_sha,
                      "role": compiler_role},
@@ -854,8 +859,8 @@ def main() -> int:
         "failures": failures,
         "cases": cases,
         "probe_count": sum(1 for c in cases if c.get("kind") == "positive_512_tier"),
-        "protocol_note": "probes are compiled with --compiler (the S33b guarded C1); this runner revalidates the S33a 300..512 pins and the moved >640 fail-closed boundary only. It does not run the C0'->C1/C1->C2/C2->C3 fixed point, the real option-a chain, or the 513..640 probes - see run_option_a_s33b_guarded.py, OPTION-A-S33B-GUARDED-RESULTS.json and OPTION-A-S33B-RESULTS.json",
-        "notes": "S33b revalidation: the S33a 300/400/450/500/512 targets keep their exact pins (byte-identical); the fail-closed boundary moved from >512 to >640 and is checked at 641 (count-guard check only: exit 1, no artifact, no codegen). The new 513..640 tier (maxf 640, hbase 10,485,776, target 10,715,136 B) is covered by run_option_a_s33b_test.py. No 641-900 tier is implemented. Full S2-S8/S11 suite loop was intentionally skipped this slice for host safety (see OPTION-A.md S33b). Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled.",
+        "protocol_note": "probes are compiled with --compiler (the S35 guarded C1); this runner revalidates the S33a 300..512 pins and the moved >900 fail-closed boundary only. It does not run the C0'->C1/C1->C2/C2->C3 fixed point, the real option-a chain, the 513..640 probes or the 641..900 tier - see run_option_a_s33b_test.py, run_option_a_s35_test.py, run_option_a_s35_guarded.py and OPTION-A-S35-GUARDED-RESULTS.json",
+        "notes": "S35 revalidation: the S33a 300/400/450/500/512 targets keep their exact pins (byte-identical); the fail-closed boundary moved from >640 to >900 when S35 implemented the 641..900 tier and is checked at 901 (count-guard check only: exit 1, no artifact, no codegen). The 513..640 tier (maxf 640, hbase 10,485,776, target 10,715,136 B) is covered by run_option_a_s33b_test.py and the new 641..900 tier (maxf 900, hbase 14,745,616, target 15,007,744 B) by run_option_a_s35_test.py. Full S2-S8/S11 suite loop was intentionally skipped for host safety. Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled.",
     }
     _repl = [(str(work) + "/", "./"), (str(ROOT) + "/", "./"), (str(work), "."), (str(ROOT), ".")]
     if compiler.parent.is_absolute() and str(compiler.parent) not in ("/", ".") and not str(compiler.parent).startswith(str(work)) and not str(compiler.parent).startswith(str(ROOT)):
@@ -870,7 +875,7 @@ def main() -> int:
             extra = " exit=%s stdout=%r rss=%s bytes=%s" % (
                 c.get("target_exit"), c.get("target_stdout"),
                 c.get("compile1_peak_rss_bytes"), c.get("target_bytes"))
-        elif c.get("kind") == "negative_fail_closed_above_512":
+        elif c.get("kind") == "negative_fail_closed_above_900":
             extra = " exit=%s artifact_absent=%s rss=%s" % (
                 c.get("compile_exit"), c.get("artifact_absent"), c.get("peak_rss_bytes"))
         print("%s %s%s" % ("PASS" if c.get("ok") else "FAIL", c["name"], extra))

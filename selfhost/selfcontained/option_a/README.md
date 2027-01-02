@@ -1,8 +1,70 @@
-# Option A probes and C1 subset compiler slices (S1-S34)
+# Option A probes and C1 subset compiler slices (S1-S35)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S34 candidate/experimental):** the Option A C1 **subset**
+**Current status (S35 candidate/experimental):** the Option A C1 **subset**
+compiler is a candidate/experimental artifact; `release_evidence` is **false**.
+S35 is the continuation after S34: it implements the **641..900 function wide
+tier** (for the rich `selfhost/compiler.themis` scale, 860 `fn` declarations)
+and fixes a stack overflow in the pure-recursion `g_find_text` scan that the
+larger record-less probes exposed. S stays at 280 functions:
+`141,966 B / 2,448 lines / 280 functions`, SHA-256
+`bc5f61b65d459b51e69ca7a3eafbaf8de5f2d9d5350a5912a42e213337a30a9b`; C0'
+`1,429,024 B`, SHA-256
+`67fe8fc75615732668515a2a1684076d7a713843243a1651dff29fd2a3a1c93f`; C1 = C2 =
+C3 = **4,767,744 B**, SHA-256
+`9986f240e47788b4c135dddadf693c27f0f130c0e1a9a25588dffd1b282c4a8f`.
+`g_compile_source` adds `tier900 = widestride and ft.count > 640`: `maxf` 900,
+`hbase` 16 + 900*16384 = 14,745,616, stride 16 KiB; >900 fails closed (exit 1,
+no artifact; negative 901: 32,768 B RSS, 0.023-0.031 s). `emit_image_wide`
+already derives the geometry: `code_size` 14,747,664 -> `__TEXT` 14,876,672 /
+3,632 pages / CD 116,323 / SB 116,343 / sig 131,072 / `__LINKEDIT` vmaddr
+4,309,843,968 / fileoff 14,876,672, target **15,007,744 B**. The
+`g_fn_finish` reserve assignment is unchanged (4 GiB only for the 280-tier
+C1/C2/C3; 512/640/900-tier targets keep 2 GiB), and all <=640 targets/pins
+are byte-identical. **Stack fix:** the first S35 attempt (tier only; C1
+`1814bfd8...`) compiled 641 at 15,007,744 B / pin `88b71f8b...` /
+982,122,496 B / 8.997 s, then the 700 probe hit a **stack guard page**
+(SIGSEGV, child signal 11, 21 ms, no artifact): `g_compile_source`'s `hasrec`
+runs `g_find_text(src, "record ", 0)` over the whole source when no record
+exists, and the one-position-per-call recursion needed ~34.6K frames (~7.7
+MB) for 641's 34,562 B - just inside the 8 MiB stack - but ~37.7K frames
+(~8.4 MB) for 700's 37,689 B. `g_find_text` now tests 8 positions per call
+(same result, 8x shallower); the fixed C1 reproduces 641's `88b71f8b...` pin
+byte-identically. **Probes:** 641/700/800/860/900 compiled twice by C1 under
+2048 MiB, all deterministic **15,007,744 B**, pins `88b71f8b...` /
+`81cdd893...` / `efa176fb...` / `39f5c580...` / `6a1383ed...`, Tier A0 audit
+clean (900-tier geometry verified) and clean-env exit 42 / stdout `s33`;
+first/second RSS and wall: 641 1,001,488,384 / 991,641,600 B, 7.278 / 7.400 s;
+700 1,008,517,120 / 1,038,385,152 B, 8.588 / 8.834 s; 800 1,102,856,192 /
+1,106,018,304 B, 10.895 / 10.753 s; 860 1,142,325,248 / 1,147,944,960 B,
+12.023 / 12.184 s; 900 1,142,833,152 / 1,176,354,816 B, 13.119 / 13.002 s.
+The probe peak 1,176,354,816 B is **53.22% of the 2048 MiB cap** (~0.85 GB
+headroom) and inside the 2 GiB wide reserve; it matches S34's ~1.0-1.25 GB
+estimate, so no cap/watchdog change and no `g_pages`/image-copy reduction was
+needed. Host during probes: free 64-65%, swap 1510.06 MB unchanged, load1
+2.4-3.6. **Guarded fixed point/chain:** C0'->C1 at 3072 MiB
+**259,391,488 B / 3.715 s**; C1->C2 **358,531,072 B / 2.537 s**; C2->C3
+**385,679,360 B / 2.612 s**; C1 = C2 = C3 `9986f240...`; Tier A0 audits of
+C1/C2/C3 ok; real `option-a` chain with `chain-fixtures-s32.json`: **PASS**,
+`option-a-candidate-chain (mock=False, release_evidence=False)`, 40 fixture
+stage runs, 40 app audits, 83 clean-env checks, hashes match, **25.84 s**,
+free 65->65%, swap unchanged. **Revalidation:** S32 **16/16**, S31 **34/34**,
+S33 **8/8** (300..512 pins unchanged), S33b **9/9** (513..640 pins unchanged),
+S34 **6/6** (280/512/640 pins unchanged); every runner's fail-closed negative
+is now 901 (exit 1, no artifact, 32 KB RSS). The full S2-S8/S11 loop was
+skipped for host safety. Remaining: the rich `selfhost/compiler.themis` is
+still **not** compiled - now scale-capable to 900 functions, but it has no
+`themis_main` entry/export ABI (exports are `check_program`/`compile_program`),
+its output sinks are `rt_output_append_raw` stubs, some rich functions may
+exceed the 16 KiB per-function slot and unsupported constructs/limit checks
+remain; next slices are entry/export ABI + output sink, then a compile
+attempt. R7/R8 pending; S28 audits remain `7433c64f`/`60f0727a`; no 0.9.0
+release docs rewritten. Details: `../OPTION-A.md` section 39,
+`OPTION-A-S35-GUARDED-RESULTS.json`, `OPTION-A-S35-RESULTS.json`,
+`OPTION-A-S35-PIN-DISCOVERY.json`, and `OPTION-A-S35-*-REVALIDATION.json`.
+
+**S34 status (previous slice - history; pins hash the old S):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
 S34 is a memory-only slice after S33b: it cuts the compiler's SHA-256
 page-hashing record garbage **11.47x** (8 rounds per recursive call, direct
@@ -1180,3 +1242,104 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   (858 `fn` > 640); R7/R8 pending; `release_evidence=false`;
   candidate/experimental subset only; S28 audits remain `7433c64f`/
   `60f0727a`; no 0.9.0 release docs rewritten.
+
+## S35: 641..900 wide tier + g_find_text stack fix (candidate; not release evidence)
+
+- **Goal and scope.** Safe continuation after S34 (`a2f100a2`): implement the
+  **641..900 function wide tier** for the rich `selfhost/compiler.themis` scale
+  (860 `fn` declarations) and make the full-source `g_find_text` scan
+  stack-safe for record-less sources. S stays at 280 functions; only locals in
+  the existing `g_compile_source` and the existing `g_find_text` changed. No
+  new function, ABI, geometry constant, reserve change or language change.
+- **Tier/geometry.** `g_compile_source` adds `tier900 = widestride and
+  ft.count > 640`: 641..900 wide sources use maxf 900, hbase 16 + 900*16384 =
+  14,745,616, stride 16 KiB; >900 fails `ft.count le maxf` before codegen
+  (exit 1, no artifact). `emit_image_wide` needs no new constants:
+  `code_size` 14,747,664 (`hbase + 2048`) -> `__TEXT` 14,876,672, 3,632 pages,
+  CD 116,323, SB 116,343, sig 131,072, `__LINKEDIT` vmaddr 4,309,843,968 /
+  fileoff 14,876,672, `__text` 14,747,664, target **15,007,744 B**. The
+  `g_fn_finish` reserve is unchanged (4 GiB for helper 4,587,536 only; 2 GiB
+  for 512/640/900-tier targets); <=640 targets/pins are byte-identical.
+- **Stack fix and the 700 crash.** The first S35 source (tier only; S 140,741
+  B / sha `7a2a3a3a...`, C0' `91cd22a2...`, C1 `1814bfd8...`) compiled 641 at
+  15,007,744 B / pin `88b71f8b...` / 982,122,496 B / 8.997 s; the 700 probe
+  (37,689 B source) then crashed: child signal 11 (SIGSEGV), 21.5 ms, sampled
+  RSS 32,768 B, no artifact, watchdog not triggered, no retry. The macOS crash
+  report `C1.macho-2027-01-02-190111.ips` is an EXC_BAD_ACCESS
+  KERN_PROTECTION_FAILURE at a stack address ("Could not determine thread
+  index for stack guard region") with frames `g_eq_range` <- `g_find_text` <-
+  `g_compile_source` <- `driver_main` <- `themis_main` - a stack guard page
+  hit. Cause: `hasrec` calls `g_find_text(src, "record ", 0)` over the whole
+  source when there is no record declaration (probes have none), and
+  `g_find_text` recursed one byte position per call; 641's 34,562 B (~34.6K
+  frames x ~224 B ~ 7.7 MB) fit the 8 MiB stack, 700's 37,689 B (~8.4 MB) did
+  not. This is a pre-existing recursive-scanner limit, not the tier selection
+  and not memory pressure. Fix: `g_find_text` tests 8 starting positions per
+  call then recurses at `i add 8` (same first-match/`-1` result; ~6.2K frames
+  / ~1.6 MB for a 49.6 KB 900-function probe). The fixed C1 reproduces 641's
+  `88b71f8b...` pin byte-identically. New pins: S `141,966 B / 2,448 lines /
+  280 functions` `bc5f61b6...`; C0' `1,429,024 B` `67fe8fc7...`; C1 = C2 = C3
+  `4,767,744 B` `9986f240...`.
+- **Probes (`run_option_a_s35_test.py`, `OPTION-A-S35-RESULTS.json`,
+  `OPTION-A-S35-PIN-DISCOVERY.json`) 8/8.** 641/700/800/860/900 functions,
+  each compiled twice by C1 under `themis-run --memory-preflight refuse
+  --memory-metric rss --memory-limit 2048MiB --resource-report` with host
+  preflight free >= 55%, swap <= 2000 MB, load1 <= 4, available >= limit +
+  max(512 MiB, limit/4); stop rules as S34. All deterministic **15,007,744
+  B**, Tier A0 audit clean (codesign strict pass, tamper -9, no
+  dylibs/undefined/tool strings, 0 source findings, 900-tier geometry
+  verified, own hashes valid), clean-env exit 42 / stdout `s33`. Pins and
+  first/second RSS/wall: 641 `88b71f8b...`, 1,001,488,384 / 991,641,600 B,
+  7.278 / 7.400 s; 700 `81cdd893...`, 1,008,517,120 / 1,038,385,152 B, 8.588
+  / 8.834 s; 800 `efa176fb...`, 1,102,856,192 / 1,106,018,304 B, 10.895 /
+  10.753 s; 860 `39f5c580...`, 1,142,325,248 / 1,147,944,960 B, 12.023 /
+  12.184 s; 900 `6a1383ed...`, 1,142,833,152 / 1,176,354,816 B, 13.119 /
+  13.002 s. The peak 1,176,354,816 B is 53.22% of the 2048 MiB cap and inside
+  the 2 GiB target reserve; it matches S34's ~1.0-1.25 GB estimate, so no
+  watchdog/cap change and no `g_pages`/image-copy reduction was needed. Host
+  free 64-65%, swap 1510.06 MB unchanged, load1 2.4-3.6. Negative 901: exit 1,
+  no artifact, 32,768 B RSS, 0.023-0.031 s. The pin-discovery pass (one guarded
+  compile per probe, not evidence) recorded the pins; the pre-fix discovery
+  (C1 `1814bfd8...`) got only 641 and the 700 SIGSEGV and is recorded in the
+  guarded JSON under `pre_fix_diagnostics`.
+- **Guarded fixed point/audit/chain (`run_option_a_s35_guarded.py`,
+  `OPTION-A-S35-GUARDED-RESULTS.json`).** C0' rebuilt `67fe8fc7...`
+  (1,429,024 B). C0'->C1 at 3072 MiB: exit 0, **259,391,488 B / 3.715 s**
+  (footprint 258,146,784 B), free 65->65%, swap 1510.06 MB unchanged. Tier A0
+  audits C1/C2/C3 ok (0 source findings, 280-tier geometry). C1->C2
+  **358,531,072 B / 2.537 s**; C2->C3 **385,679,360 B / 2.612 s**; C1 = C2 =
+  C3 `9986f240...`. Real `option-a` chain with `chain-fixtures-s32.json`:
+  **RESULT: PASS**, `CHAIN: complete=True fixed_point=True`, `EVIDENCE:
+  option-a-candidate-chain (mock=False, release_evidence=False)`, 40 fixture
+  stage runs, 40 app audits, 83 clean-env checks `all_path_isolated`,
+  `forbidden_tools_resolvable: false`, hashes match guarded, **25.84 s**, free
+  65->65%, swap unchanged.
+- **Revalidation.** S32 **16/16** (`OPTION-A-S35-S32-REVALIDATION.json`),
+  S31 **34/34** (`OPTION-A-S35-S31-REVALIDATION.json`), S33 **8/8**
+  (`OPTION-A-S35-S33-REVALIDATION.json`; 300..512 pins `21180891...`/
+  `60cfdf38...`/`ea37467f...`/`452a36b2...`/`4822610b...`, RSS 397-600 MB,
+  walls 1.627-2.985 s), S33b **9/9** (`OPTION-A-S35-S33B-REVALIDATION.json`;
+  513..640 pins `52d30b73...`/`4c4575c5...`/`f0583cf1...`/`fe0e28a1...`/
+  `f29a9a19...`/`b4bbc1fc...`, RSS 683-746 MB, walls 3.300-7.106 s), S34
+  **6/6** (`OPTION-A-S35-S34-REVALIDATION.json`; 280/512/640 pins
+  `a2c4f0b3...`/`4822610b...`/`b4bbc1fc...`, RSS 275-729 MB, walls
+  1.187-7.026 s). Negative 901 in every runner exits 1 with no artifact at
+  32,768 B RSS / 23-31 ms. The S33/S33b/S34 runners' boundary negative moved
+  from 641 to 901 because S35 implements 641..900; positive probes/pins are
+  unchanged. Full S2-S8/S11 loop skipped for host safety (last green at S32:
+  5/17/23/16/18/21/20/14).
+- **Rich status and next steps.** `selfhost/compiler.themis` is still NOT
+  compiled: it is now scale-capable (860 `fn` declarations fit the 641..900
+  tier; the 860 probe matches that count), but it has no `themis_main`
+  entry/export ABI (exports are `check_program`/`compile_program`), its output
+  sinks are `rt_output_append_raw` stubs, some rich functions may exceed the
+  16 KiB per-function slot, and unsupported constructs/limit checks remain
+  (plus `g_emit_chunk`'s per-leaf rescan and per-line recursion debt at 6,242
+  rich lines). Next: entry/export ABI + output sink, then a guarded compile
+  attempt of the rich compiler.
+- **Pins.** S `141,966 B / 2,448 lines / 280 functions` `bc5f61b6...`; C0'
+  `1,429,024 B` `67fe8fc7...`; C1 = C2 = C3 `4,767,744 B` `9986f240...`; 900
+  tier target `15,007,744 B` (all 641..900 probes).
+- **Limits.** Candidate/experimental subset only; `release_evidence=false`;
+  R7/R8 pending; S28 audits remain `7433c64f`/`60f0727a`; no 0.9.0 release docs
+  rewritten.

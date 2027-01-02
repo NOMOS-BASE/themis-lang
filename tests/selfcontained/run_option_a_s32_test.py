@@ -263,6 +263,8 @@ def main() -> int:
     parser.add_argument("--work-dir")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--write-results", action="store_true")
+    parser.add_argument("--results-file", default="OPTION-A-S32-RESULTS.json",
+                        help="results file under tests/selfcontained when --write-results is given")
     parser.add_argument("--c0", help="Use an existing C0' binary instead of rebuilding")
     args = parser.parse_args()
     work = Path(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix="themis-option-a-s32-"))
@@ -481,7 +483,7 @@ def main() -> int:
         "notes": "S32 changes are conditional: functions with <=8 parameters emit no extra stores and use the old x9 prologue scratch (pre-S32 target bytes preserved; the S32 validation report records a 41/41 byte-identical comparison against the pre-S32 C0' 3ae1d5f5...). args12/args9 fail closed on the pre-S32 C0' and compile with the S32 C0'. The C1=C2=C3 fixed point, guarded RSS, Tier A0 audit of C1/C2/C3, the real option-a chain and the pre-S32-C0' -> C1 cross-check are validated separately (OPTION-A.md section 35, OPTION-A-S32-GUARDED-RESULTS.json). Candidate/experimental subset only; release_evidence remains false; R7/R8 pending.",
     }
     if args.write_results:
-        (HERE / "OPTION-A-S32-RESULTS.json").write_text(
+        (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for rec in records:
         print("%s %s%s" % ("PASS" if rec.get("ok") else "FAIL", rec["name"],

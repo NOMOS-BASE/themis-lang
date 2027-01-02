@@ -1,0 +1,624 @@
+{
+  "cases": [
+    {
+      "kind": "static_formula_check",
+      "name": "wide_geometry_formulas_900",
+      "ok": true,
+      "tiers": {
+        "280": {
+          "computed": {
+            "cdlen": 36963,
+            "code_size": 4589584,
+            "linkedit_fileoff": 4718592,
+            "linkedit_vmaddr": 4299685888,
+            "pages": 1152,
+            "sblen": 36983,
+            "sig_size": 49152,
+            "target_bytes": 4767744,
+            "text_section_size": 4589584,
+            "text_size": 4718592
+          },
+          "expected": {
+            "cdlen": 36963,
+            "linkedit_fileoff": 4718592,
+            "linkedit_vmaddr": 4299685888,
+            "pages": 1152,
+            "sblen": 36983,
+            "sig_size": 49152,
+            "target_bytes": 4767744,
+            "text_size": 4718592
+          },
+          "ok": true
+        },
+        "512": {
+          "computed": {
+            "cdlen": 66659,
+            "code_size": 8390672,
+            "linkedit_fileoff": 8519680,
+            "linkedit_vmaddr": 4303486976,
+            "pages": 2080,
+            "sblen": 66679,
+            "sig_size": 81920,
+            "target_bytes": 8601600,
+            "text_section_size": 8390672,
+            "text_size": 8519680
+          },
+          "expected": {
+            "cdlen": 66659,
+            "linkedit_fileoff": 8519680,
+            "linkedit_vmaddr": 4303486976,
+            "pages": 2080,
+            "sblen": 66679,
+            "sig_size": 81920,
+            "target_bytes": 8601600,
+            "text_section_size": 8390672,
+            "text_size": 8519680
+          },
+          "ok": true
+        },
+        "640": {
+          "computed": {
+            "cdlen": 83043,
+            "code_size": 10487824,
+            "linkedit_fileoff": 10616832,
+            "linkedit_vmaddr": 4305584128,
+            "pages": 2592,
+            "sblen": 83063,
+            "sig_size": 98304,
+            "target_bytes": 10715136,
+            "text_section_size": 10487824,
+            "text_size": 10616832
+          },
+          "expected": {
+            "cdlen": 83043,
+            "linkedit_fileoff": 10616832,
+            "linkedit_vmaddr": 4305584128,
+            "pages": 2592,
+            "sblen": 83063,
+            "sig_size": 98304,
+            "target_bytes": 10715136,
+            "text_section_size": 10487824,
+            "text_size": 10616832
+          },
+          "ok": true
+        },
+        "900": {
+          "computed": {
+            "cdlen": 116323,
+            "code_size": 14747664,
+            "linkedit_fileoff": 14876672,
+            "linkedit_vmaddr": 4309843968,
+            "pages": 3632,
+            "sblen": 116343,
+            "sig_size": 131072,
+            "target_bytes": 15007744,
+            "text_section_size": 14747664,
+            "text_size": 14876672
+          },
+          "expected": {
+            "cdlen": 116323,
+            "linkedit_fileoff": 14876672,
+            "linkedit_vmaddr": 4309843968,
+            "pages": 3632,
+            "sblen": 116343,
+            "sig_size": 131072,
+            "target_bytes": 15007744,
+            "text_section_size": 14747664,
+            "text_size": 14876672
+          },
+          "ok": true
+        }
+      }
+    },
+    {
+      "functions": 280,
+      "kind": "static_source_check",
+      "lines": 2448,
+      "name": "compiler_source_shape",
+      "ok": true,
+      "rich_compiler": {
+        "bytes": 404716,
+        "compiled_by_this_slice": false,
+        "functions": 860,
+        "lines": 6242,
+        "matches_860_probe": true,
+        "path": "selfhost/compiler.themis",
+        "sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346"
+      },
+      "s35_markers": {
+        "helper eq 4587536": true,
+        "let cdlen: Int = 99 add (pages mul 32)": true,
+        "let hbase: Int = if tier900 then 14745616 else if tier640 then 10485776 else if tier512 then 8388624 else if widestride then 4587536 else 980992": true,
+        "let maxf: Int = if tier900 then 900 else if tier640 then 640 else if tier512 then 512 else if widestride then 280 else if big then 478 else 14": true,
+        "let pages: Int = text_size div 4096": true,
+        "let resv: Int = if s.helper eq 4587536 then 3535798305 else 3534749697": true,
+        "let sblen: Int = 20 add cdlen": true,
+        "let sig_size: Int = ((sblen add 16383) div 16384) mul 16384": true,
+        "let stride: Int = if widestride then 16384 else if big then 2048 else 1024": true,
+        "let text_size: Int = ((1024 add code_size add 65536 add 65535) div 65536) mul 65536": true,
+        "let tier900: Bool = widestride and (ft.count gt 640)": true
+      },
+      "source_bytes": 141966,
+      "source_sha256": "bc5f61b65d459b51e69ca7a3eafbaf8de5f2d9d5350a5912a42e213337a30a9b"
+    },
+    {
+      "discovery_compile": {
+        "artifact_bytes": 15007744,
+        "artifact_exists": true,
+        "artifact_sha256": "88b71f8b25ee89ed32a35badc5bf1069c4a767ac51df898295f2fd1a1323e84c",
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 173847,
+          "exit_code": 0,
+          "footprint_bytes": 915915712,
+          "peak_rss_bytes": 1001488384,
+          "resident_bytes": 1001488384,
+          "signal": null,
+          "wall_us": 7284509
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./probe-641/discover.resources.json ./compiler/C1.macho compile ./probe-641/probe_641.themis -o ./probe-641/out1.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 7.288,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6214418432,
+          "free_percent": 65,
+          "load1": 3.07,
+          "load15": 2.94,
+          "load5": 2.88,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6186811392,
+          "free_percent": 65,
+          "load1": 3.16,
+          "load15": 2.95,
+          "load5": 2.89,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./probe-641/out1.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./probe-641/probe_641.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "expected_exit": 42,
+      "expected_stdout": "s33",
+      "expected_target_bytes": 15007744,
+      "expected_target_sha256": null,
+      "functions": 641,
+      "kind": "positive_900_tier",
+      "name": "probe_641",
+      "ok": false,
+      "peak_rss_bytes": 1001488384,
+      "source_bytes": 34562,
+      "source_sha256": "6a09011452c0b928cee799e8d67b6382b6123916e86eeae61918e27e56f5b582",
+      "target_bytes": 15007744,
+      "target_sha256": "88b71f8b25ee89ed32a35badc5bf1069c4a767ac51df898295f2fd1a1323e84c",
+      "tier": 900,
+      "wall_s": 7.288
+    },
+    {
+      "discovery_compile": {
+        "artifact_bytes": 15007744,
+        "artifact_exists": true,
+        "artifact_sha256": "81cdd8937e4175cd6989a3e59d6c6c73a0ee6996d8645ac706e4cfaa470ab550",
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 203158,
+          "exit_code": 0,
+          "footprint_bytes": 1035322376,
+          "peak_rss_bytes": 1038385152,
+          "resident_bytes": 1038385152,
+          "signal": null,
+          "wall_us": 8505403
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./probe-700/discover.resources.json ./compiler/C1.macho compile ./probe-700/probe_700.themis -o ./probe-700/out1.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 8.509,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6251347968,
+          "free_percent": 65,
+          "load1": 2.9,
+          "load15": 2.93,
+          "load5": 2.85,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6214369280,
+          "free_percent": 65,
+          "load1": 3.07,
+          "load15": 2.94,
+          "load5": 2.88,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./probe-700/out1.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./probe-700/probe_700.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "expected_exit": 42,
+      "expected_stdout": "s33",
+      "expected_target_bytes": 15007744,
+      "expected_target_sha256": null,
+      "functions": 700,
+      "kind": "positive_900_tier",
+      "name": "probe_700",
+      "ok": false,
+      "peak_rss_bytes": 1038385152,
+      "source_bytes": 37689,
+      "source_sha256": "0591c963a2a19c910cb69e200279b6f58d48e11f8b0d9ddcf6e8dcaf99adeb41",
+      "target_bytes": 15007744,
+      "target_sha256": "81cdd8937e4175cd6989a3e59d6c6c73a0ee6996d8645ac706e4cfaa470ab550",
+      "tier": 900,
+      "wall_s": 8.509
+    },
+    {
+      "discovery_compile": {
+        "artifact_bytes": 15007744,
+        "artifact_exists": true,
+        "artifact_sha256": "efa176fb15ff9c90f8baa41944d08d441bb7a94b37acf1bfa3bfbf80c0932d2e",
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 252924,
+          "exit_code": 0,
+          "footprint_bytes": 1098908728,
+          "peak_rss_bytes": 1101938688,
+          "resident_bytes": 1101938688,
+          "signal": null,
+          "wall_us": 10577816
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./probe-800/discover.resources.json ./compiler/C1.macho compile ./probe-800/probe_800.themis -o ./probe-800/out1.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 10.581,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6132056064,
+          "free_percent": 64,
+          "load1": 2.84,
+          "load15": 2.93,
+          "load5": 2.84,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6251282432,
+          "free_percent": 65,
+          "load1": 2.9,
+          "load15": 2.93,
+          "load5": 2.85,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./probe-800/out1.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./probe-800/probe_800.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "expected_exit": 42,
+      "expected_stdout": "s33",
+      "expected_target_bytes": 15007744,
+      "expected_target_sha256": null,
+      "functions": 800,
+      "kind": "positive_900_tier",
+      "name": "probe_800",
+      "ok": false,
+      "peak_rss_bytes": 1101938688,
+      "source_bytes": 43088,
+      "source_sha256": "5a02aedf2aca0a0d23596e73138e4b26dd3af60045ff28a6e0a214acb0da2a0e",
+      "target_bytes": 15007744,
+      "target_sha256": "efa176fb15ff9c90f8baa41944d08d441bb7a94b37acf1bfa3bfbf80c0932d2e",
+      "tier": 900,
+      "wall_s": 10.581
+    },
+    {
+      "discovery_compile": {
+        "artifact_bytes": 15007744,
+        "artifact_exists": true,
+        "artifact_sha256": "39f5c580c203b9d461b09c2fdc9d365eef28b5ba31b212e06d4283aa4ceed0d4",
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 290623,
+          "exit_code": 0,
+          "footprint_bytes": 1138492496,
+          "peak_rss_bytes": 1141506048,
+          "resident_bytes": 1141506048,
+          "signal": null,
+          "wall_us": 12152979
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./probe-860/discover.resources.json ./compiler/C1.macho compile ./probe-860/probe_860.themis -o ./probe-860/out1.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 12.156,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6293241856,
+          "free_percent": 65,
+          "load1": 2.87,
+          "load15": 2.93,
+          "load5": 2.84,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6131892224,
+          "free_percent": 64,
+          "load1": 2.84,
+          "load15": 2.93,
+          "load5": 2.84,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./probe-860/out1.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./probe-860/probe_860.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "expected_exit": 42,
+      "expected_stdout": "s33",
+      "expected_target_bytes": 15007744,
+      "expected_target_sha256": null,
+      "functions": 860,
+      "kind": "positive_900_tier",
+      "name": "probe_860",
+      "ok": false,
+      "peak_rss_bytes": 1141506048,
+      "source_bytes": 46261,
+      "source_sha256": "ee9a026617735665eee0131072d72d6063852f19e2bc027944896b2063d41b6d",
+      "target_bytes": 15007744,
+      "target_sha256": "39f5c580c203b9d461b09c2fdc9d365eef28b5ba31b212e06d4283aa4ceed0d4",
+      "tier": 900,
+      "wall_s": 12.156
+    },
+    {
+      "discovery_compile": {
+        "artifact_bytes": 15007744,
+        "artifact_exists": true,
+        "artifact_sha256": "6a1383ed19b866c7c6c5b2e753e970c007f1031be4d902492d2af1bb0f5eb170",
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 312186,
+          "exit_code": 0,
+          "footprint_bytes": 1141802064,
+          "peak_rss_bytes": 1144815616,
+          "resident_bytes": 1144815616,
+          "signal": null,
+          "wall_us": 13058138
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./probe-900/discover.resources.json ./compiler/C1.macho compile ./probe-900/probe_900.themis -o ./probe-900/out1.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 13.061,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6152503296,
+          "free_percent": 64,
+          "load1": 2.67,
+          "load15": 2.91,
+          "load5": 2.8,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6292193280,
+          "free_percent": 65,
+          "load1": 2.87,
+          "load15": 2.93,
+          "load5": 2.84,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./probe-900/out1.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./probe-900/probe_900.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "expected_exit": 42,
+      "expected_stdout": "s33",
+      "expected_target_bytes": 15007744,
+      "expected_target_sha256": null,
+      "functions": 900,
+      "kind": "positive_900_tier",
+      "name": "probe_900",
+      "ok": false,
+      "peak_rss_bytes": 1144815616,
+      "source_bytes": 48381,
+      "source_sha256": "afd4737952c71728e88684c77063563ab25dafb04fe531c5dfc3e4d0bbc9ae2c",
+      "target_bytes": 15007744,
+      "target_sha256": "6a1383ed19b866c7c6c5b2e753e970c007f1031be4d902492d2af1bb0f5eb170",
+      "tier": 900,
+      "wall_s": 13.061
+    },
+    {
+      "artifact_absent": true,
+      "child_exit": 1,
+      "compile": {
+        "artifact_bytes": null,
+        "artifact_exists": false,
+        "artifact_sha256": null,
+        "cap_bytes": 2147483648,
+        "cap_label": "2048MiB",
+        "child": {
+          "cpu_us": 0,
+          "exit_code": 1,
+          "footprint_bytes": 81992,
+          "peak_rss_bytes": 32768,
+          "resident_bytes": 32768,
+          "signal": null,
+          "wall_us": 26362
+        },
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2048MiB --resource-report ./negative-901/compile.resources.json ./compiler/C1.macho compile ./negative-901/probe_901.themis -o ./negative-901/out.macho",
+        "compiler": "./compiler/C1.macho",
+        "duration_s": 0.03,
+        "exit_status": 1,
+        "host_after": {
+          "available_bytes": 6152355840,
+          "free_percent": 64,
+          "load1": 2.67,
+          "load15": 2.91,
+          "load5": 2.8,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6152355840,
+          "free_percent": 64,
+          "load1": 2.67,
+          "load15": 2.91,
+          "load5": 2.8,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+          "swap_used_mb": 1510.06,
+          "total_bytes": 17179869184
+        },
+        "output": "./negative-901/out.macho",
+        "preflight_failures": [],
+        "preflight_ok": true,
+        "source": "./negative-901/probe_901.themis",
+        "stderr_tail": "",
+        "stdout_tail": "",
+        "stop_reasons": [],
+        "watchdog": {
+          "kind": "",
+          "observed_bytes": null,
+          "triggered": false
+        },
+        "wrapper_host_memory_preflight": "refuse"
+      },
+      "compile_exit": 1,
+      "description": "901 functions exceed the 900-function wide tier and must fail closed (count-guard check only; exits before codegen)",
+      "functions": 901,
+      "kind": "negative_fail_closed_above_900",
+      "name": "negative_901",
+      "ok": true,
+      "peak_rss_bytes": 32768,
+      "source_bytes": 48434,
+      "source_sha256": "b270f9b7ba9232fd30c028f7eba964a86630d61acc8cf7a897da70ec36810508",
+      "stop_reasons": [],
+      "wall_s": 0.03
+    }
+  ],
+  "compiler": {
+    "bytes": 4767744,
+    "path": "./compiler/C1.macho",
+    "role": "S35 candidate C1",
+    "sha256": "9986f240e47788b4c135dddadf693c27f0f130c0e1a9a25588dffd1b282c4a8f"
+  },
+  "discovered_pins": {
+    "641": {
+      "bytes": 15007744,
+      "sha256": "88b71f8b25ee89ed32a35badc5bf1069c4a767ac51df898295f2fd1a1323e84c"
+    },
+    "700": {
+      "bytes": 15007744,
+      "sha256": "81cdd8937e4175cd6989a3e59d6c6c73a0ee6996d8645ac706e4cfaa470ab550"
+    },
+    "800": {
+      "bytes": 15007744,
+      "sha256": "efa176fb15ff9c90f8baa41944d08d441bb7a94b37acf1bfa3bfbf80c0932d2e"
+    },
+    "860": {
+      "bytes": 15007744,
+      "sha256": "39f5c580c203b9d461b09c2fdc9d365eef28b5ba31b212e06d4283aa4ceed0d4"
+    },
+    "900": {
+      "bytes": 15007744,
+      "sha256": "6a1383ed19b866c7c6c5b2e753e970c007f1031be4d902492d2af1bb0f5eb170"
+    }
+  },
+  "failures": [],
+  "host_after": {
+    "available_bytes": 6152355840,
+    "free_percent": 64,
+    "load1": 2.67,
+    "load15": 2.91,
+    "load5": 2.8,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+    "swap_used_mb": 1510.06,
+    "total_bytes": 17179869184
+  },
+  "host_before": {
+    "available_bytes": 6186909696,
+    "free_percent": 65,
+    "load1": 3.16,
+    "load15": 2.95,
+    "load5": 2.89,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1510.06M  free = 1561.94M  (encrypted)",
+    "swap_used_mb": 1510.06,
+    "total_bytes": 17179869184
+  },
+  "memory_protocol": {
+    "available_min_bytes": 2684354560,
+    "cap_bytes": 2147483648,
+    "cap_label": "2048MiB",
+    "free_min": 55,
+    "load_max": 4.0,
+    "swap_max_mb": 2000.0
+  },
+  "ok": true,
+  "purpose": "Pin discovery for the new 641..900 tier probes: one guarded compile per probe under the S35 memory protocol. Not an evidence run; the evidence run is run_option_a_s35_test.py --write-results.",
+  "schema": "themis.option_a_s35_pin_discovery.v1",
+  "stop_reasons": []
+}
