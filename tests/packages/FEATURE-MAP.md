@@ -2,7 +2,7 @@
 
 ## Requirement to case
 
-| Requirement (THEMIS-PKG-001 version 0.2.0 / WP-20) | Case(s) |
+| Requirement (THEMIS-PKG-001 version 0.2.1 / WP-20) | Case(s) |
 |---|---|
 | Resolve twice over the same manifest graph produces byte-identical lock bytes (PKG-LOCK-01, PKG-MVS-01) | `pkg_resolve_release_exit0`, `pkg_resolve_twice_byte_identical`, `pkg_lock_canonical_bytes` |
 | Resolver identity, version, policy `mvs` and fixed tie-break recorded in the lock | `pkg_lock_resolver_echo` |
@@ -52,7 +52,10 @@
 | Build-record tamper/missing artifact verification: recomputing artifact SHA-256 detects a modified executable or object and a missing executable or object; record emission rejected with `--check` (no artifact), on prototype/scan workspaces and on single-file builds (exit 2, no record) | `pkg_build_record_tamper_missing_failure`, `pkg_build_record_rejections` |
 | Published schema 1.1 seed package and canonical `themis.package_module_table.v1` seed table; lock and table reproduce from `themis-pkg`; unlisted source not a module; root/lock/content/table_hash bindings | `pkg_spec_module_seed_records` |
 | Published `themis.package_build_record.v1` seed sidecar: canonical bytes without trailing newline, `record_hash`, root/lock/module-table bindings, module package/table bindings, separate/executable shape and illustrative digest fields | `pkg_spec_packaging_check_tool` (with `pkg_spec_module_seed_records` for the module table) |
-| `spec/packaging/check-package.py` validates 12 seed records, rejects 67 negative probes (1.0/1.1 compatibility, module paths, duplicates, body-hash coverage, table bindings, `resolved_path` exclusion, build-record modes/artifacts, `record_hash`, root/lock/table/module bindings) and checks THEMIS-PKG-001 0.2.0 metadata lockstep while manifest 1.0/1.1, module table v1 and build record v1 remain the record schemas | `pkg_spec_packaging_check_tool` |
+| `spec/packaging/check-package.py` validates 12 seed records, rejects 68 negative probes (1.0/1.1 compatibility, module paths, duplicates, body-hash coverage, table bindings, `resolved_path` exclusion, build-record modes/artifacts, `record_hash`, root/lock/table/module bindings, TIR hash record shape) and checks THEMIS-PKG-001 0.2.1 metadata lockstep while manifest 1.0/1.1, module table v1 and build record v1 remain the record schemas | `pkg_spec_packaging_check_tool` |
+| `themis-pkg verify-build-record` positive: store and `local_path` builds, separate and merged; recomputes record hash, root/lock/module-table/plan/interface/TIR/object/artifact hashes with optional plan/TIR evidence | `pkg_verify_record_store_separate`, `pkg_verify_record_store_merged`, `pkg_verify_record_local_separate_merged` |
+| Verifier tamper/failure detection: tampered or missing executable/module object/module TIR/plan; tampered merged TIR; record hash tamper; non-canonical or invalid record; recomputed-hash tamper of root/lock/table/plan/interface/TIR/object/executable bindings and module/link tamper; wrong manifest/lock/store content; missing record/evidence or mode-mismatched evidence; missing `--artifact`; `--record` flag | `pkg_verify_record_evidence_tamper_fail`, `pkg_verify_record_binding_tamper_fail`, `pkg_verify_record_wrong_inputs_fail`, `pkg_verify_record_missing_evidence_fail` |
+| Verifier two-build reproducible check: identical record/plan/executable/object/TIR bytes across two builds and both records verify | `pkg_verify_record_two_builds_reproducible` |
 
 ## Fixture map
 

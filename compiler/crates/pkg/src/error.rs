@@ -21,6 +21,7 @@ pub const PKG_ERR_PATH_ABSOLUTE: &str = "PKG-ERR-PATH-ABSOLUTE";
 pub const PKG_ERR_MODULE_DUPLICATE: &str = "PKG-ERR-MODULE-DUPLICATE";
 pub const PKG_ERR_MODULE_MISSING: &str = "PKG-ERR-MODULE-MISSING";
 pub const PKG_ERR_PACKAGE_MISSING: &str = "PKG-ERR-PACKAGE-MISSING";
+pub const PKG_ERR_BUILD_RECORD: &str = "PKG-ERR-BUILD-RECORD";
 pub const PKG_WARN_YANKED_PIN: &str = "PKG-WARN-YANKED-PIN";
 
 impl PkgError {
@@ -98,4 +99,8 @@ pub fn module_missing(message: impl Into<String>) -> PkgError {
 
 pub fn package_missing(message: impl Into<String>) -> PkgError {
     PkgError::new(PKG_ERR_PACKAGE_MISSING, message)
+}
+
+pub fn build_record(message: impl Into<String>) -> PkgError {
+    PkgError::new(PKG_ERR_BUILD_RECORD, message)
 }

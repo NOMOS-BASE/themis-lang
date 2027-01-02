@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cli;
+pub mod build_record;
 pub mod digest;
 pub mod error;
 pub mod json_util;

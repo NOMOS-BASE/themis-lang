@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/packaging/themis-package-manifest.schema.json",
-  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.2.0",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.2.0: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input, package module table and package build record. Every object is closed (additionalProperties false). TIR schema range (informational): published 0.0.10, accepted window 0.0.7-0.0.10, V1 no-import emission 0.0.9, import-using emission 0.0.10; package records do not bind a TIR tuple. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
+  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.2.1",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.2.1: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input, package module table and package build record. Every object is closed (additionalProperties false). TIR schema range (informational): published 0.0.10, accepted window 0.0.7-0.0.10, V1 no-import emission 0.0.9, import-using emission 0.0.10; package records do not bind a TIR tuple, and build-record TIR hashes use the TIR hash record with the TIR canonical form version (0.0.9 or 0.0.10). ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every other hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
   "oneOf": [
     { "$ref": "#/$defs/package_manifest" },
     { "$ref": "#/$defs/package_lock" },
@@ -64,6 +64,17 @@
       "properties": {
         "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
         "hash_algorithm": { "type": "string", "enum": ["sha-256", "blake3"] },
+        "digest": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "tir_digest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "description": "THEMIS-TIR-SCHEMA-001 TIR hash record: canonicalization_version is the TIR canonical form version (0.0.9 for V1 no-import TIR, 0.0.10 for import-using TIR and per-module TIR); hash_algorithm sha-256 for the records emitted by this implementation.",
+      "properties": {
+        "canonicalization_version": { "type": "string", "enum": ["0.0.9", "0.0.10"] },
+        "hash_algorithm": { "const": "sha-256" },
         "digest": { "$ref": "#/$defs/hex64" }
       }
     },
@@ -576,7 +587,7 @@
         "package_path": { "$ref": "#/$defs/module_path" },
         "interface_hash": { "$ref": "#/$defs/digest_record" },
         "tir_hash": {
-          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ],
+          "oneOf": [ { "$ref": "#/$defs/tir_digest_record" }, { "type": "null" } ],
           "description": "TIR hash record of the per-module TIR document in separate mode; null in merged mode."
         },
         "object_hash": {
@@ -613,7 +624,7 @@
           "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
         },
         "merged_tir_hash": {
-          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
+          "oneOf": [ { "$ref": "#/$defs/tir_digest_record" }, { "type": "null" } ]
         }
       }
     },
@@ -668,7 +679,7 @@
                 }
               },
               "outputs": {
-                "properties": { "merged_tir_hash": { "$ref": "#/$defs/digest_record" } }
+                "properties": { "merged_tir_hash": { "$ref": "#/$defs/tir_digest_record" } }
               }
             }
           }
@@ -680,7 +691,7 @@
               "modules": {
                 "items": {
                   "properties": {
-                    "tir_hash": { "$ref": "#/$defs/digest_record" },
+                    "tir_hash": { "$ref": "#/$defs/tir_digest_record" },
                     "object_hash": { "$ref": "#/$defs/digest_record" }
                   }
                 }

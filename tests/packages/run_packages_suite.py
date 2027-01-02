@@ -1499,8 +1499,8 @@ def main() -> int:
                 proc.returncode, (proc.stdout + proc.stderr)[:300]
             ))
             assert_true("PASS: 12 seed records schema-valid" in proc.stdout, "stdout %r" % proc.stdout[:300])
-            assert_true("67 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
-            return "spec/packaging/check-package.py: 12 seed records valid, 67 negative probes rejected"
+            assert_true("68 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
+            return "spec/packaging/check-package.py: 12 seed records valid, 68 negative probes rejected"
 
         def compiler_build(args):
             return run([str(build_bin), *args], cwd=ROOT)
@@ -1539,6 +1539,41 @@ def main() -> int:
             projection = copy.deepcopy(record)
             projection.pop("record_hash", None)
             return digest_of_bytes(jcs_bytes(projection))
+
+        def with_recomputed_record_hash(record):
+            updated = copy.deepcopy(record)
+            updated.pop("record_hash", None)
+            updated["record_hash"] = build_record_hash(updated)
+            return updated
+
+        def verify_record(record_path, manifest_path, lock_path, store_path, root_dir,
+                          artifact_path, module_objects=None, plan_path=None,
+                          tir_path=None, module_tir_dir=None, record_flag=False, extra=()):
+            cmd = [str(binary), "verify-build-record"]
+            if record_flag:
+                cmd += ["--record", str(record_path)]
+            else:
+                cmd += [str(record_path)]
+            cmd += [
+                "--manifest", str(manifest_path), "--lock", str(lock_path),
+                "--store", str(store_path), "--root-dir", str(root_dir),
+                "--artifact", str(artifact_path),
+            ]
+            if module_objects is not None:
+                cmd += ["--module-objects", str(module_objects)]
+            if plan_path is not None:
+                cmd += ["--plan", str(plan_path)]
+            if tir_path is not None:
+                cmd += ["--tir", str(tir_path)]
+            if module_tir_dir is not None:
+                cmd += ["--module-tir", str(module_tir_dir)]
+            cmd += list(extra)
+            return run(cmd, cwd=ROOT)
+
+        def expect_verify_failure(result, code, label):
+            rc, out, err = result
+            assert_true(rc == 1, "%s: exit %d != 1 (stderr=%s)" % (label, rc, text(err)[:300]))
+            assert_true(code in text(err), "%s: stderr lacks %s: %r" % (label, code, text(err)[:400]))
 
         def verify_tir_hash_digest(value, ctx: str) -> None:
             assert_true(isinstance(value, dict) and set(value) == {
@@ -2288,6 +2323,421 @@ def main() -> int:
             assert_true(run_code == 17, "merged store run exit %d" % run_code)
             return "merged store build record binds store package/tables, root/lock/table/plan, merged TIR and executable hashes"
 
+        def t74():
+            base, _manifest, _old_plan, _old_exe, _old_objects, base_store = state["pkgbuild_store"]
+            outdir = tmpdir / "cases" / "verify_store_separate"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            objects = outdir / "objects"
+            plan = outdir / "plan.json"
+            record = outdir / "build-record.json"
+            module_tir = outdir / "tir"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--separate",
+                "--emit-module-objects", str(objects),
+                "--emit-build-plan-json", str(plan),
+                "--emit-build-record", str(record),
+                "--emit-module-tir", str(module_tir),
+                "--store", str(base_store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "verify-fixture separate build exit %d: %s" % (rc, text(err)[:700]))
+            rc, out, err = verify_record(
+                record, base / "themis.manifest.json", base / "themis.lock.json",
+                base_store, base, exe, module_objects=objects, plan_path=plan,
+                module_tir_dir=module_tir,
+            )
+            assert_true(rc == 0, "verify-build-record exit %d: %s" % (rc, text(err)[:900]))
+            stdout = text(out)
+            assert_true("verify-build-record: OK" in stdout, "stdout %r" % stdout[:400])
+            assert_true("build_mode separate" in stdout, "stdout %r" % stdout[:400])
+            assert_true("artifact_kind executable" in stdout, "stdout %r" % stdout[:400])
+            assert_true("module pkg.mod.lib" in stdout and "module build.app" in stdout,
+                        "stdout %r" % stdout[:500])
+            state["verify_separate"] = (base, base_store, record, exe, objects, plan, module_tir)
+            return "verify-build-record OK for store separate build (canonical record, plan/TIR/object/executable)"
+
+        def t75():
+            base, _manifest, _old_plan, _old_exe, _old_objects, base_store = state["pkgbuild_store"]
+            outdir = tmpdir / "cases" / "verify_store_merged"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            plan = outdir / "plan.json"
+            record = outdir / "build-record.json"
+            merged_tir = outdir / "merged.tir.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(base),
+                "--emit-build-plan-json", str(plan),
+                "--emit-build-record", str(record),
+                "--emit-tir", str(merged_tir),
+                "--store", str(base_store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "verify-fixture merged build exit %d: %s" % (rc, text(err)[:700]))
+            rc, out, err = verify_record(
+                record, base / "themis.manifest.json", base / "themis.lock.json",
+                base_store, base, exe, plan_path=plan, tir_path=merged_tir,
+            )
+            assert_true(rc == 0, "verify-build-record merged exit %d: %s" % (rc, text(err)[:900]))
+            stdout = text(out)
+            assert_true("verify-build-record: OK" in stdout and "build_mode merged" in stdout,
+                        "stdout %r" % stdout[:400])
+            assert_true("module pkg.mod.lib" in stdout and "module build.app" in stdout,
+                        "stdout %r" % stdout[:500])
+            state["verify_merged"] = (base, base_store, record, exe, plan, merged_tir)
+            return "verify-build-record OK for store merged build (recomputed merged TIR and executable)"
+
+        def t76():
+            local_base, root, base_store = ensure_local_lib()
+            outdir = tmpdir / "cases" / "verify_local_separate"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            objects = outdir / "objects"
+            plan = outdir / "plan.json"
+            record = outdir / "build-record.json"
+            module_tir = outdir / "tir"
+            rc, out, err = compiler_build([
+                "--workspace", str(root), "--separate",
+                "--emit-module-objects", str(objects),
+                "--emit-build-plan-json", str(plan),
+                "--emit-build-record", str(record),
+                "--emit-module-tir", str(module_tir),
+                "--root-dir", str(local_base), "--store", str(base_store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "verify-fixture local separate build exit %d: %s" % (rc, text(err)[:700]))
+            rc, out, err = verify_record(
+                record, root / "themis.manifest.json", root / "themis.lock.json",
+                base_store, local_base, exe, module_objects=objects, plan_path=plan,
+                module_tir_dir=module_tir,
+            )
+            assert_true(rc == 0, "local separate verify exit %d: %s" % (rc, text(err)[:900]))
+            assert_true("build_mode separate" in text(out), "stdout %r" % text(out)[:400])
+            merged_dir = tmpdir / "cases" / "verify_local_merged"
+            if merged_dir.exists():
+                shutil.rmtree(merged_dir)
+            merged_dir.mkdir(parents=True)
+            merged_exe = merged_dir / "app"
+            merged_plan = merged_dir / "plan.json"
+            merged_record = merged_dir / "build-record.json"
+            merged_tir = merged_dir / "merged.tir.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(root),
+                "--emit-build-plan-json", str(merged_plan),
+                "--emit-build-record", str(merged_record),
+                "--emit-tir", str(merged_tir),
+                "--root-dir", str(local_base), "--store", str(base_store), "-o", str(merged_exe),
+            ])
+            assert_true(rc == 0, "verify-fixture local merged build exit %d: %s" % (rc, text(err)[:700]))
+            rc, out, err = verify_record(
+                merged_record, root / "themis.manifest.json", root / "themis.lock.json",
+                base_store, local_base, merged_exe, plan_path=merged_plan, tir_path=merged_tir,
+            )
+            assert_true(rc == 0, "local merged verify exit %d: %s" % (rc, text(err)[:900]))
+            assert_true("build_mode merged" in text(out), "stdout %r" % text(out)[:400])
+            return "verify-build-record OK for local_path separate and merged builds against root-dir/store"
+
+        def t77():
+            base, base_store, record_path, exe, objects, plan, module_tir = state["verify_separate"]
+            manifest = base / "themis.manifest.json"
+            lock = base / "themis.lock.json"
+            tampered_exe = tmpdir / "cases" / "verify_tampered_exe"
+            shutil.copy2(exe, tampered_exe)
+            tampered_exe.write_bytes(tampered_exe.read_bytes() + b"x")
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, tampered_exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "tampered artifact",
+            )
+            missing_exe = tmpdir / "cases" / "verify_missing_exe"
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, missing_exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-BUILD-RECORD", "missing artifact",
+            )
+            tampered_objects = tmpdir / "cases" / "verify_tampered_objects"
+            if tampered_objects.exists():
+                shutil.rmtree(tampered_objects)
+            shutil.copytree(objects, tampered_objects)
+            victim = sorted(tampered_objects.glob("*.o"))[0]
+            victim.write_bytes(victim.read_bytes() + b"x")
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=tampered_objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "tampered module object",
+            )
+            missing_objects = tmpdir / "cases" / "verify_missing_objects"
+            if missing_objects.exists():
+                shutil.rmtree(missing_objects)
+            shutil.copytree(objects, missing_objects)
+            sorted(missing_objects.glob("*.o"))[0].unlink()
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=missing_objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-BUILD-RECORD", "missing module object",
+            )
+            tampered_tir = tmpdir / "cases" / "verify_tampered_tir"
+            if tampered_tir.exists():
+                shutil.rmtree(tampered_tir)
+            shutil.copytree(module_tir, tampered_tir)
+            tir_file = sorted(tampered_tir.glob("*.tir.json"))[0]
+            tir_obj = json.loads(tir_file.read_text(encoding="utf-8"))
+            tir_obj["source_revision"] = "rev-tampered"
+            tir_file.write_bytes(jcs_bytes(tir_obj))
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=tampered_tir),
+                "PKG-ERR-HASH-MISMATCH", "tampered module TIR",
+            )
+            missing_tir = tmpdir / "cases" / "verify_missing_tir"
+            if missing_tir.exists():
+                shutil.rmtree(missing_tir)
+            shutil.copytree(module_tir, missing_tir)
+            sorted(missing_tir.glob("*.tir.json"))[0].unlink()
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=missing_tir),
+                "PKG-ERR-BUILD-RECORD", "missing module TIR",
+            )
+            tampered_plan = tmpdir / "cases" / "verify_tampered_plan.json"
+            plan_obj = json.loads(plan.read_text(encoding="utf-8"))
+            plan_obj["entry_module"] = "other.module"
+            tampered_plan.write_bytes(jcs_bytes(plan_obj) + b"\n")
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=tampered_plan, module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "tampered plan file",
+            )
+            merged_base, merged_store, merged_record, merged_exe, merged_plan, merged_tir = state["verify_merged"]
+            tampered_merged_tir = tmpdir / "cases" / "verify_tampered_merged_tir.json"
+            merged_obj = json.loads(merged_tir.read_text(encoding="utf-8"))
+            merged_obj["source_revision"] = "rev-tampered"
+            tampered_merged_tir.write_bytes(jcs_bytes(merged_obj))
+            expect_verify_failure(
+                verify_record(merged_record, merged_base / "themis.manifest.json",
+                              merged_base / "themis.lock.json", merged_store, merged_base,
+                              merged_exe, plan_path=merged_plan, tir_path=tampered_merged_tir),
+                "PKG-ERR-HASH-MISMATCH", "tampered merged TIR",
+            )
+            return "verifier rejects tampered executable, object, module TIR, merged TIR and plan; missing artifacts/objects/TIR are BUILD-RECORD"
+
+        def t78():
+            base, base_store, record_path, exe, objects, plan, module_tir = state["verify_separate"]
+            manifest = base / "themis.manifest.json"
+            lock = base / "themis.lock.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+
+            def write_record(tag, value, canonical=True):
+                path = tmpdir / "cases" / ("verify_record_%s.json" % tag)
+                if canonical:
+                    path.write_bytes(jcs_bytes(value))
+                else:
+                    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="ascii")
+                return path
+
+            def expect_record_failure(tag, value, code, canonical=True):
+                path = write_record(tag, value, canonical)
+                expect_verify_failure(
+                    verify_record(path, manifest, lock, base_store, base, exe,
+                                  module_objects=objects, plan_path=plan, module_tir_dir=module_tir),
+                    code, tag,
+                )
+
+            tampered_field = copy.deepcopy(record)
+            tampered_field["plan_hash"]["digest"] = "0" * 64
+            expect_record_failure("record_hash_tamper", tampered_field, "PKG-ERR-HASH-MISMATCH")
+            expect_record_failure("noncanonical", record, "PKG-ERR-SCHEMA", canonical=False)
+            invalid_mode = copy.deepcopy(record)
+            invalid_mode["build_mode"] = "hybrid"
+            expect_record_failure("invalid_mode", invalid_mode, "PKG-ERR-SCHEMA")
+
+            def tampered_recomputed(tag, mutate, code):
+                value = copy.deepcopy(record)
+                mutate(value)
+                expect_record_failure(tag, with_recomputed_record_hash(value), code)
+
+            tampered_recomputed("root_manifest_hash",
+                                lambda value: value["root"]["manifest_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("root_content_hash",
+                                lambda value: value["root"]["content_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("lock_hash",
+                                lambda value: value["lock_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("module_table_hash",
+                                lambda value: value["module_table_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("plan_hash",
+                                lambda value: value["plan_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("interface_hash",
+                                lambda value: value["modules"][0]["interface_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("tir_hash",
+                                lambda value: value["modules"][0]["tir_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("object_hash",
+                                lambda value: value["modules"][0]["object_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+            tampered_recomputed("executable_hash",
+                                lambda value: value["outputs"]["executable_hash"].__setitem__("digest", "0" * 64),
+                                "PKG-ERR-HASH-MISMATCH")
+
+            def mutate_package(value):
+                module = value["modules"][0]
+                module["package"] = "other_package"
+                module["source"] = "other_package:" + module["package_path"]
+
+            tampered_recomputed("module_package_binding", mutate_package, "PKG-ERR-BUILD-RECORD")
+
+            def mutate_link_order(value):
+                value["link_order"] = list(reversed(value["link_order"]))
+
+            tampered_recomputed("link_order", mutate_link_order, "PKG-ERR-BUILD-RECORD")
+            return "verifier rejects record_hash tamper, non-canonical/invalid record, recomputed-hash tamper of every binding and module/link tamper"
+
+        def t79():
+            base, base_store, record_path, exe, objects, plan, module_tir = state["verify_separate"]
+            # Wrong manifest: changed source_revision (different body hash).
+            wrong_manifest_dir = tmpdir / "cases" / "verify_wrong_manifest"
+            if wrong_manifest_dir.exists():
+                shutil.rmtree(wrong_manifest_dir)
+            wrong_manifest_dir.mkdir(parents=True)
+            wrong_manifest = json.loads((base / "themis.manifest.json").read_text(encoding="utf-8"))
+            wrong_manifest["source_revision"] = "rev-wrong-manifest"
+            (wrong_manifest_dir / "themis.manifest.json").write_text(
+                json.dumps(wrong_manifest, indent=2, sort_keys=True) + "\n", encoding="ascii"
+            )
+            expect_verify_failure(
+                verify_record(record_path, wrong_manifest_dir / "themis.manifest.json",
+                              base / "themis.lock.json", base_store, base, exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "wrong manifest",
+            )
+            # Wrong lock: valid canonical lock with a different root manifest hash.
+            wrong_lock = json.loads((base / "themis.lock.json").read_text(encoding="utf-8"))
+            wrong_lock["root"]["manifest_hash"]["digest"] = "0" * 64
+            wrong_lock_path = tmpdir / "cases" / "verify_wrong_lock.json"
+            wrong_lock_path.write_bytes(jcs_bytes(wrong_lock))
+            expect_verify_failure(
+                verify_record(record_path, base / "themis.manifest.json", wrong_lock_path,
+                              base_store, base, exe, module_objects=objects, plan_path=plan,
+                              module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "wrong lock",
+            )
+            # Wrong store content: the package table resolution rejects it.
+            tampered_store = tmpdir / "cases" / "verify_wrong_store"
+            if tampered_store.exists():
+                shutil.rmtree(tampered_store)
+            shutil.copytree(base_store, tampered_store)
+            digest = fixture_digest("mod_lib_120")
+            store_lib = tampered_store / "sha-256" / digest[:2] / digest / "content" / "src" / "lib.themis"
+            store_lib.write_bytes(store_lib.read_bytes() + b"// verifier store tamper\n")
+            expect_verify_failure(
+                verify_record(record_path, base / "themis.manifest.json", base / "themis.lock.json",
+                              tampered_store, base, exe, module_objects=objects, plan_path=plan,
+                              module_tir_dir=module_tir),
+                "PKG-ERR-HASH-MISMATCH", "wrong store content",
+            )
+            return "verifier rejects wrong manifest, wrong lock and tampered store content"
+
+        def t80():
+            base, base_store, record_path, exe, objects, plan, module_tir = state["verify_separate"]
+            manifest = base / "themis.manifest.json"
+            lock = base / "themis.lock.json"
+            missing_plan = tmpdir / "cases" / "verify_no_plan.json"
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=missing_plan, module_tir_dir=module_tir),
+                "PKG-ERR-BUILD-RECORD", "missing plan evidence",
+            )
+            missing_tir = tmpdir / "cases" / "verify_no_tir_dir"
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=missing_tir),
+                "PKG-ERR-BUILD-RECORD", "missing module TIR evidence",
+            )
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=None, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-BUILD-RECORD", "missing --module-objects",
+            )
+            expect_verify_failure(
+                verify_record(record_path, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=plan, tir_path=plan),
+                "PKG-ERR-BUILD-RECORD", "--tir on separate record",
+            )
+            merged_base, merged_store, merged_record, merged_exe, merged_plan, _merged_tir = state["verify_merged"]
+            expect_verify_failure(
+                verify_record(merged_record, merged_base / "themis.manifest.json",
+                              merged_base / "themis.lock.json", merged_store, merged_base,
+                              merged_exe, plan_path=merged_plan, module_tir_dir=module_tir),
+                "PKG-ERR-BUILD-RECORD", "--module-tir on merged record",
+            )
+            missing_record = tmpdir / "cases" / "verify_missing_record.json"
+            expect_verify_failure(
+                verify_record(missing_record, manifest, lock, base_store, base, exe,
+                              module_objects=objects, plan_path=plan, module_tir_dir=module_tir),
+                "PKG-ERR-SCHEMA", "missing record file",
+            )
+            rc, out, err = run([str(binary), "verify-build-record", str(record_path)], cwd=ROOT)
+            assert_true(rc == 1, "missing --artifact exit %d != 1" % rc)
+            assert_true("PKG-ERR-SCHEMA" in text(err) and "--artifact" in text(err),
+                        "stderr %r" % text(err)[:400])
+            rc, out, err = verify_record(
+                record_path, manifest, lock, base_store, base, exe,
+                module_objects=objects, plan_path=plan, module_tir_dir=module_tir,
+                record_flag=True,
+            )
+            assert_true(rc == 0, "--record flag verify exit %d: %s" % (rc, text(err)[:500]))
+            return "verifier rejects missing plan/TIR/record/artifact/--module-objects and mode-mismatched evidence; --record is accepted"
+
+        def t81():
+            base, _manifest, _old_plan, _old_exe, _old_objects, base_store = state["pkgbuild_store"]
+            builds = []
+            for tag in ("repro_a", "repro_b"):
+                outdir = tmpdir / "cases" / ("verify_%s" % tag)
+                if outdir.exists():
+                    shutil.rmtree(outdir)
+                outdir.mkdir(parents=True)
+                exe = outdir / "app"
+                objects = outdir / "objects"
+                plan = outdir / "plan.json"
+                record = outdir / "build-record.json"
+                module_tir = outdir / "tir"
+                rc, out, err = compiler_build([
+                    "--workspace", str(base), "--separate",
+                    "--emit-module-objects", str(objects),
+                    "--emit-build-plan-json", str(plan),
+                    "--emit-build-record", str(record),
+                    "--emit-module-tir", str(module_tir),
+                    "--store", str(base_store), "-o", str(exe),
+                ])
+                assert_true(rc == 0, "%s build exit %d: %s" % (tag, rc, text(err)[:700]))
+                builds.append((exe, objects, plan, record, module_tir))
+            first, second = builds
+            assert_true(first[3].read_bytes() == second[3].read_bytes(), "two builds produced different build records")
+            assert_true(first[2].read_bytes() == second[2].read_bytes(), "two builds produced different plans")
+            assert_true(first[0].read_bytes() == second[0].read_bytes(), "two builds produced different executables")
+            objects_a = {p.name: p.read_bytes() for p in first[1].iterdir() if p.name.endswith(".o")}
+            objects_b = {p.name: p.read_bytes() for p in second[1].iterdir() if p.name.endswith(".o")}
+            assert_true(objects_a == objects_b, "two builds produced different module objects")
+            tir_a = {p.name: p.read_bytes() for p in first[4].iterdir() if p.name.endswith(".tir.json")}
+            tir_b = {p.name: p.read_bytes() for p in second[4].iterdir() if p.name.endswith(".tir.json")}
+            assert_true(tir_a == tir_b, "two builds produced different module TIR")
+            for tag, (exe, objects, plan, record, module_tir) in zip(("a", "b"), builds):
+                rc, out, err = verify_record(
+                    record, base / "themis.manifest.json", base / "themis.lock.json",
+                    base_store, base, exe, module_objects=objects, plan_path=plan,
+                    module_tir_dir=module_tir,
+                )
+                assert_true(rc == 0, "reproducible verify %s exit %d: %s" % (tag, rc, text(err)[:800]))
+            return "two independent builds produce byte-identical record/plan/executable/object/TIR bytes and both verify"
+
         cases = [
             ("pkg_resolve_release_exit0", t01),
             ("pkg_resolve_twice_byte_identical", t02),
@@ -2362,6 +2812,14 @@ def main() -> int:
             ("pkg_build_record_tamper_missing_failure", t71),
             ("pkg_build_record_rejections", t72),
             ("pkg_build_record_store_merged", t73),
+            ("pkg_verify_record_store_separate", t74),
+            ("pkg_verify_record_store_merged", t75),
+            ("pkg_verify_record_local_separate_merged", t76),
+            ("pkg_verify_record_evidence_tamper_fail", t77),
+            ("pkg_verify_record_binding_tamper_fail", t78),
+            ("pkg_verify_record_wrong_inputs_fail", t79),
+            ("pkg_verify_record_missing_evidence_fail", t80),
+            ("pkg_verify_record_two_builds_reproducible", t81),
         ]
 
         for name, fn in cases:

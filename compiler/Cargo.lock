@@ -119,6 +119,7 @@ dependencies = [
 name = "themis-pkg"
 version = "0.1.0"
 dependencies = [
+ "themis-modules",
  "themis-tir",
 ]
 

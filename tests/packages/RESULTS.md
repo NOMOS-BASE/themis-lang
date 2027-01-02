@@ -5,8 +5,8 @@
 - Date: 2027-01-02 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/packages/run_packages_suite.py`
-- Cases: 73, all pass (`ALL 73 PACKAGE CASES PASS`, exit 0)
-- Repeat run: same 73 pass results.
+- Cases: 81, all pass (`ALL 81 PACKAGE CASES PASS`, exit 0)
+- Repeat run: same 81 pass results.
 
 ## Group summary
 
@@ -25,7 +25,8 @@
 | published module seed records and check tool | 2 | 2 | 0 |
 | package-aware build driver | 10 | 10 | 0 |
 | package build record | 7 | 7 | 0 |
-| total | 73 | 73 | 0 |
+| package build record verification | 8 | 8 | 0 |
+| total | 81 | 81 | 0 |
 
 ## Case results
 
@@ -86,7 +87,7 @@
 | `pkg_module_stale_lock_fail` | PASS | manifest changed without lock regeneration -> PKG-ERR-LOCK-STALE |
 | `pkg_module_cli_out_and_human` | PASS | --out canonical bytes without newline; stdout JSON equals file; human projection includes table_hash |
 | `pkg_spec_module_seed_records` | PASS | spec example-module-package lock and example-module-evidence/module-table.json reproduce byte-for-byte; table_hash 1db36022722576b7 |
-| `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 12 seed records valid, 67 negative probes rejected |
+| `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 12 seed records valid, 68 negative probes rejected |
 | `pkg_build_store_separate_plan` | PASS | package separate build exit 17; plan v2 root/lock/table/packages/module bindings; modules pkg.mod.lib,build.app |
 | `pkg_build_store_deterministic_portable` | PASS | plan/executable/object bytes deterministic and portable across checkout and store roots |
 | `pkg_build_local_path_separate_merged` | PASS | local_path development package builds via --separate and merged default; check ok; mod_core store pin transitive |
@@ -104,6 +105,14 @@
 | `pkg_build_record_tamper_missing_failure` | PASS | record verification rejects tampered executable/object and missing executable/object artifacts |
 | `pkg_build_record_rejections` | PASS | --emit-build-record rejected with --check (no artifact), on prototype/scan workspaces and on single-file builds |
 | `pkg_build_record_store_merged` | PASS | merged store build record binds store package/tables, root/lock/table/plan, merged TIR and executable hashes |
+| `pkg_verify_record_store_separate` | PASS | verify-build-record OK for store separate build (canonical record, plan/TIR/object/executable) |
+| `pkg_verify_record_store_merged` | PASS | verify-build-record OK for store merged build (recomputed merged TIR and executable) |
+| `pkg_verify_record_local_separate_merged` | PASS | verify-build-record OK for local_path separate and merged builds against root-dir/store |
+| `pkg_verify_record_evidence_tamper_fail` | PASS | tampered executable/object/module TIR/merged TIR/plan rejected with PKG-ERR-HASH-MISMATCH; missing artifacts/objects/TIR with PKG-ERR-BUILD-RECORD |
+| `pkg_verify_record_binding_tamper_fail` | PASS | record hash/non-canonical/invalid record and recomputed-hash tamper of every binding, module and link tamper rejected |
+| `pkg_verify_record_wrong_inputs_fail` | PASS | wrong manifest, wrong lock and tampered store content rejected |
+| `pkg_verify_record_missing_evidence_fail` | PASS | missing plan/TIR/record/artifact/--module-objects and mode-mismatched evidence rejected; --record accepted |
+| `pkg_verify_record_two_builds_reproducible` | PASS | two builds produce identical record/plan/executable/object/TIR bytes and both verify |
 
 ## Numerical notes
 
@@ -133,13 +142,13 @@
   and module `table_hash`
   `1db36022722576b7811577c98d6fbd3c53f02abdf34ae3828e8b02e7f6b213de`.
   `spec/packaging/check-package.py` reports 12 schema-valid seed records,
-  67 rejected negative probes and matching THEMIS-PKG-001 0.2.0 artifact
+  68 rejected negative probes and matching THEMIS-PKG-001 0.2.1 artifact
   metadata in the Markdown header and JSON Schema title/description; record
   schemas remain manifest 1.0/1.1, `themis.package_module_table.v1` and
   `themis.package_build_record.v1`.
 - Published module build-record seed
   `spec/packaging/example-module-evidence/build-record.json`: `record_hash`
-  `c46960b7dccf8e5b48c2af27d8e7c2e5ce200af166c65273d32f1ab0a110fcc1`,
+  `a709c0b2c03d73868b290a26b6f9d6e58cf83d3c5d788f8bf497aef3d62f8ce9`,
   bound to the module-table seed root, lock and table hashes; its plan,
   interface, TIR, object and executable digests are illustrative shape values.
 - Package-aware driver run: `pkg_build_store_separate_plan` verifies the canonical
@@ -153,7 +162,7 @@
   driver failure cases assert exit 1 with the `MOD-ERR-*`/`PKG-ERR-*` codes
   listed above. The new cases reuse the module package fixtures; no additional
   tracked package fixtures were added.
-- Package build record run: the seven `pkg_build_record_*` cases cover the
+- Package build record run: the seven `pkg_build_record_*` emission cases cover the
   opt-in `themis.package_build_record.v1` sidecar in separate and merged modes
   for store and `local_path` packages. `pkg_build_record_store_separate`
   requires the plan and executable bytes to be unchanged by
@@ -168,6 +177,22 @@
   interface hashes, per-module TIR/object hashes in separate mode, the merged
   TIR hash in merged mode, and the executable hash; no checkout or store path
   appears in the record.
+- Consumer verifier run: the eight `pkg_verify_record_*` cases cover
+  `themis-pkg verify-build-record` over store/`local_path` and
+  separate/merged builds. Positive cases pass `--artifact`, `--module-objects`
+  (separate), `--plan` and `--module-tir`/`--tir` evidence and require
+  `verify-build-record: OK`; the verifier recomputes `record_hash`, the root
+  manifest and lock hashes, the module table from the manifest/lock/store,
+  the module graph and interface hashes, canonical `themis.build_plan.v2`
+  bytes, per-module or merged TIR hashes and artifact/object hashes. Negative
+  cases assert `PKG-ERR-HASH-MISMATCH` for tampered executable/object/TIR/
+  merged TIR/plan/record hashes and for recomputed-hash tamper of each
+  binding or package/link-order binding, `PKG-ERR-BUILD-RECORD` for missing
+  artifacts/objects/TIR/plan and mode-mismatched evidence, and `PKG-ERR-SCHEMA`
+  for non-canonical or invalid records, a missing record file and missing
+  `--artifact`. The two-build case requires
+  byte-identical record, plan, executable, object and module TIR bytes across
+  two independent builds and verifies both records.
 
 ## Replay
 

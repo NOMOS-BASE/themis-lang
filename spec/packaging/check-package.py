@@ -7,7 +7,7 @@ Run from the repository root:
 
 Checks:
   1. The publication metadata matches: the Markdown header and JSON Schema
-     title/description name artifact version 0.2.0; the record schemas remain
+     title/description name artifact version 0.2.1; the record schemas remain
      manifest 1.0/1.1, module table `themis.package_module_table.v1` and
      package build record `themis.package_build_record.v1`.
   2. Every seed record validates against the closed-world JSON Schema.
@@ -172,16 +172,16 @@ def main() -> int:
     # the package build record.
     spec_text = open(SPEC_MD_PATH, encoding="utf-8").read()
     require(
-        "**Version:** 0.2.0" in spec_text,
-        "themis-package-manifest.md header does not record artifact version 0.2.0",
+        "**Version:** 0.2.1" in spec_text,
+        "themis-package-manifest.md header does not record artifact version 0.2.1",
     )
     require(
-        "version 0.2.0" in schema.get("title", ""),
-        f"schema title does not record version 0.2.0: {schema.get('title', '')!r}",
+        "version 0.2.1" in schema.get("title", ""),
+        f"schema title does not record version 0.2.1: {schema.get('title', '')!r}",
     )
     require(
-        "artifact version 0.2.0" in schema.get("description", ""),
-        "schema description does not record artifact version 0.2.0",
+        "artifact version 0.2.1" in schema.get("description", ""),
+        "schema description does not record artifact version 0.2.1",
     )
     require(
         schema["$defs"]["manifest_schema_version"]["enum"] == ["1.0", "1.1"],
@@ -552,6 +552,10 @@ def main() -> int:
                 and digest["hash_algorithm"] == "sha-256",
                 f"build record {entry['module_id']} {key} is not a digest record",
             )
+        require(
+            entry["tir_hash"]["canonicalization_version"] in ("0.0.9", "0.0.10"),
+            f"build record {entry['module_id']} tir_hash canonicalization_version is not a TIR canonical form version",
+        )
     outputs = build_record["outputs"]
     require(
         isinstance(outputs["executable_hash"], dict),
@@ -738,6 +742,10 @@ def main() -> int:
     p = copy.deepcopy(build_record)
     p["compiler"]["opt_level"] = "O3"
     schema_negative.append(("build record with an unsupported opt_level", p))
+
+    p = copy.deepcopy(build_record)
+    p["modules"][0]["tir_hash"]["canonicalization_version"] = "jcs-rfc8785-1"
+    schema_negative.append(("build record TIR hash with a JSON canonicalization version", p))
 
     for label, value in schema_negative:
         if not list(validator.iter_errors(value)):

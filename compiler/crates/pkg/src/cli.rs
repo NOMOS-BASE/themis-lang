@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use themis_tir::{parse_json_strict, Value};
 
+use crate::build_record::{self, BuildRecordVerifyRequest};
 use crate::digest::{validate_rel_path, Digest};
 use crate::error::{hash_mismatch, lock_stale, schema, Result};
 use crate::json_util::canonical;
@@ -33,6 +34,10 @@ Commands:
         [--lock FILE] [--profile release|development] [--source-date-epoch N]
   module-table [MANIFEST] [--manifest FILE] [--lock FILE] [--store DIR]
                [--root-dir DIR] [--profile release|development] [--json] [--out FILE]
+  verify-build-record <RECORD> [--record FILE] [--manifest FILE] [--lock FILE]
+                      [--store DIR] [--root-dir DIR] --artifact PATH
+                      [--module-objects DIR] [--plan FILE] [--tir FILE]
+                      [--module-tir DIR]
 ";
 
 struct Flags {
@@ -559,6 +564,78 @@ fn cmd_module_table(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+fn cmd_verify_build_record(args: &[String]) -> Result<()> {
+    let usage = "themis-pkg verify-build-record <RECORD> --artifact PATH [--record FILE] [--manifest FILE] [--lock FILE] [--store DIR] [--root-dir DIR] [--module-objects DIR] [--plan FILE] [--tir FILE] [--module-tir DIR]";
+    let mut positional_record: Option<String> = None;
+    let mut flag_args: Vec<String> = Vec::new();
+    for (index, arg) in args.iter().enumerate() {
+        if index == 0 && !arg.starts_with("--") {
+            positional_record = Some(arg.clone());
+        } else {
+            flag_args.push(arg.clone());
+        }
+    }
+    let flags = parse_flags(
+        &flag_args,
+        &[
+            "record",
+            "manifest",
+            "lock",
+            "store",
+            "root-dir",
+            "artifact",
+            "module-objects",
+            "plan",
+            "tir",
+            "module-tir",
+        ],
+        &[],
+        usage,
+    )?;
+    let record_path = match (positional_record, flags.one("record")) {
+        (Some(_), Some(_)) => {
+            return Err(schema(
+                "verify-build-record: give the record either positionally or with --record, not both",
+            ))
+        }
+        (Some(text), None) => PathBuf::from(text),
+        (None, Some(text)) => PathBuf::from(text),
+        (None, None) => return Err(schema("verify-build-record: <RECORD> is required")),
+    };
+    let manifest_path = PathBuf::from(flags.one("manifest").unwrap_or("themis.manifest.json"));
+    let lock_path = PathBuf::from(flags.one("lock").unwrap_or("themis.lock.json"));
+    let store_root = PathBuf::from(flags.one("store").unwrap_or(".themis/store"));
+    let root_dir = PathBuf::from(flags.one("root-dir").unwrap_or("."));
+    let artifact_path = PathBuf::from(
+        flags
+            .one("artifact")
+            .ok_or_else(|| schema("verify-build-record: --artifact PATH is required"))?,
+    );
+    let request = BuildRecordVerifyRequest {
+        record_path: &record_path,
+        manifest_path: &manifest_path,
+        lock_path: &lock_path,
+        store_root: &store_root,
+        root_dir: &root_dir,
+        artifact_path: &artifact_path,
+        module_objects_dir: flags.one("module-objects").map(Path::new),
+        plan_path: flags.one("plan").map(Path::new),
+        tir_path: flags.one("tir").map(Path::new),
+        module_tir_dir: flags.one("module-tir").map(Path::new),
+    };
+    let outcome = build_record::verify_build_record(&request)?;
+    println!("verify-build-record: OK");
+    println!("build_record_hash {}", outcome.record_hash.locator());
+    println!("plan_hash {}", outcome.plan_hash.locator());
+    println!("build_mode {}", outcome.build_mode);
+    println!("artifact_kind {}", outcome.artifact_kind);
+    println!("artifact_hash {}", outcome.artifact_hash.locator());
+    for module_id in &outcome.modules {
+        println!("module {}", module_id);
+    }
+    Ok(())
+}
+
 fn run_inner(args: &[String]) -> Result<()> {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         print!("{}", USAGE);
@@ -571,8 +648,9 @@ fn run_inner(args: &[String]) -> Result<()> {
         "build-provenance" => cmd_build_provenance(&args[1..]),
         "repro" => cmd_repro(&args[1..]),
         "module-table" => cmd_module_table(&args[1..]),
+        "verify-build-record" => cmd_verify_build_record(&args[1..]),
         other => Err(schema(format!(
-            "unknown command '{}' (usage: themis-pkg resolve|verify-lock|add|build-provenance|repro|module-table)",
+            "unknown command '{}' (usage: themis-pkg resolve|verify-lock|add|build-provenance|repro|module-table|verify-build-record)",
             other
         ))),
     }

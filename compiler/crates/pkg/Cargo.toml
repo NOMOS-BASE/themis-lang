@@ -13,4 +13,5 @@ name = "themis-pkg"
 path = "src/main.rs"
 
 [dependencies]
+themis-modules = { path = "../modules" }
 themis-tir = { path = "../tir" }
