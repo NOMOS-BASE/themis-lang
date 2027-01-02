@@ -1,0 +1,113 @@
+module option_a_output_sink id "option_a.output_sink" generation 1 aliasing tree_borrows do
+  // S37 focused A-0 fixture for the self-contained rt_output_* runtime sinks.
+  // themis_main takes the output path as argv[1], opens it with
+  // rt_output_open_path_raw, appends fragments through rt_output_append_raw
+  // (empty, ASCII, NUL/UTF-8, binary u{HEX}, a 150-byte multi-write block,
+  // repeated ASCII, "tail"), closes with rt_output_close_raw, reads the file
+  // back through rt_read_file and checks the exact bytes and length. Error
+  // paths are checked too: a bad path open must return a negative handle, a
+  // bad-handle append/close must return nonzero and an append after close
+  // must return nonzero. Exit codes: 0 pass; 1 argv/argc; 11 argv path did
+  // not open; 12 bad path unexpectedly opened; 13 append failed; 14 close
+  // failed; 15/16/17 bad-handle append/close/post-close append wrongly
+  // returned 0; 18 readback content/length mismatch; 19 unlink check failed
+  // (open/append/close a second file, unlink it, rt_read_file on the removed
+  // path must fail, second unlink must be nonzero).
+  // The three rt_output_* functions below are local `ret 0` stubs with the
+  // same names/signatures as the rich compiler's; S37 G must route the calls
+  // to the runtime helpers, never to these stubs.
+  fn rt_argc (x: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_argv_into (i: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_read_file (path: Text, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_output_open_path_raw (path: Text) -> Int effects none do
+    ret 0
+  end
+  fn rt_output_append_raw (handle: Int, data: Text) -> Int effects none do
+    ret 0
+  end
+  fn rt_output_close_raw (handle: Int) -> Int effects none do
+    ret 0
+  end
+  fn os37_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let half: Text = os37_pow2_text(n sub 1, heap)
+      ret text_concat(half, half, heap)
+    end
+  end
+  fn os37_pow2_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if n le 0 then " " else os37_pow2_step(n, heap)
+  end
+  fn os37_text_from (buf: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if n le 0 then "" else match text_slice(buf, 0, n, heap) { some(t) -> t, none -> "" }
+    end
+  end
+  fn os37_write (h: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let f0: Text = ""
+      let f1: Text = "hello s37u{A}"
+      let f2: Text = "Au{0}Bu{E9}u{1F600}"
+      let f3: Text = "u{FF}u{FE}u{0}u{1}u{2}u{7F}u{80}"
+      let f4: Text = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      let r0: Int = rt_output_append_raw(h, f0)
+      let r1: Int = rt_output_append_raw(h, f1)
+      let r2: Int = rt_output_append_raw(h, f2)
+      let r3: Int = rt_output_append_raw(h, f3)
+      let r4: Int = rt_output_append_raw(h, f4)
+      let r5: Int = rt_output_append_raw(h, f1)
+      let r6: Int = rt_output_append_raw(h, "tail")
+      let r7: Int = rt_output_append_raw(h, f0)
+      let rc: Int = rt_output_close_raw(h)
+      let bad1: Int = if rt_output_append_raw(0 sub 1, "x") ne 0 then 1 else 0
+      let bad2: Int = if rt_output_close_raw(0 sub 1) ne 0 then 1 else 0
+      let bad3: Int = if rt_output_append_raw(h, "x") ne 0 then 1 else 0
+      ret if (r0 ne 0) or (r1 ne 0) or (r2 ne 0) or (r3 ne 0) or (r4 ne 0) or (r5 ne 0) or (r6 ne 0) or (r7 ne 0) then 13 else if rc ne 0 then 14 else if bad1 eq 0 then 15 else if bad2 eq 0 then 16 else if bad3 eq 0 then 17 else 0
+    end
+  end
+  fn os37_verify (path: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let f0: Text = ""
+      let f1: Text = "hello s37u{A}"
+      let f2: Text = "Au{0}Bu{E9}u{1F600}"
+      let f3: Text = "u{FF}u{FE}u{0}u{1}u{2}u{7F}u{80}"
+      let f4: Text = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      let exp: Text = text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(f0, f1, heap), f2, heap), f3, heap), f4, heap), f1, heap), "tail", heap)
+      let rbuf: Text = os37_pow2_text(20, heap)
+      let rlen: Int = rt_read_file(path, rbuf)
+      let got: Text = os37_text_from(rbuf, rlen, heap)
+      ret if (rlen ne text_len(exp)) or (got ne exp) then 18 else 0
+    end
+  end
+  fn os37_unlink_check (path: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let p2: Text = text_concat(path, ".s37unlink", heap)
+      let h2: Int = rt_output_open_path_raw(p2)
+      let a: Int = if h2 ge 0 then rt_output_append_raw(h2, "z") else 7
+      let c: Int = if h2 ge 0 then rt_output_close_raw(h2) else 7
+      let u: Int = rt_output_unlink_raw(p2)
+      let rbuf: Text = os37_pow2_text(10, heap)
+      let rd: Int = rt_read_file(p2, rbuf)
+      let u2: Int = rt_output_unlink_raw(p2)
+      ret if (h2 lt 0) or (a ne 0) or (c ne 0) or (u ne 0) or (rd ge 0) or (u2 eq 0) then 19 else 0
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let argc: Int = rt_argc(0)
+      let pbuf: Text = os37_pow2_text(10, heap)
+      let path: Text = os37_text_from(pbuf, rt_argv_into(1, pbuf), heap)
+      let badopen: Int = rt_output_open_path_raw("/nonexistent-s37-dir/out")
+      let h: Int = rt_output_open_path_raw(path)
+      let w: Int = if h ge 0 then os37_write(h, heap) else 0
+      let uc: Int = if w eq 0 then os37_unlink_check(path, heap) else 0
+      let v: Int = if (w eq 0) and (uc eq 0) then os37_verify(path, heap) else 0
+      ret if (argc ne 2) or (text_len(path) eq 0) then 1 else if badopen ge 0 then 12 else if h lt 0 then 11 else if w ne 0 then w else if uc ne 0 then uc else v
+    end
+  end
+end

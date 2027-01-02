@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Assemble the rich self-hosted compiler for Option A (S36).
+"""Assemble the rich self-hosted compiler for Option A (S37).
 
 This is a deterministic *assembler*, not a source rewrite: it reads the
 unmodified rich compiler `selfhost/compiler.themis` (read-only; its bytes and
@@ -19,34 +19,52 @@ Why a wrapper is needed:
   has none of them (it only declares `rt_output_*` stubs). The generated
   wrapper therefore calls the four `rt_*` entry helpers.
 
-The wrapper uses the same argv/source/output protocol as Option A's own
-driver (`compile <source> -o <output>`) and performs a minimal, real
-invocation of the rich front end: it reads the argv source file into a
-1 MiB buffer and calls the exported `check_program(source, heap)`, writing
-the JSON checker result to the output path through `rt_write_file`. That
-exercises argv, source read, the rich `check_program` entry and the output
-write helper. It deliberately does NOT call `compile_program` for TIR
-production yet: the rich compiler's `rt_output_open_path_raw` /
-`rt_output_append_raw` / `rt_output_close_raw` are local `ret 0` stubs under
-Option A, so `compile_program` would only report "OK" and write no TIR.
-Real output-sink syscalls and the four-stream concatenation/CLI remain open
-S36 blockers (see selfhost/selfcontained/OPTION-A.md and
-tests/selfcontained/OPTION-A-S36-RESULTS.json).
+S37 wrapper / CLI (five generated A-0 functions: `s37_pow2_step`,
+`s37_pow2_text`, `s37_text_from`, `s37_emit_stream`, `themis_main`; 865
+declarations total, still inside the 641..900 tier, 15,007,744 B target):
 
-The wrapper adds four A-0 functions (`s36_pow2_step`, `s36_pow2_text`,
-`s36_text_from`, `themis_main`), so the assembled source has 864 function
-declarations (861 with the two exports counted once each): still inside the
-641..900 function wide tier (maxf 900, 16 KiB stride, 15,007,744 B target).
+  `compile <source> -o <out>` -- reads argv source into a 1 MiB buffer and
+      calls the rich exported `compile_program(source, heap, h_rel, h_decl,
+      h_func, h_checks, 0)`. Four sibling temporary stream files
+      (`<out>.s37rel`, `.s37decl`, `.s37func`, `.s37checks`) are opened with
+      `rt_output_open_path_raw`, closed with `rt_output_close_raw`, then
+      concatenated in canonical order (rel, decl, func, checks) into `<out>`
+      with `rt_read_file` + `rt_output_append_raw`, and removed with
+      `rt_output_unlink_raw`. `out_span` is 0, so the rich compiler emits no
+      span sidecar. On a rich `ERROR: ...` result the wrapper writes the text
+      to fd 2, leaves an existing `<out>` untouched, removes the temp files
+      and exits 1. Exit 0 means the four streams were concatenated.
+  `check <source> -o <out>` -- calls `check_program(source, heap)` and writes
+      its JSON result through `rt_write_file` (the S36 smoke path, retained
+      under the `check` mode word).
+
+The S37 output sinks are emitted into the target's ext helper block only
+when the source calls `rt_output_*` (S37 S: open at helper+1024+388, append at
+982504, close at 982588, unlink at 982604 in the narrow layout; 660 of the
+1024 ext bytes; existing sources that do not mention `rt_output_*` keep their
+S36 target bytes). The rich source itself is unchanged; only this wrapper is
+generated.
+
+Limits (honest, S37): the source and each stream are limited to 1 MiB buffers
+(`s37_pow2_text(20)`); argparse paths to 1023 bytes and open/unlink paths to
+255 bytes (the runtime helpers copy the path to a stack NUL-terminated
+buffer). The span sidecar is not produced (`out_span=0`). `compile_program`
+still does not reject every type error (e.g. TYP-RETURN-MISMATCH is accepted
+and TIR is emitted; `check_program` reports it), and `check_program` crashes
+on SYN syntax-error diagnostics (pre-existing rich front-end issue, not
+fixed here). TIR production here is the rich front end only: the TIR backend
+is still stage0/LLVM, exports are internal, full V1/imports/stdlib and
+R7/R8 remain pending; `release_evidence` stays false.
 
 This script never modifies `selfhost/compiler.themis` or any `selfhost/src`
 fragment. It is deterministic: same rich source + same wrapper => identical
 assembled bytes/hash. By default the assembled source is written outside the
 repository (`/tmp/themis-option-a-rich/rich-selfhost.themis`) so no generated
-404 KB source is committed.
+409 KB source is committed.
 
 Limits: this only prepares and statically checks the assembled source. It
 does not compile it; compile/audit/smoke evidence is recorded by
-`tests/selfcontained/run_option_a_s36_guarded.py`.
+`tests/selfcontained/run_option_a_s37_guarded.py`.
 """
 
 from __future__ import annotations
@@ -75,8 +93,11 @@ RICH_SOURCE = {
     "export_fn": 2,
 }
 RICH_EXPORTS = ["check_program", "compile_program"]
-WRAPPER_FUNCTIONS = ["s36_pow2_step", "s36_pow2_text", "s36_text_from", "themis_main"]
-EXPECTED_ASSEMBLED_FUNCTIONS = 864
+WRAPPER_FUNCTIONS = ["s37_pow2_step", "s37_pow2_text", "s37_text_from", "s37_emit_stream", "themis_main"]
+EXPECTED_ASSEMBLED_FUNCTIONS = 865
+# S37 wrapper facts (assembled source 409,226 B / 6,315 lines, sha
+# b9e7ee1d...; not pinned here beyond the function count because this script
+# computes them; tests/selfcontained/run_option_a_s37_test.py pins them).
 TIER = {
     "name": "641..900",
     "maxf": 900,
@@ -91,44 +112,82 @@ TIER = {
 }
 # The rich source has no `themis_main`; the wrapper is the only entry and the
 # only source of the four rt_* names (ext=true).
-WRAPPER_MARKER = "  // ---- S36 generated Option A entry wrapper (assembled; not in selfhost/compiler.themis) ----"
+WRAPPER_MARKER = "  // ---- S37 generated Option A rich entry wrapper (assembled; not in selfhost/compiler.themis) ----"
 
 # A-0-valid entry wrapper. Built as a list of source lines so the generated
 # text is explicit and stable (ASCII only, two-space module indentation).
 WRAPPER_LINES = [
     WRAPPER_MARKER,
-    "  fn s36_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
+    "  fn s37_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
     "    region rb alloc heap do",
-    "      let half: Text = s36_pow2_text(n sub 1, heap)",
+    "      let half: Text = s37_pow2_text(n sub 1, heap)",
     "      ret text_concat(half, half, heap)",
     "    end",
     "  end",
-    "  fn s36_pow2_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
-    '    ret if n le 0 then " " else s36_pow2_step(n, heap)',
+    "  fn s37_pow2_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
+    '    ret if n le 0 then " " else s37_pow2_step(n, heap)',
     "  end",
-    "  fn s36_text_from (buf: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
+    "  fn s37_text_from (buf: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do",
     "    region rb alloc heap do",
     '      ret if n le 0 then "" else match text_slice(buf, 0, n, heap) { some(t) -> t, none -> "" }',
+    "    end",
+    "  end",
+    "  fn s37_emit_stream (inpath: Text, outh: Int, buf: Text, allocator heap: Allocator) -> Int effects memory_mutate do",
+    "    region rb alloc heap do",
+    "      let n: Int = rt_read_file(inpath, buf)",
+    "      ret if n lt 0 then 1 else if n ge text_len(buf) then 2 else if n eq 0 then 0 else rt_output_append_raw(outh, s37_text_from(buf, n, heap))",
     "    end",
     "  end",
     "  fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do",
     "    region rb alloc heap do",
     "      let argc: Int = rt_argc(0)",
-    "      let abuf: Text = s36_pow2_text(10, heap)",
-    "      let a1: Text = s36_text_from(abuf, rt_argv_into(1, abuf), heap)",
-    "      let bbuf: Text = s36_pow2_text(10, heap)",
-    "      let a2: Text = s36_text_from(bbuf, rt_argv_into(2, bbuf), heap)",
-    "      let cbuf: Text = s36_pow2_text(10, heap)",
-    "      let a3: Text = s36_text_from(cbuf, rt_argv_into(3, cbuf), heap)",
-    "      let dbuf: Text = s36_pow2_text(10, heap)",
-    "      let a4: Text = s36_text_from(dbuf, rt_argv_into(4, dbuf), heap)",
-    '      let okargs: Bool = (argc eq 5) and (a1 eq "compile") and (a3 eq "-o") and (text_len(a2) gt 0) and (text_len(a4) gt 0)',
-    "      let ibuf: Text = s36_pow2_text(20, heap)",
+    "      let abuf: Text = s37_pow2_text(10, heap)",
+    "      let a1: Text = s37_text_from(abuf, rt_argv_into(1, abuf), heap)",
+    "      let bbuf: Text = s37_pow2_text(10, heap)",
+    "      let a2: Text = s37_text_from(bbuf, rt_argv_into(2, bbuf), heap)",
+    "      let cbuf: Text = s37_pow2_text(10, heap)",
+    "      let a3: Text = s37_text_from(cbuf, rt_argv_into(3, cbuf), heap)",
+    "      let dbuf: Text = s37_pow2_text(10, heap)",
+    "      let a4: Text = s37_text_from(dbuf, rt_argv_into(4, dbuf), heap)",
+    '      let mode_ok: Bool = (argc eq 5) and (a3 eq "-o") and (text_len(a2) gt 0) and (text_len(a4) gt 0)',
+    '      let ischeck: Bool = a1 eq "check"',
+    '      let iscompile: Bool = a1 eq "compile"',
+    "      let ibuf: Text = s37_pow2_text(20, heap)",
     "      let inlen: Int = rt_read_file(a2, ibuf)",
-    "      let input: Text = s36_text_from(ibuf, inlen, heap)",
-    '      let out: Text = if okargs and (inlen gt 0) then check_program(input, heap) else ""',
-    "      let n: Int = if okargs and (text_len(out) gt 0) then rt_write_file(a4, out) else 0",
-    "      ret if okargs and (inlen gt 0) and (text_len(out) gt 0) and (n eq text_len(out)) then 0 else 1",
+    "      let input: Text = s37_text_from(ibuf, inlen, heap)",
+    '      let chk: Text = if mode_ok and ischeck and (inlen gt 0) then check_program(input, heap) else ""',
+    "      let chkn: Int = if mode_ok and ischeck and (inlen gt 0) and (text_len(chk) gt 0) then rt_write_file(a4, chk) else 0",
+    '      let p1: Text = text_concat(a4, ".s37rel", heap)',
+    '      let p2: Text = text_concat(a4, ".s37decl", heap)',
+    '      let p3: Text = text_concat(a4, ".s37func", heap)',
+    '      let p4: Text = text_concat(a4, ".s37checks", heap)',
+    "      let on: Bool = mode_ok and iscompile and (inlen gt 0)",
+    "      let h1: Int = if on then rt_output_open_path_raw(p1) else 0 sub 1",
+    "      let h2: Int = if on then rt_output_open_path_raw(p2) else 0 sub 1",
+    "      let h3: Int = if on then rt_output_open_path_raw(p3) else 0 sub 1",
+    "      let h4: Int = if on then rt_output_open_path_raw(p4) else 0 sub 1",
+    "      let okh: Bool = (h1 ge 0) and (h2 ge 0) and (h3 ge 0) and (h4 ge 0)",
+    '      let res: Text = if okh then compile_program(input, heap, h1, h2, h3, h4, 0) else ""',
+    "      let c1: Int = if h1 ge 0 then rt_output_close_raw(h1) else 0",
+    "      let c2: Int = if h2 ge 0 then rt_output_close_raw(h2) else 0",
+    "      let c3: Int = if h3 ge 0 then rt_output_close_raw(h3) else 0",
+    "      let c4: Int = if h4 ge 0 then rt_output_close_raw(h4) else 0",
+    "      let closed: Bool = (c1 eq 0) and (c2 eq 0) and (c3 eq 0) and (c4 eq 0)",
+    '      let cok: Bool = okh and closed and (res eq "OK")',
+    "      let fh: Int = if cok then rt_output_open_path_raw(a4) else 0 sub 1",
+    "      let obuf: Text = s37_pow2_text(20, heap)",
+    "      let e1: Int = if fh ge 0 then s37_emit_stream(p1, fh, obuf, heap) else 1",
+    "      let e2: Int = if fh ge 0 then s37_emit_stream(p2, fh, obuf, heap) else 1",
+    "      let e3: Int = if fh ge 0 then s37_emit_stream(p3, fh, obuf, heap) else 1",
+    "      let e4: Int = if fh ge 0 then s37_emit_stream(p4, fh, obuf, heap) else 1",
+    "      let fc: Int = if fh ge 0 then rt_output_close_raw(fh) else 0",
+    "      let doneok: Bool = (e1 eq 0) and (e2 eq 0) and (e3 eq 0) and (e4 eq 0) and (fc eq 0)",
+    "      let u1: Int = if on then rt_output_unlink_raw(p1) else 0",
+    "      let u2: Int = if on then rt_output_unlink_raw(p2) else 0",
+    "      let u3: Int = if on then rt_output_unlink_raw(p3) else 0",
+    "      let u4: Int = if on then rt_output_unlink_raw(p4) else 0",
+    "      let ew: Int = if on and (not cok) and (text_len(res) gt 0) then rt_write(2, res) else 0",
+    "      ret if (not mode_ok) or (inlen le 0) then 1 else if ischeck then (if (text_len(chk) gt 0) and (chkn eq text_len(chk)) then 0 else 1) else if iscompile then (if cok and doneok then 0 else 1) else 1",
     "    end",
     "  end",
 ]
@@ -174,7 +233,9 @@ def static_checks(rich_text: str, assembled: str) -> dict:
     rich_exports = re.findall(r"(?m)^  export version 1 fn ([A-Za-z_][A-Za-z_0-9]*) ", rich_text)
     wrapper_names = [m for m in WRAPPER_FUNCTIONS if m in asm_decls]
     rt_refs = {name: assembled.count(name) for name in
-               ["rt_argc", "rt_argv_into", "rt_read_file", "rt_write_file"]}
+               ["rt_argc", "rt_argv_into", "rt_read_file", "rt_write_file",
+                "rt_output_open_path_raw", "rt_output_append_raw",
+                "rt_output_close_raw", "rt_output_unlink_raw"]}
     # Sanity on the wrapper: no line comments, ASCII only, balanced braces and
     # parentheses across the wrapper text, no collision with rich names.
     wrapper = wrapper_text()
@@ -202,7 +263,10 @@ def static_checks(rich_text: str, assembled: str) -> dict:
         "wrapper_parens_balanced": wrapper.count("(") == wrapper.count(")"),
         "wrapper_mentions_rt": all(rt_refs[n] > 0 for n in rt_refs),
         "wrapper_calls_check_program": "check_program(input, heap)" in wrapper,
-        "wrapper_calls_compile_program": "compile_program(" in wrapper,
+        "wrapper_calls_compile_program": "compile_program(input, heap, h1, h2, h3, h4, 0)" in wrapper,
+        "wrapper_streams_four": all(tok in wrapper for tok in ('.s37rel', '.s37decl', '.s37func', '.s37checks')),
+        "wrapper_concatenates": 's37_emit_stream(p1, fh, obuf, heap)' in wrapper and 's37_emit_stream(p4, fh, obuf, heap)' in wrapper,
+        "wrapper_cleans_temp": 'rt_output_unlink_raw(p4)' in wrapper,
         "rich_has_themis_main": "themis_main" in rich_decls,
         "asm_themis_main_count": asm_decls.count("themis_main"),
         "rt_references": rt_refs,
@@ -250,9 +314,17 @@ def pin_failures(checks: dict) -> list:
     if not checks.get("unique_assembled_names"):
         failures.append("duplicate function names in assembled source")
     if not checks.get("wrapper_mentions_rt") or not checks.get("ext_expected"):
-        failures.append("wrapper does not reference all four rt_* entry names")
+        failures.append("wrapper does not reference all eight rt_* entry/sink names")
     if not checks.get("wrapper_calls_check_program"):
         failures.append("wrapper does not call check_program")
+    if not checks.get("wrapper_calls_compile_program"):
+        failures.append("wrapper does not call compile_program with the four stream handles")
+    if not checks.get("wrapper_streams_four"):
+        failures.append("wrapper does not define the four canonical stream temp suffixes")
+    if not checks.get("wrapper_concatenates"):
+        failures.append("wrapper does not concatenate the four streams through s37_emit_stream")
+    if not checks.get("wrapper_cleans_temp"):
+        failures.append("wrapper does not unlink its temp stream files")
     if checks.get("rich_has_themis_main"):
         failures.append("rich source unexpectedly already has themis_main")
     if checks.get("asm_themis_main_count") != 1:

@@ -874,12 +874,22 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     end
   end
   fn g_ext_off (name: Text) -> Int effects none do
-    ret if name eq "rt_argc" then 982016 else if name eq "rt_argv_into" then 982024 else if name eq "rt_read_file" then 982088 else 982244
+    // S37: rt_output_open_path_raw/append_raw/close_raw/unlink_raw are the
+    // self-contained output sinks appended to the ext helper block after the
+    // S35/S36 388-byte rt_argc/rt_argv_into/rt_read_file/rt_write_file words
+    // (open at helper+1024+388 = 982404, append at 982504, close at 982588,
+    // unlink at 982604 in the narrow 980,992-base layout; wide tiers shift by
+    // helper-980992). unlink is used by the rich CLI wrapper to remove its
+    // temporary stream files after concatenation.
+    ret if name eq "rt_argc" then 982016 else if name eq "rt_argv_into" then 982024 else if name eq "rt_read_file" then 982088 else if name eq "rt_write_file" then 982244 else if name eq "rt_output_open_path_raw" then 982404 else if name eq "rt_output_append_raw" then 982504 else if name eq "rt_output_close_raw" then 982588 else 982604
   end
   fn g_ext_args (s: g_st, name: Text, a0: Int, a1: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let mut x: g_st = s
-      x = if name eq "rt_argc" then x else if name eq "rt_argv_into" then g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr(1, a1, heap), heap), g_ldr8(2, a1, heap), heap) else g_emit(g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr8(1, a0, heap), heap), g_ldr(2, a1, heap), heap), g_ldr8(3, a1, heap), heap)
+      // S37 sink argument ABI: open(path Text)/unlink(path Text) ->
+      // x0=ptr,x1=len; append(handle Int, data Text) -> x0=handle,x1=ptr,
+      // x2=len; close(handle Int) -> x0=handle. Existing rt_* unchanged.
+      x = if name eq "rt_argc" then x else if name eq "rt_argv_into" then g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr(1, a1, heap), heap), g_ldr8(2, a1, heap), heap) else if (name eq "rt_output_open_path_raw") or (name eq "rt_output_unlink_raw") then g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr8(1, a0, heap), heap) else if name eq "rt_output_close_raw" then g_emit(x, g_ldr(0, a0, heap), heap) else if name eq "rt_output_append_raw" then g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr(1, a1, heap), heap), g_ldr8(2, a1, heap), heap) else g_emit(g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr8(1, a0, heap), heap), g_ldr(2, a1, heap), heap), g_ldr8(3, a1, heap), heap)
       ret x
     end
   end
@@ -901,7 +911,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let a0: Int = g_take0(ap.slots)
       let r1: Text = g_take_rest(ap.slots, heap)
       let a1: Int = g_take0(r1)
-      let need: Int = if name eq "rt_argc" then 1 else 2
+      let need: Int = if (name eq "rt_argc") or (name eq "rt_output_open_path_raw") or (name eq "rt_output_close_raw") or (name eq "rt_output_unlink_raw") then 1 else 2
       let okargs: Bool = ap.ok and (ap.n eq need) and s.ext
       let mut x: g_st = ap.st
       let dst: Int = x.nval
@@ -1328,7 +1338,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     end
   end
 
-  fn g_attach_helper (raw: Text, ext: Bool, helper: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn g_attach_helper (raw: Text, ext: Bool, helper: Int, out: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let base: Int = helper
       let wide: Bool = helper ne 980992
@@ -1341,7 +1351,13 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ablock: Text = c4(c4(a0, a1, "", "", heap), c4(a2, a3, "", "", heap), a4, "", heap)
       let first: Text = if wide then c4(rc, g_zeros_fast(512 sub text_len(rc), heap), ablock, g_zeros_fast(512 sub text_len(ablock), heap), heap) else c2(rc, zeros(1024 sub text_len(rc), heap), heap)
       let cpart: Text = c4(raw, g_zeros_fast(base sub text_len(raw), heap), first, "", heap)
-      let ec: Text = g_ext_words(heap)
+      // S37: when the source uses rt_output_* sinks, append the 272-byte
+      // open/append/close/unlink helper words after the existing 388 ext
+      // bytes (660 <= 1024; existing ext targets do not mention rt_output_*
+      // and keep their S36 bytes). The existing 388 bytes and offsets
+      // (rt_argc 0, rt_argv_into 8, rt_read_file 72, rt_write_file 228) are
+      // unchanged; the new helpers sit at 388/488/572/588.
+      let ec: Text = if out then c2(g_ext_words(heap), g_out_words(heap), heap) else g_ext_words(heap)
       ret if (text_len(raw) gt base) or (text_len(first) ne 1024) or (wide and ((text_len(rc) gt 512) or (text_len(ablock) ne 68))) then "" else if ext then (if text_len(ec) gt 1024 then "" else c2(cpart, c2(ec, zeros(1024 sub text_len(ec), heap), heap), heap)) else cpart
     end
   end
@@ -1935,7 +1951,10 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_call (s: g_st, name: Text, q: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let mut x: g_st = g_setpos(s, q add 1)
-      ret if name eq "text_len" then g_call_text_len(x, heap) else if name eq "text_concat" then g_call_text_concat(x, heap) else if name eq "rt_write" then g_call_rt_write(x, heap) else if name eq "rt_text_concat" then g_call_rt_concat(x, heap) else if name eq "rt_alloc" then g_call_rt_alloc(x, heap) else if (name eq "rt_argc") or (name eq "rt_argv_into") or (name eq "rt_read_file") or (name eq "rt_write_file") then g_call_ext(x, name, heap) else if (name eq "int_and") or (name eq "int_or") or (name eq "int_xor") or (name eq "int_shl") or (name eq "int_shr") then g_call_bit(x, name, heap) else g_call_local(x, name, heap)
+      // S37: rt_output_open_path_raw/append_raw/close_raw/unlink_raw are
+      // routed to the self-contained runtime helpers (never to a
+      // source-defined local stub).
+      ret if name eq "text_len" then g_call_text_len(x, heap) else if name eq "text_concat" then g_call_text_concat(x, heap) else if name eq "rt_write" then g_call_rt_write(x, heap) else if name eq "rt_text_concat" then g_call_rt_concat(x, heap) else if name eq "rt_alloc" then g_call_rt_alloc(x, heap) else if (name eq "rt_argc") or (name eq "rt_argv_into") or (name eq "rt_read_file") or (name eq "rt_write_file") or (name eq "rt_output_open_path_raw") or (name eq "rt_output_append_raw") or (name eq "rt_output_close_raw") or (name eq "rt_output_unlink_raw") then g_call_ext(x, name, heap) else if (name eq "int_and") or (name eq "int_or") or (name eq "int_xor") or (name eq "int_shl") or (name eq "int_shr") then g_call_bit(x, name, heap) else g_call_local(x, name, heap)
     end
   end
   fn g_call_local (s: g_st, name: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -2319,10 +2338,15 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if (pos ge n) or (l.next le pos) then l else if g_is_header(t) then l else g_emit_next_hdr(src, l.next, heap)
     end
   end
-  // Dead legacy sequential emitters (kept so S stays at 280 functions).
-  fn g_emit_functions (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  // S37: the dead legacy g_emit_functions is repurposed as the 68-word
+  // (272-byte) rt_output_open_path_raw/append_raw/close_raw/unlink_raw helper
+  // table so S stays at 280 functions. g_attach_helper appends it after the
+  // 388 ext bytes only when the source uses rt_output_* sinks; it is never
+  // emitted for sources that do not (existing target pins stay
+  // byte-identical).
+  fn g_out_words (allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
-      ret { code: "", next: pos, ok: false }
+      ret c4(c4(c4(c4(u32le(3506717695, heap), u32le(4177560546, heap), "", "", heap), c4(u32le(4177561571, heap), u32le(3531603972, heap), "", "", heap), c4(u32le(3942711455, heap), "", "", "", heap), "", heap), c4(c4(u32le(1409286378, heap), u32le(4043570335, heap), "", "", heap), c4(u32le(1409286314, heap), u32le(946104325, heap), "", "", heap), c4(u32le(941911013, heap), "", "", "", heap), "", heap), c4(c4(u32le(2432697476, heap), u32le(402653177, heap), "", "", heap), c4(u32le(1384120325, heap), u32le(941911013, heap), "", "", heap), c4(u32le(2432697312, heap), "", "", "", heap), "", heap), c4(u32le(3531653153, heap), u32le(3531617410, heap), "", "", heap), heap), c4(c4(c4(u32le(3531604144, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(1409286242, heap), u32le(2432975871, heap), "", "", heap), c4(u32le(3596551104, heap), "", "", "", heap), "", heap), c4(c4(u32le(2457862144, heap), u32le(2432975871, heap), "", "", heap), c4(u32le(3596551104, heap), u32le(2852127722, heap), "", "", heap), c4(u32le(3531603979, heap), "", "", "", heap), "", heap), c4(c4(u32le(2852258796, heap), u32le(2852193261, heap), "", "", heap), c4(u32le(4043309471, heap), u32le(1409286541, heap), "", "", heap), c4(u32le(2852783072, heap), "", "", "", heap), "", heap), c4(u32le(2852979681, heap), u32le(2852914146, heap), "", "", heap), heap), c4(c4(c4(u32le(3531604112, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(1409286402, heap), u32le(4043309087, heap), "", "", heap), c4(u32le(1409286349, heap), "", "", "", heap), "", heap), c4(c4(u32le(2332033453, heap), u32le(3405775244, heap), "", "", heap), c4(u32le(402653172, heap), u32le(3531603968, heap), "", "", heap), c4(u32le(3596551104, heap), "", "", "", heap), "", heap), c4(c4(u32le(2457862144, heap), u32le(3596551104, heap), "", "", heap), c4(u32le(3531604176, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(2594125792, heap), "", "", "", heap), "", heap), c4(u32le(3596551104, heap), u32le(3506717695, heap), "", "", heap), heap), c4(c4(c4(u32le(3531603972, heap), u32le(3942711455, heap), "", "", heap), c4(u32le(1409286378, heap), u32le(4043570335, heap), "", "", heap), c4(u32le(1409286314, heap), "", "", "", heap), "", heap), c4(c4(u32le(946104325, heap), u32le(941911013, heap), "", "", heap), c4(u32le(2432697476, heap), u32le(402653177, heap), "", "", heap), c4(u32le(1384120325, heap), "", "", "", heap), "", heap), c4(c4(u32le(941911013, heap), u32le(2432697312, heap), "", "", heap), c4(u32le(3531604304, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(2594125792, heap), "", "", "", heap), "", heap), c4(u32le(2432975871, heap), u32le(3596551104, heap), "", "", heap), heap), heap)
     end
   end
   fn g_emit_fn_line (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
@@ -2391,7 +2415,12 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let st: g_strtab = g_scan_strings(src, mnext, "", "", 0, heap)
       let hasrt: Bool = g_find_line(src, "rt_", 0, heap) ge 0
       let hasrec: Bool = (text_len(tabs.rtab) gt 0) or (g_find_line(src, "record ", 0, heap) ge 0)
-      let ext: Bool = (g_find_line(src, "rt_argc", 0, heap) ge 0) or (g_find_line(src, "rt_argv_into", 0, heap) ge 0) or (g_find_line(src, "rt_read_file", 0, heap) ge 0) or (g_find_line(src, "rt_write_file", 0, heap) ge 0)
+      // S37: an rt_output_* sink call (call syntax with '(') also selects the
+      // ext runtime block; `out` appends the 272-byte sink helper table to it.
+      // Sources without those calls keep ext/out and every emitted byte as at
+      // S36 (argv_fs and all S31-S36 target pins are unchanged).
+      let out: Bool = (g_find_line(src, "rt_output_open_path_raw(", 0, heap) ge 0) or (g_find_line(src, "rt_output_append_raw(", 0, heap) ge 0) or (g_find_line(src, "rt_output_close_raw(", 0, heap) ge 0) or (g_find_line(src, "rt_output_unlink_raw(", 0, heap) ge 0)
+      let ext: Bool = (g_find_line(src, "rt_argc", 0, heap) ge 0) or (g_find_line(src, "rt_argv_into", 0, heap) ge 0) or (g_find_line(src, "rt_read_file", 0, heap) ge 0) or (g_find_line(src, "rt_write_file", 0, heap) ge 0) or out
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
       // S35 tiers on the wide path only (big/narrow selection is unchanged):
@@ -2415,7 +2444,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let startup: Text = if ext then c4(u32le(g_movr(19, 1), heap), u32le(g_blword(12 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), heap) else c4(u32le(g_blword(16 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), u32le(0, heap), heap)
       let okcodes: Bool = r.ok and (text_len(funcs) eq (ft.count mul stride))
       let raw: Text = if okcodes then c2(startup, funcs, heap) else ""
-      let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, ext, hbase, heap) else raw
+      let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, ext, hbase, out, heap) else raw
       let okall: Bool = (st.count ge 0) and (text_len(withhelp) gt 0) and okcodes
       ret if okall then { code: withhelp, pool: st.pool, big: big, wide: widestride } else { code: "", pool: "", big: big, wide: widestride }
     end

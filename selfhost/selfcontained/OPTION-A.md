@@ -1,6 +1,98 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status (current, S36 candidate; post-0.9.0 safe continuation after S35):**
+**Status (current, S37 candidate; post-0.9.0 safe continuation after S36):**
+the Option A C1 **subset** compiler remains **experimental / candidate**;
+`release_evidence` is **false**. S37 implements real self-contained output
+sinks in the Option A target runtime and the rich `compile_program` TIR path:
+the target runtime helpers `rt_output_open_path_raw`,
+`rt_output_append_raw`, `rt_output_close_raw` (plus `rt_output_unlink_raw`
+for the CLI temp cleanup) are emitted into the ext helper block only when
+the source calls them, and G's `g_call` routes those names to the runtime
+instead of any source-defined local stub. The rich `selfhost/compiler.themis`
+stays unmodified (`404,716 B / 6,242 lines / 860 declarations`, SHA-256
+`145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`); the S37
+assembler (`scripts/build_rich_option_a.py`) wrapper has 5 generated
+functions (`s37_pow2_step`, `s37_pow2_text`, `s37_text_from`,
+`s37_emit_stream`, `themis_main`; 4,515 B), giving
+`409,231 B / 6,315 lines / 865 declarations` (SHA-256
+`5be5ab2ef2073df820d3c34496e524c4fc2da3a20d5e873785d81f3360075390`), still
+in the 641..900 tier. The wrapper's `compile <source> -o <out>` calls
+`compile_program(source, heap, h_rel, h_decl, h_func, h_checks, 0)` with four
+temp stream files, closes them, concatenates the streams in canonical order
+(rel, decl, func, checks) into `<out>`, unlinks the temp files, and exits 1
+with `ERROR: ...` on stderr (leaving an existing `<out>` untouched) on a rich
+error; `check <source> -o <out>` keeps the S36 `check_program` JSON path.
+**Pins:** S `148,409 B / 2,490 lines / 280 functions`, SHA-256
+`b066b0bd3214d41c75a01228a0e490b0c326f59b12b4744b503cd32c97e22240`; C0'
+`1,462,048 B`, SHA-256
+`2a455184ebb6fc3a0765f5e58f90132986ddf8daff91c3b91a141503a756024a`;
+C1 = C2 = C3 **4,767,744 B**, SHA-256
+`06ebd22102a26b4f101ddd58b835aa9b316255c928e8349b02f4e9d8aefe4738`;
+rich target **15,007,744 B**, SHA-256
+`b434d697f26b0ed8739d141b58e6f76c5ba53686f7fb157857ab903aa55d7d38`.
+**Runtime sinks (`OPTION-A-S37-RESULTS.json`):** 68 words / 272 B appended
+after the existing 388 B ext words when the whole source has an
+`rt_output_*` call (`open` at helper+1024+388 = 982404, `append` 982504,
+`close` 982588, `unlink` 982604 in the narrow 980,992-base layout; 660 of the
+1024 ext bytes). The dead legacy `g_emit_functions` is repurposed as
+`g_out_words` so S stays at 280 functions; `g_call`, `g_ext_off`,
+`g_ext_args`, `g_call_ext`, `g_attach_helper` and a new `out` flag in
+`g_compile_source` do the routing; `open`/`unlink` copy the path to a stack
+NUL-terminated buffer (255 B cap), `append` writes all bytes and returns -1 on
+error, `close` returns 0/1. Sources without `rt_output_*` calls emit the S36
+bytes: `argv_fs` `695a235c...` and all S31-S36 target pins are byte-identical.
+Focused fixture `tests/selfcontained/option_a/output_sink.themis` (A-0, 13
+functions; `themis_main` takes the output path as argv[1], appends
+empty/ASCII-with-newline/NUL+UTF-8/u{HEX}/150-byte/repeated fragments,
+closes, checks bad-path open negative, bad-handle append/close and
+append-after-close nonzero, reads the file back for an exact 193 B match and
+checks unlink) compiles twice with C0' to one deterministic 1,064,960 B
+target `cf8f1512...`, Tier A0 audit clean (big narrow geometry), and runs in
+a clean env: good path exit 0 with the exact 193 B; bad path exit 11; no arg
+exit 1.
+**Rich TIR (`OPTION-A-S37-GUARDED-RESULTS.json`):** C1 compiles the assembled
+rich source at 3072 MiB twice: exit 0, 15,007,744 B `b434d697...`
+(26.066 s / 1,354,563,584 B and 25.857 s / 1,354,563,584 B), audit clean
+(900-tier geometry, tamper -9, no dylibs/undefined/artifact strings, 0 source
+findings). `compile` in a clean env writes canonical TIR: strict deep
+equality with stage0 `themis-lower --json` for ret42 (2,104 B `d1d14297...`),
+hello (2,139 B `ce77d7e7...`), counter (4,339 B `f4a19568...`), add2 (3,976 B
+`7ef9017c...`), bool_ops (3,372 B `a21665ea...`), neg_no_main (1,981 B
+`4352b39e...`) after ignoring root `source_revision` (`selfhost-sb0.1:<id>`
+vs `sha256:<source>`; rich only) and the rich-only empty
+`module.conversion_relations`; normalized equality (known rich front-end
+coverage difference `coverage.obligations` absent vs proven for
+effect-bearing modules) for text_concat (5,200 B `866128d8...`) and
+hello_write (3,602 B `09aea89a...`); records_simple (6,341 B `a17edadd...`)
+validated for JSON shape/order because stage0 rejects it for the effect-set
+rule; no temp side files remain. `check` smoke: valid 73 B ok JSON and 548 B
+TYP-RETURN-MISMATCH JSON; `compile` SYN error exits 1 with `ERROR: SYN`, no
+output, no temps; missing args/source exit 1.
+**Fixed point/chain:** C1 = C2 = C3 `06ebd221...`; Tier A0 audits of C1/C2/C3
+ok; real `option-a` chain PASS (`option-a-candidate-chain`, mock=False,
+release_evidence=False, 40 fixture stage runs, 40 app audits, 83 clean-env
+checks, 26.79 s); C0'->C1 3.638 s / 252,313,600 B; C1->C2 2.686 s /
+354,123,776 B; C2->C3 2.685 s / 369,754,112 B. Host free 64-65%, swap
+1478.06 MB unchanged, load1 2.69-3.31. **Revalidation
+(`OPTION-A-S37-REVALIDATION.json`):** S31 34/34, S32 16/16, S33a 8/8, S33b
+9/9, S34 6/6, S35 8/8 - every existing target pin byte-identical; negative
+901 still exits 1.
+**Not claimed / remaining:** the TIR backend is still stage0/LLVM (the rich
+target only emits TIR); `compile_program` currently emits TIR (exit 0) for a
+TYP-RETURN-MISMATCH module although `check_program` reports it;
+`check_program` SIGSEGVs on SYN syntax-error diagnostics (pre-existing rich
+front-end issue; not run in the guarded runner because child signals are stop
+conditions); exports stay internal (`themis_main` is a generated wrapper);
+Option A full-V1 front end/imports/stdlib pending; the wrapper's source and
+stream buffers are limited to 1 MiB and paths to 1023 B (argv) / 255 B
+(open/unlink); `out_span=0` so no span sidecar; the output is concatenated
+without an atomic rename. R7/R8 pending; S28 audits remain `7433c64f`/
+`60f0727a`; no 0.9.0 release docs or
+`docs/design/option-a-full-compiler-gap.md` were rewritten. Details: section
+41, `OPTION-A-S37-RESULTS.json`, `OPTION-A-S37-GUARDED-RESULTS.json`,
+`OPTION-A-S37-REVALIDATION.json`.
+
+**Status (S36 candidate, previous slice - history; pins hash the old S):**
 the Option A C1 **subset** compiler remains **experimental / candidate**;
 `release_evidence` is **false**. S36 is the first slice that **compiles the
 rich `selfhost/compiler.themis`** with Option A C1. The rich source is
@@ -2802,7 +2894,7 @@ Verified wide geometry (all offsets in code/file bytes):
 - **Fixed point, chain, revalidation.** C1 = C2 = C3 `047d5ee5...` at
   4,767,744 B; Tier A0 audits of C1/C2/C3 ok (0 source findings, 280-tier
   geometry). C0'->C1 258,146,304-261,193,728 B / 3.74-3.78 s (S35 259,391,488
-  B / 3.715 s); C1->C2 345,866,240-349,306,880 B / 2.68-2.69 s; C2->C3
+  B / 3.715 s); C1->C2 345,866,240-349,306,880 B / 2.68-2.686 s; C2->C3
   346,456,064-374,685,696 B / 2.69-2.73 s. Real `option-a` chain with
   `chain-fixtures-s32.json`: **PASS**, `option-a-candidate-chain`
   (mock=False, release_evidence=False), 40 fixture stage runs, 40 app audits,
@@ -2853,3 +2945,199 @@ Verified wide geometry (all offsets in code/file bytes):
   stop on child signal, watchdog/cap, wrapper refusal, free < 35%, swap >
   2400 MB). All recorded paths in the new JSONs are `./`-relative and
   ASCII-only.
+
+
+## 41. S37 self-contained rt_output_* runtime sinks, rich compile_program TIR path, TIR parity (candidate; not release evidence)
+
+- **Scope.** Safe continuation after S36 (`d325eeca`). S37 makes the rich
+  compiler's `compile_program` work under Option A by implementing the
+  `rt_output_*` sinks as self-contained target runtime helpers and extending
+  the generated rich wrapper/CLI to stream canonical TIR. S stays at **280
+  functions** (existing bodies only; no new function, tier, ABI, geometry or
+  language change). S is `148,409 B / 2,490 lines / 280 functions`, SHA-256
+  `b066b0bd3214d41c75a01228a0e490b0c326f59b12b4744b503cd32c97e22240`; C0'
+  `1,462,048 B`, SHA-256
+  `2a455184ebb6fc3a0765f5e58f90132986ddf8daff91c3b91a141503a756024a`;
+  C1 = C2 = C3 `4,767,744 B`, SHA-256
+  `06ebd22102a26b4f101ddd58b835aa9b316255c928e8349b02f4e9d8aefe4738`.
+- **Runtime sinks (target side).** New builtins: `rt_output_open_path_raw
+  (path: Text) -> Int` (open `O_WRONLY|O_CREAT|O_TRUNC` 0644, fd >= 0 or -1),
+  `rt_output_append_raw (handle: Int, data: Text) -> Int` (writes all bytes
+  with a partial-write loop; 0 on success, -1 on error), `rt_output_close_raw
+  (handle: Int) -> Int` (0/1) and, beyond the requested three, `rt_output_unlink_raw
+  (path: Text) -> Int` (unlink, 0/1) which the rich wrapper uses to remove
+  its four temporary stream files. They are 68 AArch64 words / 272 B appended
+  after the existing 388 B `rt_argc`/`rt_argv_into`/`rt_read_file`/
+  `rt_write_file` ext words: open at ext offset 388 (982404 narrow, 25 words),
+  append at 488 (982504, 21 words), close at 572 (982588, 4 words), unlink at
+  588 (982604, 18 words); 660 of the 1024 ext bytes. `open`/`unlink` copy the
+  path into a 0x110 stack frame up to 255 bytes and NUL-terminate it; all
+  syscalls are inline Darwin `svc #0x80` (`open` 5, `write` 4, `close` 6,
+  `unlink` 10) with the carry-flag error convention; the helpers preserve
+  x19-x25 (argc pointer / bump heap / concat temporaries) and use x4/x5 or
+  x10-x13 as scratch. No `LC_LOAD_DYLIB`, no undefined symbols, Tier A0. The
+  runtime helper code is position-independent (branch offsets computed by
+  `g_ext_bl`); the helper words are in the wide/narrow ext block as before.
+- **G routing and gating (output-preserving for existing sources).** `g_call`
+  routes `rt_output_open_path_raw`/`append_raw`/`close_raw`/`unlink_raw` to
+  `g_call_ext` (never to a source-defined local stub; the rich compiler
+  declares local `ret 0` stubs with the same names and they still compile as
+  dead `rt_` functions). `g_ext_off` maps the new absolute offsets;
+  `g_ext_args` emits the sink ABI (`open`/`unlink`: x0=ptr,x1=len; `append`:
+  x0=handle,x1=ptr,x2=len; `close`: x0=handle); `g_call_ext` needs 1 arg for
+  open/close/unlink and 2 for append. `g_compile_source` computes
+  `out = source has an rt_output_* call` (line scan for the call syntax with
+  `(`), `ext` now includes `out`, and `g_attach_helper` takes `out` and
+  appends `g_out_words` after `g_ext_words` only when `out`; `g_out_words` is
+  the repurposed dead `g_emit_functions` (68 `u32le` words in a balanced
+  `c4` tree; S stays 280 functions). Sources that do not mention
+  `rt_output_*` emit exactly the S36 bytes: the ext=true `argv_fs` pin
+  `695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1` and all
+  S31-S36 target pins are unchanged. The S source itself contains the
+  detection literal, so C1's own ext block carries the (unused) helper words;
+  target size is unaffected (they fill existing zero padding in the 1024 B
+  ext block).
+- **Focused fixture (`tests/selfcontained/option_a/output_sink.themis`,
+  `run_option_a_s37_test.py`, `OPTION-A-S37-RESULTS.json`).** A-0 program,
+  `themis_main` takes the output path as argv[1], declares the three local
+  `ret 0` stubs with the rich compiler's names (proving the calls hit the
+  runtime), and splits into `os37_write`/`os37_verify`/`os37_unlink_check`
+  because a single `themis_main` exceeded the big narrow 2,048-byte slot
+  stride. It appends: empty string (first and last), ASCII `hello s37` +
+  `u{A}` newline, `A u{0} B u{E9} u{1F600}` (NUL + UTF-8), `u{FF}u{FE}u{0}u{1}u{2}u{7F}u{80}`
+  (UTF-8-encoded scalars plus raw control bytes 00/01/02/7F), a 150-byte
+  `x` block, the ASCII fragment again and `tail`; closes; verifies the 193 B
+  file by `rt_read_file` + exact `eq`; checks a missing-dir open returns
+  negative (exit 11 from argv bad path), append/close with handle -1 return
+  nonzero and append after close returns nonzero; opens/appends/closes a
+  second file `<out>.s37unlink`, unlinks it, requires `rt_read_file` on the
+  removed path to fail and a second unlink to be nonzero. Compiled twice with
+  C0' via `themis-run --memory-preflight refuse --memory-metric rss
+  --memory-limit 1024MiB`: deterministic target `1,064,960 B`, SHA-256
+  `cf8f15125aba2348a72f6700ccdf9c9d2b125fa2cc3a8fb3f01b29d748ab1d25`
+  (big narrow geometry: `__TEXT` 1,048,576, `__text` 983,040, 256 code
+  slots, sig 16,384), first/second RSS 18,825,216 / 18,841,600 B, walls
+  0.600 / 0.228 s. Tier A0 audit clean (codesign strict pass, tamper -9,
+  dylibs `[]`, undefined `[]`, artifact strings `[]`, 0 source findings, 7
+  load commands, own hashes valid). Clean-env runs: good path exit 0 and
+  exact 193 B (`hello s37\nA\0B\xc3\xa9\xf0\x9f\x98\x80\xc3\xbf\xc3\xbe\x00\x01\x02\x7f\xc2\x80`
+  + 150 `x` + `hello s37\n` + `tail`), no `.s37*` leftovers; bad path exit
+  11, no file; no arg exit 1.
+- **Rich assembler/CLI (`scripts/build_rich_option_a.py`).** The rich source
+  is read-only and pinned (`404,716 B / 6,242 lines / 860 declarations` = 858
+  `fn` + 2 `export version 1 fn`, SHA-256 `145363b0...`). The S37 wrapper adds
+  5 A-0 functions (`s37_pow2_step`, `s37_pow2_text`, `s37_text_from`,
+  `s37_emit_stream`, `themis_main`; 4,515 B): `compile <source> -o <out>`
+  opens `<out>.s37rel`/`.s37decl`/`.s37func`/`.s37checks` with
+  `rt_output_open_path_raw`, calls `compile_program(input, heap, h1, h2, h3,
+  h4, 0)` (`out_span=0` -> no span sidecar), closes, then if the rich result
+  is exactly `"OK"` opens `<out>` and emits each stream through
+  `rt_read_file` (1 MiB buffer) + `rt_output_append_raw` in canonical order
+  rel/decl/func/checks, closes, and unlinks the four temp files with
+  `rt_output_unlink_raw`; on a rich `ERROR: ...` result it writes the text to
+  fd 2, leaves an existing `<out>` untouched, unlinks temps and exits 1.
+  `check <source> -o <out>` keeps the S36 `check_program` JSON path. The
+  assembled source is `409,231 B / 6,315 lines / 865 declarations`, SHA-256
+  `5be5ab2ef2073df820d3c34496e524c4fc2da3a20d5e873785d81f3360075390`;
+  wrapper 5 functions / 4,515 B; references all eight `rt_*` names
+  (rt_argc, rt_argv_into, rt_read_file, rt_write_file, rt_output_open_path_raw,
+  rt_output_append_raw, rt_output_close_raw, rt_output_unlink_raw); still the
+  641..900 tier. Generated source is written outside the repository by
+  default; no large generated source is committed.
+- **Rich compile and TIR parity (`tests/selfcontained/run_option_a_s37_guarded.py`,
+  `OPTION-A-S37-GUARDED-RESULTS.json`).** C1 compiles the assembled source at
+  3072 MiB twice: exit 0, child exit 0, target **15,007,744 B**, SHA-256
+  `b434d697f26b0ed8739d141b58e6f76c5ba53686f7fb157857ab903aa55d7d38`
+  (deterministic; 26.066 s / 1,354,563,584 B and 25.857 s / 1,354,563,584 B;
+  free 66->65/65->66%, swap 1478.06 MB unchanged, watchdog not triggered).
+  Rich target Tier A0 audit: codesign strict pass, tamper -9, dylibs `[]`,
+  undefined `[]`, artifact strings `[]`, 0 source findings, 7 load commands,
+  900-tier geometry exact (`__TEXT` 14,876,672, `__text` 14,747,664, 3,632
+  pages, CD 116,323, SB 116,343, sig 131,072, `__LINKEDIT` vmaddr
+  4,309,843,968 / fileoff 14,876,672, own hashes valid). Clean-env `compile`
+  (2048 MiB cap) produces TIR validated against stage0 `themis-lower --json`:
+  strict deep equality - ignoring root `source_revision` (`selfhost-sb0.1:<module
+  id>` vs `sha256:<source hash>`) and the rich-only empty
+  `module.conversion_relations` (stage0 omits it when empty) - for ret42
+  (2,104 B `d1d14297...`), hello (2,139 B `ce77d7e7...`), counter (4,339 B
+  `f4a19568...`), add2 (3,976 B `7ef9017c...`), bool_ops (3,372 B
+  `a21665ea...`) and neg_no_main (1,981 B `4352b39e...`); normalized equality
+  (skipping `module.functions[].coverage.obligations`, a known rich front-end
+  difference: rich `absent` vs stage0 `proven` for effect-bearing modules)
+  for text_concat (5,200 B `866128d8...`) and hello_write (3,602 B
+  `09aea89a...`); records_simple (6,341 B `a17edadd...`) validated for JSON
+  top-level/module key order and shape because stage0 rejects it for the
+  effect-set rule (`EFX-OUTSIDE-SET`). All runs exit 0, no `.s37*` temp files
+  remain, and the JSON top-level key order is canonical
+  (`canonical_form_version`, `module`, `source_revision`,
+  `tir_schema_version`). CLI smoke in a clean env: `check` valid 73 B
+  `{"diagnostic_codes":[],"diagnostics":[],"ok":true,"schema_version":"1.2"}`
+  (`586b38dc...`); `check` type-error 548 B with `ok:false`,
+  `diagnostic_codes:["TYP-RETURN-MISMATCH"]` (`c9f23997...`); `compile` on a
+  SYN error exits 1 with `ERROR: SYN` on stderr, no output and no temps;
+  missing args/source exit 1.
+- **Known gaps/limits (honest).** (1) The TIR backend is still stage0/LLVM:
+  the rich target only emits TIR JSON; it does not emit native code. (2)
+  `compile_program` accepts a TYP-RETURN-MISMATCH module and emits TIR with
+  exit 0 (2,113 B; recorded as a known gap) while `check_program` reports
+  TYP-RETURN-MISMATCH; the stage0 backend re-checks types. (3) `check_program`
+  crashes with SIGSEGV on SYN syntax-error diagnostics (observed on
+  `examples/invalid.themis` and `neg_string_unterminated.themis`); this is a
+  pre-existing rich front-end issue, not fixed here, and is not run in the
+  guarded runner because child signals are stop conditions. `compile_program`
+  returns `ERROR: SYN: ...` cleanly. (4) For effect-bearing modules the rich
+  front end reports `coverage.obligations` as `absent` where stage0 reports
+  `proven` (text_concat, hello_write). (5) `records_simple` is rejected by
+  stage0 for an effect-set rule the rich front end does not apply. (6) The
+  wrapper's source and each stream are limited to 1 MiB text buffers
+  (`s37_pow2_text(20)`); argv paths to 1023 B and open/unlink paths to 255 B;
+  `out_span=0` so no span table; concatenation is not an atomic rename.
+  (7) Exports stay internal (`themis_main` is a generated wrapper;
+  `check_program`/`compile_program` are ordinary internal functions); full
+  V1/imports/stdlib and R7/R8 remain pending; `release_evidence=false`.
+- **Fixed point, chain, revalidation.** C1 = C2 = C3 `06ebd221...`; Tier A0
+  audits of C1/C2/C3 ok (0 source findings, 280-tier geometry). C0'->C1
+  252,313,600 B / 3.638 s; C1->C2 354,123,776 B / 2.686 s; C2->C3
+  369,754,112 B / 2.685 s. Real `option-a` chain with
+  `chain-fixtures-s32.json`: **PASS** (`option-a-candidate-chain`,
+  mock=False, release_evidence=False), 40 fixture stage runs, 40 app audits,
+  83 clean-env checks `all_path_isolated`, hashes match guarded C1/C2/C3,
+  26.79 s. Revalidation with the S37 C1/C0' (`OPTION-A-S37-REVALIDATION.json`,
+  non-guarded runners): `run_option_a_s31_test.py` **34/34** (includes
+  `argv_fs` `695a235c...`), `run_option_a_s32_test.py` **16/16**,
+  `run_option_a_s33_test.py` **8/8** (300..512 pins unchanged),
+  `run_option_a_s33b_test.py` **9/9** (513..640 pins unchanged),
+  `run_option_a_s34_test.py` **6/6** (280/512/640 pins unchanged),
+  `run_option_a_s35_test.py` **8/8** (641/700/800/860/900 pins unchanged,
+  each compiled twice, all 15,007,744 B). Every negative is 901 -> exit 1, no
+  artifact, 32,768 B RSS. Host free 64-66%, swap 1478.06 MB unchanged, load1
+  2.43-3.41. S36's `run_option_a_s36_test.py`/`run_option_a_s36_guarded.py`
+  pin the S36 S/C1/rich target and remain historical; S37 re-establishes
+  fixed point, audits, chain, rich compile and smoke in its own guarded run.
+- **Pins.** S `148,409 B / 2,490 lines / 280 functions`
+  `b066b0bd3214d41c75a01228a0e490b0c326f59b12b4744b503cd32c97e22240`; C0'
+  `1,462,048 B`
+  `2a455184ebb6fc3a0765f5e58f90132986ddf8daff91c3b91a141503a756024a`;
+  C1 = C2 = C3 `4,767,744 B`
+  `06ebd22102a26b4f101ddd58b835aa9b316255c928e8349b02f4e9d8aefe4738`;
+  assembled rich source `409,231 B`
+  `5be5ab2ef2073df820d3c34496e524c4fc2da3a20d5e873785d81f3360075390`;
+  rich target `15,007,744 B`
+  `b434d697f26b0ed8739d141b58e6f76c5ba53686f7fb157857ab903aa55d7d38`;
+  rich source unchanged `404,716 B`
+  `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`;
+  fixture target `1,064,960 B`
+  `cf8f15125aba2348a72f6700ccdf9c9d2b125fa2cc3a8fb3f01b29d748ab1d25`.
+- **Remaining.** TIR-to-native backend (the rich compiler emits TIR only;
+  stage0/LLVM builds it); close the rich front-end gaps above
+  (`compile_program` type checking, `check_program` SYN crash, coverage
+  obligations); export table/dispatch ABI (rich exports stay internal);
+  Option A full-V1 front end/imports/stdlib; larger wrapper buffers/streaming
+  beyond 1 MiB and span sidecar; R7/R8 pending; `release_evidence=false`;
+  candidate/experimental subset only; S28 independent audits remain
+  `7433c64f`/`60f0727a`; no 0.9.0 release docs or
+  `docs/design/option-a-full-compiler-gap.md` rewritten. All recorded paths
+  in the new JSONs are `./`-relative and ASCII-only. Guard rails unchanged
+  from S35/S36 (free >= 55% before every heavy compile, swap <= 2000 MB,
+  load1 <= 4, available >= limit + max(512 MiB, limit/4); stop on child
+  signal, watchdog/cap, wrapper refusal, free < 35% or swap > 2400 MB).

@@ -1,0 +1,92 @@
+{
+  "fail_closed_boundary": {
+    "901_functions": "exit 1, no artifact, 32,768 B RSS in every runner"
+  },
+  "host": {
+    "free_percent": "64-66",
+    "load1_range": "2.43-3.41",
+    "swap_unchanged": true,
+    "swap_used_mb": 1478.06
+  },
+  "method": "Each runner was invoked serially in the S37 evidence session after host preflight (free% >= 55, swap <= 2000 MB, load1 <= 4.0, available >= limit + max(512 MiB, limit/4)), with the S37 C0' / C1. Work directories were scratch dirs recorded as ./work/<name> placeholders; --compiler is the S37 C1 built by run_option_a_s37_guarded.py (06ebd221...). S31/S32 rebuild C0' from the S37 S (1462048 B, 441914a6...).",
+  "notes": [
+    "S31/S32 rebuild C0' from the S37 S; S33a/S33b/S34/S35 run against the S37 C1.",
+    "All target pins checked by these runners are byte-identical to their S34/S35/S36 values, including argv_fs 695a235c... (ext=true, no rt_output_* call) - the S37 helper words are emitted only for sources that call rt_output_*."
+  ],
+  "ok": true,
+  "pins": {
+    "c0_prime": {
+      "bytes": 1462048,
+      "sha256": "2a455184ebb6fc3a0765f5e58f90132986ddf8daff91c3b91a141503a756024a"
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "06ebd22102a26b4f101ddd58b835aa9b316255c928e8349b02f4e9d8aefe4738"
+    },
+    "source": {
+      "bytes": 148409,
+      "functions": 280,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "b066b0bd3214d41c75a01228a0e490b0c326f59b12b4744b503cd32c97e22240"
+    }
+  },
+  "qualification": "Candidate/experimental subset evidence only; release_evidence=false; R7/R8 pending. These re-runs establish that the S37 runtime sink routing and gated 272-byte helper table are output-preserving for all existing probe/fixture targets: no existing target pin changed. S36's run_option_a_s36_test.py / run_option_a_s36_guarded.py pin the S36 S/C1/rich-target and were not rerun; the rich compile, TIR path, fixed point, audits and chain are re-established by run_option_a_s37_guarded.py (OPTION-A-S37-GUARDED-RESULTS.json).",
+  "runs": [
+    {
+      "cases": 34,
+      "command": "python3 tests/selfcontained/run_option_a_s31_test.py --work-dir ./work/s31test",
+      "compiler": "C0' rebuilt from S37 S",
+      "failures": 0,
+      "notes": "fixture pins unchanged, including argv_fs 695a235c... (ext=true source without rt_output_* calls: the S37 gated helper words are not emitted, so the ext helper block and target are byte-identical); ret42, hello_write, text_concat, call_record_arg, string_escapes, unicode_escapes, big_fn, many_fns and negatives unchanged",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s31_test.py"
+    },
+    {
+      "cases": 16,
+      "command": "python3 tests/selfcontained/run_option_a_s32_test.py --work-dir ./work/s32test",
+      "compiler": "C0' rebuilt from S37 S",
+      "failures": 0,
+      "notes": "16 cases: 15 fixtures + rich_source_shape (rich source 860 declarations, not compiled by S32); target pins unchanged",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s32_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s33_test.py --compiler ./C1.macho --work-dir ./work/s33test",
+      "compiler": "S37 C1 06ebd221...",
+      "failures": 0,
+      "notes": "300/400/450/500/512 functions: targets 8,601,600 B, pins unchanged (21180891/60cfdf38/ea37467f/452a36b2/4822610b); negative 901 exit 1, no artifact; probe RSS 441270272/524681216/544997376/557629440/543064064 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33_test.py"
+    },
+    {
+      "cases": 9,
+      "command": "python3 tests/selfcontained/run_option_a_s33b_test.py --compiler ./C1.macho --work-dir ./work/s33btest",
+      "compiler": "S37 C1 06ebd221...",
+      "failures": 0,
+      "notes": "513/540/560/576/600/640 functions: targets 10,715,136 B, pins unchanged (52d30b73/4c4575c5/f0583cf1/fe0e28a1/f29a9a19/b4bbc1fc); negative 901 exit 1, no artifact; probe RSS 654327808/699596800/690749440/718225408/699498496/757055488 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33b_test.py"
+    },
+    {
+      "cases": 6,
+      "command": "python3 tests/selfcontained/run_option_a_s34_test.py --compiler ./C1.macho --work-dir ./work/s34test",
+      "compiler": "S37 C1 06ebd221...",
+      "failures": 0,
+      "notes": "280/512/640 functions: targets 4,767,744 / 8,601,600 / 10,715,136 B, pins unchanged (a2c4f0b3/4822610b/b4bbc1fc); negative 901 exit 1, no artifact; probe RSS 272334848/565854208/757055488 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s34_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s35_test.py --compiler ./C1.macho --work-dir ./work/s35test",
+      "compiler": "S37 C1 06ebd221...",
+      "failures": 0,
+      "notes": "641/700/800/860/900 functions, each compiled twice: targets 15,007,744 B, pins unchanged (88b71f8b/81cdd893/efa176fb/39f5c580/6a1383ed), deterministic; negative 901 exit 1, no artifact; first/second RSS 936886272/987496448, 1010728960/1017774080, 1058881536/1035255808, 1123500032/1129201664, 1156759552/1137819648 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s35_test.py"
+    }
+  ],
+  "schema": "themis.option_a_s37_revalidation.v1",
+  "slice": "S37 revalidation of S31-S35 probes/fixtures with the S37 S/C0'/C1 (rt_output_* runtime sinks; existing target pins byte-identical)"
+}
