@@ -151,8 +151,10 @@ def main() -> int:
         ],
         "limits": [
             "C0' is a stage0/clang-built seed executable, linked with libSystem; it is not a Tier A0 artifact and its chain audit is non-gating",
-            "S2 skeleton emits a fixed minimal signed Mach-O (16,640 B) whose entry exits 42; source is read and required non-empty but is not yet code-generated",
-            "no C1/C2/C3 fixed point or clean-env self-compile claim (S5)",
+            "C0' is the allowed seed only to produce C1; C1/C2/C3 are the self-contained candidate artifacts (S28 candidate: C1 = C2 = C3 = 4,767,744 B, SHA-256 c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613; real option-a full chain PASS, evidence option-a-candidate-chain, release_evidence=false)",
+            "C1 is an Option A subset compiler only: not the full Themis V1 language or toolchain; string escapes and some constructs remain out of scope; C0' emits Tier A0 targets with no LC_LOAD_DYLIB and no undefined symbols",
+            "C1 compile of S is O(n^2) in code accumulation and peaks at about 2.5-2.7 GB RSS; bump-heap record allocation is not landed (S29 memory/scalability work was reverted)",
+            "release_evidence is false: clean-VM reproduction, external/third-party sign-off (R7) and hidden-dependency closure (R8) remain pending; default hardware policy is 85% but actual usage must stay far lower",
         ],
         "steps": steps,
     }

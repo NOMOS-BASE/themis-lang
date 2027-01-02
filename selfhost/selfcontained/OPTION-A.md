@@ -1,18 +1,43 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status:** plan + **S1 landed** (runtime substrate) + **S2 landed** (stage0-
-seeded C0' harness and CLI) + **S3 landed** (tiny-core codegen G) + **S4
-landed** (Text literals/text_len/text_concat/rt_write/rt_alloc + scaled
-layout: 1 MiB signed image, 478 x 2048 B function slots, 8 args, 64 KiB
-string pool; S3's small 16,640 B layout preserved for tiny programs) + **S5
-landed** (partial slice: records with nested/Text fields, field access and
-params/returns, scalar and field assignment with type tracking, region lines
-in bodies, and a clean exit-1 fix for compiling the Option A source S) + **S6
-landed** (partial slice: Text content equality, Text params/returns ABI in
-local calls including Text-typed if and records, and bitwise builtins).
-`match` lowering (S7) and argv/fs runtime calls (S8) landed; string escapes,
-nested field assignment, bump-heap allocation, >8-parameter helper ABI and
-compiling S itself remain. **No C1/C2/C3 claim.**
+**Status (current, S28 candidate):** the **Option A C1 subset compiler** is an
+**experimental / candidate** artifact at code `01209e9a`; `release_evidence`
+is **false**. The stage0-built seed **C0'** (`option-a-compiler`, **1,180,544
+B**, SHA-256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`)
+compiles the compact Option A source **S** (`selfhost/selfcontained/option_a/compiler.themis`,
+**122,507 B / 2,203 lines / 272 functions**, source SHA-256
+`aae5cc83649fcad5f36f0d7f9dcaa48d5e00ef3d4ce78bd55146a6255d707eac`) to **C1**;
+C1 compiles S to C2 and C2 compiles S to C3. **C1 = C2 = C3 = 4,767,744 B,
+SHA-256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`**.
+The real `option-a` full chain reports `RESULT: PASS`, `MODE: chain`,
+`BOOTSTRAP: option-a`, `EVIDENCE: option-a-candidate-chain (mock=False,
+release_evidence=False)`, `CHAIN: complete=True fixed_point=True
+stop_reason=None`. C1/C2/C3 pass independent Tier A0 audits: 0 findings, 0
+`LC_LOAD_DYLIB`, 0 undefined symbols, ad-hoc codesign strict pass, tamper
+rejected (`execution_returncode: -9`). Independent in-project audits are
+recorded at commits `7433c64f` (first audit) and `60f0727a` (second independent
+review, `reviewer-dev`); see
+[`docs/design/option-a-c1-audit.md`](../../docs/design/option-a-c1-audit.md)
+and [`tests/selfcontained-audit/RESULTS.md`](../../tests/selfcontained-audit/RESULTS.md)
+section 30. Release set 0.8.0 (`8b323e84`) records this as an experimental
+candidate, not production or full V1.
+
+**Scope and limits:** C1 is a **subset** compiler only (the Option A source
+subset exercised by S2-S28 and the audit fixtures); it is not the full Themis
+V1 language/toolchain and makes no full self-hosted V1 claim. C0' is a
+stage0/clang-built seed allowed only to produce C1 and is non-gating (5
+expected seed findings). String escapes, a bump heap and other limits remain;
+C1 compile-S is O(n^2) in code accumulation and still peaks at about **2.5-2.7
+GB RSS** (audit peak 2.62 GB; reviewer peak 2.21 GB). S29 memory/scalability
+work was not landed and was reverted; the `themis-run` footprint guard
+(roughly 2-3x RSS; hard ceiling about 3.67 GB on the recorded host) currently
+blocks the C0'->C1 regression run. R7 external/third-party sign-off and R8
+clean-VM/hidden-dependency closure are pending; no clean-VM, third-party
+certified, production or stable release is claimed.
+
+**History:** S1-S25 slices are recorded in the sections below; early status
+paragraphs in those sections describe their slice state and are history. The
+S28 design notes at the end of this file record the current candidate state.
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
