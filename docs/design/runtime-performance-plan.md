@@ -476,19 +476,23 @@ Measured findings (loopback, 4 workers, baseline `d119ac1` versus task-67):
   connection-per-request exchange (`http-close-1` p50 2.94 ms, 100 requests in
   0.300 s). It now uses `poll(2)` readiness in 2 ms slices (preserving timeout
   `-3` and cancellation `-4` checks), and connected/accepted TCP streams set
-  `TCP_NODELAY` for request/response small-write latency. Result: `http-close-1`
-  0.300 s -> 0.0089 s (33.8x), `http-close-4` 0.079 s -> 0.0061 s (13.1x),
-  `tls-accept-1` 0.700 s -> 0.241 s (2.91x), `http-tls-close-1` 0.239 s ->
-  0.101 s (2.38x), with no ABI, capability or wire-format change.
+  `TCP_NODELAY` for request/response small-write latency. Result in the
+  recorded capture: `http-close-1` 0.299 s -> 0.0142 s (21.0x), `http-close-4`
+  0.079 s -> 0.0087 s (9.0x), `tls-accept-1` 0.632 s -> 0.270 s (2.34x),
+  `http-tls-close-1` 0.235 s -> 0.120 s (1.95x), with no ABI, capability or
+  wire-format change. An earlier quieter capture measured 33.6x, 9.1x, 2.51x
+  and 2.37x respectively; exact medians drift with host load and belong to
+  the recorded capture only.
 - Steady-state keep-alive was already fast: `http-keepalive-1` 400 requests in
-  0.0086 s (p50 11 us) and `http-tls-keepalive-1` 200 requests in 0.0121 s
-  (p50 16 us) after the change; HTTP parsing/serialization is not the dominant
-  cost in these fixtures.
+  0.0138 s (p50 14 us) and `http-tls-keepalive-1` 200 requests in 0.0168 s
+  (p50 18 us) in the recorded capture (about 0.0090 s / 0.0121 s in the
+  quieter capture); HTTP parsing/serialization is not the dominant cost in
+  these fixtures.
 - Blocking calls scale with the bounded worker pool and then saturate:
-  `tls-loopback-1` ~498 handshakes/s, four tasks ~1,492/s, eight tasks on four
+  `tls-loopback-1` ~480 handshakes/s, four tasks ~1,075/s, eight tasks on four
   workers no better than four. With all four workers blocked in
   `net_recv_into`, a submitted CPU task stayed queued for the 150 ms observation
-  window while the same task took ~154 us with idle workers.
+  window while the same task took ~156 us with idle workers.
 - **TLS session reuse was prototyped and rejected.** SecureTransport
   `SSLSetPeerID` resumption cut 64 loopback handshakes from ~110 ms to ~17.5 ms,
   but an in-process server session cache resumed an earlier session across a

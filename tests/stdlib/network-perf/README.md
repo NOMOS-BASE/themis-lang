@@ -79,18 +79,23 @@ runner measures wall time and peak RSS with `os.wait4` around the child.
 Run at the commit that added this suite, baseline `d119ac1`, 4 workers on the
 Darwin arm64 reference host; see `RESULTS.md` for all samples.
 
-- `http-close-1`: 0.301 s -> 0.0090 s (33.6x), p50 2.93 ms -> 19 us.
-- `http-close-4`: 0.078 s -> 0.0086 s (9.1x), p50 2.93 ms -> 62 us.
-- `tls-accept-1`: 0.587 s -> 0.234 s (2.51x) for 128 handshakes.
-- `http-tls-close-1`: 0.245 s -> 0.103 s (2.37x) for 50 exchanges.
-- `http-keepalive-1`: 400 requests in 0.0090 s (p50 11 us);
-  `http-tls-keepalive-1`: 200 requests in 0.0121 s (p50 17 us).
-- `tls-loopback-1`: 128 handshakes in 0.247 s (~519/s); four tasks reach
-  ~1,373/s; eight tasks on four workers reach ~1,352/s (saturated).
+- `http-close-1`: 0.299 s -> 0.0142 s (21.0x), p50 2.95 ms -> 39 us.
+- `http-close-4`: 0.079 s -> 0.0087 s (9.0x), p50 2.92 ms -> 76 us.
+- `tls-accept-1`: 0.632 s -> 0.270 s (2.34x) for 128 handshakes.
+- `http-tls-close-1`: 0.235 s -> 0.120 s (1.95x) for 50 exchanges.
+- `http-keepalive-1`: 400 requests in 0.0138 s (p50 14 us);
+  `http-tls-keepalive-1`: 200 requests in 0.0168 s (p50 18 us).
+- `tls-loopback-1`: 128 handshakes in 0.267 s (~480/s); four tasks reach
+  ~1,075/s; eight tasks on four workers reach ~1,058/s (saturated).
 - `worker-blocking`: a CPU task stays queued for the full 150 ms window while
-  all four workers wait in `net_recv_into`; it completes in ~155 us with idle
+  all four workers wait in `net_recv_into`; it completes in ~156 us with idle
   workers.
 - `tls-rotate`: `first=5`, `second=-7` (passes; session reuse stays off).
+
+These are single-host medians from the committed capture; earlier quieter
+captures measured up to 33.6x for `http-close-1` and 2.51x for `tls-accept-1`.
+Use the deterministic counters and the relative shape, not exact wall times,
+for comparisons across hosts or load conditions.
 
 ## Non-claims and limits
 

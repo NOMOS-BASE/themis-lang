@@ -59,18 +59,18 @@ comparison table):
 
 | Workload | Baseline wall s | Current wall s | Speedup | Baseline p50 -> current p50 |
 |---|---:|---:|---:|---|
-| `http-close-1` (100 req) | 0.3011 | 0.0090 | **33.6x** | 2933 us -> 19 us |
-| `http-close-4` (100 req) | 0.0784 | 0.0086 | **9.1x** | 2926 us -> 62 us |
-| `http-keepalive-1` (400 req) | 0.0120 | 0.0090 | 1.33x | 11 us -> 11 us |
-| `http-keepalive-4` (400 req) | 0.0147 | 0.0091 | 1.62x | 68 us -> 44 us |
-| `http-tls-keepalive-1` (200 req) | 0.0206 | 0.0121 | 1.71x | 42 us -> 17 us |
-| `http-tls-close-1` (50 req) | 0.2447 | 0.1031 | **2.37x** | 50 us -> 49 us |
-| `tls-accept-1` (128 handshakes) | 0.5872 | 0.2338 | **2.51x** | n/a |
-| `tls-loopback-1` (128 handshakes) | 0.2505 | 0.2466 | 1.02x | n/a |
-| `tls-loopback-4` (256 handshakes) | 0.1829 | 0.1864 | 0.98x | n/a |
-| `tls-loopback-8` (256 handshakes) | 0.1953 | 0.1894 | 1.03x | n/a |
-| `tls-roundtrips` (2,000 x 4 KiB) | 0.0567 | 0.0561 | 1.01x | 22 us -> 22 us |
-| `worker-blocking` | 0.1657 | 0.1659 | 1.00x | n/a |
+| `http-close-1` (100 req) | 0.2990 | 0.0142 | **21.0x** | 2946 us -> 39 us |
+| `http-close-4` (100 req) | 0.0787 | 0.0087 | **9.0x** | 2924 us -> 76 us |
+| `http-keepalive-1` (400 req) | 0.0161 | 0.0138 | 1.17x | 19 us -> 14 us |
+| `http-keepalive-4` (400 req) | 0.0119 | 0.0117 | 1.01x | 40 us -> 49 us |
+| `http-tls-keepalive-1` (200 req) | 0.0207 | 0.0168 | 1.23x | 42 us -> 18 us |
+| `http-tls-close-1` (50 req) | 0.2349 | 0.1203 | **1.95x** | 50 us -> 48 us |
+| `tls-accept-1` (128 handshakes) | 0.6318 | 0.2702 | **2.34x** | n/a |
+| `tls-loopback-1` (128 handshakes) | 0.2863 | 0.2665 | 1.07x | n/a |
+| `tls-loopback-4` (256 handshakes) | 0.2424 | 0.2381 | 1.02x | n/a |
+| `tls-loopback-8` (256 handshakes) | 0.2452 | 0.2419 | 1.01x | n/a |
+| `tls-roundtrips` (2,000 x 4 KiB) | 0.0651 | 0.0677 | 0.96x | 22 us -> 23 us |
+| `worker-blocking` | 0.1630 | 0.1660 | 0.98x | n/a |
 
 Interpretation:
 
@@ -79,25 +79,25 @@ Interpretation:
   `sleep(rem.min(2 ms))` loop. A request/response peer that connects and
   immediately writes therefore paid up to 2 ms of artificial latency before
   the server even accepted. The close-per-request HTTP workload paid this on
-  every request: p50 2.93 ms, 100 requests in 0.301 s. A readiness `poll(2)`
+  every request: p50 2.95 ms, 100 requests in 0.299 s. A readiness `poll(2)`
   wait removes the sleep delay while preserving the same timeout and
   cancellation checks.
 - **Steady-state keep-alive is already fast.** One connection sustains about
-  44k HTTP/1.1 request/response exchanges per second on this loopback host
-  with 11 us p50; four concurrent clients reach about 44k exchanges/s with
-  44 us p50. TLS keep-alive reaches about 16.6k exchanges/s and 17 us p50
+  29k HTTP/1.1 request/response exchanges per second on this loopback host
+  with 14 us p50 in the recorded capture (about 44k/s in a quieter earlier
+  capture). TLS keep-alive reaches about 11.9k exchanges/s and 18 us p50
   after the accept change. HTTP parsing/serialization does not appear as a
   dominant cost at this scale (see section 4).
 - **TLS accept/handshake is still the largest per-connection cost.**
-  `tls-accept-1` is about 548 handshakes/s after the accept fix; TLS
-  connection-per-request remains about 2.1 ms per exchange (`http-tls-close-1`)
-  versus about 60 us per request over one reused TLS connection
-  (`http-tls-keepalive-1`). The accept poll change improves the handshake
-  path, but a full handshake still costs far more than a request on an
-  established connection.
+  `tls-accept-1` is about 474 handshakes/s after the accept fix in the
+  recorded capture; TLS connection-per-request remains about 2.4 ms per
+  exchange (`http-tls-close-1`) versus about 60-80 us per request over one
+  reused TLS connection (`http-tls-keepalive-1`). The accept poll change
+  improves the handshake path, but a full handshake still costs far more than
+  a request on an established connection.
 - **Blocking calls scale with workers and then saturate.** `tls-loopback-1`
-  does about 519 handshakes/s; four scheduler tasks reach about 1,373/s
-  (roughly 2.6x). Eight tasks on four workers (256 handshakes in 0.189 s)
+  does about 480 handshakes/s; four scheduler tasks reach about 1,075/s
+  (roughly 2.2x). Eight tasks on four workers (256 handshakes in 0.242 s)
   do not improve per-handshake throughput over four tasks, because the extra
   blocking calls wait for workers. This is the expected shape of blocking
   calls on a bounded pool: enough workers hide I/O latency; beyond that,
@@ -105,9 +105,9 @@ Interpretation:
 - **Blocking workers starve CPU work.** In `worker-blocking`, all four
   workers wait in `net_recv_into`; a CPU task submitted afterwards stays
   queued for the 150 ms observation window (`blocked_completed=0`,
-  `blocked_queued=1`), while the same task completes in about 155 us with
-  idle workers (about 61-84 us immediately after unblocking in the recorded
-  samples). When all workers are blocked on idle sockets, even a trivial
+  `blocked_queued=1`), while the same task completes in about 156 us with
+  idle workers (about 119 us immediately after unblocking in the recorded
+  capture; earlier captures were 61-84 us). When all workers are blocked on idle sockets, even a trivial
   CPU task cannot run until a socket becomes ready or a worker is freed.
 
 ## 3. Implemented optimization: poll-based accept readiness + TCP_NODELAY
@@ -131,12 +131,15 @@ Implemented in `compiler/crates/host-runtime/src/macos.rs`:
    effect. Bulk stream writes are unaffected (Nagle only delays small
    partial segments).
 
-The combined recorded result is a **33.6x** wall-time improvement for
-`http-close-1`, **9.1x** for `http-close-4`, **2.51x** for TLS accept
-handshakes and **2.37x** for TLS connection-per-request. The ready-to-use
+The combined recorded result is a **21.0x** wall-time improvement for
+`http-close-1`, **9.0x** for `http-close-4`, **2.34x** for TLS accept
+handshakes and **1.95x** for TLS connection-per-request. The ready-to-use
 loopback pair path (`tls-loopback-*`, `tls-roundtrips`) is unchanged in code;
-the observed 0.98x-1.03x values are measurement variation, not a claimed
-speedup.
+the observed 0.96x-1.07x values are measurement variation, not a claimed
+speedup. Run-to-run wall times drift with host load (for example the earlier
+capture measured 33.6x / 2.51x for the same two workloads), so the qualitative
+result and the deterministic counters are the claims; exact medians belong to
+the recorded capture only.
 
 There is **no ABI, capability, error-code or wire-format change**: the same
 69 published host symbols, the same `net_accept`/`tls_accept` statuses and the
