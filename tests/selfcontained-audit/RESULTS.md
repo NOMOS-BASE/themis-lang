@@ -384,3 +384,32 @@ Recorded result:
 - Full `option-a` with match_slice source: C0' -> C1 compile 0; C1 `f60fb138...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S7: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S7 changes only the Option A compiler source.
 - Remaining before C1 (reported and consistent with the above): argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`) plus `text_slice`/`byte_text`/`text_byte_at` outside match, string escapes, nested field assignment, bump-heap record allocation (inline page mmap per record, and per-byte byte_text, too heavy for S); then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 17. 2789c03 Option A S8 argv/fs runtime calls (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s8_test.py --work-dir <s8-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <11 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s8-dir>/c0-seed/option-a-compiler --no-tamper --json
+<target> hello
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+<option-a-compiler> compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/argv_fs.themis --fixture-manifest <manifest with args ["hello"]> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/argv_fs.themis --fixture-manifest <manifest with args ["hello"]> --output-dir <dir>
+```
+
+Recorded result:
+
+- `run_option_a_s8_test.py`: **20/20 pass** (11 positive + 9 fail-closed negatives incl. `neg_unsupported` unknown runtime, `neg_text_order`, `neg_record_missing`, `self_source_clean_fail`); S7 21/21, S6 18/18, S5 16/16, S4 23/23, S3 17/17, S2 5/5 re-run with S8 C0'.
+- Independent audit of the 11 S8 positive targets: **11/11 PASS**, 0 source findings, Tier A0, codesign strict, tamper execution killed (`-9`); S7 common targets byte-identical.
+- `argv_fs` target: 1,064,960 B, SHA-256 `33176c610aed9c46796839e6c4fb8935b77405433c985fb94fbc6f58f955a3a6`; run as `<target> hello` in a clean directory -> exit 42, stdout `hello`, stderr empty, file `oafile` created with content `hello` (5 bytes; it is a file, not a directory `oafile/hello`). Deterministic compile x2; audit PASS.
+- C0' at S8: **1,113,328 B**, SHA-256 `9ac2ffd89b0ff10cb53ce5b8252ea5e4bb5c7e98173536a8ac8fcfb0ed5a5797`; source S 115,921 B / 2,089 lines / 258 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- Clean fail-closed checks: `C0' compile selfhost/selfcontained/option_a/compiler.themis -o <out>` exits **1** with no artifact (~0.1 s); `C0' compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>` (unknown runtime call) exits **1** with no artifact. S now progresses to its own helpers with >8 parameters (`g_assign_one` 12, `g_assign_rebuild` 13) and fails at the 8-arg ABI; compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S8 C0' and `argv_fs` fixture manifest (`args: ["hello"]`): **PASS**, `MODE: compile-only`, `BOOTSTRAP: option-a`, `EVIDENCE: option-a-c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C1 1,064,960 B `33176c61...` strict audit PASS; C0' fixture app audit PASS, exit 42, stdout `hello`; no C2/C3. The chain supports fixture `args`; it does not compare produced files, so `oafile` content was verified by the independent run above.
+- Full `option-a` with argv_fs source: C0' -> C1 compile 0; C1 `33176c61...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 0 and writes no artifact when invoked with compile args); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S8: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S8 changes only the Option A compiler source.
+- Remaining before C1 (reported and consistent with the above): >8-parameter helpers (`g_assign_one` 12, `g_assign_rebuild` 13) exceed the 8-arg ABI; nested field assignment; bump-heap record allocation (inline page mmap per record/byte_text too heavy for S); string escapes; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
