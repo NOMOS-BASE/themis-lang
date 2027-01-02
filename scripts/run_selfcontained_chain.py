@@ -536,6 +536,7 @@ def run_chain(
     app_timeout: int = 60,
     evidence_class: str = "candidate-chain",
     compile_only: bool = False,
+    bootstrap_kind: str = "r9",
     sanitize_prefixes=(),
 ) -> dict:
     """Run C0 -> C1 -> C2 -> C3 and return a deterministic report."""
@@ -557,25 +558,50 @@ def run_chain(
         artifacts_kept = True
     effective_evidence = evidence_class
     if compile_only:
-        if evidence_class == "candidate-chain":
-            effective_evidence = "c0-compile-only"
-        elif evidence_class == "mock-self-test":
-            effective_evidence = "mock-compile-only"
+        compile_only_evidence = {
+            "candidate-chain": "c0-compile-only",
+            "option-a-candidate-chain": "option-a-c0-compile-only",
+            "mock-self-test": "mock-compile-only",
+            "option-a-mock": "option-a-mock-compile-only",
+        }
+        effective_evidence = compile_only_evidence.get(evidence_class, evidence_class)
+    if bootstrap_kind == "option-a":
+        if evidence_class == "option-a-candidate-chain" and compile_only:
+            effective_evidence = "option-a-c0-compile-only"
+    is_mock = "mock" in effective_evidence
+    if is_mock:
+        claim = (
+            "Mock compile-only plumbing; not C1/C2/C3 or release evidence."
+            if compile_only
+            else "Mock/self-test plumbing only; not C1/C2/C3 or release evidence."
+        )
+    elif compile_only and bootstrap_kind == "option-a":
+        claim = (
+            "Option A C0' compile-only evidence: C0' -> C1 compiled and was audited; "
+            "C1 -> C2/C3 and the fixed point are not claimed, and clean-VM/independent audit are still required."
+        )
+    elif compile_only:
+        claim = "C0 compile-only evidence: C0 -> C1 compiled and was audited; C1 -> C2/C3 and the fixed point are not claimed, and clean-VM/independent audit are still required."
+    elif bootstrap_kind == "option-a":
+        claim = "Option A candidate chain verification (stage0-built C0' seed, C1/C2/C3); clean-VM and independent audit are still required."
+    else:
+        claim = "Candidate chain verification; clean-VM and independent audit are still required."
     report = {
         "schema": CHAIN_SCHEMA,
         "mode": "compile-only" if compile_only else "chain",
+        "bootstrap": {
+            "kind": "option-a" if bootstrap_kind == "option-a" else "r9",
+            "c0_role": (
+                "stage0-built Option A compiler executable C0' (non-gating seed)"
+                if bootstrap_kind == "option-a"
+                else "starting compiler C0 (seed may be non-self-contained; audit non-gating)"
+            ),
+            "contract": "<C0'> compile <source> -o <output>" if bootstrap_kind == "option-a" else "<compiler> compile <source> -o <output>",
+        },
         "evidence_class": effective_evidence,
-        "mock": "mock" in effective_evidence,
+        "mock": is_mock,
         "release_evidence": False,
-        "claim": (
-            "Mock compile-only plumbing; not C1/C2/C3 or release evidence."
-            if compile_only and "mock" in effective_evidence
-            else "Mock/self-test plumbing only; not C1/C2/C3 or release evidence."
-            if "mock" in effective_evidence
-            else "C0 compile-only evidence: C0 -> C1 compiled and was audited; C1 -> C2/C3 and the fixed point are not claimed, and clean-VM/independent audit are still required."
-            if compile_only
-            else "Candidate chain verification; clean-VM and independent audit are still required."
-        ),
+        "claim": claim,
         "chain": {
             "complete": False,
             "fixed_point": None,
@@ -1495,6 +1521,33 @@ def run_self_test() -> int:
             "; ".join("%s: %s" % (e["code"], e["message"]) for e in compile_only_chain.get("errors", [])),
         )
 
+        # 12. Option A bootstrap label: same chain machinery, explicit C0'
+        # seed role and evidence class; still mock-only plumbing here.
+        option_a_chain = run_chain(
+            stage0_paths=[stage0],
+            c0_path=c0_copy,
+            source_path=source,
+            fixtures=fixtures,
+            output_dir=root / "out-option-a",
+            evidence_class="option-a-mock",
+            bootstrap_kind="option-a",
+            sanitize_prefixes=[str(root)],
+        )
+        option_a_c1 = option_a_chain.get("provenance", {}).get("artifacts", {}).get("c1", {}).get("sha256")
+        option_a_c2 = option_a_chain.get("provenance", {}).get("artifacts", {}).get("c2", {}).get("sha256")
+        option_a_c3 = option_a_chain.get("provenance", {}).get("artifacts", {}).get("c3", {}).get("sha256")
+        runner.check(
+            "option-a mode labels the C0' bootstrap and evidence class",
+            option_a_chain["ok"]
+            and option_a_chain.get("evidence_class") == "option-a-mock"
+            and (option_a_chain.get("bootstrap") or {}).get("kind") == "option-a"
+            and (option_a_chain.get("bootstrap") or {}).get("contract") == "<C0'> compile <source> -o <output>"
+            and bool(option_a_c1) and option_a_c1 == option_a_c2 == option_a_c3
+            and (option_a_chain.get("audits", {}).get("c0") or {}).get("gating") is False
+            and all((option_a_chain.get("audits", {}).get(stage) or {}).get("ok") for stage in ("c1", "c2", "c3")),
+            "; ".join("%s: %s" % (e["code"], e["message"]) for e in option_a_chain.get("errors", [])),
+        )
+
     for name, ok, detail in runner.results:
         if ok:
             print("PASS " + name)
@@ -1514,6 +1567,7 @@ def run_self_test() -> int:
 def _print_report(report: dict) -> None:
     print("RESULT: %s" % ("PASS" if report.get("ok") else "FAIL"))
     print("MODE: %s" % report.get("mode"))
+    print("BOOTSTRAP: %s" % ((report.get("bootstrap") or {}).get("kind")))
     print("EVIDENCE: %s (mock=%s, release_evidence=%s)" % (report.get("evidence_class"), report.get("mock"), report.get("release_evidence")))
     chain = report.get("chain") or {}
     print("CHAIN: complete=%s fixed_point=%s stop_reason=%s" % (chain.get("complete"), chain.get("fixed_point"), chain.get("stop_reason")))
@@ -1529,7 +1583,7 @@ def _print_report(report: dict) -> None:
         print("FAIL: %s" % "; ".join("%s: %s" % (e.get("code"), e.get("message")) for e in report.get("errors", [])))
 
 
-def _cmd_run(args) -> int:
+def _execute_run(args, bootstrap_kind: str) -> int:
     try:
         fixtures = load_fixtures(args.fixture, args.fixture_manifest)
     except ValueError as exc:
@@ -1542,6 +1596,11 @@ def _cmd_run(args) -> int:
         expected["c2"] = Path(args.c2)
     if args.c3:
         expected["c3"] = Path(args.c3)
+    option_a = bootstrap_kind == "option-a"
+    if option_a:
+        evidence = "option-a-c0-compile-only" if args.compile_only else "option-a-candidate-chain"
+    else:
+        evidence = "c0-compile-only" if args.compile_only else "candidate-chain"
     report = run_chain(
         stage0_paths=[Path(p) for p in args.stage0],
         c0_path=Path(args.c0),
@@ -1558,8 +1617,9 @@ def _cmd_run(args) -> int:
         allow_strings=args.allow_string,
         compiler_timeout=args.compiler_timeout,
         app_timeout=args.app_timeout,
-        evidence_class="c0-compile-only" if args.compile_only else "candidate-chain",
+        evidence_class=evidence,
         compile_only=args.compile_only,
+        bootstrap_kind=bootstrap_kind,
     )
     if args.report:
         report_path = Path(args.report)
@@ -1572,8 +1632,40 @@ def _cmd_run(args) -> int:
     return 0 if report.get("ok") else 1
 
 
+def _cmd_run(args) -> int:
+    return _execute_run(args, "r9")
+
+
+def _cmd_option_a(args) -> int:
+    return _execute_run(args, "option-a")
+
+
 def _cmd_self_test(args) -> int:
     return run_self_test()
+
+
+def _add_run_arguments(parser) -> None:
+    parser.add_argument("--stage0", action="append", default=[], help="Stage0 seed path (file or directory; repeatable; provenance and non-gating audit only)")
+    parser.add_argument("--c0", required=True, help="Starting compiler: seed-built C0 for run; stage0-built Option A compiler C0' for option-a; a self-contained compiler in clean-VM self-reproduction")
+    parser.add_argument("--source", required=True, help="Compiler source: one Themis source file or one source directory (Option A source S for option-a)")
+    parser.add_argument("--fixture", action="append", default=[], help="Application fixture source (default: examples/hello.themis, expect exit 42 and empty output)")
+    parser.add_argument("--fixture-manifest", help="JSON manifest of fixtures with expect_exit, expect_stdout, expect_stderr and args")
+    parser.add_argument("--c1", help="Expected/prebuilt C1 artifact to compare with C0's or C0' output")
+    parser.add_argument("--c2", help="Expected/prebuilt C2 artifact to compare with C1's output")
+    parser.add_argument("--c3", help="Expected/prebuilt C3 artifact to compare with C2's output")
+    parser.add_argument("--output-dir", help="Directory in which C1/C2/C3 and apps are kept (default: temporary; hashes still recorded)")
+    parser.add_argument("--report", help="Write the deterministic JSON report to this path")
+    parser.add_argument("--compile-arg", action="append", default=[], help="Extra compiler argument appended after -o <output> (default contract uses none; values starting with '-' need --compile-arg=...)")
+    parser.add_argument("--scan-source", action="append", default=[], help="Additional source path to scan for external tool invocation (the --source path is always scanned)")
+    parser.add_argument("--exclude-source", action="append", default=[], help="Glob or substring to exclude from the source scan")
+    parser.add_argument("--allow-source-token", action="append", default=[], help="Source scan token label to allow")
+    parser.add_argument("--allow-dylib", action="append", default=[], help="Tier B allowlist for produced applications only (never for C1/C2/C3)")
+    parser.add_argument("--allow-undefined", action="append", default=[], help="Tier B undefined-symbol prefix allowlist for applications only")
+    parser.add_argument("--allow-string", action="append", default=[], help="Tier B artifact-string allowlist for applications only")
+    parser.add_argument("--compile-only", action="store_true", help="Stop after C0/C0' -> C1 and its strict audit; compile/run fixtures with the seed only; do not claim C1 -> C2/C3 or the fixed point")
+    parser.add_argument("--compiler-timeout", type=int, default=300, help="Timeout in seconds for each compiler invocation")
+    parser.add_argument("--app-timeout", type=int, default=60, help="Timeout in seconds for each produced application")
+    parser.add_argument("--json", action="store_true", help="Print the deterministic JSON report")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1581,28 +1673,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="mode")
 
     run = sub.add_parser("run", help="Verify C0 -> C1 -> C2 -> C3 with a real compiler CLI")
-    run.add_argument("--stage0", action="append", default=[], help="Stage0 seed path (file or directory; repeatable; provenance and non-gating audit only)")
-    run.add_argument("--c0", required=True, help="Starting compiler (seed-built C0 in the full chain; a self-contained compiler in clean-VM self-reproduction)")
-    run.add_argument("--source", required=True, help="Compiler source: one Themis source file or one source directory")
-    run.add_argument("--fixture", action="append", default=[], help="Application fixture source (default: examples/hello.themis, expect exit 42 and empty output)")
-    run.add_argument("--fixture-manifest", help="JSON manifest of fixtures with expect_exit, expect_stdout, expect_stderr and args")
-    run.add_argument("--c1", help="Expected/prebuilt C1 artifact to compare with C0's output")
-    run.add_argument("--c2", help="Expected/prebuilt C2 artifact to compare with C1's output")
-    run.add_argument("--c3", help="Expected/prebuilt C3 artifact to compare with C2's output")
-    run.add_argument("--output-dir", help="Directory in which C1/C2/C3 and apps are kept (default: temporary; hashes still recorded)")
-    run.add_argument("--report", help="Write the deterministic JSON report to this path")
-    run.add_argument("--compile-arg", action="append", default=[], help="Extra compiler argument appended after -o <output> (default contract uses none; values starting with '-' need --compile-arg=...)")
-    run.add_argument("--scan-source", action="append", default=[], help="Additional source path to scan for external tool invocation (the --source path is always scanned)")
-    run.add_argument("--exclude-source", action="append", default=[], help="Glob or substring to exclude from the source scan")
-    run.add_argument("--allow-source-token", action="append", default=[], help="Source scan token label to allow")
-    run.add_argument("--allow-dylib", action="append", default=[], help="Tier B allowlist for produced applications only (never for C1/C2/C3)")
-    run.add_argument("--allow-undefined", action="append", default=[], help="Tier B undefined-symbol prefix allowlist for applications only")
-    run.add_argument("--allow-string", action="append", default=[], help="Tier B artifact-string allowlist for applications only")
-    run.add_argument("--compile-only", action="store_true", help="Stop after C0 -> C1 and its strict audit; compile/run fixtures with C0 only; do not claim C1 -> C2/C3 or the fixed point")
-    run.add_argument("--compiler-timeout", type=int, default=300, help="Timeout in seconds for each compiler invocation")
-    run.add_argument("--app-timeout", type=int, default=60, help="Timeout in seconds for each produced application")
-    run.add_argument("--json", action="store_true", help="Print the deterministic JSON report")
+    _add_run_arguments(run)
     run.set_defaults(func=_cmd_run)
+
+    option_a = sub.add_parser("option-a", help="Verify the Option A bootstrap chain: stage0-built C0' compiles Option A source -> C1 -> C2 -> C3")
+    _add_run_arguments(option_a)
+    option_a.set_defaults(func=_cmd_option_a)
 
     selftest = sub.add_parser("self-test", help="Run mock-compiler chain self-tests (not C1/C2/C3 evidence)")
     selftest.set_defaults(func=_cmd_self_test)
