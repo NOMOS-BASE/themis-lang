@@ -1,8 +1,65 @@
-# Option A probes and C1 subset compiler slices (S1-S35)
+# Option A probes and C1 subset compiler slices (S1-S36)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S35 candidate/experimental):** the Option A C1 **subset**
+**Current status (S36 candidate/experimental):** the Option A C1 **subset**
+compiler is a candidate/experimental artifact; `release_evidence` is **false**.
+S36 is the first slice that **compiles the rich `selfhost/compiler.themis`**
+with Option A C1. The rich source is unmodified (`404,716 B / 6,242 lines / 860
+declarations` = 858 `fn` + 2 `export version 1 fn`, SHA-256 `145363b0...`); a
+deterministic assembler (`scripts/build_rich_option_a.py`) inserts a generated
+`themis_main` wrapper before the final module `end` - 4 functions / 1,878 B
+(`s36_pow2_step`, `s36_pow2_text`, `s36_text_from`, `themis_main`) - giving
+`406,594 B / 6,277 lines / 864 declarations`, SHA-256 `eb2f8f32...`. The
+wrapper reads argv and the source, calls the rich `check_program(source, heap)`
+and writes its JSON result through `rt_write_file`; it references all four
+`rt_*` names so `ext=true` and the 641..900 tier is selected. It does not call
+`compile_program` because the rich `rt_output_*` sinks are still `ret 0` stubs.
+**First guarded attempt** (S35 C1 `9986f240...`): exit 139 / child signal 11
+(SIGSEGV), **1.092 s**, **67,764,224 B** RSS, no artifact, no compiler
+diagnostic - isolated to (1) the whole-source `g_find_text` flag scan
+(400,836 B top vs end probes: top compiled 0.252 s / 40,796,160 B, end
+SIGSEGV 0.074 s / 4,587,520 B) and (2) `g_emit_chunk`'s per-line skip walk
+over the 6,277-line source (instrumented diagnostic: leaf [0,13) crashed
+after `done_fn c3` while skipping; last header marker `ck_atom_callword`, rich
+line 4,609). **S36 generic fixes (S stays 280 functions, bodies only):**
+whole-source `hasrt`/`hasrec`/`ext` use the line-based `g_find_line` (replaces
+dead `sha_next_w`); `g_emit_chunk` uses the small-frame `g_emit_next_hdr`
+(replaces dead `g_emit_fn_at`) and recurses per header instead of per skipped
+line; dead `g_emit_functions`/`g_emit_fn_line` are stubs. `g_find_text`,
+geometry tiers, `g_fn_finish` reserve, ABI and `g_decode` are untouched and
+all existing target pins are byte-identical. **Pins:** S `142,676 B / 2,461
+lines / 280 functions`, SHA-256 `872578d4...`; C0' `1,429,024 B` `f7f8eb23...`;
+C1 = C2 = C3 **4,767,744 B** `047d5ee5...`. **Rich compile:** C1 on the
+assembled source at 3072 MiB -> exit 0, **25.907 s**, peak RSS
+**1,351,106,560 B**, target **15,007,744 B**, SHA-256 `067db319...`
+(deterministic across three runs: 25.387/24.835/25.907 s, 1.306/1.351/1.351
+GB; no function exceeded the 16 KiB stride). Host free 65->65%, swap 1494.06
+MB unchanged, load1 3.21->3.19. **Tier A0 audit of the rich target:** codesign
+strict pass, tamper -9, no dylibs / undefined symbols / artifact tool strings,
+0 source findings, 900-tier geometry exact (`__TEXT` 14,876,672, `__text`
+14,747,664, 3,632 pages, CD 116,323, SB 116,343, sig 131,072, `__LINKEDIT`
+vmaddr 4,309,843,968 / fileoff 14,876,672). **Smoke** (clean env, themis-run
+2048 MiB): valid tiny module -> exit 0, exact 73 B JSON
+`{"diagnostic_codes":[],"diagnostics":[],"ok":true,"schema_version":"1.2"}`;
+type-error module -> exit 0, 548 B JSON `ok:false` with
+`TYP-RETURN-MISMATCH` (real rich `check_program` output); no args / missing
+input -> exit 1, no output. **Fixed point/chain:** C1 = C2 = C3 `047d5ee5...`;
+Tier A0 audits of C1/C2/C3 ok; real `option-a` chain PASS
+(`option-a-candidate-chain`, mock=False, release_evidence=False, 40 fixture
+stage runs, 40 app audits, 83 clean-env checks, 26.66 s / 24.64 s).
+**Revalidation:** S31 34/34, S32 16/16, S33a 8/8, S33b 9/9, S34 6/6, S35 8/8
+(all existing target pins byte-identical; negative 901 still exit 1, no
+artifact). **Not claimed / remaining:** rich `rt_output_*` sinks are stubs so
+`compile_program` TIR production is **not** claimed; four-stream output
+contract/CLI; export table/dispatch ABI (`themis_main` is a generated wrapper);
+Option A full-V1 front end/imports/stdlib; self-contained TIR-to-native
+backend; R7/R8 pending; S28 audits remain `7433c64f`/`60f0727a`; no 0.9.0
+release docs or gap doc rewritten. Details: `../OPTION-A.md` section 40,
+`OPTION-A-S36-GUARDED-RESULTS.json`, `OPTION-A-S36-GENERIC-FIX-RESULTS.json`,
+`OPTION-A-S36-REVALIDATION.json`.
+
+**S35 status (previous slice - history; pins hash the old S):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
 S35 is the continuation after S34: it implements the **641..900 function wide
 tier** (for the rich `selfhost/compiler.themis` scale, 860 `fn` declarations)
@@ -1343,3 +1400,102 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
 - **Limits.** Candidate/experimental subset only; `release_evidence=false`;
   R7/R8 pending; S28 audits remain `7433c64f`/`60f0727a`; no 0.9.0 release docs
   rewritten.
+
+
+## S36: first rich compiler compile, generic stack fixes, wrapper, audit and smoke (candidate; not release evidence)
+
+- **Scope.** Safe continuation after S35 (`31c22438`). Goal: first guarded
+  compile of the rich `selfhost/compiler.themis` with C1. S36 achieved it and
+  kept S at **280 functions** (existing bodies only) with all existing target
+  pins byte-identical. S is `142,676 B / 2,461 lines / 280 functions`, SHA-256
+  `872578d4b54e40c48762ce70e217f906b542af4b16ccab6239ba74066c9bcb6e`; C0'
+  `1,429,024 B` `f7f8eb23944d6679fa4e106943deb85ed06e3485ecf9cbfe902d5e065ef5149a`;
+  C1 = C2 = C3 `4,767,744 B`
+  `047d5ee5eb3fa736f88f253b0b5cd4178ccce2903262bbffd65f43e8fd800a02`.
+- **Assembler (`scripts/build_rich_option_a.py`).** Reads the unmodified rich
+  source (`404,716 B / 6,242 lines / 860 declarations`, SHA-256 `145363b0...`,
+  read-only) and inserts the generated wrapper before the final module `end`:
+  assembled `406,594 B / 6,277 lines / 864 declarations`, SHA-256
+  `eb2f8f32ffc6fd30b9adf31087171416d4661bc08e5695e2fc2a3060c53498e7`; wrapper
+  4 functions / 1,878 B (`s36_pow2_step`, `s36_pow2_text`, `s36_text_from`,
+  `themis_main`); references rt_argc 1 / rt_argv_into 4 / rt_read_file 1 /
+  rt_write_file 1; calls `check_program(input, heap)`; no `compile_program`
+  call. Default output is outside the repository (no generated 406 KB source
+  committed).
+- **First guarded attempt (S35 C1 `9986f240...`, 3072 MiB).** Exit 139 / child
+  signal 11 (SIGSEGV), 1.092 s, 67,764,224 B RSS, no artifact, no compiler
+  diagnostic (RES-E-APP-SIGNAL). Isolation: (A) two 400,836 B probes with
+  `rt_*` at top vs end: top compiled (1,064,960 B, 0.252 s, 40,796,160 B),
+  end SIGSEGV (0.074 s, 4,587,520 B) - the 8-position `g_find_text` batch
+  needs ~50.8K frames (~13 MB) for the 406 KB source; (B) instrumented
+  diagnostic compiler: with `rt_*` at the top, leaf [0,13) completed
+  (`done_fn c3`, no `g_fn_finish` overflow) and the crash moved to
+  `g_emit_chunk`'s skip walk over the remaining 6,277 lines (last header
+  marker `ck_atom_callword`, rich line 4,609; `skip_entry` `ck_atom_panic10465`,
+  fid 654; ~4,644 skipped lines at ~1.6 KB/frame plus nested `g_lookup` over
+  the 17,285 B function table).
+- **Generic fixes.** `g_find_line` (replaces dead `sha_next_w`) checks the
+  whole-source `hasrt`/`hasrec`/`ext` flags line by line (equivalent for the
+  newline-free patterns; depth = line count, ~6,300 x ~250 B).
+  `g_emit_next_hdr` (replaces dead `g_emit_fn_at`) is a small-frame helper
+  that advances over non-header lines to the next header; `g_emit_chunk`
+  recurses once per header instead of once per skipped body line. Dead
+  `g_emit_functions`/`g_emit_fn_line` are stubs. `g_find_text` (8-position
+  batch), geometry tiers, `g_fn_finish` reserve, 12-register ABI and
+  `g_decode` are unchanged. Residual debt: `g_scan_tables_line`/`g_prescan_line`
+  survive ~7,500 lines (7,513 comment lines compile, 8,013 SIGSEGV at 0.027 s /
+  32 KB before codegen), and per-line recursion remains for sources beyond
+  that.
+- **Rich compile result (`run_option_a_s36_guarded.py`,
+  `OPTION-A-S36-GUARDED-RESULTS.json`).** C1 compiling the assembled source
+  at 3072 MiB: **exit 0**, **25.907 s**, peak RSS **1,351,106,560 B**
+  (footprint 1,291,764,936 B), target **15,007,744 B**, SHA-256
+  `067db3191c81178870aa1eec8db3c165bdd0a6f3bbe8701c13d73aaed5f797c7`; host
+  free 65->65%, swap 1494.06 MB unchanged, load1 3.21->3.19. Three runs
+  produced the same bytes: 25.387 s / 1,306,165,248 B (candidate C1), 24.835 s
+  / 1,351,106,560 B (real C1), 25.907 s / 1,351,106,560 B (guarded run). No
+  rich function exceeded the 16 KiB per-function stride (a `g_fn_finish`
+  overflow would have failed the compile; none occurred). Target geometry is
+  the 641..900 tier: `__TEXT` 14,876,672, `__text` 14,747,664, 3,632 pages,
+  CD 116,323, SB 116,343, sig 131,072, `__LINKEDIT` vmaddr 4,309,843,968 /
+  fileoff 14,876,672.
+- **Tier A0 audit of the rich target.** codesign strict pass, tamper-exec -9,
+  `dylibs=[]`, `undefined_symbols=[]`, `artifact_string_findings=[]`, 0
+  source findings, errors `[]`, 7 expected load commands, 900-tier geometry
+  exact (`__TEXT`/`__text` 14,876,672/14,747,664, 3,632 slots, codeLimit=
+  dataoff 14,876,672, datasize 131,072, `__LINKEDIT` 4,309,843,968 /
+  14,876,672 / 131,072, own hashes valid).
+- **Smoke (clean env, themis-run 2048 MiB).** Valid 73 B module: exit 0,
+  0.131 s, RSS 720,896 B, writes exact 73 B
+  `{"diagnostic_codes":[],"diagnostics":[],"ok":true,"schema_version":"1.2"}`
+  (SHA-256 `586b38dc...`). Type-error module (`ret "not an int"` in an `Int`
+  function): exit 0, 0.028 s, 32,768 B, writes 548 B JSON `ok:false` with
+  `diagnostic_codes:["TYP-RETURN-MISMATCH"]` and one diagnostic
+  (`line 3:9: TYP-RETURN-MISMATCH: expected Int, found Text`; SHA-256
+  `c9f23997...`). CLI negatives: no args -> exit 1; missing input -> exit 1
+  with no output. This exercises argv/source-read/`check_program`/allocation/
+  `rt_write_file`; it is not TIR production.
+- **Fixed point, chain, revalidation.** C1 = C2 = C3 `047d5ee5...`; Tier A0
+  audits of C1/C2/C3 ok. C0'->C1 3.74-3.78 s / 258-261 MB; C1->C2 2.68-2.69 s
+  / 346-349 MB; C2->C3 2.69-2.73 s / 346-375 MB. Real `option-a` chain PASS
+  (`option-a-candidate-chain`, mock=False, release_evidence=False), 40
+  fixture stage runs, 40 app audits, 83 clean-env checks, hashes match,
+  24.64-26.66 s. Revalidation (`OPTION-A-S36-REVALIDATION.json`): S31 34/34,
+  S32 16/16, S33a 8/8 (300..512 pins unchanged), S33b 9/9 (513..640 pins
+  unchanged), S34 6/6 (280/512/640 pins unchanged), S35 8/8 (641/700/800/860/
+  900 pins unchanged, all 15,007,744 B, compiled twice each); every negative
+  901 exit 1, no artifact, 32,768 B RSS. The S35 guarded runner's baked pins
+  hash the S35 source/C0'/C1 and remain historical for that slice.
+- **Pins.** S `142,676 B / 2,461 lines / 280 functions` `872578d4...`; C0'
+  `1,429,024 B` `f7f8eb23...`; C1 = C2 = C3 `4,767,744 B` `047d5ee5...`;
+  assembled rich source `406,594 B` `eb2f8f32...`; rich target `15,007,744 B`
+  `067db319...`; rich source unchanged `404,716 B` `145363b0...`.
+- **Remaining / not claimed.** Rich `rt_output_open_path_raw`/
+  `rt_output_append_raw`/`rt_output_close_raw` are local `ret 0` stubs, so
+  `compile_program` writes no TIR and TIR production/equivalence is **not**
+  claimed; real four-stream output contract/CLI and rename; export table/
+  dispatch ABI (`themis_main` is a generated wrapper; rich exports stay
+  internal); Option A full-V1 front end/imports/stdlib; self-contained
+  TIR-to-native backend (the rich compiler emits TIR only; stage0/LLVM builds
+  it); R7/R8 pending; S28 audits remain `7433c64f`/`60f0727a`; no 0.9.0
+  release docs or gap doc rewritten; `release_evidence=false`.

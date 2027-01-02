@@ -287,6 +287,20 @@ Update bootstrap/spec/release docs and recorded results at freeze. Retire the
 Option A bridge only after real modules/imports replace it. No full V1 or fully
 self-contained claim before S4 green.
 
+**S36 status note (2027-01-02, candidate only).** Option A's S36 C1 compiled the
+unmodified rich `selfhost/compiler.themis` (with a generated `themis_main`
+wrapper; 864 functions, 641..900 tier) to a 15,007,744 B Tier A0 target
+(SHA-256 `067db319...`), 25.907 s / 1,351,106,560 B RSS under the guarded
+3072 MiB protocol, and its clean-env `check_program` smoke returned real JSON.
+This retires the "rich source not compiled" blocker for the Option A bridge
+only: `compile_program` TIR production is still not claimed because the rich
+`rt_output_*` sinks are local `ret 0` stubs, a real four-stream output
+contract/CLI and export table/dispatch ABI are open, Option A remains an
+A-0-subset compiler (not full V1/imports/stdlib), and the TIR-to-native
+backend, real modules and clean-VM (R8) closure remain S3/S4 work. See
+`selfhost/selfcontained/OPTION-A.md` section 40 and
+`tests/selfcontained/OPTION-A-S36-GUARDED-RESULTS.json`.
+
 ## 4. Multi-file selfhost build readiness (bridge now, imports later)
 
 Implemented now: `tests/selfhost/run_workspace_suite.py` + fixture. Stage0

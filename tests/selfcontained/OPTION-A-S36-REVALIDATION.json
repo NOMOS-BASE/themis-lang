@@ -1,0 +1,90 @@
+{
+  "fail_closed_boundary": {
+    "901_functions": "exit 1, no artifact, 32,768 B RSS in every runner"
+  },
+  "host": {
+    "free_percent": "64-65",
+    "load1_range": "2.27-3.02",
+    "swap_unchanged": true,
+    "swap_used_mb": 1494.06
+  },
+  "method": "Each runner was invoked serially in the S36 evidence session after host preflight (free% >= 55, swap <= 2000 MB, load1 <= 4.0, available >= limit + max(512 MiB, limit/4)); heavy compiles ran under themis-run --memory-preflight refuse --memory-metric rss --memory-report. Work directories were scratch dirs and are recorded as ./work/<name> placeholders; --compiler is the S36 C1 built by run_option_a_s36_guarded.py. S31/S32 rebuild C0' from S36 S (no --compiler option).",
+  "ok": true,
+  "pins": {
+    "c0_prime": {
+      "bytes": 1429024,
+      "sha256": "f7f8eb23944d6679fa4e106943deb85ed06e3485ecf9cbfe902d5e065ef5149a"
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "047d5ee5eb3fa736f88f253b0b5cd4178ccce2903262bbffd65f43e8fd800a02"
+    }
+  },
+  "qualification": "Candidate/experimental subset evidence only; release_evidence=false; R7/R8 pending. These re-runs establish that the S36 generic stack fixes are output-preserving for all existing probe/fixture targets; they do not add a new tier or change the fail-closed boundary (still >900 functions).",
+  "runs": [
+    {
+      "cases": 34,
+      "command": "python3 tests/selfcontained/run_option_a_s31_test.py --work-dir ./work/s31test",
+      "compiler": "C0' rebuilt from S36 S",
+      "failures": 0,
+      "notes": "fixture pins (hello_write, argv_fs, text_concat, call_record_arg, string_escapes, backslash_literal, unicode_escapes, big_fn, many_fns, negatives) unchanged; includes the 8-position g_find_text and escape pins",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s31_test.py"
+    },
+    {
+      "cases": 16,
+      "command": "python3 tests/selfcontained/run_option_a_s32_test.py --work-dir ./work/s32test",
+      "compiler": "C0' rebuilt from S36 S",
+      "failures": 0,
+      "notes": "16 cases: 15 fixtures + rich_source_shape (rich source 860 declarations, not compiled by S32)",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s32_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s33_test.py --compiler ./C1.macho --work-dir ./work/s33test",
+      "compiler": "S36 C1 047d5ee5...",
+      "failures": 0,
+      "notes": "300/400/450/500/512 functions: targets 8,601,600 B, pins unchanged (21180891/60cfdf38/ea37467f/452a36b2/4822610b); negative 901 exit 1, no artifact; probe RSS 442286080/464764928/528990208/564510720/535986176 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33_test.py"
+    },
+    {
+      "cases": 9,
+      "command": "python3 tests/selfcontained/run_option_a_s33b_test.py --compiler ./C1.macho --work-dir ./work/s33btest",
+      "compiler": "S36 C1 047d5ee5...",
+      "failures": 0,
+      "notes": "513/540/560/576/600/640 functions: targets 10,715,136 B, pins unchanged (52d30b73/4c4575c5/f0583cf1/fe0e28a1/f29a9a19/b4bbc1fc); negative 901 exit 1, no artifact; probe RSS 634699776/646643712/663339008/710443008/723435520/756809728 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33b_test.py"
+    },
+    {
+      "cases": 6,
+      "command": "python3 tests/selfcontained/run_option_a_s34_test.py --compiler ./C1.macho --work-dir ./work/s34test",
+      "compiler": "S36 C1 047d5ee5...",
+      "failures": 0,
+      "notes": "280/512/640 functions: targets 4,767,744 / 8,601,600 / 10,715,136 B, pins unchanged (a2c4f0b3/4822610b/b4bbc1fc); negative 901 exit 1, no artifact; probe RSS 289734656/574373888/727777280 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s34_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s35_test.py --compiler ./C1.macho --work-dir ./work/s35test",
+      "compiler": "S36 C1 047d5ee5...",
+      "failures": 0,
+      "notes": "641/700/800/860/900 functions, each compiled twice: targets 15,007,744 B, pins unchanged (88b71f8b/81cdd893/efa176fb/39f5c580/6a1383ed), deterministic; negative 901 exit 1, no artifact; first/second RSS 982761472/987234304, 1022853120/1022853120, 1053343744/1040285696, 1103233024/1105838080, 1156415488/1156415488 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s35_test.py"
+    }
+  ],
+  "schema": "themis.option_a_s36_revalidation.v1",
+  "slice": "S36 revalidation of existing S31/S32/S33a/S33b/S34/S35 runners with the S36 C1 (and C0' rebuilt from S36 S for S31/S32)",
+  "source": {
+    "bytes": 142676,
+    "functions": 280,
+    "lines": 2461,
+    "path": "selfhost/selfcontained/option_a/compiler.themis",
+    "sha256": "872578d4b54e40c48762ce70e217f906b542af4b16ccab6239ba74066c9bcb6e"
+  },
+  "target_pins_byte_identical": true
+}

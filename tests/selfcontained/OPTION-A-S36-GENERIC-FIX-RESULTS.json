@@ -1,0 +1,227 @@
+{
+  "compiler": {
+    "bytes": 4767744,
+    "path": "./C1.macho",
+    "sha256": "047d5ee5eb3fa736f88f253b0b5cd4178ccce2903262bbffd65f43e8fd800a02"
+  },
+  "failures": [],
+  "notes": [
+    "scan_end and lines_end are deliberately separate: scan_end is a 400,836 B / 413-line source that only mentions rt_* at the end (the whole-source byte-scan crash); lines_end is a 43,836 B / 6,213-line source that only mentions rt_* at the end (the per-line skip-walk crash). Both produce the same target pin because comment-only differences do not change emitted code.",
+    "scan_top is the control: the same 400,836 B content with rt_* at the top, which already compiled before the fixes; its target pin differs only because the function order (themis_main first vs last) differs.",
+    "The probes are generated deterministically by this runner; no generated large source is committed."
+  ],
+  "ok": true,
+  "probes": [
+    {
+      "compiles": [
+        {
+          "artifact_bytes": 1064960,
+          "artifact_sha256": "d36099eb200ef13101b2fcc4f4e422f588eda2043860d97aaeaf2fd81f07162d",
+          "duration_s": 0.273,
+          "exit_status": 0,
+          "host_after": {
+            "available_bytes": 6383190016,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "host_before": {
+            "available_bytes": 6383321088,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "preflight_failures": [],
+          "rss_bytes": 35340288,
+          "run": "first",
+          "stderr_tail": "",
+          "stop_reasons": []
+        },
+        {
+          "artifact_bytes": 1064960,
+          "artifact_sha256": "d36099eb200ef13101b2fcc4f4e422f588eda2043860d97aaeaf2fd81f07162d",
+          "duration_s": 0.283,
+          "exit_status": 0,
+          "host_after": {
+            "available_bytes": 6382682112,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "host_before": {
+            "available_bytes": 6382551040,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "preflight_failures": [],
+          "rss_bytes": 37535744,
+          "run": "second",
+          "stderr_tail": "",
+          "stop_reasons": []
+        }
+      ],
+      "kind": "whole-source byte scan (rt_* only at end, 400,836 B)",
+      "name": "scan_end",
+      "ok": true,
+      "source_bytes": 400836,
+      "source_lines": 413,
+      "source_sha256": "fa94156967deeeec4497576cd951c6bbdd6a614244825493805393195f2fa09e"
+    },
+    {
+      "compiles": [
+        {
+          "artifact_bytes": 1064960,
+          "artifact_sha256": "d36099eb200ef13101b2fcc4f4e422f588eda2043860d97aaeaf2fd81f07162d",
+          "duration_s": 0.164,
+          "exit_status": 0,
+          "host_after": {
+            "available_bytes": 6382567424,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "host_before": {
+            "available_bytes": 6382600192,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "preflight_failures": [],
+          "rss_bytes": 45744128,
+          "run": "first",
+          "stderr_tail": "",
+          "stop_reasons": []
+        }
+      ],
+      "kind": "per-line skip walk (rt_* only at end, 6,213 lines)",
+      "name": "lines_end",
+      "ok": true,
+      "source_bytes": 43836,
+      "source_lines": 6213,
+      "source_sha256": "e7a4a1328d175354a62a4e6b19f96bc0ea85e0ebaed6fea872869c2a2b7f99c7"
+    },
+    {
+      "compiles": [
+        {
+          "artifact_bytes": 1064960,
+          "artifact_sha256": "da44691f7e3ed67b786b49d14dcb5742bba0bc30315010092b79bc0f5f250f31",
+          "duration_s": 0.212,
+          "exit_status": 0,
+          "host_after": {
+            "available_bytes": 6382108672,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "host_before": {
+            "available_bytes": 6382551040,
+            "free_percent": 65,
+            "load1": 2.76,
+            "load15": 2.88,
+            "load5": 2.8,
+            "swap": "vm.swapusage: total = 3072.00M  used = 1494.06M  free = 1577.94M  (encrypted)",
+            "swap_used_mb": 1494.06,
+            "total_bytes": 17179869184
+          },
+          "preflight_failures": [],
+          "rss_bytes": 33964032,
+          "run": "first",
+          "stderr_tail": "",
+          "stop_reasons": []
+        }
+      ],
+      "kind": "control (rt_* at top)",
+      "name": "scan_top",
+      "ok": true,
+      "source_bytes": 400836,
+      "source_lines": 413,
+      "source_sha256": "efaaeb28835ae1abbb21bb434acc48d4cc7cf1771e525a2de3539d5a89b52c6d"
+    }
+  ],
+  "qualification": "Candidate/experimental A-0 subset evidence only; release_evidence=false; R7/R8 remain pending; the rich target is compiled by run_option_a_s36_guarded.py, not here.",
+  "schema": "themis.option_a_s36_generic_fix_results.v1",
+  "slice": "S36 generic stack fixes (line-based whole-source flags; header-advance skip walk)",
+  "static": {
+    "assembler": {
+      "assembled_bytes": 406594,
+      "assembled_function_declarations": 864,
+      "assembled_lines": 6277,
+      "assembled_sha256": "eb2f8f32ffc6fd30b9adf31087171416d4661bc08e5695e2fc2a3060c53498e7",
+      "exit": 0,
+      "expected_target_bytes": 15007744,
+      "ext_expected": true,
+      "ok": true,
+      "out_bytes": 406594,
+      "out_sha256": "eb2f8f32ffc6fd30b9adf31087171416d4661bc08e5695e2fc2a3060c53498e7",
+      "rich_source_unchanged": true,
+      "tier": "641..900",
+      "wrapper_bytes": 1878,
+      "wrapper_calls_check_program": true,
+      "wrapper_functions": [
+        "s36_pow2_step",
+        "s36_pow2_text",
+        "s36_text_from",
+        "themis_main"
+      ],
+      "wrapper_mentions_rt": true
+    },
+    "failures": [],
+    "forbidden_old_whole_source_scans": [],
+    "markers": {
+      "fn g_emit_next_hdr (src: Text, pos: Int, allocator heap: Allocator) -> g_line effects memory_mutate do": true,
+      "fn g_find_line (t: Text, lit: Text, pos: Int, allocator heap: Allocator) -> Int effects memory_mutate do": true,
+      "let ext: Bool = (g_find_line(src, \"rt_argc\", 0, heap) ge 0) or (g_find_line(src, \"rt_argv_into\", 0, heap) ge 0) or (g_find_line(src, \"rt_read_file\", 0, heap) ge 0) or (g_find_line(src, \"rt_write_file\", 0, heap) ge 0)": true,
+      "let hasrec: Bool = (text_len(tabs.rtab) gt 0) or (g_find_line(src, \"record \", 0, heap) ge 0)": true,
+      "let hasrt: Bool = g_find_line(src, \"rt_\", 0, heap) ge 0": true,
+      "let l: g_line = if pos ge n then { text: \"\", next: pos, eof: true } else g_emit_next_hdr(src, pos, heap)": true,
+      "ret { code: \"\", next: pos, ok: false }": true
+    },
+    "ok": true,
+    "rich_source": {
+      "bytes": 404716,
+      "export_fn": 2,
+      "function_declarations": 860,
+      "lines": 6242,
+      "path": "selfhost/compiler.themis",
+      "sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346"
+    },
+    "schema": "themis.option_a_s36_generic_fix_results.v1",
+    "source": {
+      "bytes": 142676,
+      "functions": 280,
+      "lines": 2461,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "872578d4b54e40c48762ce70e217f906b542af4b16ccab6239ba74066c9bcb6e"
+    }
+  },
+  "stop_reasons": []
+}

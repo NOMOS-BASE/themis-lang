@@ -105,8 +105,19 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn sha_finish (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state) -> sha_state effects none do
     ret { h0: sha_mask(st.h0 add a), h1: sha_mask(st.h1 add b), h2: sha_mask(st.h2 add c), h3: sha_mask(st.h3 add d), h4: sha_mask(st.h4 add e), h5: sha_mask(st.h5 add f), h6: sha_mask(st.h6 add g), h7: sha_mask(st.h7 add h) }
   end
-  fn sha_next_w (ring: sha_ring) -> Int effects none do
-    ret sha_mask(sha_l1(ring.w14) add sha_l0(ring.w1) add ring.w0 add ring.w9)
+  // S36 generic stack fix: whole-source existence flags are checked line by
+  // line. For newline-free patterns this yields the same first index as
+  // g_find_text(t, lit, 0) (or -1), but recursion depth is bounded by the line
+  // count instead of bytes/8. g_find_text stays for single lines and tables;
+  // the 404 KB rich source is within the line-walk budget but its 406 KB
+  // byte scan was not (the first S36 guarded attempt crashed in g_find_text).
+  fn g_find_line (t: Text, lit: Text, pos: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(t)
+      let l: g_line = g_next_line(t, pos, heap)
+      let p: Int = g_find_text(l.text, lit, 0)
+      ret if p ge 0 then pos add p else if l.next le pos then 0 sub 1 else if l.next ge n then 0 sub 1 else g_find_line(t, lit, l.next, heap)
+    end
   end
   // S34: 8 SHA-256 rounds per recursive call. The message schedule is computed
   // from the group's incoming ring with a direct sliding window (no per-step
@@ -2295,26 +2306,28 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret g_fn_lines(src, pos, s0, 0, heap)
     end
   end
-  fn g_emit_fn_at (src: Text, l: g_line, t: Text, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
-    region rb alloc heap do
-      let h: g_hdr = g_hdr(t, heap)
-      let entry: Int = g_lookup(table, h.name, heap)
-      let fit: Bool = h.ok and (entry ge 0) and (h.count eq (entry rem 16))
-      let f: g_fnres = if fit then g_emit_fn(src, l.next, h, entry div 16, table, ctx, heap) else { code: "", next: l.next, ok: false }
-      ret if f.ok then g_emit_functions(src, f.next, table, c2(acc, f.code, heap), ctx, heap) else { code: "", next: f.next, ok: false }
-    end
-  end
-  fn g_emit_functions (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  // S36 generic stack fix: advance to the next function header without keeping
+  // one large g_emit_chunk frame per skipped body line. g_emit_chunk now uses
+  // one frame per header (at most 900 in the wide tiers) and this small helper
+  // recurses only across the lines of one function/comment gap. Same headers
+  // in the same order => identical emitted code for every existing source.
+  fn g_emit_next_hdr (src: Text, pos: Int, allocator heap: Allocator) -> g_line effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(src)
-      ret if pos ge n then { code: acc, next: pos, ok: true } else g_emit_fn_line(src, pos, table, acc, ctx, heap)
+      let l: g_line = if pos ge n then { text: "", next: pos, eof: true } else g_next_line(src, pos, heap)
+      let t: Text = g_trim(l.text, heap)
+      ret if (pos ge n) or (l.next le pos) then l else if g_is_header(t) then l else g_emit_next_hdr(src, l.next, heap)
+    end
+  end
+  // Dead legacy sequential emitters (kept so S stays at 280 functions).
+  fn g_emit_functions (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+    region rb alloc heap do
+      ret { code: "", next: pos, ok: false }
     end
   end
   fn g_emit_fn_line (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
-      let l: g_line = g_next_line(src, pos, heap)
-      let t: Text = g_trim(l.text, heap)
-      ret if g_is_header(t) then g_emit_fn_at(src, l, t, table, acc, ctx, heap) else if l.next le pos then { code: acc, next: l.next, ok: true } else g_emit_functions(src, l.next, table, acc, ctx, heap)
+      ret { code: "", next: pos, ok: false }
     end
   end
   fn g_prescan (src: Text, pos: Int, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
@@ -2347,7 +2360,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_emit_chunk (src: Text, pos: Int, table: Text, lo: Int, hi: Int, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(src)
-      let l: g_line = if pos ge n then { text: "", next: pos, eof: true } else g_next_line(src, pos, heap)
+      let l: g_line = if pos ge n then { text: "", next: pos, eof: true } else g_emit_next_hdr(src, pos, heap)
       let t: Text = g_trim(l.text, heap)
       let ish: Bool = g_is_header(t)
       let h: g_hdr = if ish then g_hdr(t, heap) else { name: "", env: ";", count: 0, ok: false, tenv: ";", types: "", retty: "" }
@@ -2376,9 +2389,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let mlen: Int = g_line_end(src, 0, text_len(src))
       let mnext: Int = if mlen lt text_len(src) then mlen add 1 else text_len(src)
       let st: g_strtab = g_scan_strings(src, mnext, "", "", 0, heap)
-      let hasrt: Bool = g_find_text(src, "rt_", 0) ge 0
-      let hasrec: Bool = (text_len(tabs.rtab) gt 0) or (g_find_text(src, "record ", 0) ge 0)
-      let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
+      let hasrt: Bool = g_find_line(src, "rt_", 0, heap) ge 0
+      let hasrec: Bool = (text_len(tabs.rtab) gt 0) or (g_find_line(src, "record ", 0, heap) ge 0)
+      let ext: Bool = (g_find_line(src, "rt_argc", 0, heap) ge 0) or (g_find_line(src, "rt_argv_into", 0, heap) ge 0) or (g_find_line(src, "rt_read_file", 0, heap) ge 0) or (g_find_line(src, "rt_write_file", 0, heap) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
       // S35 tiers on the wide path only (big/narrow selection is unchanged):
