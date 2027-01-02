@@ -1,0 +1,538 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 377536,
+      "compiler_sha256": "a174577b2a5f88c099e96bbfde312de46cc4cb13010149c3cd7ece5c81fa8e02",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 52176,
+      "source_sha256": "f41f3fedb022f4c48854fc85d00da0ca45ff8175647c6de64e4b58abcee7fc48"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "kind": "ok",
+      "name": "ret42",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "tests/selfcontained/option_a/ret42.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "483841854e5bb733fd067d43a8f98f2193fb6a3618d18038223405e88e9bcc9e",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 7,
+      "kind": "ok",
+      "name": "ret7",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "0f97c562f88afe8ffc5688c5465e3ca0290e4e29379e1039e94a10adfa8727c9",
+      "source": "tests/selfcontained/option_a/ret7.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "6fb2d582d59f53f3254924e6e3f88a627d8511f4635669de8b97298904d4d21c",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 7,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 40,
+      "kind": "ok",
+      "name": "arith",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "bf00ec586f58e76502bcbddc9128c506aac6b4b0d47716b55a0930a4672e29c4",
+      "source": "tests/selfcontained/programs/arith.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "6e65b6c34c18b48edd14fbc43cf89360e36380df70ff49420e70c3661888c645",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 40,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "kind": "ok",
+      "name": "cmp",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "693a2f4e73fe9d742792c6982f65ff22083d258c1fa3ba590b1210264c5e08a1",
+      "source": "tests/selfcontained/programs/cmp.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "1c0f208dad36acb028a456f54947db50535e78d31d2723447d6c88657ee98d92",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 10,
+      "kind": "ok",
+      "name": "if",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "dc33419a6d4f06d2e285d2f24af0abb29ab6e56069cff2556307a026a2d0eb37",
+      "source": "tests/selfcontained/programs/if.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "62c0dfb3484aca67c5c8742a8db0d9419ff433efa535a849f8b4b264e1b85a13",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 10,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 26,
+      "kind": "ok",
+      "name": "call2",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "c15e4a3235f740e9bcd2380555f085edd90875bc9c75c1c136736b81e1d96d5e",
+      "source": "tests/selfcontained/programs/call2.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "899ad8f5faff08c39372a4d24f78218bf61f9d8988f0af75c4599891eb4e4902",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 26,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 55,
+      "kind": "ok",
+      "name": "fib",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "14cd7b3404df540d2e574fab837bca73e6c24c93e151789dd60534de1260bae2",
+      "source": "tests/selfcontained/programs/fib.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "931570c5307773adc25486a6fbc4afdf31a48c9633bfe29c944fc795c6c6768b",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 55,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 251,
+      "kind": "ok",
+      "name": "negative",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "eab333c8065371282aaef85a200b52b810c566dc5725413d87c8e9ac5d30019b",
+      "source": "tests/selfcontained/programs/negative.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "e1454462ff713a4e07521d15ef34ef71f48944b0665278638e9ea259ef068f9a",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 251,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "kind": "ok",
+      "name": "divrem",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "c8b546c7273b7c065915af6b51f517675b50e5f140502843132022fcd306d8b3",
+      "source": "tests/selfcontained/programs/divrem.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "0a1c78aa390d5e6818188c9de6c142d09f7726213c52455be68764e7e7e35402",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "kind": "ok",
+      "name": "bool_ops",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "12979d2663c6817e9edd06d8466fb22eb0ccbff19a38ff511518d2e71bc33348",
+      "source": "tests/selfcontained/option_a/bool_ops.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "e726f540ef011f6a2a2ab1b99cf4555d3b5998522db45e43ee7c973e8f76bb65",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "kind": "ok",
+      "name": "hello",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "examples/hello.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "147900bd924f70f88c372a358cc6262cfaa7768c2f2ff0a8071cafea41dc43cd",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "kind": "fail",
+      "name": "neg_unsupported",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_unsupported.themis",
+      "source_sha256": "9e66ec829c402465f5d391a57d18d770ebf9b5f9707f6e154d1e1cf00eab786d"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "kind": "fail",
+      "name": "neg_no_main",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_no_main.themis",
+      "source_sha256": "376a5762b5355c1c23971b90dffc0d4eafb8a6d5e0126c77150497ebf3acad21"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "kind": "fail",
+      "name": "neg_bad_expr",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_bad_expr.themis",
+      "source_sha256": "3586defbf362d70fc02d8328d21908776517cb4f51f22ca6cac5a8ddba6a040e"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "kind": "fail",
+      "name": "empty_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "kind": "fail",
+      "name": "missing_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "bad_args",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s3_results.v1",
+  "slice": "S3 tiny-core codegen G: ret/let/Int/Bool/arithmetic/comparison/not/if/local calls/recursion/div/rem/and/or; targets Tier A0; not self-compiling, no C1/C2/C3 claim"
+}

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Option A Slice S2 tests: stage0-seeded C0' harness and minimal signed Mach-O CLI.
+"""Option A Slice S2 tests: stage0-seeded C0' harness and CLI contract.
 
 Builds the Option A bootstrap seed compiler C0' with scripts/build_option_a_compiler.py
 (stage0 themis-lower/themis-build + clang; seed only), runs C0' in stripped
 environments on Option A fixtures, audits and executes the emitted targets,
 checks determinism and fail-closed cases, and records OPTION-A-S2-RESULTS.json.
 
-S2 emits a fixed minimal signed Mach-O (16,640 B) whose entry exits 42; the
-source is read and required non-empty but is not yet code-generated. This is
-not a C1/C2/C3 claim; see selfhost/selfcontained/OPTION-A.md.
+The S2 CLI contract checks (compile <source> -o <output>, stripped-env run,
+determinism, audit, exit 42 for hello/ret42, fail-closed missing/empty/bad
+args) remain valid; since S3 the targets are real tiny-core codegen outputs
+(16,640 B) rather than a fixed target. Not a C1/C2/C3 claim; see
+selfhost/selfcontained/OPTION-A.md.
 """
 
 from __future__ import annotations
@@ -171,7 +173,7 @@ def main() -> int:
     ok = not failures
     record = {
         "schema": "themis.option_a_s2_results.v1",
-        "slice": "S2 stage0-seeded C0' harness + minimal signed Mach-O CLI (fixed ret 42 target); not a compiler codegen, no C1/C2/C3 claim",
+        "slice": "S2 stage0-seeded C0' harness + CLI contract checks (targets now produced by S3 tiny-core codegen; re-run after S3); no C1/C2/C3 claim",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "c0_seed": {
             "stage0_built": True,

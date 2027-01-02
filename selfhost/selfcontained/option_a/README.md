@@ -1,9 +1,9 @@
-# Option A probes (Slice S1: runtime substrate)
+# Option A probes and compiler slices (S1-S3)
 
-See [`../OPTION-A.md`](../OPTION-A.md) for the plan. These probes are **not a
-compiler** and make no C1/C2/C3 claim; they validate the exact target-runtime
-primitives the compact compiler and the stage0-seeded C0' host bindings must
-share.
+See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
+target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
+tiny-core codegen. Nothing here is a self-compiling compiler; no C1/C2/C3
+claim.
 
 | Probe | What it proves | Expected |
 |-------|----------------|----------|
@@ -73,3 +73,33 @@ C0' seed dependencies (allowed for C0' only): stage0 `themis-lower` /
 `themis-build`, `/usr/bin/clang`, ld64/libSystem, `seed_runtime.c`/`.s`.
 Targets emitted by C0' are Tier A0 clean (dyld + LC_MAIN + ad-hoc signature,
 no LC_LOAD_DYLIB, no undefined symbols); C1/C2/C3 are not claimed until S5.
+
+## S3: tiny-core codegen G (landed)
+
+`compiler.themis` now contains G: a line-oriented parser for `fn`/`let`/`ret`
+and expressions (`not`, `add/sub/mul/div/rem`, comparisons, `and`/`or`,
+`if then else`, local calls, recursion), plus direct ARM64 codegen into the
+ported SHA-256 + `emit_image16k` path. Layout: 16,640 B signed target; entry
+startup at code offset 0; function fid at `16 + fid*1024`; <=14 functions,
+<=1024 B/function; 40 B prologue; 16 B value slots; fixed-slot call/branch
+deltas with no patching. Accepted source is the Int/Bool tiny core only:
+Text, records, runtime calls, assignments, loops and imports fail closed.
+
+Fixtures under `tests/selfcontained/option_a/`: `ret42.themis`, `ret7.themis`,
+`bool_ops.themis`, and negatives `neg_unsupported.themis` (Text),
+`neg_no_main.themis`, `neg_bad_expr.themis`; C0 fixtures
+`tests/selfcontained/programs/{arith,cmp,if,call2,fib,negative,divrem}.themis`
+and `examples/hello.themis` are compiled by C0' as real codegen tests.
+
+Tests: `tests/selfcontained/run_option_a_s3_test.py` 17/17 pass
+(`OPTION-A-S3-RESULTS.json`), and `run_option_a_s2_test.py` 5/5 still passes
+with the S3-produced targets (targets are 16,640 B; exit 42 for hello/ret42).
+
+S3 artifacts: C0' 377,536 B sha256
+`a174577b2a5f88c099e96bbfde312de46cc4cb13010149c3cd7ece5c81fa8e02`
+(stage0/clang seed, non-gating); targets: ret42/hello `d1ef766a...`, ret7
+`0f97c562...`, arith `bf00ec58...`, cmp `693a2f4e...`, if `dc33419a...`,
+call2 `c15e4a32...`, fib `14cd7b34...`, negative `eab333c8...`, divrem
+`c8b546c7...`, bool_ops `12979d26...` (all 16,640 B, Tier A0 audit PASS,
+tamper killed). S3 does not support Text/runtime calls/records and does not
+compile its own source; S4 grows G and scales the layout, S5 reaches C1/C2/C3.

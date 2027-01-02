@@ -227,13 +227,13 @@ tool (`nm -u` empty). **No C1/C2/C3 fixed point is claimed.**
 **C1 blockers (updated after the extended-subset milestone):**
 
 1. The front end still rejects the current compiler source: `compile-tir` on
-   the combined emitter + front end + driver source (167,498 B) exits 1 with no
+   the combined emitter + front end + driver source (179,320 B) exits 1 with no
    TIR. A failure-position diagnostic scan is the next slice; expected
    remaining syntax gaps are additional `match`/Option shapes, `while`/loops,
    and any record/`and`/`or` corner case the scan reports.
-2. Backend capacity/layout: the current compiler source (167,498 B combined
-   source) has 377 functions, 2,559 blocks, 46 blocks in one function, 14 record
-   declarations, max 14 parameters and 3,012,388 B of stage0 TIR (independently
+2. Backend capacity/layout: the current compiler source (179,320 B combined
+   source) has 389 functions, 2,631 blocks, 46 blocks in one function, 14 record
+   declarations, max 14 parameters and 3,130,876 B of stage0 TIR (independently
    reproduced by the audit stream). The current
    fixed layout (48,128 B code, 384 B/slot, 16 slots per function, 16 blocks
    per function, 500 value slots, 1 MiB input) allows at most 6 functions per

@@ -1,0 +1,5 @@
+module m id "option_a.ret7" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 7
+  end
+end

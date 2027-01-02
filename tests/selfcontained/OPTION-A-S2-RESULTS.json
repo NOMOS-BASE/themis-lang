@@ -2,14 +2,14 @@
   "c0_seed": {
     "build": {
       "bootstrap_recursion_budget": 4000000,
-      "compiler_bytes": 154880,
-      "compiler_sha256": "72cec2473279f1c6dc7205e4fa2688315cfe25bd1a22c2c3ef5bfdbde861fb7f",
+      "compiler_bytes": 377536,
+      "compiler_sha256": "a174577b2a5f88c099e96bbfde312de46cc4cb13010149c3cd7ece5c81fa8e02",
       "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
       "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
       "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
       "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
-      "source_bytes": 18712,
-      "source_sha256": "ecfdbb8b8f09406704bd1d7fd1038bae8baa7f671d2b97b7e736a6e58604f160"
+      "source_bytes": 52176,
+      "source_sha256": "f41f3fedb022f4c48854fc85d00da0ca45ff8175647c6de64e4b58abcee7fc48"
     },
     "gating": false,
     "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
@@ -41,7 +41,7 @@
       "name": "hello",
       "ok": true,
       "second_compile_exit": 0,
-      "sha256": "e3543a3d0dfa4bc796248fe2af21b7bb271c32fa0914aaf34f0ab8b3baec58e0",
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
       "source": "examples/hello.themis",
       "source_scan_findings": 0,
       "source_sha256": "147900bd924f70f88c372a358cc6262cfaa7768c2f2ff0a8071cafea41dc43cd",
@@ -77,7 +77,7 @@
       "name": "ret42",
       "ok": true,
       "second_compile_exit": 0,
-      "sha256": "e3543a3d0dfa4bc796248fe2af21b7bb271c32fa0914aaf34f0ab8b3baec58e0",
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
       "source": "tests/selfcontained/option_a/ret42.themis",
       "source_scan_findings": 0,
       "source_sha256": "483841854e5bb733fd067d43a8f98f2193fb6a3618d18038223405e88e9bcc9e",
@@ -138,5 +138,5 @@
   "ok": true,
   "plan": "selfhost/selfcontained/OPTION-A.md",
   "schema": "themis.option_a_s2_results.v1",
-  "slice": "S2 stage0-seeded C0' harness + minimal signed Mach-O CLI (fixed ret 42 target); not a compiler codegen, no C1/C2/C3 claim"
+  "slice": "S2 stage0-seeded C0' harness + CLI contract checks (targets now produced by S3 tiny-core codegen; re-run after S3); no C1/C2/C3 claim"
 }

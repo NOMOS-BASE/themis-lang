@@ -1,9 +1,11 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status:** plan + **Slice S1 landed** (runtime substrate) + **Slice S2 landed**
-(stage0-seeded C0' harness and minimal signed Mach-O CLI: `option-a-compiler`
-reads argv/source and emits a fixed 16,640 B signed target exiting 42; tested
-and audited). S3 (real tiny-core codegen) is next. **No C1/C2/C3 claim.**
+**Status:** plan + **S1 landed** (runtime substrate) + **S2 landed** (stage0-
+seeded C0' harness and CLI) + **S3 landed** (tiny-core codegen G: C0' compiles
+`ret`/`let`/Int/Bool/arithmetic/comparison/`not`/`if`/local calls/recursion to
+audited 16,640 B Tier A0 targets whose exit status follows the source). S4
+(grow G to Text/runtime/records and to S itself; scale the image layout) is
+next. **No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -50,8 +52,8 @@ Why this loop:
 - The existing b15b8fd driver C0 cannot compile any real compiler: its fixed
   layout allows **6 functions, 16 blocks/function, 384 B/block, 48,128 B code,
   500 value ids/function, 16 KiB string pool**. The current compiler source
-  alone measures 389 functions / 2,628 blocks / max 46 blocks per function /
-  max 850 value ids in a function / 3,129,770 B TIR. Raising those caps in the
+  alone measures 389 functions / 2,631 blocks / max 46 blocks per function /
+  max 850 value ids in a function / 3,130,876 B TIR. Raising those caps in the
   old generic TIR emitter is possible but is not required for Option A: the
   compact compiler emits its own layout with its own codegen.
 - `C0'` and `C1` are the same source S with the same deterministic codegen G.
@@ -187,12 +189,12 @@ compiler actually needs:
 | block size | 384 B | - | 384 B |
 | code area | 48,128 B | - | ~1.58 MB (16+128*32 slots x 384 B) |
 | max value id/function | 500 | max 850; p99 266; 2 fns >500 | <=500 (each function written small) |
-| pool / input | 16 KiB / 1 MiB | source 178,956 B | 32 KiB / 1 MiB |
+| pool / input | 16 KiB / 1 MiB | source 179,320 B | 32 KiB / 1 MiB |
 | frame | 8 KiB / 12 KiB fixed | - | per-function few hundred B-4 KiB (backpatched) |
 | recursion | stack-limited by 12 KiB frames | - | chunked recursion + small frames |
 
-Measured on the current 178,956 B combined driver source (stage0
-`themis-lower --json`): 3,129,770 B TIR, 389 functions, 2,628 blocks, max 46
+Measured on the current 179,320 B combined driver source (stage0
+`themis-lower --json`): 3,130,876 B TIR, 389 functions, 2,631 blocks, max 46
 blocks/function, 14 records, max 14 parameters, per-function max value id
 p50 19 / p90 77 / p99 266 / max 850. The current source is therefore far
 outside the old driver's caps, and even the compact compiler is expected to be
@@ -263,15 +265,23 @@ Must not be reused as-is:
   16,640 B Tier A0 target whose entry exits 42; missing/empty source and bad
   args fail closed (exit 1, no artifact). `tests/selfcontained/run_option_a_s2_test.py`
   covers success/determinism/audit/codesign/execution and failures.
-- **S3: G for the tiny core.** Replace the fixed target with real codegen for
-  the A-0 core: parse `ret <N>` and `themis_main` (recursion-based, no loops),
-  emit the minimal startup/compile entry, keep the ported image/SHA-256
-  path; add raw buffer primitives or bounded Text-chunk codegen by
-  measurement. C0' compiles `ret 42`-class sources to audited targets.
-- **S4: A-0 grows to S.** Records, Text params/returns, text builtins, runtime
-  primitives, parser/codegen tables; port runtime helper blobs and scale the
-  image builder to the compact layout. Keep S's functions <=32 blocks/<=500
-  value ids.
+- **S3 (landed this round): G for the tiny core.** Replaced the fixed target
+  with real codegen for the A-0 core: line-oriented function/`let`/`ret`
+  parser; recursive-descent expression parser with `not`, `add/sub/mul/div/
+  rem`, comparisons, `and`/`or`, `if then else`, local calls (<=6 args) and
+  recursion; direct ARM64 emission into the ported SHA-256/`emit_image16k`
+  path. Layout: 15,360 B code area; startup at code offset 0 (`bl
+  themis_main`; exit with x0); function fid at `16 + fid*1024`; <=14
+  functions, <=1024 B/function; 40 B prologue storing x0..x5 into slots 0..5;
+  values in 16 B stack slots; branch/call deltas computed at assembly time
+  without patching. `tests/selfcontained/run_option_a_s3_test.py` 17/17:
+  ret42/ret7/arith(40)/cmp(42)/if(10)/call2(26)/fib(55)/negative(251)/
+  divrem(42)/bool_ops(42)/hello(42), plus fail-closed negatives.
+- **S4: A-0 grows to S.** Add Text literals/ops and runtime calls (`rt_write`,
+  `text_concat`, `alloc`, ...), records, `match`/assignment as needed by S;
+  grow G to accept S's own source; scale the image builder/runtime helper
+  blobs to the compact layout (bigger image, >14 functions, >1024 B/function).
+  Keep S's functions <=32 blocks/<=500 value ids.
 - **S5: self-compile.** C0' compiles S to C1; C1 compiles S to C2; iterate
   until C1 == C2 == C3; run the real chain with `--c0 <C0'>` and full gating
   audits in stripped environments. Only then claim C1/C2/C3.
@@ -338,7 +348,48 @@ Must not be reused as-is:
   (see open questions); its target hashes for all existing fixtures are
   unchanged.
 
-## 9. Open questions / risks
+## 9. S3 design notes (landed)
+
+- S3 compiler source S is 52,176 B (about 1,000 lines); C0' seed 377,536 B
+  sha256 `a174577b2a5f88c099e96bbfde312de46cc4cb13010149c3cd7ece5c81fa8e02`
+  (stage0/clang-built, libSystem, non-gating). G is part of S, so C0' compiles
+  via stage0; S4/S5 will make G capable of compiling S.
+- G accepted source (tiny core): `[export version 1] fn name (Int/Bool
+  params) -> Int|Bool effects ... do`; `let [mut] name: Type = expr`
+  (type ignored; immutable binding); `ret expr`; expressions with integer
+  literals (optional `-`), `true`/`false`, identifiers, `(expr)`, `not`,
+  `add/sub/mul/div/rem`, `eq/ne/lt/le/gt/ge`, `and`/`or`, `if then else`,
+  local calls (<=6 args, forward/recursive). `allocator`/`grant` params are
+  skipped. Anything else (Text, records, runtime calls, assignment, loops,
+  early `ret` inside branches, missing `themis_main`, unknown identifiers,
+  wrong arity, >6 args, >14 functions, function >1024 B) fails closed (exit 1,
+  no artifact).
+- Code layout: 16,640 B signed image (ported 16 KiB `emit_image16k`, four
+  SHA-256 page digests + CodeDirectory/SuperBlob). Code area 15,360 B:
+  offset 0 startup (16 B: `bl` to main slot, `movz x16,#1`, `svc #0x80`,
+  `udf`); function fid at `16 + fid*1024`, padded to 1024 B; <=14 functions.
+  Prologue 40 B: `stp x29,x30,[sp,#-16]!`, `mov x29,sp`, `movz x9,#frame`,
+  `sub sp,sp,x9`, and fixed `str x0..x5,[sp,#0/16/..80]` (so params are
+  slots 0..5); frame = max(96, round16(16*maxslots)); values are 16 B slots
+  at `[sp + slot*16]`; return value in x0; epilogue `mov sp,x29; ldp
+  x29,x30,[sp],#16; ret`. No patching: fixed function slots make BL targets
+  known; if/else pieces are compiled with known base offsets and assembled
+  with precomputed CBZ/B deltas.
+- CLI/contract unchanged: `compile <source> -o <output>`; success 0, failure
+  nonzero with no artifact; stripped-env compile x2 deterministic; targets
+  Tier A0 audited (16,640 B; codesign strict valid; tamper exec -9).
+- S3 targets (16,640 B, all audit PASS): ret42/hello `d1ef766a...`; ret7
+  `0f97c562...`; arith `bf00ec58...`; cmp `693a2f4e...`; if `dc33419a...`;
+  call2 `c15e4a32...`; fib `14cd7b34...`; negative `eab333c8...`; divrem
+  `c8b546c7...`; bool_ops `12979d26...`. Negatives: neg_unsupported (Text),
+  neg_no_main, neg_bad_expr, empty_source, missing_source, bad_args.
+- Remaining for S4: Text and runtime calls (rt_write/text_concat/alloc/argv/
+  files for S's own I/O), records/`match`/assignment, arbitrary statements
+  (region lines, many lets), larger image/functions/function sizes, and G
+  compiling S's own source. G currently cannot compile S (S uses Text,
+  records, match, bitwise, and far more than 14 functions/1024 B).
+
+## 10. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
@@ -358,8 +409,8 @@ Must not be reused as-is:
 - A-0 accepted language and S must converge; S may only use constructs the
   compiler already accepts. Add constructs one at a time with the probe corpus.
 - Old C0 driver note (superseded by Option A): `themis-driver compile-tir` on
-  the current 178,956 B combined driver source exits 139 (SIGSEGV) rather than
-  failing cleanly; earlier 167,498 B source exited 1. The C0 driver now fails
+  the current 179,320 B combined driver source exits 139 (SIGSEGV) rather than
+  failing cleanly; earlier 179,320 B source exited 1. The C0 driver now fails
   closed for source inputs larger than 128 KiB (clean exit 1, no artifact), and
   Option A's C0' is the stage0-built compact compiler instead of this driver.
   The legacy C0 driver remains the reference for ext2 probes and small source

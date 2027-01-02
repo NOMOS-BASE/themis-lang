@@ -1,0 +1,7 @@
+module m id "option_a.bool_ops" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Bool = true and (false or true)
+    let b: Bool = not (a and false)
+    ret if a and b then 42 else 0
+  end
+end

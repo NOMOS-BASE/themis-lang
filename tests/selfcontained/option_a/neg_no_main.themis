@@ -1,0 +1,5 @@
+module m id "option_a.neg_no_main" generation 1 aliasing tree_borrows do
+  fn helper () -> Int effects none do
+    ret 1
+  end
+end

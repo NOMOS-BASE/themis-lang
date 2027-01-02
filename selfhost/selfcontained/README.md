@@ -17,10 +17,13 @@ write, mutable byte buffer, Text content equality) landed with probes in
 (4/4 pass, audited, deterministic; `OPTION-A-RESULTS.json`). Slice S2 landed:
 stage0-seeded C0' (`option-a-compiler`, built by
 `scripts/build_option_a_compiler.py`) and a minimal signed Mach-O CLI
-(`compile <source> -o <output>`) emitting a fixed 16,640 B Tier A0 target
-exiting 42; `tests/selfcontained/run_option_a_s2_test.py` 5/5 pass
-(`OPTION-A-S2-RESULTS.json`). S1/S2 are not a self-compiling compiler and no
-C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+(`compile <source> -o <output>`); Slice S3 added the tiny-core codegen G:
+C0' now compiles `ret`/`let`/Int/Bool/arithmetic/comparison/`not`/`if`/local
+calls/recursion to real audited 16,640 B Tier A0 targets whose exit status
+follows the source (`run_option_a_s3_test.py` 17/17;
+`OPTION-A-S3-RESULTS.json`; C0' 377,536 B sha256 `a174577b...`). Text,
+records, runtime calls and self-compilation remain for S4/S5. S1-S3 are not a
+self-compiling compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
 source inputs above 128 KiB instead of crashing on much larger combined
 sources; Option A's C0' is the stage0-built compact compiler.
 
@@ -191,9 +194,9 @@ slice:
 - 48,128 B code area with a fixed 384 B slot per block and 16 slots reserved
   per function → at most **6 functions** per target and **16 blocks per
   function**; **384 B per basic block**. The compiler source has **377
-  functions**, **2,559 blocks**, **46 blocks in one function**, **14 record
-  declarations** and **max 14 parameters**, with 3,012,388 B of stage0 TIR
-  (`themis-lower --json` on the current 167,498 B combined source; independently
+  functions**, **2,631 blocks**, **46 blocks in one function**, **14 record
+  declarations** and **max 14 parameters**, with 3,130,876 B of stage0 TIR
+  (`themis-lower --json` on the current 179,320 B combined source; independently
   reproduced by the audit stream). An earlier pre-records snapshot measured
   fewer functions/blocks; these are the current-source figures.
 - Value slots: 500 x 16 B per frame (`x19+` state page plus 12 KiB frame).
@@ -201,7 +204,7 @@ slice:
   reuse (records/interned Text use the bump allocator and are never reclaimed).
 - Source inputs above 128 KiB fail closed in the legacy C0 driver's source
   front end (exit 1, no artifact); the current combined driver source is
-  178,956 B, so `compile-tir` on it now exits 1 cleanly instead of the
+  179,320 B, so `compile-tir` on it now exits 1 cleanly instead of the
   previous SIGSEGV. Option A's C0' is the stage0-built compact compiler rather
   than this driver.
 - Front end/emitter string building is repeated `text_concat` (quadratic) and
@@ -230,7 +233,7 @@ examples/hello.themis --fixture examples/hello.themis` records:
 
 1. **Front end still rejects the compiler source.** Running
    `compile-tir` over the combined compiler source (emitter + front end +
-   driver fragment, 167,498 B) exits 1 with no TIR; so the front end does not
+   driver fragment, 179,320 B) exits 1 with no TIR; so the front end does not
    yet accept everything that source uses (constructs or parsing limits). Next
    slice: add failure-position diagnostics and close the first unsupported
    construct(s); expect a short list, then iterate.

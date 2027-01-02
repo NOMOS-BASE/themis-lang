@@ -1,0 +1,5 @@
+module m id "option_a.neg_bad_expr" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret missing_name add 1
+  end
+end

@@ -88,7 +88,7 @@ Supported TIR instructions/terminators:
   of code total, value ids ≤500. Because every function reserves 16 slots
   (6,144 B) and slot 0-15 are the runtime prefix, the current fixed layout
   allows at most 6 functions per target; the current compiler source (377
-  functions, 2,559 blocks, 46 blocks in one function, 3,012,388 B of stage0
+  functions, 2,631 blocks, 46 blocks in one function, 3,130,876 B of stage0
   TIR) needs the dynamic layout listed as remaining work in
   `../selfcontained/README.md`.
 
