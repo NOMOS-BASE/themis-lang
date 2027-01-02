@@ -497,3 +497,18 @@ Recorded result:
 - Full `option-a` with hello_write source: C1 audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S13: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S13 changes only the Option A compiler source.
 - Remaining before C1: isolate `g_scan_tables` statement; measure `emit16k_cd`/`emit_big_cd` sizes (`emit_image_big` may need another split); bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 21. 4b5a598 Option A S14 record-typed if want restoration (not C1/C2/C3 evidence)
+
+Commands: same S14 pattern as prior sections (`run_option_a_s11_test.py`, S2-S8 runners, audit 8 positive targets, C0' audit, `compile S`, compile-only manifests, full option-a).
+
+Recorded result:
+
+- C0' at S14: **1,113,568 B**, SHA-256 `c0e10de0b1432fa41c12beccf542f013f6a2c3a4f9bd4e785cde17a541f08355`; source S 117,111 B / 2,121 lines / 261 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- S14 restores record-typed `if` branch `want` handling (`g_if` restores `cs.want = s.want`; `g_if_else` sets `es.want = cs.want`). Probe sources v2/v3/w1/w2/m compile; target hashes are byte-identical to S13 and prior baselines (S11-runner targets all match; call_record_arg `60fc232b...`, argv_fs `33176c61...`, ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`).
+- S2-S8 suites re-run green (5/17/23/16/18/21/20); S11 runner 14/14; independent audit of 8 S11 positive targets: **8/8 PASS**, 0 source findings, Tier A0, tamper killed (`-9`). No S14 target suite.
+- `C0' compile S` exits **1 cleanly with no artifact** (~0.8 s); the next failure after `g_scan_tables` is not yet isolated. `neg_unsupported` exits 1 with no artifact; compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S14 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
+- Driver/emitter untouched at S14: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S14 changes only the Option A compiler source.
+- Remaining before C1: isolate the next failure after `g_scan_tables`; measure `emit16k_cd`/`emit_big_cd` sizes; bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
