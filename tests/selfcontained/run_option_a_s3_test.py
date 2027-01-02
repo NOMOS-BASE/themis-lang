@@ -210,7 +210,7 @@ def main() -> int:
                            (" exit=%s" % rec.get("target_exit")) if rec.get("target_exit") is not None else ""))
     print("option A S3: %s (%d cases, %d failures)" % (
         "pass" if ok else "fail", len(records), len(failures)))
-    print("NOTE: S3 tiny-core codegen only; no Text/records/runtime calls, no self-compile and no C1/C2/C3 claim.")
+    print("NOTE: S3 tiny-core codegen only (later slices add Text/records/assignment); no self-compile and no C1/C2/C3 claim.")
     if args.work_dir is None and not args.keep_work:
         shutil.rmtree(work, ignore_errors=True)
     return 0 if ok else 1

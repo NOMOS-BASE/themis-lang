@@ -1,9 +1,10 @@
-# Option A probes and compiler slices (S1-S3)
+# Option A probes and compiler slices (S1-S5)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
 target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
-tiny-core codegen. Nothing here is a self-compiling compiler; no C1/C2/C3
-claim.
+tiny-core codegen; S4 added Text/runtime support and the big layout; S5 added
+records, assignment and type tracking. Nothing here is a self-compiling
+compiler; no C1/C2/C3 claim.
 
 | Probe | What it proves | Expected |
 |-------|----------------|----------|
@@ -133,8 +134,60 @@ valid, audit PASS, tamper -9): many_fns `d572d544...`; big_fn `1dba5b8e...`;
 args8 `cd2cf1bb...`; hello_write `0b9da892...`; text_len `60be8c76...`;
 text_concat `23c75066...`.
 
-Not yet in S4 (S5): records, field/scalar assignment, `match` lowering, Text
-params/returns in local calls, Text content equality, argv/fs runtime calls
-(`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`), statement
-assignments, region lines inside bodies, and compiling S's own source. G
-still cannot compile S; no C1/C2/C3 claim.
+Records, field/scalar assignment and region lines landed in S5 (below).
+Still unsupported: `match` lowering, Text params/returns in local calls, Text
+content equality, bitwise builtins, argv/fs runtime calls (`rt_argc`/
+`rt_argv_into`/`rt_read_file`/`rt_write_file`), `text_slice`/`byte_text`/
+`text_byte_at`, string escapes, nested field assignment, and compiling S's
+own source.
+
+## S5: records, assignment and type tracking (landed, partial slice)
+
+`compiler.themis` is now 94,955 B (1,770 lines, 238 functions); C0' 814,400 B
+sha256 `c91e0db774da506fc1d4cf9c924dffa8c0b5e84d44828d2288f8b8a773d60ade`
+(stage0/clang seed, non-gating). CLI unchanged (`compile <source> -o
+<output>`).
+
+- Records: declarations are laid out in field order (8 B Int/Bool/nested
+  record pointer, 16 B Text); record literals in `let`/`ret`/if/field
+  positions use the expected type (`want`) and fields must be in declaration
+  order; postfix field access chains (`b.p.x`), record params/returns (one
+  pointer slot), Text fields, and immutable copy semantics are supported.
+  Record allocation is an inline `mmap` per record for now (a bump heap is a
+  later requirement for S's allocation volume).
+- Assignment: scalar `x = expr` and field `x.f = expr` (RHS compiled, other
+  fields read from the old record, fresh record allocated and `x` rebound).
+  Type tracking covers local env, record table (`rtab`) and function
+  signatures (`sigtab`); `allocator` params are counted as ordinary
+  parameters so S call sites passing `heap` keep arity.
+- Function bodies: `region ... do` and `arena ... do` lines are depth-counted;
+  the matching `end` closes the region, and `end` at depth 0 finishes the
+  function.
+- Crash fix: C0' compiling S now exits 1 cleanly with no artifact (previously
+  SIGSEGV / exit 139 while scanning S due to per-character recursion in
+  `g_scan_strings`; the scanner is now a chunk dispatcher whose chunk frames
+  unwind, and `g_fn_lines` fails on an empty EOF line). Regression
+  `self_source_clean_fail` is in the S5 runner.
+
+New fixtures under `tests/selfcontained/option_a/`: `records_simple.themis`
+(exit 42), `records_mut.themis` (recursive state threading, exit 42),
+`records_text.themis` (Text field update, exit 42, stdout `ok!`),
+`records_nested.themis` (`b.p.x`, exit 42), `records_copy.themis`
+(immutability, exit 42), `neg_record_missing.themis` (fail closed).
+`neg_unsupported.themis` now uses unsupported `match text_byte_at`.
+
+Tests: `tests/selfcontained/run_option_a_s5_test.py` 16/16 pass
+(`OPTION-A-S5-RESULTS.json`); `run_option_a_s4_test.py` 23/23,
+`run_option_a_s3_test.py` 17/17 and `run_option_a_s2_test.py` 5/5 re-run
+green with the new C0' (existing small/big target hashes unchanged).
+
+S5 artifacts (1,064,960 B, codesign strict valid, audit PASS, tamper -9):
+records_simple `6e6a30ce...`; records_mut `c2e4743f...`; records_text
+`b639fb0d...`; records_nested `16b8218e...`; records_copy `59ebf1fd...`.
+
+Remaining before C1: `match` for `text_byte_at`/`text_slice`/`byte_text`,
+Text content equality, Text params/returns in local calls, bitwise builtins,
+argv/fs runtime calls, `text_slice`/`byte_text`/`text_byte_at`, string
+escapes, nested field assignment, bump-heap allocation, and C0' compiling S
+to C1 with a C1==C2==C3 fixed point and Tier A0 audits. G still cannot
+compile S; no C1/C2/C3 claim.

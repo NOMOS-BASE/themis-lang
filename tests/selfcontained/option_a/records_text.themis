@@ -1,0 +1,14 @@
+module m id "option_a.records_text" generation 1 aliasing tree_borrows do
+  record tagd { name: Text, n: Int }
+  fn tag (s: tagd) -> tagd effects memory_mutate do
+    let mut x: tagd = s
+    x.name = text_concat(x.name, "!")
+    ret x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let s: tagd = { name: "ok", n: 1 }
+    let t: tagd = tag(s)
+    let w: Int = rt_write(1, t.name)
+    ret if w eq 3 then text_len(t.name) add 39 else 0
+  end
+end

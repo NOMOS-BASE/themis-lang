@@ -1,0 +1,452 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 814400,
+      "compiler_sha256": "c91e0db774da506fc1d4cf9c924dffa8c0b5e84d44828d2288f8b8a773d60ade",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 94955,
+      "source_sha256": "4961a8f9594ab767e071378c7e7cffe9a25c6b7830cfd05937c3fa30f1215b9f"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "records_simple",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "6e6a30ce2380ae06afaf26ff8d6a45f628ad07d9ccb6037952a08cad5c2461da",
+      "source": "tests/selfcontained/option_a/records_simple.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "8a86b7b1ffd0a8326a4e2d612f46fbf08b91a85ba9de14bd27ae943ac01db2a4",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "records_mut",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "c2e4743f0909bdf1a0885c25ace4df97c0f9f6cb661ccd90a9bd23029fd88d0d",
+      "source": "tests/selfcontained/option_a/records_mut.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "82d463549dc6d3efb51d650ecabbb3058b5e0f31943adf19fa926632cae4f930",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "ok!",
+      "kind": "ok",
+      "name": "records_text",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "b639fb0d4b65e1a497ffab90f78164f4a87b1788134f0a48acb4a0c614d256d7",
+      "source": "tests/selfcontained/option_a/records_text.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "0ebf458b9733503370ec9e9fdfbe12a0516b528efacfdb3d4a8e47904e83bec6",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "ok!"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "records_nested",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "16b8218e19ab27a4e6da291308992d948b7acffcac82411068139639981c642b",
+      "source": "tests/selfcontained/option_a/records_nested.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "c71b421975ecd1e65fae5f46df3273638fa0df5e8c88f0cba2cdd977c7df9a83",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "records_copy",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "59ebf1fd4c96119adbc75d5c8552ae0f798f96f5ce2978f748130f491ef1bcfb",
+      "source": "tests/selfcontained/option_a/records_copy.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "00bb6f9e1ce1e5ef146809ace22cec9eee35ac1bce5c4fd627c5b3471356fd8b",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "ret42",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "tests/selfcontained/option_a/ret42.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "483841854e5bb733fd067d43a8f98f2193fb6a3618d18038223405e88e9bcc9e",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 12,
+      "expected_target_stdout": "hello themis",
+      "kind": "ok",
+      "name": "hello_write",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "source": "tests/selfcontained/programs/hello_write.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 12,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "hello themis"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 4,
+      "expected_target_stdout": "abcd",
+      "kind": "ok",
+      "name": "text_concat",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "source": "tests/selfcontained/programs/text_concat.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 4,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "abcd"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_record_missing",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_record_missing.themis",
+      "source_sha256": "7b7d163895a17ff9f55cb903df63f24c7351e1c425a1a6256fd58692a2e7f68f"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_unsupported",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_unsupported.themis",
+      "source_sha256": "6eebb1463be7d8fb04401409b4434a6c0b8dee5b73ada7f6b85d92cd41934369"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_no_main",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_no_main.themis",
+      "source_sha256": "376a5762b5355c1c23971b90dffc0d4eafb8a6d5e0126c77150497ebf3acad21"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_bad_expr",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_bad_expr.themis",
+      "source_sha256": "3586defbf362d70fc02d8328d21908776517cb4f51f22ca6cac5a8ddba6a040e"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "empty_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "missing_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "bad_args",
+      "ok": true
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "expected": "exit 1, no artifact (no signal)",
+      "kind": "fail",
+      "name": "self_source_clean_fail",
+      "ok": true,
+      "source": "selfhost/selfcontained/option_a/compiler.themis",
+      "source_bytes": 94955,
+      "source_sha256": "4961a8f9594ab767e071378c7e7cffe9a25c6b7830cfd05937c3fa30f1215b9f"
+    }
+  ],
+  "failures": [],
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s5_results.v1",
+  "slice": "S5 records (flat/nested/Text fields), field+scalar assignment, type tracking, region skipping; not self-compiling, no C1/C2/C3 claim"
+}

@@ -7,7 +7,7 @@ Builds the stage0-seeded C0' (scripts/build_option_a_compiler.py) and checks:
 - big-layout targets (1,064,960 B = 1 MiB __TEXT + 16 KiB signature):
   many functions (17), a >1024 B function, 8 arguments, Text literals,
   text_len, text_concat/rt_text_concat and rt_write (stdout checks);
-- fail-closed negatives (assignment, unknown identifier, missing/empty source,
+- fail-closed negatives (unsupported match, unknown identifier, missing/empty source,
   bad args).
 Compiles run twice in stripped environments; targets are audited (codesign,
 tamper kill, source scan) and executed in stripped environments.
@@ -196,7 +196,7 @@ def main() -> int:
     ok = not failures
     record = {
         "schema": "themis.option_a_s4_results.v1",
-        "slice": "S4 Text/runtime support and scaled layout in G (small 16,640 B; big 1,064,960 B, 478x2048 B slots, 8 args, 64 KiB string pool); not self-compiling, no C1/C2/C3 claim",
+        "slice": "S4 Text/runtime support and scaled layout in G (small 16,640 B; big 1,064,960 B, 478x2048 B slots, 8 args, 64 KiB string pool); records/assignment landed in S5; not self-compiling, no C1/C2/C3 claim",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "c0_seed": {
             "stage0_built": True,
@@ -220,7 +220,7 @@ def main() -> int:
                            (" exit=%s" % rec.get("target_exit")) if rec.get("target_exit") is not None else ""))
     print("option A S4: %s (%d cases, %d failures)" % (
         "pass" if ok else "fail", len(records), len(failures)))
-    print("NOTE: S4 adds Text/runtime + scaled layout; records/assignment/self-compile remain; no C1/C2/C3 claim.")
+    print("NOTE: S4 adds Text/runtime + scaled layout (records/assignment landed in S5); no C1/C2/C3 claim.")
     if args.work_dir is None and not args.keep_work:
         shutil.rmtree(work, ignore_errors=True)
     return 0 if ok else 1

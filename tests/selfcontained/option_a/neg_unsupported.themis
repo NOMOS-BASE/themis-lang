@@ -1,7 +1,5 @@
 module m id "option_a.neg_unsupported" generation 1 aliasing tree_borrows do
   export version 1 fn themis_main () -> Int effects none do
-    let mut x: Int = 1
-    x = 2
-    ret x
+    ret match text_byte_at("ab", 0) { some(x) -> x, none -> 0 }
   end
 end

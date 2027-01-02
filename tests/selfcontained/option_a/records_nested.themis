@@ -1,0 +1,18 @@
+module m id "option_a.records_nested" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  record box { p: pt, tag: Int }
+  fn mk (a: Int, b: Int) -> pt effects memory_mutate do
+    ret { x: a, y: b }
+  end
+  fn mkbox (a: Int, b: Int, t: Int) -> box effects memory_mutate do
+    let p: pt = mk(a, b)
+    ret { p: p, tag: t }
+  end
+  fn px (b: box) -> Int effects none do
+    ret b.p.x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let b: box = mkbox(20, 22, 7)
+    ret px(b) add b.p.y
+  end
+end

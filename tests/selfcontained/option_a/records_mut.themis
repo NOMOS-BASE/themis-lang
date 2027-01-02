@@ -1,0 +1,17 @@
+module m id "option_a.records_mut" generation 1 aliasing tree_borrows do
+  record st { n: Int, acc: Int }
+  fn step (s: st, d: Int) -> st effects memory_mutate do
+    let mut x: st = s
+    x.acc = x.acc add x.n mul d
+    x.n = x.n sub 1
+    ret x
+  end
+  fn loop (s: st, d: Int) -> st effects memory_mutate do
+    ret if s.n le 0 then s else loop(step(s, d), d)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let s: st = { n: 5, acc: 0 }
+    let t: st = loop(s, 1)
+    ret t.acc add 27
+  end
+end

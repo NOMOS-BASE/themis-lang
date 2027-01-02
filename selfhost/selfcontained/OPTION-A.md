@@ -2,11 +2,15 @@
 
 **Status:** plan + **S1 landed** (runtime substrate) + **S2 landed** (stage0-
 seeded C0' harness and CLI) + **S3 landed** (tiny-core codegen G) + **S4
-landed** (partial: Text literals/text_len/text_concat/rt_write/rt_alloc +
-scaled layout: 1 MiB signed image, 478 x 2048 B function slots, 8 args,
-64 KiB string pool; S3's small 16,640 B layout preserved for tiny programs).
-Records, assignment, match, Text params/returns/equality, argv/fs runtime
-calls and compiling S itself remain for S5. **No C1/C2/C3 claim.**
+landed** (Text literals/text_len/text_concat/rt_write/rt_alloc + scaled
+layout: 1 MiB signed image, 478 x 2048 B function slots, 8 args, 64 KiB
+string pool; S3's small 16,640 B layout preserved for tiny programs) + **S5
+landed** (partial slice: records with nested/Text fields, field access and
+params/returns, scalar and field assignment with type tracking, region lines
+in bodies, and a clean exit-1 fix for compiling the Option A source S).
+`match` lowering, Text content equality, Text params/returns in local calls,
+bitwise builtins, argv/fs runtime calls, string escapes, nested field
+assignment and compiling S itself remain. **No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -290,17 +294,20 @@ Must not be reused as-is:
   Small programs without strings/runtime/>14 functions/>6 params keep the
   S3 16,640 B layout (hashes unchanged). Tests:
   `tests/selfcontained/run_option_a_s4_test.py` 23/23.
-- **S5: A-0 grows to S and self-compiles.** Records (flat/nested fields,
-  literals, field/assignment rebuilds), `match` for the observed Text
-  builtin forms, Text params/returns in local calls and Text content
-  equality, argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/
-  `rt_write_file` or the raw-pointer API), assignment statements, larger
-  image/frame budgets if needed; grow G to accept S's own source, then
-  C0' compiles S to C1 and C1->C2->C3 must be byte-identical and audit clean
-  via the option-a chain.
-- **S5: self-compile.** C0' compiles S to C1; C1 compiles S to C2; iterate
-  until C1 == C2 == C3; run the real chain with `--c0 <C0'>` and full gating
-  audits in stripped environments. Only then claim C1/C2/C3.
+- **S5 (landed this round, partial): records, assignment and type tracking.**
+  Record declarations/layout (8 B Int/Bool/nested pointer fields, 16 B Text
+  fields), literals in `let`/`ret`/if/field positions, postfix field access
+  chains (`b.p.x`), record params/returns, scalar `x = expr` and field
+  `x.f = expr` rebuilds with immutable copy semantics, `region`/`arena` depth
+  tracking, and a clean exit-1 path when C0' compiles S. Still missing:
+  `match`, Text content equality, Text params/returns in local calls,
+  bitwise builtins, argv/fs runtime calls, `text_slice`/`byte_text`/
+  `text_byte_at`, string escapes, nested field assignment, bump-heap record
+  allocation.
+- **S5 (remaining) / S6: self-compile.** Once G accepts S's own source, C0'
+  compiles S to C1; C1 compiles S to C2; iterate until C1 == C2 == C3; run the
+  real chain with `--c0 <C0'>` and full gating audits in stripped environments.
+  Only then claim C1/C2/C3.
 - **S6: full compiler on C1.** Use C1 to develop the full compiler, keeping
   this fixed point as the bootstrap.
 
@@ -447,7 +454,70 @@ Must not be reused as-is:
   supports 478 functions/2048 B each so capacity is adequate once features
   exist). G still cannot compile S; C1/C2/C3 are not reached.
 
-## 11. Open questions / risks
+## 11. S5 design notes (landed, partial slice)
+
+- S source is now 94,955 B (1,770 lines, 238 functions); C0' 814,400 B sha256
+  `c91e0db774da506fc1d4cf9c924dffa8c0b5e84d44828d2288f8b8a773d60ade`
+  (stage0/clang seed, libSystem, non-gating). CLI unchanged.
+- Type tracking: `g_st` now carries `tenv` (name to Type, last binding
+  wins), `rtab` (record layouts `;Name=f:Type,...;`), `sigtab`
+  (`;name=ret|argtypes;`), `ty` (result type), `want` (expected type for
+  literals/if branches) and `retty`. `allocator` parameters are now counted
+  as ordinary parameters (x0..x7) so S call sites that pass `heap` keep
+  arity; `grant` parameters are still skipped.
+- Records: declarations are scanned into `rtab`; fields are laid out in
+  declaration order, 8 B for Int/Bool/nested-record-pointer and 16 B for
+  Text `{ptr,len}`. Record values are heap pointers in one 16 B slot.
+  Literals in `let`/`ret`/if-branch/field positions must list fields in
+  declaration order; each field expression is compiled with the declared
+  field type as `want`. Allocation is an inline `mmap` (one page per record;
+  temporary for this slice - a bump heap is needed for S's volume). Field
+  access chains (`b.p.x`) are postfix-loaded via `x9` and base offsets, with
+  16 B loads for Text fields.
+- Assignment: `x = expr` rebinds env/tenv (last binding wins); `x.f = expr`
+  compiles the RHS, reads every other field from the old record, rebuilds a
+  fresh record, and rebinds `x`. Original records are never mutated, so copy
+  semantics hold (tested by records_copy). Nested field assignment
+  (`x.p.y = ...`) is not supported yet.
+- `region ... do` / `arena ... do` lines are tracked with a depth counter in
+  function bodies; a matching `end` closes the region and the function-level
+  `end` (depth 0) finishes the function.
+- Crash fix (audit finding): C0' previously SIGSEGV'd while scanning S
+  (~70-95 KB) because `g_scan_strings` recursed per character. The scanner is
+  now a loop-free chunk dispatcher: `g_scan_chunks` calls a returning
+  `g_scan_chunk` for <=256-char chunks, so each chunk's frames unwind between
+  chunks; comments use `g_scan_comment`; `g_fn_lines` also fails on an empty
+  EOF line instead of recursing forever. `C0' compile
+  selfhost/selfcontained/option_a/compiler.themis` now exits 1 with no
+  artifact (clean unsupported-construct failure, not a signal); regression
+  `self_source_clean_fail` in the S5 runner.
+- S5 targets (1,064,960 B, codesign strict valid, audit PASS, tamper -9,
+  stripped-env compile x2 deterministic + run): records_simple (exit 42)
+  `6e6a30ce...`; records_mut (recursive state threading, exit 42)
+  `c2e4743f...`; records_text (Text field update, exit 42, stdout "ok!")
+  `b639fb0d...`; records_nested (`b.p.x`, exit 42) `16b8218e...`;
+  records_copy (immutability, exit 42) `59ebf1fd...`. Existing small targets
+  unchanged (ret42/hello `d1ef766a...`); existing big targets unchanged
+  (many_fns `d572d544...`, big_fn `1dba5b8e...`, args8 `cd2cf1bb...`,
+  hello_write `0b9da892...`, text_len `60be8c76...`, text_concat
+  `23c75066...`).
+- Tests: `tests/selfcontained/run_option_a_s5_test.py` 16/16
+  (`OPTION-A-S5-RESULTS.json`); S4 runner 23/23, S3 runner 17/17, S2 runner
+  5/5 re-run green with the new C0'. The shared negative
+  `neg_unsupported.themis` now uses unsupported `match text_byte_at` (it had
+  used assignment, which is supported since S5).
+- Remaining gaps before C1: `match` lowering for `text_byte_at`/
+  `text_slice`/`byte_text`; Text content equality (`eq`/`ne` on Text must be
+  content comparison, not pointer compare); Text params/returns in local
+  calls (ABI); bitwise builtins (`int_and`/`int_or`/`int_xor`/`int_shl`/
+  `int_shr`); argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/
+  `rt_write_file`) and `text_slice`/`byte_text`/`text_byte_at` builtins;
+  string escapes if needed; nested field assignment; record allocation via a
+  real bump heap (inline page mmap is too slow/heavy for compiling S); then
+  C0' compiling S to C1 and C1->C2->C3 fixed point plus Tier A0 audit via the
+  option-a chain. G still cannot compile S; no C1/C2/C3 claim.
+
+## 12. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

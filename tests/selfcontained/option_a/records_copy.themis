@@ -1,0 +1,14 @@
+module m id "option_a.records_copy" generation 1 aliasing tree_borrows do
+  record st { n: Int, acc: Int }
+  fn bump (s: st) -> st effects memory_mutate do
+    let mut x: st = s
+    x.acc = x.acc add 10
+    x.n = x.n add 1
+    ret x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let a: st = { n: 4, acc: 28 }
+    let b: st = bump(a)
+    ret b.acc add a.n add (if a.acc eq 28 then 0 else 100)
+  end
+end

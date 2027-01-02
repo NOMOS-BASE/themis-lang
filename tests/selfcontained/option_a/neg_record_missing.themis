@@ -1,0 +1,7 @@
+module m id "option_a.neg_record_missing" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  export version 1 fn themis_main () -> Int effects none do
+    let p: pt = { x: 1 }
+    ret p.x
+  end
+end
