@@ -257,12 +257,15 @@ class Suite:
         self.artifacts["stage1_lowered_tir"] = {"sha256": self.sha256_file(lowered), "size": lowered.stat().st_size}
         return stage1, obj
 
-    def compile_with(self, compiler, src_rel, out_path, label, report=False):
+    def compile_with(self, compiler, src_rel, out_path, label, report=False, span_table=None):
         env = dict(os.environ)
         env["THEMIS_SELFHOST_TIMEOUT_SEC"] = str(TIMEOUT)
         if report:
             env["THEMIS_SELFHOST_REPORT"] = "1"
-        proc = self.run([compiler] + self.stage_flags + [ROOT / src_rel, out_path], label=label, env=env)
+        cmd = [compiler] + self.stage_flags + [ROOT / src_rel, out_path]
+        if span_table is not None:
+            cmd += ["--span-table", str(span_table)]
+        proc = self.run(cmd, label=label, env=env)
         if report:
             m = REPORT_RE.search(proc.stderr or "")
             if m:
@@ -275,6 +278,24 @@ class Suite:
         except Exception as exc:  # noqa: BLE001 - gate records the parse failure
             return proc, None
         return proc, doc
+
+    def validate_span_sidecar(self, tir_path, sidecar_path, source_rel, label):
+        tool = ROOT / "tests" / "selfhost" / "typecheck-corpus" / "check_span_sidecar.py"
+        proc = self.run(
+            [
+                sys.executable,
+                tool,
+                "--tir",
+                tir_path,
+                "--sidecar",
+                sidecar_path,
+                "--source",
+                ROOT / source_rel,
+            ],
+            label=label,
+        )
+        detail = (proc.stdout or proc.stderr or "").strip()[-300:]
+        return proc.returncode == 0, detail
 
     # -- TIR projection --------------------------------------------------
     def projection(self, doc):
@@ -465,7 +486,7 @@ class Suite:
             self.corpus_rows.append(row)
 
     # -- self compilation ------------------------------------------------
-    def run_self_compile(self, archive, stage1, stage2, stage1_out_tir):
+    def run_self_compile(self, archive, stage1, stage2, stage1_out_tir, stage1_spans):
         build = self.tool("themis-build")
         tir_check = self.tool("tir-check")
         result = {}
@@ -480,10 +501,37 @@ class Suite:
             result[label + "_sha256"] = self.sha256_file(path)
             result[label + "_bytes"] = path.stat().st_size
         stage2_out = self.work / "stage2_self_out.tir.json"
-        proc, _doc = self.compile_with(stage2, SELFHOST_SOURCE, stage2_out, "stage2 self compile")
-        self.check("stage2_self_compile", proc.returncode == 0 and stage2_out.is_file(), proc.stderr.strip()[-200:])
+        stage2_spans = self.work / "stage2_self_out.spans.json"
+        proc, _doc = self.compile_with(
+            stage2, SELFHOST_SOURCE, stage2_out, "stage2 self compile", span_table=stage2_spans
+        )
+        span_ok = False
+        span_detail = "stage2 compile failed"
+        if proc.returncode == 0 and stage2_out.is_file() and stage2_spans.is_file():
+            span_ok, span_detail = self.validate_span_sidecar(
+                stage2_out, stage2_spans, SELFHOST_SOURCE, "stage2 span sidecar check"
+            )
+        self.check(
+            "stage2_self_compile",
+            proc.returncode == 0 and stage2_out.is_file() and span_ok,
+            ((proc.stderr or "") + " " + span_detail).strip()[-300:],
+        )
         same = stage1_out_tir.read_bytes() == stage2_out.read_bytes()
-        self.check("stage1_stage2_self_tir_byte_identical", same)
+        same_spans = (
+            stage1_spans.is_file()
+            and stage2_spans.is_file()
+            and stage1_spans.read_bytes() == stage2_spans.read_bytes()
+        )
+        self.check(
+            "stage1_stage2_self_tir_byte_identical",
+            same and same_spans,
+            "tir_identical=%s span_table_identical=%s" % (same, same_spans),
+        )
+        if stage2_spans.is_file():
+            self.artifacts["stage2_span_table"] = {
+                "sha256": self.sha256_file(stage2_spans),
+                "size": stage2_spans.stat().st_size,
+            }
         result["stage2_self_tir_sha256"] = self.sha256_file(stage2_out)
         result["stage2_self_tir_bytes"] = stage2_out.stat().st_size
         proc = self.run([tir_check, "--document", stage2_out, "--json"])
@@ -575,9 +623,32 @@ class Suite:
 
         # stage1 compiles the compiler source (its own source) to TIR
         stage1_out = self.work / "stage1_self_out.tir.json"
-        proc, doc = self.compile_with(stage1, SELFHOST_SOURCE, stage1_out, "stage1 self compile", report=True)
-        self.check("stage1_self_compile", proc.returncode == 0 and doc is not None, proc.stderr.strip()[-300:])
+        stage1_spans = self.work / "stage1_self_out.spans.json"
+        proc, doc = self.compile_with(
+            stage1,
+            SELFHOST_SOURCE,
+            stage1_out,
+            "stage1 self compile",
+            report=True,
+            span_table=stage1_spans,
+        )
+        span_ok = False
+        span_detail = "stage1 compile failed"
+        if proc.returncode == 0 and stage1_out.is_file() and stage1_spans.is_file():
+            span_ok, span_detail = self.validate_span_sidecar(
+                stage1_out, stage1_spans, SELFHOST_SOURCE, "stage1 span sidecar check"
+            )
+        self.check(
+            "stage1_self_compile",
+            proc.returncode == 0 and doc is not None and span_ok,
+            ((proc.stderr or "") + " " + span_detail).strip()[-300:],
+        )
         self.check("stage1_self_compile_produces_tir", stage1_out.is_file() and stage1_out.stat().st_size > 100000, "bytes=%s" % (stage1_out.stat().st_size if stage1_out.is_file() else 0))
+        if stage1_spans.is_file():
+            self.artifacts["stage1_span_table"] = {
+                "sha256": self.sha256_file(stage1_spans),
+                "size": stage1_spans.stat().st_size,
+            }
 
         # stage2 = stage1's TIR for the compiler source, built by stage0's backend
         stage2_boot = self.patch_budget(stage1_out, self.work / "stage2_boot.tir.json")
@@ -589,7 +660,7 @@ class Suite:
         self.artifacts["stage2_object"] = {"sha256": self.sha256_file(stage2_obj)}
 
         self.run_corpus(archive, stage1, stage2, stage1_out, stage2_boot)
-        stage2_out = self.run_self_compile(archive, stage1, stage2, stage1_out)
+        stage2_out = self.run_self_compile(archive, stage1, stage2, stage1_out, stage1_spans)
         self.run_stage3(stage2_out, stage2_obj)
         self.negative = self.run_negative(stage1)
         self.run_full_language_corpus()

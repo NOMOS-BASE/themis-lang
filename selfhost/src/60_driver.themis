@@ -1,5 +1,5 @@
-  export version 1 fn compile_program (source: Text, allocator heap: Allocator, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int) -> Text effects memory_mutate do
-    let mut s: st = init_state(source, heap, out_rel, out_decl, out_func, out_checks)
+  export version 1 fn compile_program (source: Text, allocator heap: Allocator, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int, out_span: Int) -> Text effects memory_mutate do
+    let mut s: st = init_state(source, heap, out_rel, out_decl, out_func, out_checks, out_span)
     s = emit_rel(s, q("{u{22}canonical_form_versionu{22}:u{22}0.0.9u{22},u{22}moduleu{22}:{u{22}aliasingu{22}:u{22}tree_borrowsu{22},u{22}conversion_relationsu{22}:[", heap))
     s = emit_decl(s, q("u{22}declarationsu{22}:[", heap))
     s = emit_func(s, q("u{22}functionsu{22}:[", heap))

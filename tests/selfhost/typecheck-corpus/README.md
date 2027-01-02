@@ -7,7 +7,11 @@ preserved; R6.6 adds 41 cases (10 positive, 31 negative): generic function
 parameters/inference, trait and impl declarations, impl signature conformance,
 trait-bound checks, same-module and cross-module coherence overlap, `COH-ORPHAN`
 via multi-module bundles, trait/impl method bodies, and generic record/enum
-declarations and nominal type arguments. It is independent of
+declarations and nominal type arguments. R6.7 keeps the 81 cases and adds exact
+diagnostic parity for a marked subset (19 single-file negatives covering 10
+codes), seven-field span parity for the 5 multi-module negatives via
+`// @themis-file` bundle markers, and the `check_span_sidecar.py` validator for
+selfhost TIR function-span sidecars. It is independent of
 [`tests/selfhost/corpus`](../corpus/) and its runner.
 
 The trusted stage0 `themis-check` (the Rust type checker in
@@ -15,10 +19,11 @@ The trusted stage0 `themis-check` (the Rust type checker in
 diagnostic contract. The R6 self-hosted checker (`selfhost/compiler.themis`,
 CLI `stage1 --json --check FILE`) is authorised against that contract and is
 currently **81/81** (all 16 positives, 65/65 negatives) on both stage1 and the
-stage2 fixed-point compiler. See
+stage2 fixed-point compiler, including exact diagnostic parity on the 19 marked
+fixtures and span parity on the 5 multi-module negatives. See
 [docs/design/selfhost-typecheck-plan.md](../../../docs/design/selfhost-typecheck-plan.md)
 for the R6 architecture, rule-to-diagnostic mapping, analysis approach and
-declared limits (including the R6.6 slice in section 3.6).
+declared limits (including the R6.6 and R6.7 slices in sections 3.6-3.7).
 
 ## Run
 
@@ -63,12 +68,13 @@ paths. A repeated run on the same tree yields byte-identical result files.
 
 | Path | Purpose |
 |---|---|
-| `manifest.json` | Case list: name, kind, `program` (or `programs` for multi-module cases), rule id, expected `ok`, exact sorted `diagnostic_codes`, code-to-category map, and positive build/run declaration. |
+| `manifest.json` | Case list: name, kind, `program` (or `programs` for multi-module cases), rule id, expected `ok`, exact sorted `diagnostic_codes`, code-to-category map, positive build/run declaration, and R6.7 parity metadata (`parity: "exact"` + `expected_diagnostics`, or `span_parity: true` + `expected_spans`). |
 | `positive/*.themis` | Single-file programs that must pass stage0 `themis-check` (`ok: true`, zero codes) and, where `run.build` is true, build and run with stage0 `themis-build` at the declared exit status. |
 | `positive/<case>/a.themis`, `b.themis` | Multi-module positive programs (both files passed to stage0; concatenated for the selfhost checker). |
 | `negative/*.themis` | Single-file programs that must fail stage0 `themis-check` with exactly the recorded registered code(s). |
 | `negative/<case>/a.themis`, `b.themis` | Multi-module negative programs (cross-module orphan/overlap/signature cases). |
-| `run_typecheck_corpus.py` | Deterministic runner: stage0 oracle or selfhost checker comparison (`--themis-check` override); multi-module cases are passed as multiple paths to stage0 and as one temporary bundle to the selfhost checker. |
+| `run_typecheck_corpus.py` | Deterministic runner: stage0 oracle or selfhost checker comparison (`--themis-check` override). Stage0 receives repo-relative paths; selfhost receives one marked bundle (`// @themis-file <path>` before each file) so per-file spans match stage0. Enforces `parity: exact` full-diagnostic equality and `span_parity` seven-field spans in addition to code/category/registry checks. |
+| `check_span_sidecar.py` | R6.7 validator for `themis.selfhost_span_table.v1`: checks exact keys, module/source/TIR metadata, row order/ids/display names against TIR functions, span bounds/line/col against `--source`, and the `fn`...`end` slice. |
 | `RESULTS.json`, `RESULTS.md` | Deterministic stage0 oracle record: 81 cases, 81 passed, 0 failed (5 built and ran, 11 check-only). |
 | `RESULTS-selfhost.json`, `RESULTS-selfhost.md` | Deterministic selfhost-checker evidence record: 81/81 against the stage0 oracle contract. |
 
@@ -89,11 +95,31 @@ record/enum arity and field errors, generic enum payload/pattern/exhaustiveness
 errors and unsatisfied generic-record trait bounds).
 
 **Multi-module cases** use `"programs": ["a.themis", "b.themis"]` in the manifest
-instead of `"program"`. Stage0 `themis-check` receives the original files (so its
-diagnostics carry per-file spans); the selfhost checker receives a concatenated
-source bundle in a temporary file because its CLI still takes one source path.
-Selfhost spans for those cases are bundle-relative and are not exact-parity
-compared with stage0's spans.
+instead of `"program"`. Stage0 `themis-check` receives the repo-relative original
+files; the selfhost checker receives a marked temporary bundle (a
+`// @themis-file <path>` comment before each file) because its CLI still takes
+one source path. The selfhost checker maps bundle offsets back to per-file
+byte/line/column and file path, so the 5 multi-module negative fixtures have
+exact seven-field span parity with stage0 (`span_parity: true`).
+
+**R6.7 diagnostic parity subset:** 19 single-file fixtures carry
+`"parity": "exact"` and full `expected_diagnostics` captured from stage0. The
+runner compares the complete diagnostic list: `actual`, `category`, `code`,
+`constraints`, `expected`, `related`, `remediation`, `rendered`,
+`schema_version`, `severity`, `span` (all seven fields) and `subject`. The
+subset covers 10 codes: `TYP-MISMATCH` (let initializer and record field),
+`TYP-RETURN-MISMATCH` (return, impl body and generic enum variant),
+`TYP-UNKNOWN-FIELD` (field access), `TYP-PATTERN-MISMATCH` (boolean pattern),
+`TYP-NON-EXHAUSTIVE-MATCH` (base and generic enum), `TYP-TRAIT-BOUND-NOT-SATISFIED`
+(trait/function/impl bound existence), `TYP-UNKNOWN-TYPE` (unknown impl trait
+and `for` type), `TYP-ARITY-MISMATCH` (generic record/enum arity),
+`TYP-IMPL-SIGNATURE-MISMATCH` (extra method) and `TYP-CONFLICTING-INFERENCE`.
+The other 62 cases keep code/category/registry/span-presence checks; their
+structured parity fields are defaulted (`expected: []`, `constraints: []`,
+`related: []`, `remediation: null`, `subject: null`, `actual` = internal
+message) pending further parity work. Diagnostic array order is not sorted by
+stage0's `(file, start_byte, end_byte, code)` key, so multi-diagnostic ordering
+is still a parity target.
 
 | Family | Positive | Negative cases |
 |---|---|---|
@@ -113,37 +139,45 @@ CancelToken`); the seven R6.6 declaration/generic/orphan positives are check-onl
 acceptance fixtures without a `themis_main` entry. The manifest records each
 reason.
 
-## Recorded selfhost-check evidence (2 January 2027, continuation slice after v0.5.0)
+## Recorded selfhost-check evidence (2 January 2027, R6.7 span/parity slice)
 
 - Selfhost source: `selfhost/compiler.themis` aggregate sha256
-  `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`
-  (385,620 bytes; `scripts/build_selfhost.py --check` ok, 7 fragments).
+  `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`
+  (404,716 bytes; `scripts/build_selfhost.py --check` ok, 7 fragments).
 - Stage1 checker (`/tmp/r66build/stage1`, sha256
-  `5c4f423a6daf27f611ed0983ad9ca4b22174cdbf90f10f8141d26414c18cf33e`):
+  `2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`):
   `RESULTS-selfhost.json` / `.md` — **81 passed, 0 failed** (16 positive,
-  65 negative; 5 built and ran, 11 check-only).
+  65 negative; 5 built and ran, 11 check-only; 19 exact-parity cases and 5
+  multi-module span-parity cases included).
 - Stage2 fixed-point checker (`/tmp/r66build/stage2`, sha256
-  `6820a7c0b646c98234b36ab94ba8c0f235376f30568ec53fb8ff56ab1dd35116`):
+  `c1e2c57dbdf3165ded3c54248a11b710ade52663ee0eb578fa178e245aee6dd2`):
   same runner with `--themis-check /tmp/r66build/stage2 --no-build --no-write`
   — **81 passed, 0 failed** (16 positive, 65 negative; 5 built and ran, 11
   check-only). Stage2 was built from stage1's TIR for the updated compiler
-  source; stage1==stage2 TIR (25,480,539 bytes, sha256
-  `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f`) and
-  stage2==stage3 object (14,476,520 bytes, sha256
-  `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f`) are
+  source; stage1==stage2 TIR (26,397,790 bytes, sha256
+  `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2`) and
+  stage2==stage3 object (15,025,832 bytes, sha256
+  `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f`) are
   byte-identical.
-- The selfhost checker runs on a dirty tree that also carried other task work;
-  the R6.6 continuation compiler source is the seven-fragment Option A aggregate
-  above. The binaries are generated bootstrap artifacts, not committed; their
-  hashes identify the evidence run and are not reproducible-build promises.
+- Self-compile span sidecar (`--span-table`): 860 function rows for
+  `selfhost/compiler.themis`; stage1==stage2 sidecar byte-identical (149,416
+  bytes, sha256
+  `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`); TIR
+  output is byte-identical with and without `--span-table`.
+- The selfhost checker and sidecar runs are on a dirty working tree; the
+  compiler source is the seven-fragment Option A aggregate above. Generated
+  binaries/sidecars are not committed; hashes identify the evidence run and are
+  not reproducible-build promises.
 - The stage0-oracle record `RESULTS.{json,md}` reports **81 passed, 0 failed**
-  (5 built and ran, 11 check-only). `tests/selfhost/corpus` reports **340/340**
-  and the canonical selfhost suite **447/447** with `--no-write`; see the R6
-  plan and coverage 11C for the full gate list.
+  (5 built and ran, 11 check-only); `tests/selfhost/corpus` reports **340/340**
+  and the canonical selfhost suite **447/447** with `--no-write` (the canonical
+  suite now also validates stage1/stage2 `--span-table` sidecars inside its
+  self-compile checks); see the R6 plan and coverage 11C-11D.
 - `tests/selfhost/launcher-regression/run_launcher_regression.py` passes 5/5:
   `--json --check` is length-bounded (non-NUL-terminated false envelope with an
   out-of-bounds `"ok":true` tail exits 1; in-bounds `"ok":true` exits 0), and
-  duplicate `--memory-limit` flags are last-value-wins.
+  duplicate `--memory-limit` flags are last-value-wins. `--span-table` is
+  rejected with `--check`.
 
 ## Acceptance contract for the R6 selfhost checker
 
@@ -184,15 +218,25 @@ checker to reproduce those metadata fields.
   strict `impl special` ordering), and generic record/enum declarations and
   nominal type arguments. `COH-GEN-OVERLAP` (generation reload API, not emitted
   by single-source `themis-check`) remains outside the slice; monomorphization
-  caps, const-evaluation budgets, forward nominal type declarations,
-  multi-module imports/interface tables and exact diagnostic-text/span parity
-  are also not checked. General region/lifetime inference, task/join escape,
-  conversion ambiguities/chains/blankets and panic classification remain outside
-  it.
+  caps, const-evaluation budgets, forward nominal type declarations and
+  multi-module imports/interface tables are also not checked. R6.7 adds exact
+  diagnostic fields/rendered text/seven-field spans for 19 marked fixtures and
+  exact seven-field spans for the 5 multi-module negatives; for the other 62
+  cases structured parity fields are defaulted and diagnostic text/exact spans
+  are not yet compared, and multi-diagnostic ordering is not yet stage0-sorted.
+  General region/lifetime inference, task/join escape, conversion
+  ambiguities/chains/blankets and panic classification remain outside it.
 - The selfhost checker emits bootstrap-scope registered diagnostics with spans;
-  the corpus compares codes, categories, registry validity and span presence,
-  not diagnostic text or exact span byte/line values. The stage0 oracle still
-  owns the full registry and effect/coherence analysis.
+  the corpus compares codes, categories, registry validity and span presence
+  for all cases, plus exact diagnostic parity/span parity on the marked R6.7
+  subset. The stage0 oracle still owns the full registry and effect/coherence
+  analysis.
+- The R6.7 TIR sidecar is a separate `themis.selfhost_span_table.v1` record:
+  function rows (`fN` -> `fn`..`end`) only, no block/instruction/terminator rows,
+  no ECMA-426 generated-line map or DWARF projection, and not the ABI
+  `themis.span_table.v1`; validator: `check_span_sidecar.py --tir ... --sidecar
+  ... --source ...`. `selfhost/launcher.c`'s worker stack is 128 MiB after the
+  R6.7 compiler state/code growth (TIR output bytes are unchanged).
 - Passing the corpus with stage0 alone says nothing about the selfhost checker;
   use the `--themis-check` run above or the recorded `RESULTS-selfhost.*`.
 - The 65 negatives are the requested bounded set; they are not the whole V1

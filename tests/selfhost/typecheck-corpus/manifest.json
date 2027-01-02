@@ -288,7 +288,36 @@
       "kind": "negative",
       "name": "neg_enum_pattern_mismatch",
       "program": "negative/neg_enum_pattern_mismatch.themis",
-      "rule": "pattern.type-mismatch"
+      "rule": "pattern.type-mismatch",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Int",
+          "category": "type",
+          "code": "TYP-PATTERN-MISMATCH",
+          "constraints": [
+            "boolean pattern requires a Bool scrutinee"
+          ],
+          "expected": [
+            "Bool"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 3:19: TYP-PATTERN-MISMATCH: expected Bool, found Int",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 158,
+            "end_col": 23,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_enum_pattern_mismatch.themis",
+            "start_byte": 154,
+            "start_col": 19,
+            "start_line": 3
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "assignment to an immutable let binding",
@@ -352,7 +381,36 @@
       "kind": "negative",
       "name": "neg_non_exhaustive_match",
       "program": "negative/neg_non_exhaustive_match.themis",
-      "rule": "pattern.non-exhaustive"
+      "rule": "pattern.non-exhaustive",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing variants: b",
+          "category": "type",
+          "code": "TYP-NON-EXHAUSTIVE-MATCH",
+          "constraints": [
+            "match on an enum must cover every variant or provide a catch-all wildcard"
+          ],
+          "expected": [
+            "arms covering every variant of enum e"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:9: TYP-NON-EXHAUSTIVE-MATCH: expected arms covering every variant of enum e, found missing variants: b",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 177,
+            "end_col": 27,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_non_exhaustive_match.themis",
+            "start_byte": 159,
+            "start_col": 9,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "call of an Int local",
@@ -448,7 +506,36 @@
       "kind": "negative",
       "name": "neg_r66_bound_trait_missing",
       "program": "negative/neg_r66_bound_trait_missing.themis",
-      "rule": "r66.bound-missing-trait"
+      "rule": "r66.bound-missing-trait",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing_trait",
+          "category": "type",
+          "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+          "constraints": [
+            "generic parameter bound must name a trait; V1 has no value or const generic parameters"
+          ],
+          "expected": [
+            "trait name declared in the build"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 2:15: TYP-TRAIT-BOUND-NOT-SATISFIED: expected trait name declared in the build, found missing_trait",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 126,
+            "end_col": 28,
+            "end_line": 2,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_bound_trait_missing.themis",
+            "start_byte": 113,
+            "start_col": 15,
+            "start_line": 2
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Blanket impl head unifies with a concrete impl head.",
@@ -499,7 +586,22 @@
         "negative/neg_r66_cross_module_impl_signature/a.themis",
         "negative/neg_r66_cross_module_impl_signature/b.themis"
       ],
-      "rule": "r66.cross-module-impl-signature"
+      "rule": "r66.cross-module-impl-signature",
+      "span_parity": true,
+      "expected_spans": [
+        {
+          "code": "TYP-IMPL-SIGNATURE-MISMATCH",
+          "span": {
+            "end_byte": 177,
+            "end_col": 16,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_cross_module_impl_signature/b.themis",
+            "start_byte": 169,
+            "start_col": 8,
+            "start_line": 4
+          }
+        }
+      ]
     },
     {
       "description": "Cross-module impl pair of the same trait and local record type: overlap is detected build-wide; not an orphan because the type is local.",
@@ -518,7 +620,22 @@
         "negative/neg_r66_cross_module_overlap/a.themis",
         "negative/neg_r66_cross_module_overlap/b.themis"
       ],
-      "rule": "r66.cross-module-overlap"
+      "rule": "r66.cross-module-overlap",
+      "span_parity": true,
+      "expected_spans": [
+        {
+          "code": "COH-OVERLAP",
+          "span": {
+            "end_byte": 157,
+            "end_col": 6,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_cross_module_overlap/b.themis",
+            "start_byte": 129,
+            "start_col": 3,
+            "start_line": 3
+          }
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_bound_unmet",
@@ -550,7 +667,36 @@
       "kind": "negative",
       "name": "neg_r66_generic_conflicting",
       "program": "negative/neg_r66_generic_conflicting.themis",
-      "rule": "r66.generic-conflicting-inference"
+      "rule": "r66.generic-conflicting-inference",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Bool",
+          "category": "type",
+          "code": "TYP-CONFLICTING-INFERENCE",
+          "constraints": [
+            "local type inference bound a generic type variable to two incompatible types"
+          ],
+          "expected": [
+            "?v0"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 6:17: TYP-CONFLICTING-INFERENCE: expected ?v0, found Bool",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 218,
+            "end_col": 21,
+            "end_line": 6,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_conflicting.themis",
+            "start_byte": 214,
+            "start_col": 17,
+            "start_line": 6
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_enum_arity",
@@ -566,7 +712,36 @@
         "categories": {
           "TYP-ARITY-MISMATCH": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "0 type arguments",
+          "category": "type",
+          "code": "TYP-ARITY-MISMATCH",
+          "constraints": [
+            "generic argument count must equal the declared arity"
+          ],
+          "expected": [
+            "1 type arguments"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 3:12: TYP-ARITY-MISMATCH: expected 1 type arguments, found 0 type arguments",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 143,
+            "end_col": 15,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_enum_arity.themis",
+            "start_byte": 140,
+            "start_col": 12,
+            "start_line": 3
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_enum_non_exhaustive",
@@ -582,7 +757,36 @@
         "categories": {
           "TYP-NON-EXHAUSTIVE-MATCH": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing variants: just",
+          "category": "type",
+          "code": "TYP-NON-EXHAUSTIVE-MATCH",
+          "constraints": [
+            "match on an enum must cover every variant or provide a catch-all wildcard"
+          ],
+          "expected": [
+            "arms covering every variant of enum opt"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:9: TYP-NON-EXHAUSTIVE-MATCH: expected arms covering every variant of enum opt, found missing variants: just",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 212,
+            "end_col": 29,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_enum_non_exhaustive.themis",
+            "start_byte": 192,
+            "start_col": 9,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_enum_variant_mismatch",
@@ -598,7 +802,36 @@
         "categories": {
           "TYP-RETURN-MISMATCH": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "opt<Bool>",
+          "category": "type",
+          "code": "TYP-RETURN-MISMATCH",
+          "constraints": [
+            "expected type and actual type must unify; V1 has no implicit conversion"
+          ],
+          "expected": [
+            "opt<Int>"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:9: TYP-RETURN-MISMATCH: expected opt<Int>, found opt<Bool>",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 199,
+            "end_col": 19,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_enum_variant_mismatch.themis",
+            "start_byte": 189,
+            "start_col": 9,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_enum_wrong_pattern",
@@ -632,7 +865,36 @@
         "categories": {
           "TYP-ARITY-MISMATCH": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "0 type arguments",
+          "category": "type",
+          "code": "TYP-ARITY-MISMATCH",
+          "constraints": [
+            "generic argument count must equal the declared arity"
+          ],
+          "expected": [
+            "1 type arguments"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 3:12: TYP-ARITY-MISMATCH: expected 1 type arguments, found 0 type arguments",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 139,
+            "end_col": 15,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_record_arity.themis",
+            "start_byte": 136,
+            "start_col": 12,
+            "start_line": 3
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_record_field_mismatch",
@@ -648,7 +910,36 @@
         "categories": {
           "TYP-MISMATCH": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Bool",
+          "category": "type",
+          "code": "TYP-MISMATCH",
+          "constraints": [
+            "expected type and actual type must unify; V1 has no implicit conversion"
+          ],
+          "expected": [
+            "Int"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:14: TYP-MISMATCH: expected Int, found Bool",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 189,
+            "end_col": 18,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_record_field_mismatch.themis",
+            "start_byte": 185,
+            "start_col": 14,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "name": "neg_r66_generic_unknown_field",
@@ -664,7 +955,36 @@
         "categories": {
           "TYP-UNKNOWN-FIELD": "type"
         }
-      }
+      },
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "unknown field `nope`",
+          "category": "type",
+          "code": "TYP-UNKNOWN-FIELD",
+          "constraints": [
+            "field must exist on the record type"
+          ],
+          "expected": [
+            "known record field"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:11: TYP-UNKNOWN-FIELD: expected known record field, found unknown field `nope`",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 184,
+            "end_col": 15,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_generic_unknown_field.themis",
+            "start_byte": 180,
+            "start_col": 11,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Return-only generic parameter cannot be inferred from the arguments.",
@@ -712,7 +1032,36 @@
       "kind": "negative",
       "name": "neg_r66_impl_body_return_mismatch",
       "program": "negative/neg_r66_impl_body_return_mismatch.themis",
-      "rule": "r66.impl-body-return-mismatch"
+      "rule": "r66.impl-body-return-mismatch",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Bool",
+          "category": "type",
+          "code": "TYP-RETURN-MISMATCH",
+          "constraints": [
+            "expected type and actual type must unify; V1 has no implicit conversion"
+          ],
+          "expected": [
+            "Int"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 7:11: TYP-RETURN-MISMATCH: expected Int, found Bool",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 237,
+            "end_col": 15,
+            "end_line": 7,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_impl_body_return_mismatch.themis",
+            "start_byte": 233,
+            "start_col": 11,
+            "start_line": 7
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Impl generic parameter bound names an undeclared trait.",
@@ -728,7 +1077,36 @@
       "kind": "negative",
       "name": "neg_r66_impl_bound_missing",
       "program": "negative/neg_r66_impl_bound_missing.themis",
-      "rule": "r66.impl-bound-missing"
+      "rule": "r66.impl-bound-missing",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing_trait",
+          "category": "type",
+          "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+          "constraints": [
+            "generic parameter bound must name a trait; V1 has no value or const generic parameters"
+          ],
+          "expected": [
+            "trait name declared in the build"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:12: TYP-TRAIT-BOUND-NOT-SATISFIED: expected trait name declared in the build, found missing_trait",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 145,
+            "end_col": 25,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_impl_bound_missing.themis",
+            "start_byte": 132,
+            "start_col": 12,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Impl method effect set differs from the trait signature.",
@@ -760,7 +1138,36 @@
       "kind": "negative",
       "name": "neg_r66_impl_extra_method",
       "program": "negative/neg_r66_impl_extra_method.themis",
-      "rule": "r66.impl-extra-method"
+      "rule": "r66.impl-extra-method",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "extra",
+          "category": "type",
+          "code": "TYP-IMPL-SIGNATURE-MISMATCH",
+          "constraints": [
+            "impl may only declare methods declared by the trait"
+          ],
+          "expected": [
+            "no methods beyond the trait declaration"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 9:8: TYP-IMPL-SIGNATURE-MISMATCH: expected no methods beyond the trait declaration, found extra",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 247,
+            "end_col": 13,
+            "end_line": 9,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_impl_extra_method.themis",
+            "start_byte": 242,
+            "start_col": 8,
+            "start_line": 9
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Impl omits a declared trait method.",
@@ -829,7 +1236,22 @@
         "negative/neg_r66_orphan_blanket_foreign_trait/a.themis",
         "negative/neg_r66_orphan_blanket_foreign_trait/b.themis"
       ],
-      "rule": "r66.orphan-blanket-foreign-trait"
+      "rule": "r66.orphan-blanket-foreign-trait",
+      "span_parity": true,
+      "expected_spans": [
+        {
+          "code": "COH-ORPHAN",
+          "span": {
+            "end_byte": 141,
+            "end_col": 6,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_orphan_blanket_foreign_trait/b.themis",
+            "start_byte": 112,
+            "start_col": 3,
+            "start_line": 2
+          }
+        }
+      ]
     },
     {
       "description": "Impl in module b of a trait and record type both declared in module a.",
@@ -848,7 +1270,22 @@
         "negative/neg_r66_orphan_foreign_trait_foreign_type/a.themis",
         "negative/neg_r66_orphan_foreign_trait_foreign_type/b.themis"
       ],
-      "rule": "r66.orphan-foreign-trait-foreign-type"
+      "rule": "r66.orphan-foreign-trait-foreign-type",
+      "span_parity": true,
+      "expected_spans": [
+        {
+          "code": "COH-ORPHAN",
+          "span": {
+            "end_byte": 145,
+            "end_col": 6,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_orphan_foreign_trait_foreign_type/b.themis",
+            "start_byte": 117,
+            "start_col": 3,
+            "start_line": 2
+          }
+        }
+      ]
     },
     {
       "description": "Impl of a foreign trait for a primitive type: no local trait or local record/enum in the head.",
@@ -867,7 +1304,22 @@
         "negative/neg_r66_orphan_foreign_trait_primitive/a.themis",
         "negative/neg_r66_orphan_foreign_trait_primitive/b.themis"
       ],
-      "rule": "r66.orphan-foreign-trait-primitive"
+      "rule": "r66.orphan-foreign-trait-primitive",
+      "span_parity": true,
+      "expected_spans": [
+        {
+          "code": "COH-ORPHAN",
+          "span": {
+            "end_byte": 141,
+            "end_col": 6,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_orphan_foreign_trait_primitive/b.themis",
+            "start_byte": 114,
+            "start_col": 3,
+            "start_line": 2
+          }
+        }
+      ]
     },
     {
       "description": "`impl special` with the same head as the base blanket impl is not strictly more specific.",
@@ -899,7 +1351,36 @@
       "kind": "negative",
       "name": "neg_r66_trait_bound_missing",
       "program": "negative/neg_r66_trait_bound_missing.themis",
-      "rule": "r66.trait-bound-missing"
+      "rule": "r66.trait-bound-missing",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing_trait",
+          "category": "type",
+          "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+          "constraints": [
+            "generic parameter bound must name a trait; V1 has no value or const generic parameters"
+          ],
+          "expected": [
+            "trait name declared in the build"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 2:19: TYP-TRAIT-BOUND-NOT-SATISFIED: expected trait name declared in the build, found missing_trait",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 130,
+            "end_col": 32,
+            "end_line": 2,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_trait_bound_missing.themis",
+            "start_byte": 117,
+            "start_col": 19,
+            "start_line": 2
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Impl names an undeclared trait.",
@@ -915,7 +1396,36 @@
       "kind": "negative",
       "name": "neg_r66_unknown_impl_trait",
       "program": "negative/neg_r66_unknown_impl_trait.themis",
-      "rule": "r66.impl-unknown-trait"
+      "rule": "r66.impl-unknown-trait",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "missing_trait",
+          "category": "type",
+          "code": "TYP-UNKNOWN-TYPE",
+          "constraints": [
+            "impl must name a trait declared in the build"
+          ],
+          "expected": [
+            "declared trait name"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 2:8: TYP-UNKNOWN-TYPE: expected declared trait name, found missing_trait",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 118,
+            "end_col": 21,
+            "end_line": 2,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_unknown_impl_trait.themis",
+            "start_byte": 105,
+            "start_col": 8,
+            "start_line": 2
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "Impl for an undeclared type.",
@@ -931,7 +1441,36 @@
       "kind": "negative",
       "name": "neg_r66_unknown_impl_type",
       "program": "negative/neg_r66_unknown_impl_type.themis",
-      "rule": "r66.impl-unknown-type"
+      "rule": "r66.impl-unknown-type",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "MissingType",
+          "category": "type",
+          "code": "TYP-UNKNOWN-TYPE",
+          "constraints": [
+            "type name must be a declared record, enum, trait or in-scope generic parameter"
+          ],
+          "expected": [
+            "declared type name"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:18: TYP-UNKNOWN-TYPE: expected declared type name, found MissingType",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 148,
+            "end_col": 29,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_r66_unknown_impl_type.themis",
+            "start_byte": 137,
+            "start_col": 18,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "record literal gives Bool for an Int field",
@@ -979,7 +1518,36 @@
       "kind": "negative",
       "name": "neg_record_unknown_field",
       "program": "negative/neg_record_unknown_field.themis",
-      "rule": "record.unknown-field"
+      "rule": "record.unknown-field",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "unknown field `b`",
+          "category": "type",
+          "code": "TYP-UNKNOWN-FIELD",
+          "constraints": [
+            "field must exist on the record type"
+          ],
+          "expected": [
+            "known record field"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 4:11: TYP-UNKNOWN-FIELD: expected known record field, found unknown field `b`",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 166,
+            "end_col": 12,
+            "end_line": 4,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_record_unknown_field.themis",
+            "start_byte": 165,
+            "start_col": 11,
+            "start_line": 4
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "function returns Bool from an Int return type",
@@ -995,7 +1563,36 @@
       "kind": "negative",
       "name": "neg_return_mismatch",
       "program": "negative/neg_return_mismatch.themis",
-      "rule": "type.return"
+      "rule": "type.return",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Bool",
+          "category": "type",
+          "code": "TYP-RETURN-MISMATCH",
+          "constraints": [
+            "expected type and actual type must unify; V1 has no implicit conversion"
+          ],
+          "expected": [
+            "Int"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 3:9: TYP-RETURN-MISMATCH: expected Int, found Bool",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 136,
+            "end_col": 13,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_return_mismatch.themis",
+            "start_byte": 132,
+            "start_col": 9,
+            "start_line": 3
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "task statement outside a structured scope",
@@ -1043,7 +1640,36 @@
       "kind": "negative",
       "name": "neg_type_mismatch_let",
       "program": "negative/neg_type_mismatch_let.themis",
-      "rule": "type.let-mismatch"
+      "rule": "type.let-mismatch",
+      "parity": "exact",
+      "expected_diagnostics": [
+        {
+          "actual": "Bool",
+          "category": "type",
+          "code": "TYP-MISMATCH",
+          "constraints": [
+            "expected type and actual type must unify; V1 has no implicit conversion"
+          ],
+          "expected": [
+            "Int"
+          ],
+          "related": [],
+          "remediation": null,
+          "rendered": "line 3:18: TYP-MISMATCH: expected Int, found Bool",
+          "schema_version": "1.2",
+          "severity": "error",
+          "span": {
+            "end_byte": 147,
+            "end_col": 22,
+            "end_line": 3,
+            "file": "tests/selfhost/typecheck-corpus/negative/neg_type_mismatch_let.themis",
+            "start_byte": 143,
+            "start_col": 18,
+            "start_line": 3
+          },
+          "subject": null
+        }
+      ]
     },
     {
       "description": "read of p after move p",

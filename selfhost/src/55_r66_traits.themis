@@ -149,7 +149,7 @@
     let s1: st = if hasb then ck_ident(sb) else sb
     let bnd: Text = if hasb then s1.e.res else ""
     let bend: Int = s1.p.pos
-    let s1b: st = if hasb and (bnd ne "") and (not ck66_trait_declared(s1, bnd, heap)) then ck66_diag(s1, "TYP-TRAIT-BOUND-NOT-SATISFIED", bpos, bend, c5("generic parameter `", nm, "` bound `", bnd, "` is not a declared trait", heap)) else s1
+    let s1b: st = if hasb and (bnd ne "") and (not ck66_trait_declared(s1, bnd, heap)) then ck7_diag_rich(s1, "TYP-TRAIT-BOUND-NOT-SATISFIED", bpos, bend, "trait name declared in the build", bnd, "generic parameter bound must name a trait; V1 has no value or const generic parameters", "", "", "", true) else s1
     let entry: Text = c3(nm, ":", bnd, heap)
     let acc2: Text = if acc eq "" then entry else c3(acc, ",", entry, heap)
     let s2: st = skip_ws(s1b)
@@ -255,7 +255,7 @@
     s = skip_ws(s)
     let issp: Bool = at_kw(s, "special")
     s = if issp then set_pos(s, s.p.pos add 7) else s
-    s = ck66_gparams(s)
+    s = ck66_gparams_check(s, heap)
     let gps: Text = s.e.res
     let names: Text = ck66_gp_names(gps, heap)
     s = skip_ws(s)
@@ -336,9 +336,7 @@
     s = ck_ident(s)
     let nend: Int = s.p.pos
     s = ck66_gparams_check(s, heap)
-    let gps: Text = s.e.res
-    let s1: st = ck66_bounds_exist(s, gps, npos, nend, heap)
-    ret ck_skip_to_do_block(s1)
+    ret ck_skip_to_do_block(s)
   end
 
   fn ck66_check_impl_item (s0: st) -> st effects memory_mutate do
@@ -396,10 +394,11 @@
     let fend: Int = ck66_int_field(rec, 9, heap)
     let owner: Text = ck_field(rec, 10, heap)
     let tded: Bool = ck66_trait_declared(s0, tname, heap)
-    let s1: st = if tded then s0 else ck66_diag(s0, "TYP-UNKNOWN-TYPE", tstart, tend, c3("impl names unknown trait `", tname, "`", heap))
-    let s2: st = ck66_bounds_exist(s1, gps, istart, iend, heap)
+    let s1: st = if tded then s0 else ck7_diag_rich(s0, "TYP-UNKNOWN-TYPE", tstart, tend, "declared trait name", tname, "impl must name a trait declared in the build", "", "", "", true)
+    let s2: st = s1
     let known_for: Bool = not ck66_has_unknown(forT, heap)
-    let s3: st = if known_for then s2 else ck66_diag(s2, "TYP-UNKNOWN-TYPE", fstart, fend, c3("impl is for unknown type `", forT, "`", heap))
+    let fact: Text = if prefix_is(forT, "?type:") then sl(forT, 6, text_len(forT), heap) else forT
+    let s3: st = if known_for then s2 else ck7_diag_rich(s2, "TYP-UNKNOWN-TYPE", fstart, fend, "declared type name", fact, "type name must be a declared record, enum, trait or in-scope generic parameter", "", "", "", true)
     let orphan: Bool = tded and known_for and (not ck66_orphan_ok(s3, owner, tname, forT, heap))
     let s4: st = if orphan then ck66_diag(s3, "COH-ORPHAN", istart, iend, c5("impl of trait `", tname, "` for `", forT, "` is an orphan: neither the trait nor a type in the impl head is local to the impl module", heap)) else s3
     ret if tded and known_for then ck66_impl_conform(s4, i, tname, forT, heap) else s4
@@ -467,7 +466,7 @@
     let isig: Text = ck_vget(s0, c5("implm:", int_text(i, heap), ":", m, "", heap))
     let mstart: Int = ck66_int_field(isig, 3, heap)
     let mend: Int = ck66_int_field(isig, 4, heap)
-    ret ck66_diag(s0, "TYP-IMPL-SIGNATURE-MISMATCH", mstart, mend, c3("impl declares method not in the trait: `", m, "`", heap))
+    ret ck7_diag_rich(s0, "TYP-IMPL-SIGNATURE-MISMATCH", mstart, mend, "no methods beyond the trait declaration", m, "impl may only declare methods declared by the trait", "", "", "", true)
   end
 
   fn ck66_coh_outer (s0: st, i: Int, n: Int, allocator heap: Allocator) -> st effects memory_mutate do
@@ -540,14 +539,14 @@
   end
 
   fn ck66_prescan_all_loop (s0: st) -> st effects memory_mutate do
-    let s: st = skip_ws(s0)
+    let s: st = ck7_marker_next(s0)
     ret if s.p.pos ge text_len(s.p.src) then s else ck66_prescan_all_loop(ck66_prescan_one(s))
   end
 
   fn ck66_prescan_one (s0: st) -> st effects memory_mutate do
-    let s1: st = ck_header(s0)
-    let s2: st = ck_prescan_items(s1)
-    ret skip_ws(s2)
+    let s0m: st = ck7_marker_next(s0)
+    let s1: st = ck_header(s0m)
+    ret ck_prescan_items(s1)
   end
 
   fn ck66_check_all (s0: st) -> st effects memory_mutate do
@@ -556,14 +555,14 @@
   end
 
   fn ck66_check_all_loop (s0: st) -> st effects memory_mutate do
-    let s: st = skip_ws(s0)
+    let s: st = ck7_marker_next(s0)
     ret if s.p.pos ge text_len(s.p.src) then s else ck66_check_all_loop(ck66_check_one_module(s))
   end
 
   fn ck66_check_one_module (s0: st) -> st effects memory_mutate do
-    let s1: st = ck_header(s0)
-    let s2: st = ck_check_items(s1)
-    ret skip_ws(s2)
+    let s0m: st = ck7_marker_next(s0)
+    let s1: st = ck_header(s0m)
+    ret ck_check_items(s1)
   end
 
   fn ck66_owner_is (s: st, key: Text, owner: Text) -> Bool effects memory_mutate do
@@ -915,14 +914,34 @@
     ret if find_sub(want, "gvar:", 0, text_len(want)) ge 0 then ck66_garg_gen(s, want, gps, pos, heap) else ck66_call_arg_plain(s, want, pos, heap)
   end
 
+  fn ck66_gp_index (gps: Text, nm: Text, acc: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    let n: Int = text_len(gps)
+    let p: Int = comma_pos(gps, 0, n)
+    let entry: Text = sl(gps, 0, p, heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let one: Text = sl(entry, 0, c, heap)
+    ret if one eq nm then acc else if p ge n then 0 else ck66_gp_index(sl(gps, p add 1, n, heap), nm, acc add 1, heap)
+  end
+  fn ck66_var_label (s: st, want: Text, gps: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = find_sub(want, "gvar:", 0, text_len(want))
+    ret if p lt 0 then ck7_ty_display(s, want, heap) else ck66_var_label_nm(s, sl(want, p add 5, text_len(want), heap), gps, heap)
+  end
+  fn ck66_var_label_nm (s: st, nm: Text, gps: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = scan_ident_end(nm, 1, text_len(nm))
+    let name: Text = sl(nm, 0, e, heap)
+    let idx: Int = ck66_gp_index(gps, name, 0, heap)
+    ret c2("?v", int_text(idx, heap), heap)
+  end
   fn ck66_garg_gen (s0: st, want: Text, gps: Text, pos: Int, allocator heap: Allocator) -> st effects memory_mutate do
     let binds0: Text = s0.e.rgn
     let mut s: st = ck_expr(s0, "")
     let aty: Text = s.e.ty
     let nb: Text = ck66_tunify(s0.m.env, want, aty, binds0, true, false, heap)
     let hadb: Bool = ck66_any_bound(want, gps, binds0, heap)
-    let endp: Int = s.p.pos
-    ret if nb eq "" then (if hadb then ck66_diag(s, "TYP-CONFLICTING-INFERENCE", pos, endp, "generic type inference bound a parameter to two incompatible types") else ck66_diag(s, "TYP-MISMATCH", pos, endp, "argument type does not match the generic parameter type")) else set_region(s, nb)
+    let endp: Int = ck7_trim_end(s.p.src, pos, s.p.pos)
+    let exp: Text = ck66_var_label(s, want, gps, heap)
+    let act: Text = ck7_ty_display(s, aty, heap)
+    ret if nb eq "" then (if hadb then ck7_diag_rich(s, "TYP-CONFLICTING-INFERENCE", pos, endp, exp, act, "local type inference bound a generic type variable to two incompatible types", "", "", "", true) else ck66_diag(s, "TYP-MISMATCH", pos, endp, "argument type does not match the generic parameter type")) else set_region(s, nb)
   end
 
   fn ck66_call_arg_plain (s0: st, want: Text, pos: Int, allocator heap: Allocator) -> st effects memory_mutate do
@@ -949,7 +968,8 @@
 
   fn ck66_named_args (s0: st, nm: Text, pref: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
-    let start: Int = s.p.pos
+    let nend: Int = s.p.pos
+    let nstart: Int = nend sub text_len(nm)
     let hasargs: Bool = (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 60)
     let gpkey: Text = if pref eq "rec:" then c2("recgp:", nm, heap) else c2("enumgp:", nm, heap)
     let gps: Text = ck_vget(s, gpkey)
@@ -958,7 +978,9 @@
     let args: Text = s1.e.res
     let got: Int = csv_count(args)
     let base: Text = c2(pref, nm, heap)
-    let s2: st = if need ne got then ck66_diag(s1, "TYP-ARITY-MISMATCH", start, s1.p.pos, c7("generic type `", nm, "` expects ", int_text(need, heap), " type argument(s)", "", "", heap)) else s1
+    let exp: Text = c5(int_text(need, heap), " type arguments", "", "", "", heap)
+    let act: Text = c5(int_text(got, heap), " type arguments", "", "", "", heap)
+    let s2: st = if need ne got then ck7_diag_rich(s1, "TYP-ARITY-MISMATCH", nstart, nend, exp, act, "generic argument count must equal the declared arity", "", "", "", true) else s1
     ret set_res(s2, if need ne got then "?" else ck66_nom_res(base, args, heap))
   end
 

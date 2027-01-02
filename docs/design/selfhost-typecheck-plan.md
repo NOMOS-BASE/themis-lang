@@ -1,17 +1,20 @@
 # Self-hosted compiler R6 plan: type/borrow checker, registered diagnostics and spans
 
-**Status:** Design, acceptance base and working R6 status. R6.0-R6.5 and an expanded
+**Status:** Design, acceptance base and working R6 status. R6.0-R6.5, the expanded
 bounded R6.6 slice (generic function binding/inference, trait/impl declaration and
 method-body checks, impl signature conformance, trait-bound checks, same-module and
 multi-module bundle coherence including `COH-ORPHAN`, generic record/enum
-declarations and nominal type arguments) are implemented in
-`selfhost/compiler.themis` (sources under `selfhost/src`, new fragment
+declarations and nominal type arguments), and the bounded R6.7 slice (exact
+diagnostic parity for 19 marked fixtures covering 10 codes, per-file multi-module
+span mapping, and a selfhost TIR function-span sidecar) are implemented in
+`selfhost/compiler.themis` (sources under `selfhost/src`, fragment
 `55_r66_traits.themis`) and pass the 81-case typecheck corpus (81/81 on stage0 and
 on stage1/stage2 selfhost checkers) plus the R6+Option A fixed point. This is not a
 full checker claim: `COH-GEN-OVERLAP` (generation reload), monomorphization caps,
-const-evaluation diagnostics, TIR spans/source maps, forward declaration order for
-nominal types, and full diagnostic-text/exact-span parity remain open. The original
-plan text below specifies the R6 checker architecture, the
+const-evaluation diagnostics, forward declaration order for nominal types, full
+diagnostic-text/exact-span parity for the remaining diagnostics, and
+block/instruction-level TIR spans or ECMA-426/DWARF source maps remain open. The
+original plan text below specifies the R6 checker architecture, the
 rule-to-stage0-diagnostic mapping for the supported V1 subset, the
 borrow/linear/capability analysis approach and its soundness limits, span and
 source-map options, and the stage0 changes that later R6 phases need.
@@ -229,20 +232,23 @@ category/severity and diagnostic schema version, and every diagnostic carries a
 complete span object. Positive checks must report zero codes.
 
 The corpus compares codes, code-to-category mapping, registry validity and
-span presence. It does not compare diagnostic text (`expected`, `actual`,
-`constraints`, `rendered`), exact span byte/line values, or the `themis-check
---json` metadata fields `compile_time_budgets`, `monomorphization_caps`,
-`impl_selection`, `modules` and `specializations`. Those are later parity
-targets. The corpus covers single-file programs and seven multi-module cases;
+span presence for all cases. R6.7 additionally enforces exact stage0 diagnostic
+fields/text/spans on 19 marked fixtures (10 codes) and exact seven-field spans
+on all 5 multi-module negative fixtures; for the other 62 cases diagnostic text
+(`expected`, `actual`, `constraints`, `rendered`), exact span byte/line values,
+and the `themis-check --json` metadata fields `compile_time_budgets`,
+`monomorphization_caps`, `impl_selection`, `modules` and `specializations` are
+not yet compared (structured parity fields are defaulted; see section 3.7).
+The corpus covers single-file programs and seven multi-module cases;
 multi-module sources are concatenated into one bundle for the selfhost checker,
-so selfhost spans are bundle-relative and are not exact-parity compared with
-stage0's per-file spans. It covers same-module and cross-module trait/impl
-overlap, `COH-ORPHAN`, trait/impl method bodies, generic function inference,
-generic record/enum declarations and nominal type arguments. It does not cover
-generation/reload coherence (`COH-GEN-OVERLAP` is a stage0 generation-reload API
-check, never emitted by single-source `themis-check`), monomorphization caps or
-compile-time budgets, or forward record/enum declaration order beyond
-declaration-before-use.
+and R6.7 maps selfhost bundle offsets back to per-file paths/bytes/lines/cols
+using `// @themis-file` markers, so the runner can compare spans exactly. It
+covers same-module and cross-module trait/impl overlap, `COH-ORPHAN`,
+trait/impl method bodies, generic function inference, generic record/enum
+declarations and nominal type arguments. It does not cover generation/reload coherence
+(`COH-GEN-OVERLAP` is a stage0 generation-reload API check, never emitted by
+single-source `themis-check`), monomorphization caps or compile-time budgets, or
+forward record/enum declaration order beyond declaration-before-use.
 
 ## 3. Recommended R6 checker architecture
 
@@ -509,17 +515,120 @@ Not implemented in this slice (declared limits):
   argument payload types and/or the expected type; no monomorphization,
   specialization or generic const evaluation is performed; generic patterns
   other than variant payload binding are not added.
-- Match-arm body type mismatches may report `TYP-MISMATCH` at the arm where
-  stage0 reports a context-dependent `TYP-RETURN-MISMATCH` in return position;
-  this is a residual diagnostic-code parity gap.
+- Match-arm body type mismatches reported `TYP-MISMATCH` at the arm where
+  stage0 reports a context-dependent `TYP-RETURN-MISMATCH` in return position
+  in the R6.6 slice; R6.7 section 3.7 closes the return-position case via the
+  `@mcode` context and stage0 fields/spans.
 - R6.6 diagnostics use approximate spans for some declaration-level checks
   (impl span for missing methods/impl bounds; call position for bound failures)
-  where stage0 points at the bound or method span; exact byte/line parity and
-  diagnostic text parity are not compared by the corpus.
-- TIR spans/source maps remain open: TIR 0.0.10 is span-free per TIR-12; a
-  sidecar `themis.span_table.v1`/source-map design is recorded in section 6, but
-  emitting a second artifact requires a launcher/driver change outside this
-  task's scope.
+  where stage0 points at the bound or method span; R6.7 section 3.7 adds exact
+  fields/text/spans for the 19 marked fixtures/10 codes and exact spans for
+  the 5 multi-module negatives; the remaining diagnostics still use default
+  parity fields and approximate spans.
+- TIR spans/source maps were open in the R6.6 slice (TIR 0.0.10 is span-free
+  per TIR-12); R6.7 section 3.7 adds the `--span-table` function-span sidecar
+  and validator, while block/instruction spans, ECMA-426/DWARF projections and
+  stage0/LLVM consumption remain open.
+
+### 3.7 R6.7 bounded slice: diagnostic parity, per-file spans and TIR span sidecar (implemented)
+
+Diagnostic parity and source mapping:
+
+- **Structured stage0-shaped diagnostics.** `ck_diag_add` and the new
+  `ck7_diag_rich` emit the stage0 fields `actual`, `category`, `code`,
+  `constraints`, `expected`, `related`, `remediation`, `rendered`,
+  `schema_version`, `severity`, `span`, `subject` (the selfhost-only
+  `message` field was removed). Stage0's rendered formula is used (`line
+  L:C: CODE: expected <entries joined " or ">, found <actual>`, or `found
+  <actual>` when expected is empty). `ck7_ty_display` mirrors stage0 type text
+  for primitives, generic enums, Option/Result, arrays, records and generic
+  variables; `ck7_json_list` builds escaped expected/constraint arrays.
+  Diagnostics are deduplicated by exact JSON item so repeated scan paths do not
+  emit duplicate diagnostic objects.
+- **Exact parity subset.** 19 single-file negative fixtures are marked
+  `"parity": "exact"` in `tests/selfhost/typecheck-corpus/manifest.json` and
+  carry `expected_diagnostics` captured from stage0. They cover 10 codes:
+  `TYP-MISMATCH`, `TYP-RETURN-MISMATCH`, `TYP-UNKNOWN-FIELD`,
+  `TYP-PATTERN-MISMATCH`, `TYP-NON-EXHAUSTIVE-MATCH`,
+  `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-UNKNOWN-TYPE`, `TYP-ARITY-MISMATCH`,
+  `TYP-IMPL-SIGNATURE-MISMATCH` (extra method) and
+  `TYP-CONFLICTING-INFERENCE`. The runner compares the whole diagnostic list
+  (fields, related/remediation/subject, rendered text and seven-field spans)
+  for both stage0 and selfhost runs, so parity is part of the corpus gate
+  rather than an optional check.
+- **Per-file spans for multi-module bundles.** The selfhost checker accepts
+  `// @themis-file <path>` comment markers before modules. `ck7_marker_next`
+  skips whitespace/comments/markers before each module header; `ck_header`
+  records `file|module_start|base_byte|base_line` in the `@modmap` env key.
+  `ck7_span_obj` maps bundle offsets back to per-file byte/line/column and the
+  marker's `file`; entries are stored without env-delimiter characters and
+  parsed with a bounded digit parser. The corpus runner gives selfhost runs a
+  marker bundle for every case (single and multi-module) and passes the same
+  repo-relative paths to stage0, so all 5 multi-module negative fixtures match
+  stage0's seven-field spans exactly (`"span_parity": true`). Direct selfhost
+  CLI invocations without markers keep `file: <selfhost-check>` and raw
+  offsets.
+- **Diagnostic gaps closed in this slice.** Trait/impl bound existence is
+  validated once via `ck66_gparams_check` at the bound span (removing the
+  duplicate `ck66_bounds_exist` emission at the head/name span); impl bounds use
+  `ck66_gparams_check`; extra-method mismatches, generic nominal arity, unknown
+  trait/type and generic conflicting inference use rich diagnostics with exact
+  spans. In return position `ck_ret` sets `@mcode=TYP-RETURN-MISMATCH` so match
+  arm body mismatches report `TYP-RETURN-MISMATCH` with expected/actual/spans
+  instead of `TYP-MISMATCH`; non-return contexts keep `TYP-MISMATCH`. This
+  residual code gap was verified ad hoc against stage0 and no corpus fixture
+  was added (corpus stays 81 cases).
+
+TIR function-span sidecar:
+
+- **CLI/launcher.** `selfhost/launcher.c` accepts `--span-table PATH` in
+  compile mode (rejected with `--check`), opens a fifth file-backed output sink
+  next to `PATH`, passes its handle as the last `compile_program` argument
+  (`out_span`), closes/renames it atomically with the TIR output, and cleans it
+  up on failure. The compiler state (`mstate`) carries the `out_span` handle;
+  `emit_span` writes it. The launcher worker stack was raised from 64 MiB to
+  128 MiB because the larger R6.7 state/record and added code exceeded the old
+  stack on the compiler self-source (bus error); the TIR output itself is
+  byte-identical with and without `--span-table`.
+- **Schema and rows.** The sidecar is `themis.selfhost_span_table.v1`:
+  `schema_version` `"1.0"`, `record_kind` `"selfhost_span_table"`, `producer`
+  `"themis-selfhost"`, `tir_schema_version` `"0.0.9"`, `module_id`,
+  `source_revision` and ordered `rows`. Each row maps one TIR function node id
+  (`tir_node_id` `fN`, matching `module.functions[].id`) with `node_kind`
+  `"function"`, `display_name`, `byte_start/byte_end` and
+  `line_start/line_end/col_start/col_end` from the `fn` keyword through the
+  closing `end`. TIR remains span-free (0.0.9); the sidecar is separate and
+  does not alter canonical TIR hashes.
+- **Verification tooling.** `tests/selfhost/typecheck-corpus/check_span_sidecar.py`
+  validates exact record/row keys, module/source/TIR metadata, row order and
+  ids/names against the TIR functions, span bounds and line/column math (with
+  `--source`), and the `fn`...`end` slice; it prints a deterministic JSON result
+  and exits non-zero on failure. `tests/selfhost/run_selfhost_suite.py` passes
+  `--span-table` for stage1 and stage2 self-compiles and validates both
+  sidecars inside the existing self-compile/byte-identity checks (canonical
+  check count stays 447), and records `stage1_span_table`/`stage2_span_table`
+  artifact hashes when RESULTS are written.
+
+Declared limits of the R6.7 slice:
+
+- Exact field/text/span parity covers the 19 marked fixtures and 10 codes, and
+  exact span parity covers the 5 multi-module negatives. The other 62 cases
+  keep full code/category/registry/span-presence checks, but their diagnostics
+  carry default parity fields (`expected: []`, `constraints: []`, `related: []`,
+  `remediation: null`, `subject: null`, `actual` = internal message, rendered
+  `found <message>`); per-code stage0 text/related/remediation for the remaining
+  codes is not yet ported. Diagnostic array order is not sorted by stage0's
+  `(file, start_byte, end_byte, code)` key, so multi-diagnostic ordering remains
+  a parity target.
+- Sidecar rows cover functions parsed through `parse_fn` only. Blocks,
+  instructions, terminators, declarations, exports, runtime checks and
+  region/row-to-instruction paths are not yet mapped; the schema is a separate
+  selfhost record, not the ABI `themis.span_table.v1`, and there is no ECMA-426
+  generated-line map or DWARF projection yet. A TIR-carried spans schema bump
+  (Option 2) remains deferred to a dedicated schema/release cycle.
+- Stage0 LLVM's `stage1.o.span_table.json`/`.sourcemap.json` remain generated
+  zero-coordinate artifacts for selfhost TIR; wiring the selfhost sidecar into
+  the stage0 build/source-map tooling is a later integration step.
 
 ### 3.5 Diagnostic envelope and CLI
 
@@ -884,21 +993,19 @@ wording does not block the checker gate.
   rows. These artifacts therefore confirm the sidecar plumbing already exists
   on the stage0/LLVM side but contain no real source coordinates for
   selfhost-emitted TIR.
-- **Blocker for a selfhost sidecar slice:** the selfhost launcher
-  (`selfhost/launcher.c`) opens one TIR output sink and passes it to
-  `compile_program`; emitting a second sidecar document from `check_program` or
-  TIR emission would require a launcher/driver change (new output path/sink and
-  CLI plumbing) that is outside this task's write scope, plus a published
-  sidecar schema/ordering contract and consumers. A TIR schema/canonical-hash
-  bump (Option 2) would also require stage0 Rust/TIR/LLVM/validator changes
-  outside this task's scope and a full fixture/release re-baseline.
-- **Plan:** keep Option 1 for checker diagnostics now; if source maps become a
-  priority, implement an R6.7 sidecar slice: record parser spans into the TIR
-  emitter's node table, add a deterministic `themis.span_table.v1` writer and
-  launcher flag, then project to ECMA-426 with the existing `sourcemap`
-  tooling. Defer a TIR-carried spans schema bump (Option 2) to a dedicated
-  schema/release cycle with explicit re-baseline; do not claim source-map
-  completeness while TIR remains span-free.
+- **R6.7 selfhost sidecar slice (implemented, bounded):** the launcher now
+  accepts `--span-table PATH`, opens a fifth sink, and passes `out_span` to
+  `compile_program`; the compiler emits `themis.selfhost_span_table.v1`
+  function rows (`fN` -> `fn`..`end` byte/line/col) and leaves TIR 0.0.9
+  byte-identical. `check_span_sidecar.py` validates rows against the TIR and
+  source, and the selfhost suite validates stage1 and stage2 sidecars (860
+  rows for the compiler source; stage1==stage2 sidecars byte-identical). The
+  schema is separate from the ABI `themis.span_table.v1`; block/instruction/
+  terminator rows, generated-line ECMA-426 projection, DWARF, and wiring into
+  the stage0/LLVM span-table consumer remain for later R6.7 rounds. A
+  TIR-carried spans schema bump (Option 2) stays deferred to a dedicated
+  schema/release cycle with explicit re-baseline; no source-map completeness
+  is claimed while TIR remains span-free.
 
 ## 7. Stage0 Rust, TIR and LLVM changes needed
 
@@ -1028,16 +1135,20 @@ build design if adopted.
    at exit 0; `positive_scope_task`, the five R6.6 generic positives and the two
    R6.6 orphan positives (11 check-only in total) are check-only with their
    reasons recorded.
-2. **R6.0-R6.5 + R6.6 selfhost gate (working):** the selfhost check entry emits
-   a deterministic, registry-valid diagnostic document for the corpus; the
-   corpus runner run with `--themis-check <stage1-or-stage2>` reports 81/81 on
-   both stage1 and the stage2 fixed-point compiler (`RESULTS-selfhost.*`); no
-   stage0 Rust/TIR/LLVM changes were required for this slice. The R6.6 slice
+2. **R6.0-R6.7 selfhost gate (working):** the selfhost check entry emits a
+   deterministic, registry-valid diagnostic document for the corpus; the runner
+   with `--themis-check <stage1-or-stage2>` reports 81/81 on both stage1 and the
+   stage2 fixed-point compiler (`RESULTS-selfhost.*`), including exact parity
+   for the 19 `parity: exact` fixtures and seven-field span parity for the 5
+   multi-module negatives via `// @themis-file` marker bundles. The R6.6 slice
    covers multi-module bundles (`COH-ORPHAN` and cross-module coherence),
    trait/impl method bodies, and generic record/enum declarations and nominal
-   type arguments. It does not yet cover `COH-GEN-OVERLAP`, monomorphization or
-   const-evaluation budgets, forward type declarations, or exact
-   diagnostic-text/span and source-map parity.
+   type arguments; R6.7 adds exact diagnostic fields/text/spans for the marked
+   subset, per-file multi-module spans and the `--span-table` function-span
+   sidecar validated in the canonical suite. It does not yet cover
+   `COH-GEN-OVERLAP`, monomorphization/const budgets, forward type
+   declarations, diagnostic parity for the remaining codes, or
+   block/instruction/ECMA-426/DWARF source maps.
 3. **Per-phase gates (future):** each R6.1-R6.5 phase adds its corpus cases
    and differential cases from `tests/type`, `tests/effects`, `tests/ownership`,
    `tests/errors` (positive and negative, single-module subset). False
@@ -1101,3 +1212,4 @@ build design if adopted.
 | 0.1.0 | 1 January 2027 | Initial R6 design and acceptance-base record: 40-case stage0 typecheck corpus (6 positive, 34 negative, 30 distinct registered codes), architecture options and recommendation, rule-to-diagnostic mapping, borrow/linear/capability analysis model and soundness limits, span/source-map options, stage0 change list. R6 not implemented. |
 | 0.2.0 | 2 January 2027 | R6.0-R6.5 implementation status recorded; R6.6 bounded slice added: generic function parameters/inference, trait/impl prescan, impl signature conformance, trait-bound checks, same-module overlap coherence with strict `impl special` ordering, multi-diagnostic accumulation; corpus extended from 40 to 59 cases (9 positive, 50 negative, 36 distinct codes); selfhost checker 59/59 on stage1 and stage2; `COH-ORPHAN`/`COH-GEN-OVERLAP`, method bodies, generic record/enum types, monomorphization/const budgets and TIR spans/source maps recorded as limits. |
 | 0.3.0 | 2 January 2027 | R6.6 continuation slice: multi-module source bundle mode with `COH-ORPHAN` and cross-module coherence/signature checks; trait/impl method-body checking; generic record/enum declarations, generic nominal type arguments, generic variant inference/pattern payload instantiation, generic impl bound matching; structural record field-unification fix; forced pattern/exhaustiveness accumulation matching stage0 on wrong-enum patterns. Corpus extended from 59 to 81 cases (16 positive, 65 negative, 37 distinct codes; 7 multi-module, 11 check-only positives); selfhost checker 81/81 on stage1 and stage2; `COH-GEN-OVERLAP`, monomorphization/const budgets, forward type declarations, match-arm diagnostic-code context gap, diagnostic-text/exact-span parity and TIR spans/source maps remain open. |
+| 0.4.0 | 2 January 2027 | R6.7 slice: stage0-shaped diagnostic fields/rendered text for all emitted diagnostics; exact diagnostic parity (fields, rendered text, seven-field spans) for 19 marked fixtures covering 10 codes; per-file `// @themis-file` marker bundle mapping giving exact spans for 5 multi-module negatives and runner-relative paths; duplicate bound-diagnostic fix and return-position match-arm mismatch code fix; selfhost `--span-table PATH` launcher flag with `themis.selfhost_span_table.v1` function-span sidecar (860 rows for compiler source, stage1==stage2, TIR byte-identical with/without flag), validator tool and suite validation; launcher worker stack 64→128 MiB. 81/81 typecheck corpus, 447/447 canonical and 340/340 corpus remain green; remaining limits: parity for other 62 cases, multi-diagnostic ordering, block/instruction/ECMA-426/DWARF source maps, `COH-GEN-OVERLAP`, mono/const budgets. |

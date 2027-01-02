@@ -58,7 +58,7 @@
 
 struct text { const char *ptr; long len; };
 
-extern struct text themis_selfhost_x2ecompiler__compile_x5fprogram(const char *src, long len, long heap, long out_rel, long out_decl, long out_func, long out_checks);
+extern struct text themis_selfhost_x2ecompiler__compile_x5fprogram(const char *src, long len, long heap, long out_rel, long out_decl, long out_func, long out_checks, long out_span);
 extern struct text themis_selfhost_x2ecompiler__check_x5fprogram(const char *src, long len, long heap);
 
 /* Host-runtime bootstrap output sink (ABI selfhost.compiler bindings). */
@@ -302,6 +302,7 @@ struct run_args {
   long out_decl;
   long out_func;
   long out_checks;
+  long out_span;
   struct text out;
 };
 
@@ -310,7 +311,7 @@ static void *run_compile(void *arg) {
   if (r->check_mode) {
     r->out = themis_selfhost_x2ecompiler__check_x5fprogram((const char *)r->src, r->len, 0);
   } else {
-    r->out = themis_selfhost_x2ecompiler__compile_x5fprogram((const char *)r->src, r->len, 0, r->out_rel, r->out_decl, r->out_func, r->out_checks);
+    r->out = themis_selfhost_x2ecompiler__compile_x5fprogram((const char *)r->src, r->len, 0, r->out_rel, r->out_decl, r->out_func, r->out_checks, r->out_span);
   }
   return NULL;
 }
@@ -330,7 +331,7 @@ static void maybe_report(const struct timespec *start) {
 
 static void print_usage(const char *argv0) {
   fprintf(stderr,
-          "usage: %s [--jobs N|auto] [--memory-limit SIZE|auto] <source.themis> <out.tir.json>\n"
+          "usage: %s [--jobs N|auto] [--memory-limit SIZE|auto] [--span-table PATH] <source.themis> <out.tir.json>\n"
           "       %s --json --check [--jobs N|auto] [--memory-limit SIZE|auto] <source.themis>\n"
           "SIZE: bare integer = MiB; MiB, MB, GiB, GB suffixes accepted.\n",
           argv0, argv0);
@@ -348,6 +349,7 @@ int main(int argc, char **argv) {
   unsigned long long mem_value = 0;
   const char *source_path = NULL;
   const char *output_path = NULL;
+  const char *span_table_path = NULL;
   if (argc < 2) {
     print_usage(argv[0]);
     return 2;
@@ -387,6 +389,13 @@ int main(int argc, char **argv) {
         mem_auto = 0;
         mem_flag = 1;
       }
+    } else if (strcmp(arg, "--span-table") == 0 || strncmp(arg, "--span-table=", 13) == 0) {
+      const char *val = (strcmp(arg, "--span-table") == 0) ? ((i + 1 < argc) ? argv[++i] : NULL) : arg + 13;
+      if (!val || !*val) {
+        fprintf(stderr, "selfhost-launcher: --span-table requires PATH\n");
+        return 2;
+      }
+      span_table_path = val;
     } else if (arg[0] == '-') {
       fprintf(stderr, "selfhost-launcher: unknown option %s\n", arg);
       print_usage(argv[0]);
@@ -406,6 +415,10 @@ int main(int argc, char **argv) {
       return 2;
     }
     check_mode = 1;
+    if (span_table_path) {
+      fprintf(stderr, "selfhost-launcher: --span-table requires compile mode\n");
+      return 2;
+    }
     if (!source_path || output_path) {
       print_usage(argv[0]);
       return 2;
@@ -480,31 +493,35 @@ int main(int argc, char **argv) {
   char *tmp_decl = NULL;
   char *tmp_func = NULL;
   char *tmp_checks = NULL;
+  char *tmp_span = NULL;
   long h_rel = 0;
   long h_decl = 0;
   long h_func = 0;
   long h_checks = 0;
+  long h_span = 0;
   if (!check_mode) {
     tmp_rel = make_temp_path(output_path, "rel");
     tmp_decl = make_temp_path(output_path, "decl");
     tmp_func = make_temp_path(output_path, "func");
     tmp_checks = make_temp_path(output_path, "checks");
-    if (!tmp_rel || !tmp_decl || !tmp_func || !tmp_checks) {
-      fprintf(stderr, "selfhost-launcher: cannot create temporary output files next to %s: %s\n", output_path, strerror(errno));
+    if (span_table_path) tmp_span = make_temp_path(span_table_path, "span");
+    if (!tmp_rel || !tmp_decl || !tmp_func || !tmp_checks || (span_table_path && !tmp_span)) {
+      fprintf(stderr, "selfhost-launcher: cannot create temporary output files: %s\n", strerror(errno));
       goto io_error;
     }
     h_rel = themis_rt_output_open_path(tmp_rel, (long)strlen(tmp_rel));
     h_decl = themis_rt_output_open_path(tmp_decl, (long)strlen(tmp_decl));
     h_func = themis_rt_output_open_path(tmp_func, (long)strlen(tmp_func));
     h_checks = themis_rt_output_open_path(tmp_checks, (long)strlen(tmp_checks));
-    if (h_rel <= 0 || h_decl <= 0 || h_func <= 0 || h_checks <= 0) {
-      fprintf(stderr, "selfhost-launcher: cannot open temporary output sinks next to %s\n", output_path);
+    if (span_table_path) h_span = themis_rt_output_open_path(tmp_span, (long)strlen(tmp_span));
+    if (h_rel <= 0 || h_decl <= 0 || h_func <= 0 || h_checks <= 0 || (span_table_path && h_span <= 0)) {
+      fprintf(stderr, "selfhost-launcher: cannot open temporary output sinks\n");
       goto io_error;
     }
   }
 
   /* The recursive-descent compiler uses a large native stack on the full
-   * self-source; run it on a worker thread with a 64 MiB stack so the
+   * self-source; run it on a worker thread with a 128 MiB stack so the
    * host process does not exhaust the main-thread stack. This is stack
    * safety only; heap-bounded streaming output is handled by the sinks. */
   struct run_args args;
@@ -515,13 +532,14 @@ int main(int argc, char **argv) {
   args.out_decl = h_decl;
   args.out_func = h_func;
   args.out_checks = h_checks;
+  args.out_span = h_span;
   args.out.ptr = NULL;
   args.out.len = 0;
   pthread_t thr;
   pthread_attr_t attr;
   int ran_on_thread = 0;
   if (pthread_attr_init(&attr) == 0) {
-    if (pthread_attr_setstacksize(&attr, (size_t)64 * 1024 * 1024) == 0 &&
+    if (pthread_attr_setstacksize(&attr, (size_t)128 * 1024 * 1024) == 0 &&
         pthread_create(&thr, &attr, run_compile, &args) == 0) {
       ran_on_thread = 1;
       pthread_join(thr, NULL);
@@ -546,18 +564,20 @@ int main(int argc, char **argv) {
   int close_decl = themis_rt_output_close(h_decl);
   int close_func = themis_rt_output_close(h_func);
   int close_checks = themis_rt_output_close(h_checks);
+  int close_span = h_span > 0 ? themis_rt_output_close(h_span) : 0;
   h_rel = 0;
   h_decl = 0;
   h_func = 0;
   h_checks = 0;
+  h_span = 0;
   int compile_error = (out.len >= 7 && strncmp(out.ptr, "ERROR: ", 7) == 0);
   if (compile_error) {
     fwrite(out.ptr, 1, (size_t)out.len, stderr);
     fputc('\n', stderr);
     goto io_error;
   }
-  if (close_rel != 0 || close_decl != 0 || close_func != 0 || close_checks != 0) {
-    fprintf(stderr, "selfhost-launcher: cannot flush temporary output files next to %s\n", output_path);
+  if (close_rel != 0 || close_decl != 0 || close_func != 0 || close_checks != 0 || close_span != 0) {
+    fprintf(stderr, "selfhost-launcher: cannot flush temporary output files\n");
     goto io_error;
   }
 
@@ -589,6 +609,17 @@ int main(int argc, char **argv) {
     goto io_error;
   }
   free(tmp_final);
+  if (span_table_path) {
+    if (rename(tmp_span, span_table_path) != 0) {
+      fprintf(stderr, "selfhost-launcher: cannot rename %s to %s: %s\n", tmp_span, span_table_path, strerror(errno));
+      unlink(tmp_span);
+      free(tmp_span);
+      tmp_span = NULL;
+      goto io_error;
+    }
+    free(tmp_span);
+    tmp_span = NULL;
+  }
   unlink(tmp_rel);
   unlink(tmp_decl);
   unlink(tmp_func);
@@ -606,10 +637,12 @@ io_error:
   if (h_decl > 0) themis_rt_output_close(h_decl);
   if (h_func > 0) themis_rt_output_close(h_func);
   if (h_checks > 0) themis_rt_output_close(h_checks);
+  if (h_span > 0) themis_rt_output_close(h_span);
   if (tmp_rel) { unlink(tmp_rel); free(tmp_rel); }
   if (tmp_decl) { unlink(tmp_decl); free(tmp_decl); }
   if (tmp_func) { unlink(tmp_func); free(tmp_func); }
   if (tmp_checks) { unlink(tmp_checks); free(tmp_checks); }
+  if (tmp_span) { unlink(tmp_span); free(tmp_span); }
   maybe_report(&started);
   free(src);
   return 1;

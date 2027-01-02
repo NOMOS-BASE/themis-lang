@@ -2442,9 +2442,9 @@
     "label": "selfhost checker (stage1)",
     "note": "",
     "registry_version": "0.0.8",
-    "sha256": "5c4f423a6daf27f611ed0983ad9ca4b22174cdbf90f10f8141d26414c18cf33e",
+    "sha256": "2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346",
     "source": "selfhost/compiler.themis",
-    "source_sha256": "368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a"
+    "source_sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346"
   },
   "manifest": "tests/selfhost/typecheck-corpus/manifest.json",
   "results_basename": "RESULTS-selfhost",

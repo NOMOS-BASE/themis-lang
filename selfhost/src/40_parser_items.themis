@@ -822,6 +822,7 @@
     ret set_ctrl(s7, "")
   end
   fn parse_fn (s0: st, exported: Bool) -> st effects memory_mutate do
+    let fstart: Int = skip_ws(s0).p.pos
     let mut s: st = eat(s0, "fn")
     s = read_ident(s)
     let fname: Text = s.e.res
@@ -866,7 +867,9 @@
     s = if s.m.ll ne "" then s else add_quota(s)
     s = parse_stmts(s, rty)
     s = eat(s, "end")
+    let fend: Int = s.p.pos
     let heap2: Allocator = s.p.heap
+    s = ck7_emit_fn_span(s, fidx, fid, fname, fstart, fend, heap2)
     let hasreg: Bool = s.e.rgn ne ""
     let hasextra: Bool = s.m.extras ne ""
     let hascap: Bool = (s.m.caps ne "") or (prefix_is(rty, "cap("))
@@ -915,7 +918,7 @@
     let termv: Text = if isterm then s1.e.res else ""
     let s2: st = if isterm then (if (termv eq "abort") or (termv eq "unwind") then s1 else set_err(s1, "TYP: unsupported termination clause")) else s
     s = eat(s2, "do")
-    let s3: st = set_module(s, mname, mid)
+    let s3: st = ck7_emit_span_header(set_module(s, mname, mid), s.p.heap)
     ret if isterm then set_term(s3, termv) else s3
   end
 
@@ -936,20 +939,21 @@
     let s2: st = emit_decl(s1, declclose)
     let mid: Text = c10(q("],u{22}generation_idu{22}:u{22}1u{22}", heap), llf, q(",u{22}metadatau{22}:", heap), metadata_text(heap), q(",u{22}module_idu{22}:u{22}", heap), m.mid, q("u{22},u{22}module_nameu{22}:u{22}", heap), m.mname, q("u{22}", heap), ",", heap)
     let s3: st = emit_func(s2, mid)
+    let s4: st = if s3.m.out_span gt 0 then emit_span(s3, q("]}", heap)) else s3
     let tail: Text = c5(q("]", heap), termf, q("},u{22}source_revisionu{22}:u{22}selfhost-sb0.1:", heap), m.mid, q("u{22},u{22}tir_schema_versionu{22}:u{22}0.0.9u{22}}", heap), heap)
-    ret emit_checks(s3, tail)
+    ret emit_checks(s4, tail)
   end
   // ---- state constructors and late helpers ----
-  fn init_state (source: Text, allocator heap: Allocator, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int) -> st effects none do
+  fn init_state (source: Text, allocator heap: Allocator, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int, out_span: Int) -> st effects none do
     let p: pstate = { src: source, pos: 0, heap: heap }
     let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: out_rel, out_decl: out_decl, out_func: out_func, out_checks: out_checks, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
+    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: out_rel, out_decl: out_decl, out_func: out_func, out_checks: out_checks, out_span: out_span, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
     ret { p: p, e: e, m: m }
   end
   fn reset_main (s0: st) -> st effects none do
     let p: pstate = { src: s0.p.src, pos: 0, heap: s0.p.heap }
     let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: s0.m.out_rel, out_decl: s0.m.out_decl, out_func: s0.m.out_func, out_checks: s0.m.out_checks, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
+    let m: mstate = { env: ";", recs: s0.m.recs, recfields: s0.m.recfields, decls: "", exports: "", funcs: "", checks: "", rels: "", check_ids: "", fns: s0.m.fns, mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 1, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: "", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: s0.m.out_rel, out_decl: s0.m.out_decl, out_func: s0.m.out_func, out_checks: s0.m.out_checks, out_span: s0.m.out_span, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
     ret { p: p, e: e, m: m }
   end
 

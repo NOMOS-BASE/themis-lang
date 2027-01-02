@@ -123,10 +123,22 @@ def resolve_binary(
     return path
 
 
-def run_check(binary: Path, programs: list[Path]) -> tuple[int, bytes, bytes]:
-    cmd = [str(binary), "--json", "--check"] + [str(program) for program in programs]
+def run_check(binary: Path, args: list[str]) -> tuple[int, bytes, bytes]:
+    cmd = [str(binary), "--json", "--check"] + list(args)
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True)
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def marker_bundle(rel_programs: list[str], programs: list[Path]) -> str:
+    """Concatenate sources with selfhost file markers matching stage0's file args."""
+    parts: list[str] = []
+    for rel, path in zip(rel_programs, programs):
+        text = path.read_text(encoding="utf-8")
+        parts.append("// @themis-file tests/selfhost/typecheck-corpus/%s\n" % rel)
+        parts.append(text)
+        if not text.endswith("\n"):
+            parts.append("\n")
+    return "".join(parts)
 
 
 def case_programs(case: dict) -> list[str]:
@@ -185,17 +197,16 @@ def check_case(
         return record
 
     program = programs[0]
+    rel_args = ["tests/selfhost/typecheck-corpus/%s" % rel for rel in rel_programs]
     with tempfile.TemporaryDirectory(prefix="themis-typecheck-corpus-") as merge_tmp:
-        run_programs = programs
-        if checker_kind == "selfhost" and len(programs) > 1:
+        if checker_kind == "selfhost":
             merged = Path(merge_tmp) / "bundle.themis"
-            merged.write_text(
-                "\n".join(path.read_text(encoding="utf-8") for path in programs) + "\n",
-                encoding="utf-8",
-            )
-            run_programs = [merged]
-        rc1, out1, err1 = run_check(check_binary, run_programs)
-        rc2, out2, err2 = run_check(check_binary, run_programs)
+            merged.write_text(marker_bundle(rel_programs, programs), encoding="utf-8")
+            run_args = [str(merged)]
+        else:
+            run_args = rel_args
+        rc1, out1, err1 = run_check(check_binary, run_args)
+        rc2, out2, err2 = run_check(check_binary, run_args)
     if out1 != out2:
         failures.append("stdout differs between run 1 and run 2 (non-deterministic)")
     if rc1 != rc2:
@@ -282,6 +293,47 @@ def check_case(
                 "code categories expected %s, got %s"
                 % (want_categories, observed_categories)
             )
+
+        expected_diags = case.get("expected_diagnostics")
+        if expected_diags is not None:
+            observed_diags = document.get("diagnostics", [])
+            if observed_diags != expected_diags:
+                failures.append(
+                    "exact diagnostic parity mismatch: expected %d diagnostic(s), got %d"
+                    % (len(expected_diags), len(observed_diags))
+                )
+                for index in range(max(len(expected_diags), len(observed_diags))):
+                    want = expected_diags[index] if index < len(expected_diags) else None
+                    got = observed_diags[index] if index < len(observed_diags) else None
+                    if want == got:
+                        continue
+                    if want is None or got is None:
+                        failures.append(
+                            "diagnostic[%d] %s" % (index, "unexpected" if want is None else "missing")
+                        )
+                        continue
+                    for field in sorted(set(want) | set(got)):
+                        if want.get(field) != got.get(field):
+                            failures.append(
+                                "diagnostic[%d] %s field %s: expected %r, got %r"
+                                % (index, want.get("code"), field, want.get(field), got.get(field))
+                            )
+        expected_spans = case.get("expected_spans")
+        if expected_spans is not None:
+            observed_spans = [
+                {"code": d.get("code"), "span": d.get("span")}
+                for d in document.get("diagnostics", [])
+            ]
+            def span_key(item):
+                return (
+                    item.get("code"),
+                    json.dumps(item.get("span"), sort_keys=True),
+                )
+            if sorted(observed_spans, key=span_key) != sorted(expected_spans, key=span_key):
+                failures.append(
+                    "span parity mismatch: expected %r, got %r"
+                    % (sorted(expected_spans, key=span_key), sorted(observed_spans, key=span_key))
+                )
 
     run_info = {
         "status": "not-applicable" if case["kind"] == "negative" else "check-only",
@@ -486,21 +538,26 @@ def render_markdown(record: dict) -> str:
         lines.append(
             "- This record is selfhost-check evidence against the stage0 oracle: "
             "code sets, categories, registry validity, span presence and positive "
-            "build/run match. Diagnostic text and exact span byte/line values are "
-            "not compared; R6.3-R6.5 remain a bounded local analysis, not a full "
-            "borrow/lifetime checker."
+            "build/run match. R6.7 additionally compares all diagnostic fields/"
+            "rendered text/spans for `parity: exact` cases and seven-field spans "
+            "for `span_parity` cases; for other cases diagnostic text and exact "
+            "span byte/line values are not compared. R6.3-R6.5 remain a bounded "
+            "local analysis, not a full borrow/lifetime checker."
         )
         lines.append(
             "- R6.6 coverage includes trait/impl method bodies, generic record/enum "
             "declarations and nominal type arguments, and a multi-module bundle mode "
-            "(`programs`: the selfhost checker receives the concatenated source, "
-            "while stage0 receives the original files) for `COH-ORPHAN` and "
+            "(`programs`; stage0 receives the original files) for `COH-ORPHAN` and "
             "cross-module coherence/signature checks. `COH-GEN-OVERLAP` is a stage0 "
             "generation-reload API check never emitted by single-source "
             "`themis-check`; monomorphization caps and const-evaluation budgets are "
-            "not checked. Multi-module selfhost spans are bundle-relative, and "
-            "diagnostic text/exact spans are not compared; see the R6 plan "
-            "section 3.6."
+            "not checked. R6.7 diagnostic parity: cases with `parity: exact` compare "
+            "all stage0 diagnostic fields, rendered text and spans; `span_parity` "
+            "cases compare seven-field spans (multi-module). The selfhost run is "
+            "given a `// @themis-file` marker bundle so per-file byte/line/column/file "
+            "spans match stage0; other negative cases still compare codes/categories/"
+            "registry validity/span presence, not full diagnostic text or spans. See "
+            "the R6 plan sections 3.6-3.7."
         )
     else:
         lines.append(

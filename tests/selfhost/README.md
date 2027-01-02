@@ -83,11 +83,19 @@ fixed-point compiler. R6.0-R6.5 plus the bounded R6.6 slices (generic function
 parameters/inference, trait and impl declaration and method-body checks, impl signature
 conformance, trait-bound checks, same-module and multi-module bundle coherence including
 `COH-ORPHAN` with strict `impl special` ordering, and generic record/enum declarations and
-nominal type arguments) are implemented for the expanded acceptance corpus;
-`COH-GEN-OVERLAP` (generation-reload API), monomorphization caps, const-evaluation budgets,
-forward type declarations, multi-module interface/import resolution, full diagnostics
-parity and TIR spans/source maps remain open, and this is not a full type/borrow checker
-claim. The previous working R4 records were 402/402 at `7dcabe6` and 296/296 at `38e320a`.
+nominal type arguments) are implemented for the expanded acceptance corpus. The R6.7 slice
+adds exact stage0 diagnostic fields/rendered text/seven-field spans for 19 marked fixtures
+covering 10 codes, per-file `// @themis-file` span mapping (exact seven-field spans for the
+5 multi-module negatives), the return-position match-arm mismatch code fix, and the
+`--span-table PATH` selfhost TIR function-span sidecar (`themis.selfhost_span_table.v1`):
+860 rows for the compiler source, stage1==stage2 sidecars byte-identical, TIR bytes
+unchanged by the flag, validated by `tests/selfhost/typecheck-corpus/check_span_sidecar.py`
+inside the canonical suite's existing self-compile checks. `COH-GEN-OVERLAP`
+(generation-reload API), monomorphization caps, const-evaluation budgets, forward type
+declarations, multi-module interface/import resolution, diagnostic parity for the
+remaining 62 cases, multi-diagnostic ordering, and block/instruction/ECMA-426/DWARF TIR
+spans/source maps remain open, and this is not a full type/borrow checker claim. The
+previous working R4 records were 402/402 at `7dcabe6` and 296/296 at `38e320a`.
 
 Plan A memory guards: the compiler streams TIR sections to host-runtime file-backed
 sinks opened by the launcher; the launcher enforces the runtime resource contract
@@ -96,10 +104,15 @@ sinks opened by the launcher; the launcher enforces the runtime resource contrac
 override the local watchdog/timeout; `THEMIS_SELFHOST_REPORT=1` prints peak RSS and
 elapsed; `THEMIS_SELFHOST_ALLOC_STATS=1` reports allocator diagnostics). The runtime
 allocation ledger is indexed by allocator so arena destroy is linear. The recorded
-stage1 self-compile peaks at 1.75-2.04 GB RSS in 12-14 s before R6.6. For the R6.6
-continuation slice the stage1==stage2 TIR digest is
-`4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes) and
+stage1 self-compile peaks at 1.75-2.04 GB RSS in 12-14 s before R6.6. For the R6.7 slice
+the stage1==stage2 TIR digest is
+`aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` (26,397,790 bytes) and
 the stage2==stage3 object digest is
+`581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` (15,025,832 bytes);
+the R6.7 self-compile span sidecar is 149,416 bytes sha256
+`e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c` (860 function rows,
+stage1==stage2 byte-identical); the R6.6 continuation digests were
+`4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes) and
 `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` (14,476,520 bytes);
 the first R6.6 slice digests were
 `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and
@@ -110,10 +123,15 @@ The Option A aggregate is `selfhost/compiler.themis` generated from `selfhost/sr
 (`ORDER.txt` + `_template.themis` + seven ordered fragments, including `55_r66_traits.themis`)
 by `scripts/build_selfhost.py`; both runners execute `scripts/build_selfhost.py --check`
 and fail on drift. The current aggregate digest is
-`368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a` (385,620 bytes; the
-first R6.6 aggregate was `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`,
+`145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346` (404,716 bytes; the
+R6.6 continuation aggregate was `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`,
+385,620 bytes; the first R6.6 aggregate was `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`,
 369,295 bytes; the pre-R6.6 aggregate was
 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes).
+`selfhost/launcher.c` runs the compiler on a 128 MiB worker stack (raised from 64 MiB for
+the R6.7 state/code growth) and accepts `--span-table PATH` in compile mode (rejected with
+`--check`) to write the TIR function-span sidecar; see the R6 plan section 3.7 and
+`tests/selfhost/typecheck-corpus/check_span_sidecar.py`.
 
 Tracked records are deterministic
 (no timestamps or elapsed times); elapsed time is printed to stdout only. A clean-tree
@@ -148,6 +166,11 @@ that is removed at the end; no tracked file other than `RESULTS.json` /
   `selfhost/compiler.themis` passes `tir-check`, stage2 compiles the same
   source to byte-identical TIR, and the stage3 object rebuilt from stage2's
   TIR is byte-identical to the stage2 object;
+- the R6.7 span sidecar: stage1 and stage2 self-compiles run with
+  `--span-table`; `check_span_sidecar.py` validates each
+  `themis.selfhost_span_table.v1` record against its TIR document and source
+  (row ids/names/order, byte/line/column spans, `fn`..`end` slices), and the
+  stage1 and stage2 sidecars are byte-identical;
 - the negative program `examples/invalid.themis` is rejected by stage1 with a
   diagnostic and no output file;
 - the **full-language corpus (R1 + R2 + R3)** is invoked from this suite via

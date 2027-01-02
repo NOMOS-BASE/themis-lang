@@ -6,7 +6,7 @@
 **Version:** 0.7.0  
 **Status:** Normative companion artifact; additive post-V1 bounded self-hosted bootstrap path; the V1 non-self-hosted compiler is unchanged  
 **Date:** 2 January 2027  
-**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1-R4 full-language front-end extension, R5 post-V1 IFC/refinement subset and R6.0-R6.6 bounded checker acceptance (81/81 corpus; sections 8.4-8.5; 0.6.0 history in section 8.4 and 0.7.0 continuation publication in section 8.5): declared SB-0.1 fragment, R1-R4 extension (section 8.2-8.3), R5 post-V1 subset and R6 checker (sections 8.4-8.5), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
+**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1-R4 full-language front-end extension, R5 post-V1 IFC/refinement subset and R6.0-R6.7 bounded checker acceptance (81/81 corpus; sections 8.4-8.6; 0.6.0 history in section 8.4, 0.7.0 continuation publication in section 8.5, and post-0.7.0 R6.7 working record in section 8.6): declared SB-0.1 fragment, R1-R4 extension (section 8.2-8.3), R5 post-V1 subset and R6 checker (sections 8.4-8.5), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)) bootstrap backend post-V1 track  
 **Companion artifacts:** [THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md) (bootstrap backend and TIR), [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) (source language), [THEMIS-GRAMMAR-001 v1.3](../grammar/themis-grammar-v1.md) (source syntax), [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) (TIR schema and canonical form 0.0.9), [THEMIS-ABI-001](../abi/themis-abi-arm64.md) (fat `Text` value, default heap handle and host runtime symbols)  
 **Decision records:** [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) (post-V1 expansion scope), [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (V1 compiler host and non-self-hosted V1 compiler)  
@@ -44,8 +44,11 @@ mode with `COH-ORPHAN` and cross-module overlap/signature checks, trait/impl met
 checks, generic nominal records/enums and type arguments, and the structural
 field-unification fix; the bounded corpus is 81/81 (16 positive, 65 negative; 37 distinct
 codes; 7 multi-module; 5 built+ran, 11 check-only) on stage0 and selfhost stage1/stage2.
-Full V1 self-hosting, a full borrow/lifetime/effect/coherence checker, diagnostic-text
-and exact-span parity, and source maps remain outside this version (section 8
+A post-0.7.0 R6.7 working record (section 8.6) adds exact diagnostic parity for 19 marked
+fixtures, per-file multi-module spans, and the selfhost `--span-table` TIR function-span
+sidecar; its version bump/release cut is deferred to the release docs. Full V1
+self-hosting, a full borrow/lifetime/effect/coherence checker, full diagnostic-text
+and exact-span parity, and complete source maps remain outside this version (section 8
 declared gaps). The plain-language
 design record is [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md)
 and the construct-by-construct status is
@@ -1215,3 +1218,101 @@ borrow/region/atomic/task models beyond the bounded acceptance model, and full c
 acceptance on the compiler source itself remain open. General traits/impls/generics beyond the bounded model, native
 load/unload, scope tasks/cancel/checkpoint and post-V1 runtime are not landed. Full V1
 language self-hosting is not claimed.
+
+### 8.6 R6.7 slice: diagnostic parity, per-file spans and TIR span-table sidecar (post-0.7.0 working record)
+
+**Status:** Working record after the published 0.7.0 content; the document version bump
+and release cut are deferred to the release docs. Section 7.1 and section 8.5 remain the
+published 0.7.0 record; this section records the bounded R6.7 slice implemented on top of
+it.
+
+**Diagnostic parity and per-file spans**
+
+- Diagnostics now carry the stage0 fields `actual`, `category`, `code`, `constraints`,
+  `expected`, `related`, `remediation`, `rendered`, `schema_version`, `severity`, `span`
+  and `subject` (the selfhost-only `message` field was removed). `ck_diag_add` emits
+  default structured fields (`expected: []`, `constraints: []`, `related: []`,
+  `remediation: null`, `subject: null`, `actual` = internal message) and stage0's
+  `line L:C: CODE: found <actual>` rendering; `ck7_diag_rich` emits exact per-code
+  `expected`/`actual`/`constraints`, stage0 rendering
+  (`line L:C: CODE: expected <joined " or ">, found <actual>`) and exact spans.
+- 19 single-file negative fixtures in `tests/selfhost/typecheck-corpus` are marked
+  `"parity": "exact"` with full `expected_diagnostics` captured from stage0; the runner
+  compares the whole diagnostic list (fields, related/remediation/subject, rendered text
+  and seven-field spans) on stage0 and selfhost runs. They cover 10 codes: `TYP-MISMATCH`,
+  `TYP-RETURN-MISMATCH`, `TYP-UNKNOWN-FIELD`, `TYP-PATTERN-MISMATCH`,
+  `TYP-NON-EXHAUSTIVE-MATCH`, `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-UNKNOWN-TYPE`,
+  `TYP-ARITY-MISMATCH`, `TYP-IMPL-SIGNATURE-MISMATCH` (extra method) and
+  `TYP-CONFLICTING-INFERENCE`.
+- Multi-module bundles use `// @themis-file <path>` comment markers. The checker maps
+  bundle offsets to per-file byte/line/column and `file` (`@modmap` env key, bounded
+  integer parsing, one entry per module); the corpus runner passes a marked bundle for
+  every selfhost check and the matching repo-relative paths to stage0. All 5
+  multi-module negative fixtures match stage0's seven-field spans exactly
+  (`"span_parity": true`). Direct selfhost CLI commands without markers still use
+  `file: <selfhost-check>` and raw offsets.
+- The duplicate trait/impl bound-existence diagnostic was removed in favour of one
+  `ck66_gparams_check` result at the bound span; impl bounds use `ck66_gparams_check`.
+  Return-position match arm mismatches now report `TYP-RETURN-MISMATCH` (via the
+  `@mcode` return context) with stage0 expected/actual/spans, closing the residual
+  `TYP-MISMATCH` code gap for return matches; non-return contexts keep `TYP-MISMATCH`.
+  The gap fix was verified against stage0 ad hoc; the corpus stays 81 cases (no new
+  fixture was added).
+
+**TIR function-span sidecar (`themis.selfhost_span_table.v1`)**
+
+- `selfhost/launcher.c` accepts `--span-table PATH` in compile mode (rejected with
+  `--check`), opens a fifth file-backed sink, passes its handle as the last
+  `compile_program(..., out_checks, out_span)` argument, closes and atomically renames
+  the sidecar with the TIR output, and cleans up on failure. The worker stack was raised
+  from 64 MiB to 128 MiB for the larger R6.7 compiler state/code on the self-source; TIR
+  bytes are unchanged with and without `--span-table`.
+- Schema: `schema_version` `"1.0"`, `record_kind` `"selfhost_span_table"`, `producer`
+  `"themis-selfhost"`, `tir_schema_version` `"0.0.9"`, `module_id`, `source_revision`
+  (`selfhost-sb0.1:<module_id>`) and `rows`. Each row is
+  `{tir_node_id, node_kind, display_name, byte_start, byte_end, line_start, line_end,
+  col_start, col_end}`; `tir_node_id` is `fN` matching `module.functions[].id`,
+  `node_kind` is `"function"`, and the span runs from the `fn` keyword through the
+  closing `end`. TIR 0.0.9 remains span-free and canonical TIR hashes are unchanged.
+- `tests/selfhost/typecheck-corpus/check_span_sidecar.py --tir TIR --sidecar SIDECAR
+  [--source SOURCE]` validates exact record/row keys, metadata against the TIR, row
+  count/order/ids/display names against `module.functions`, span bounds and line/column
+  recomputation, and `fn`...`end` slices; it prints deterministic JSON and exits non-zero
+  on failure. `tests/selfhost/run_selfhost_suite.py` passes `--span-table` for stage1
+  and stage2 self-compiles and validates both sidecars inside the existing self-compile
+  and TIR byte-identity checks (canonical check count stays 447).
+
+**Evidence (dirty working tree; 2 January 2027):** typecheck corpus **81/81** on stage0,
+stage1 and stage2 (16 positive, 65 negative; 5 built and ran, 11 check-only; 19 exact
+parity + 5 span parity); full-language corpus **340/340**; canonical suite **447/447**
+(105 SB-0.1 + 340 corpus + 1 generator check + 1 gate) with `--memory-limit 3072 --jobs 2`.
+Option A aggregate `selfhost/compiler.themis` sha256
+`145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346` (404,716 bytes; seven
+fragments); stage1 binary sha256
+`2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`; stage2 binary sha256
+`c1e2c57dbdf3165ded3c54248a11b710ade52663ee0eb578fa178e245aee6dd2`; stage1==stage2 TIR
+sha256 `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2`
+(26,397,790 bytes); stage2==stage3 object sha256
+`581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` (15,025,832 bytes);
+stage1 lowered TIR `7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c`
+(25,657,894 bytes); stage1 object
+`1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`; self-compile span
+sidecar 860 rows, 149,416 bytes sha256
+`e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`
+(stage1==stage2 byte-identical). The tracked `tests/selfhost/RESULTS.*` and
+`tests/selfhost/corpus/RESULTS.*` records were not rewritten by this slice (clean records
+from the 0.6.0 release set remain); canonical/corpus were re-verified with `--no-write`.
+Generated binaries and sidecars are not committed; hashes identify the evidence run and
+are not a reproducible-build promise.
+
+**Declared gaps of the R6.7 slice:** exact diagnostic parity covers the 19 marked
+fixtures/10 codes and exact span parity the 5 multi-module negatives; the remaining 62
+cases carry default structured fields and only code/category/registry/span-presence
+checks, and diagnostic array ordering is not yet sorted by stage0's
+`(file, start_byte, end_byte, code)` key. The sidecar maps functions only (`fn`..`end`),
+not blocks, instructions, terminators, declarations, exports or runtime checks; it is a
+separate selfhost record, not the ABI `themis.span_table.v1`, with no ECMA-426
+generated-line map or DWARF projection and no stage0/LLVM tooling integration.
+`COH-GEN-OVERLAP`, monomorphization caps and const-evaluation budgets, forward nominal
+declarations, multi-module interface/import resolution and full checker acceptance on
+the compiler source remain open. Full V1 self-hosting is not claimed.

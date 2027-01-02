@@ -5,7 +5,7 @@
   fn ck_init (source: Text, allocator heap: Allocator) -> st effects none do
     let p: pstate = { src: source, pos: 0, heap: heap }
     let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
-    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: ";", exports: ";", funcs: ";", checks: ";", rels: ";", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 0, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: ";", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: 0, out_decl: 0, out_func: 0, out_checks: 0, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
+    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: ";", exports: ";", funcs: ";", checks: ";", rels: ";", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 0, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: ";", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: 0, out_decl: 0, out_func: 0, out_checks: 0, out_span: 0, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
     ret { p: p, e: e, m: m }
   end
   fn ck_at (s: st, w: Text) -> Bool effects none do
@@ -73,27 +73,211 @@
     ret if (force eq false) and (s.m.check_ids ne "") then s else ck_diag_add(s, code, start, endb, msg, heap, n)
   end
   fn ck_diag_add (s0: st, code: Text, start: Int, endb: Int, msg: Text, allocator heap: Allocator, n: Int) -> st effects memory_mutate do
-    let mut s: st = s0
+    let s: st = s0
     let src: Text = s.p.src
+    let sln: Int = ck_line(src, start, 0, n, 1) sub ck7_map_linebase(s, start, heap) add 1
+    let sc: Int = ck_col(src, start, 0, n, 1)
+    let spanj: Text = ck7_span_obj(s, start, endb, heap)
+    let rendered: Text = c8("line ", int_text(sln, heap), ":", int_text(sc, heap), ": ", code, ": found ", msg, heap)
+    let p0: Text = c5(q("u{22}actualu{22}:u{22}", heap), esc(msg, heap), q("u{22},u{22}categoryu{22}:u{22}", heap), ck_cat(code), q("u{22},u{22}codeu{22}:u{22}", heap), heap)
+    let p1: Text = c3(p0, code, q("u{22},u{22}constraintsu{22}:[],u{22}expectedu{22}:[],u{22}relatedu{22}:[],u{22}remediationu{22}:null,u{22}renderedu{22}:u{22}", heap), heap)
+    let p2: Text = c5(p1, esc(rendered, heap), q("u{22},u{22}schema_versionu{22}:u{22}1.2u{22},u{22}severityu{22}:u{22}erroru{22},u{22}spanu{22}:", heap), spanj, q(",u{22}subjectu{22}:null}", heap), heap)
+    let item: Text = c2("{", p2, heap)
+    ret ck7_diag_push(s, code, item, heap)
+  end
+
+  // ---- R6.7 diagnostic parity and source-file marker mapping ----
+  fn ck7_marker_next (s0: st) -> st effects memory_mutate do
+    let s: st = s0
+    let heap: Allocator = s.p.heap
+    ret if s.p.pos ge text_len(s.p.src) then s else ck7_marker_step(s, heap)
+  end
+  fn ck7_marker_step (s: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let b: Int = byte_at(s.p.src, s.p.pos)
+    ret if is_space_b(b) then ck7_marker_next(set_pos(s, s.p.pos add 1)) else if (b eq 47) and (byte_at(s.p.src, s.p.pos add 1) eq 47) then ck7_marker_comment(s, heap) else s
+  end
+  fn ck7_marker_comment (s: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let n: Int = text_len(s.p.src)
+    let p: Int = s.p.pos
+    ret if match_at(s.p.src, p, "// @themis-file ", 0, 16) then ck7_marker_take(s, heap) else ck7_marker_next(set_pos(s, skip_to_nl(s.p.src, p add 2, n)))
+  end
+  fn ck7_marker_take (s0: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let src: Text = s0.p.src
+    let n: Int = text_len(src)
+    let after: Int = skip_to_nl(src, s0.p.pos add 2, n)
+    let nl: Int = if (after gt 0) and (byte_at(src, after sub 1) eq 10) then after sub 1 else after
+    let fpath: Text = sl(src, s0.p.pos add 16, nl, heap)
+    let base: Int = after
+    let bline: Int = ck_line(src, base, 0, n, 1)
+    let mut s: st = set_pos(s0, base)
+    s = ck_put(s, "@curfile", fpath)
+    s = ck_put(s, "@curbase", int_text(base, heap))
+    s = ck_put(s, "@curline", int_text(bline, heap))
+    ret s
+  end
+  fn ck7_header_map (s: st, mstart: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let cf: Text = ck_vget(s, "@curfile")
+    ret if cf eq "" then s else ck_put(s, "@modmap", c2(ck_vget(s, "@modmap"), c8(cf, "|", int_text(mstart, heap), "|", ck_vget(s, "@curbase"), "|", ck_vget(s, "@curline"), ",", heap), heap))
+  end
+  fn ck7_emit_span_header (s0: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = s0
+    let a: Text = c5(q("{u{22}schema_versionu{22}:u{22}1.0u{22},u{22}record_kindu{22}:u{22}selfhost_span_tableu{22},u{22}produceru{22}:u{22}themis-selfhostu{22},u{22}tir_schema_versionu{22}:u{22}0.0.9u{22},u{22}module_idu{22}:u{22}", heap), esc(s.m.mid, heap), q("u{22},u{22}source_revisionu{22}:u{22}", heap), esc(c2("selfhost-sb0.1:", s.m.mid, heap), heap), q("u{22},u{22}rowsu{22}:[", heap), heap)
+    ret if s.m.out_span gt 0 then emit_span(s, a) else s
+  end
+  fn ck7_emit_fn_span (s0: st, fidx: Int, fid: Text, fname: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = s0
+    let src: Text = s.p.src
+    let n: Int = text_len(src)
     let sln: Int = ck_line(src, start, 0, n, 1)
     let sc: Int = ck_col(src, start, 0, n, 1)
     let eln: Int = ck_line(src, endb, 0, n, 1)
     let ec: Int = ck_col(src, endb, 0, n, 1)
-    let cat: Text = ck_cat(code)
-    let a: Text = c3(q("u{22}categoryu{22}:u{22}", heap), cat, q("u{22},u{22}codeu{22}:u{22}", heap), heap)
-    let b: Text = c3(a, code, q("u{22},u{22}messageu{22}:u{22}", heap), heap)
-    let c: Text = c3(b, q(msg, heap), q("u{22},u{22}renderedu{22}:u{22}line ", heap), heap)
-    let d: Text = c5(c, int_text(sln, heap), ":", int_text(sc, heap), " ", heap)
-    let e: Text = c3(d, code, ": ", heap)
-    let f: Text = c3(e, q(msg, heap), q("u{22},u{22}schema_versionu{22}:u{22}1.2u{22},u{22}severityu{22}:u{22}erroru{22},u{22}spanu{22}:{u{22}end_byteu{22}:", heap), heap)
-    let g: Text = c5(f, int_text(endb, heap), q(",u{22}end_colu{22}:", heap), int_text(ec, heap), q(",u{22}end_lineu{22}:", heap), heap)
-    let h: Text = c5(g, int_text(eln, heap), q(",u{22}fileu{22}:u{22}<selfhost-check>u{22},u{22}start_byteu{22}:", heap), int_text(start, heap), q(",u{22}start_colu{22}:", heap), heap)
-    let i: Text = c5(h, int_text(sc, heap), q(",u{22}start_lineu{22}:", heap), int_text(sln, heap), q("}}", heap), heap)
-    let item: Text = c2("{", i, heap)
-    let d2: Text = if s.m.derived eq "" then item else c4(s.m.derived, ",", item, "", heap)
+    let pfx: Text = if fidx gt 0 then "," else ""
+    let a: Text = c5(pfx, q("{u{22}tir_node_idu{22}:u{22}", heap), esc(fid, heap), q("u{22},u{22}node_kindu{22}:u{22}functionu{22},u{22}display_nameu{22}:u{22}", heap), esc(fname, heap), heap)
+    let b: Text = c5(a, q("u{22},u{22}byte_startu{22}:", heap), int_text(start, heap), q(",u{22}byte_endu{22}:", heap), int_text(endb, heap), heap)
+    let c: Text = c5(b, q(",u{22}line_startu{22}:", heap), int_text(sln, heap), q(",u{22}line_endu{22}:", heap), int_text(eln, heap), heap)
+    let d: Text = c5(c, q(",u{22}col_startu{22}:", heap), int_text(sc, heap), q(",u{22}col_endu{22}:", heap), int_text(ec, heap), heap)
+    let row: Text = c2(d, "}", heap)
+    ret if s.m.out_span gt 0 then emit_span(s, row) else s
+  end
+  fn ck7_parse_uint (t: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    ret ck7_parse_uint_at(t, 0, text_len(t), 0, heap)
+  end
+  fn ck7_parse_uint_at (t: Text, i: Int, n: Int, acc: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    ret if i ge n then acc else if is_digit_b(byte_at(t, i)) and (i lt 12) then ck7_parse_uint_at(t, i add 1, n, acc mul 10 add (byte_at(t, i) sub 48), heap) else 0
+  end
+  fn ck7_map_find (rest: Text, pos: Int, best: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(rest)
+    let e0: Int = find_sub(rest, ",", 0, n)
+    let e: Int = if e0 lt 0 then n else e0
+    let ent: Text = sl(rest, 0, e, heap)
+    let tail: Text = if e ge n then "" else sl(rest, e add 1, n, heap)
+    let mst: Text = if ent eq "" then "" else ck_field(ent, 1, heap)
+    let ms: Int = if mst eq "" then 0 else ck7_parse_uint(mst, heap)
+    let best2: Text = if (ent ne "") and (ms le pos) then ent else best
+    ret if e ge n then best2 else ck7_map_find(tail, pos, best2, heap)
+  end
+  fn ck7_map_entry (s: st, pos: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret ck7_map_find(ck_vget(s, "@modmap"), pos, "", heap)
+  end
+  fn ck7_map_file (s: st, pos: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Text = ck7_map_entry(s, pos, heap)
+    ret if e eq "" then "<selfhost-check>" else ck_field(e, 0, heap)
+  end
+  fn ck7_map_base (s: st, pos: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    let e: Text = ck7_map_entry(s, pos, heap)
+    let t: Text = if e eq "" then "" else ck_field(e, 2, heap)
+    ret if t eq "" then 0 else ck7_parse_uint(t, heap)
+  end
+  fn ck7_map_linebase (s: st, pos: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    let e: Text = ck7_map_entry(s, pos, heap)
+    let t: Text = if e eq "" then "" else ck_field(e, 3, heap)
+    ret if t eq "" then 1 else ck7_parse_uint(t, heap)
+  end
+  fn ck7_map_offset (s: st, pos: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    let e: Text = ck7_map_entry(s, pos, heap)
+    ret if e eq "" then pos else pos sub ck7_map_base(s, pos, heap)
+  end
+  fn ck7_span_obj (s: st, start: Int, endb: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let src: Text = s.p.src
+    let n: Int = text_len(src)
+    let file: Text = ck7_map_file(s, start, heap)
+    let b0: Int = ck7_map_offset(s, start, heap)
+    let b1: Int = ck7_map_offset(s, endb, heap)
+    let lb: Int = ck7_map_linebase(s, start, heap)
+    let l0: Int = ck_line(src, start, 0, n, 1) sub lb add 1
+    let l1: Int = ck_line(src, endb, 0, n, 1) sub lb add 1
+    let c0: Int = ck_col(src, start, 0, n, 1)
+    let c1: Int = ck_col(src, endb, 0, n, 1)
+    let a: Text = c2(q("{u{22}end_byteu{22}:", heap), int_text(b1, heap), heap)
+    let b: Text = c3(a, q(",u{22}end_colu{22}:", heap), int_text(c1, heap), heap)
+    let c: Text = c3(b, q(",u{22}end_lineu{22}:", heap), int_text(l1, heap), heap)
+    let d: Text = c5(c, q(",u{22}fileu{22}:u{22}", heap), esc(file, heap), q("u{22},u{22}start_byteu{22}:", heap), int_text(b0, heap), heap)
+    let e: Text = c5(d, q(",u{22}start_colu{22}:", heap), int_text(c0, heap), q(",u{22}start_lineu{22}:", heap), int_text(l0, heap), heap)
+    ret c2(e, "}", heap)
+  end
+  fn ck7_json_list (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if t eq "" then "[]" else c5("[", ck7_pipe_items(t, heap), "]", "", "", heap)
+  end
+  fn ck7_pipe_items (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(t)
+    let p0: Int = find_sub(t, "|", 0, n)
+    let p: Int = if p0 lt 0 then n else p0
+    let seg: Text = sl(t, 0, p, heap)
+    let qs: Text = c3(q("u{22}", heap), esc(seg, heap), q("u{22}", heap), heap)
+    ret if p ge n then qs else c3(qs, ",", ck7_pipe_items(sl(t, p add 1, n, heap), heap), heap)
+  end
+  fn ck7_join_or (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(t)
+    let p0: Int = find_sub(t, "|", 0, n)
+    let p: Int = if p0 lt 0 then n else p0
+    let seg: Text = sl(t, 0, p, heap)
+    ret if p ge n then seg else c5(seg, " or ", ck7_join_or(sl(t, p add 1, n, heap), heap), "", "", heap)
+  end
+  fn ck7_trim_end (src: Text, start: Int, endp: Int) -> Int effects none do
+    ret if (endp gt start) and is_space_b(byte_at(src, endp sub 1)) then ck7_trim_end(src, start, endp sub 1) else endp
+  end
+  fn ck7_diag_push (s0: st, code: Text, item: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = s0
+    let d2: Text = if s.m.derived eq "" then item else if find_sub(s.m.derived, item, 0, text_len(s.m.derived)) ge 0 then s.m.derived else c4(s.m.derived, ",", item, "", heap)
     let codej: Text = c3(q("u{22}", heap), code, q("u{22}", heap), heap)
     let c2v: Text = if s.m.check_ids eq "" then codej else if find_sub(s.m.check_ids, codej, 0, text_len(s.m.check_ids)) ge 0 then s.m.check_ids else c4(s.m.check_ids, ",", codej, "", heap)
-    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: c2v, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: d2, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: c2v, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: d2, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_span: s.m.out_span, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
+  end
+  fn ck7_diag_rich (s0: st, code: Text, start: Int, endb: Int, exp: Text, act: Text, cons: Text, rel: Text, remt: Text, subj: Text, force: Bool) -> st effects memory_mutate do
+    let s: st = s0
+    let heap: Allocator = s.p.heap
+    ret if (force eq false) and (s.m.check_ids ne "") then s else ck7_diag_build(s, code, start, endb, exp, act, cons, rel, remt, subj, heap)
+  end
+  fn ck7_diag_build (s0: st, code: Text, start: Int, endb: Int, exp: Text, act: Text, cons: Text, rel: Text, remt: Text, subj: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let src: Text = s0.p.src
+    let n: Int = text_len(src)
+    let sln: Int = ck_line(src, start, 0, n, 1) sub ck7_map_linebase(s0, start, heap) add 1
+    let sc: Int = ck_col(src, start, 0, n, 1)
+    let spanj: Text = ck7_span_obj(s0, start, endb, heap)
+    let expj: Text = ck7_json_list(exp, heap)
+    let consj: Text = ck7_json_list(cons, heap)
+    let relj: Text = if rel eq "" then "[]" else rel
+    let remj: Text = if remt eq "" then "null" else remt
+    let subjj: Text = if subj eq "" then "null" else subj
+    let rendered: Text = if exp eq "" then c8("line ", int_text(sln, heap), ":", int_text(sc, heap), ": ", code, ": found ", act, heap) else c10("line ", int_text(sln, heap), ":", int_text(sc, heap), ": ", code, ": expected ", ck7_join_or(exp, heap), ", found ", act, heap)
+    let a0: Text = c5(q("u{22}actualu{22}:u{22}", heap), esc(act, heap), q("u{22},u{22}categoryu{22}:u{22}", heap), ck_cat(code), q("u{22},u{22}codeu{22}:u{22}", heap), heap)
+    let a1: Text = c3(a0, code, q("u{22},u{22}constraintsu{22}:", heap), heap)
+    let b: Text = c5(a1, consj, q(",u{22}expectedu{22}:", heap), expj, q(",u{22}relatedu{22}:", heap), heap)
+    let c: Text = c5(b, relj, q(",u{22}remediationu{22}:", heap), remj, q(",u{22}renderedu{22}:u{22}", heap), heap)
+    let d: Text = c5(c, esc(rendered, heap), q("u{22},u{22}schema_versionu{22}:u{22}1.2u{22},u{22}severityu{22}:u{22}erroru{22},u{22}spanu{22}:", heap), spanj, q(",u{22}subjectu{22}:", heap), heap)
+    let item: Text = c5("{", d, subjj, "}", "", heap)
+    ret ck7_diag_push(s0, code, item, heap)
+  end
+  fn ck7_ty_display (s: st, code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if code eq "i64" then "Int" else if code eq "f64" then "Float" else if code eq "bool" then "Bool" else if code eq "text" then "Text" else if code eq "bytes" then "Bytes" else if code eq "unit" then "Unit" else if code eq "allocator" then "Allocator" else if code eq "region" then "Region" else if prefix_is(code, "enum:") then ck7_enum_display(s, code, heap) else if prefix_is(code, "rec:") then ck7_rec_display(s, code, heap) else if prefix_is(code, "gvar:") then sl(code, 5, text_len(code), heap) else if prefix_is(code, "opt(") then c3("Option<", ck7_ty_display(s, opt_inner(code, heap), heap), ">", heap) else if prefix_is(code, "res(") then c7("Result<", ck7_ty_display(s, res_ok(code, heap), heap), ",", ck7_ty_display(s, res_err(code, heap), heap), ">", "", "", heap) else if prefix_is(code, "arr(") then c5("array ", ck7_ty_display(s, arr_elem(code, heap), heap), " ", int_text(arr_size(code), heap), "", heap) else if code eq "?" then "<error>" else if prefix_is(code, "?type:") then sl(code, 6, text_len(code), heap) else code
+  end
+  fn ck7_enum_display (s: st, code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let base: Text = ck66_nom_base(code, heap)
+    let nm: Text = ck66_nom_name(base, heap)
+    let args: Text = ck66_nom_args(code, heap)
+    ret if args eq "" then nm else c3(c2(nm, "<", heap), ck7_args_display(s, args, heap), ">", heap)
+  end
+  fn ck7_args_display (s: st, args: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(args)
+    let p: Int = ck66_angle_comma(args, 0, n, 0)
+    let seg: Text = sl(args, 0, p, heap)
+    let disp: Text = ck7_ty_display(s, seg, heap)
+    ret if p ge n then disp else c3(disp, ",", ck7_args_display(s, sl(args, p add 1, n, heap), heap), heap)
+  end
+  fn ck7_rec_display (s: st, code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let def: Text = ck66_rec_fields_code(s.m.env, code, heap)
+    ret if def eq "" then "record { }" else c3("record { ", ck7_fields_display(s, def, heap), " }", heap)
+  end
+  fn ck7_fields_display (s: st, def: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = bar_pos(def, 0, text_len(def))
+    let seg: Text = sl(def, 0, p, heap)
+    let rest: Text = if p ge text_len(def) then "" else sl(def, p add 1, text_len(def), heap)
+    let c: Int = colon_pos(seg, 0, text_len(seg))
+    let nm: Text = sl(seg, 0, c, heap)
+    let ty: Text = sl(seg, c add 1, text_len(seg), heap)
+    let item: Text = c5(nm, ": ", ck7_ty_display(s, ty, heap), "", "", heap)
+    ret if rest eq "" then item else c5(item, ", ", ck7_fields_display(s, rest, heap), "", "", heap)
   end
   fn ck_secret_type (s0: st) -> st effects memory_mutate do
     ret ck_type(skip_ws(s0))
@@ -242,6 +426,8 @@
     ret if at_kw(s0, "filesystem") then "filesystem" else if at_kw(s0, "network") then "network" else if at_kw(s0, "process_control") then "process_control" else if at_kw(s0, "ffi") then "ffi" else if at_kw(s0, "device") then "device" else ""
   end
   fn ck_header (s0: st) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let mstart: Int = skip_ws(s0).p.pos
     let mut s: st = ck_eat_kw(s0, "module")
     s = ck_ident(s)
     let mn: Text = s.e.res
@@ -254,7 +440,7 @@
     s = ck_ident(s)
     s = skip_ws(s)
     let s1: st = if at_kw(s, "termination") then ck_ident(set_pos(s, s.p.pos add 11)) else s
-    ret set_module(ck_eat_kw(s1, "do"), mn, mid)
+    ret ck7_header_map(set_module(ck_eat_kw(s1, "do"), mn, mid), mstart, heap)
   end
   fn ck_prescan_capability (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "capability")
@@ -567,56 +753,73 @@
   fn ck_needs_cap (eff: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
     ret (ck_csv_has(eff, "filesystem", heap)) or (ck_csv_has(eff, "network", heap)) or (ck_csv_has(eff, "process_control", heap)) or (ck_csv_has(eff, "ffi", heap)) or (ck_csv_has(eff, "device", heap))
   end
-  fn ck_match_arms (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text) -> st effects memory_mutate do
+  fn ck_match_arms (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text, mstart: Int) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
-    ret if s.p.pos ge text_len(s.p.src) then s else ck_match_arm(s, scrutT, ety, covered, wild, armT)
+    ret if s.p.pos ge text_len(s.p.src) then s else ck_match_arm(s, scrutT, ety, covered, wild, armT, mstart)
   end
-  fn ck_match_arm (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text) -> st effects memory_mutate do
+  fn ck_match_arm (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text, mstart: Int) -> st effects memory_mutate do
     let mut s: st = s0
     let heap: Allocator = s.p.heap
     let envsave: Text = s.m.env
     s = ck_pattern(s, scrutT)
     let tok: Text = s.e.res
     s = ck_eat_kw(s, "->")
+    let astart: Int = skip_ws(s).p.pos
     s = ck_expr(s, ety)
     let aty: Text = s.e.ty
+    let aend: Int = ck7_trim_end(s.p.src, astart, s.p.pos)
     let armT2: Text = if armT eq "" then aty else armT
-    let s_m: st = if (ety ne "") and (aty ne ety) then ck_diag(s, "TYP-MISMATCH", 0, 1, "match arm type does not match expected type", false) else s
+    let mc: Text = ck_vget(s, "@mcode")
+    let mcs: Text = if mc eq "" then "TYP-MISMATCH" else mc
+    let s_m: st = if (ety ne "") and (aty ne ety) then ck7_diag_rich(s, mcs, astart, aend, ck7_ty_display(s, ety, heap), ck7_ty_display(s, aty, heap), "expected type and actual type must unify; V1 has no implicit conversion", "", "", "", false) else s
     s = s_m
     s = set_env(s, envsave)
     let covered2: Text = if tok eq "*" then "*" else ck_bar_add(covered, tok, heap)
     let wild2: Bool = wild or (tok eq "*")
     s = skip_ws(s)
-    let s1: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_match_arms(set_pos(s, s.p.pos add 1), scrutT, ety, covered2, wild2, armT2) else ck_match_done(s, scrutT, covered2, wild2, armT2, heap)
+    let s1: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_match_arms(set_pos(s, s.p.pos add 1), scrutT, ety, covered2, wild2, armT2, mstart) else ck_match_done(s, scrutT, covered2, wild2, armT2, mstart, heap)
     ret set_ty(s1, armT2)
   end
-  fn ck_match_done (s0: st, scrutT: Text, covered: Text, wild: Bool, armT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+  fn ck_match_done (s0: st, scrutT: Text, covered: Text, wild: Bool, armT: Text, mstart: Int, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
-    let s1: st = if (prefix_is(scrutT, "enum:")) and (wild eq false) then ck_exhaust(s, ck66_nom_name(scrutT, heap), covered, heap) else s
-    s = ck_expect(s1, 125)
-    ret s
+    let s1: st = ck_expect(s, 125)
+    ret if (prefix_is(scrutT, "enum:")) and (wild eq false) then ck_exhaust(s1, ck66_nom_name(scrutT, heap), covered, mstart, s1.p.pos, heap) else s1
   end
-  fn ck_exhaust (s0: st, ename: Text, covered: Text, allocator heap: Allocator) -> st effects memory_mutate do
+  fn ck7_missing_loop (variants: Text, covered: Text, acc: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(variants)
+    let p: Int = bar_pos(variants, 0, n)
+    let v: Text = sl(variants, 0, p, heap)
+    let rest: Text = if p ge n then "" else sl(variants, p add 1, n, heap)
+    let acc2: Text = if ck_bar_has(covered, v, heap) then acc else if acc eq "" then v else c3(acc, ", ", v, heap)
+    ret if rest eq "" then acc2 else ck7_missing_loop(rest, covered, acc2, heap)
+  end
+  fn ck_exhaust (s0: st, ename: Text, covered: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
     let vs: Text = ck_vget(s0, c2("enum:", ename, heap))
     let ok: Bool = ck_all_covered(vs, covered, heap)
-    ret if ok then s0 else ck_diag(s0, "TYP-NON-EXHAUSTIVE-MATCH", s0.p.pos, s0.p.pos add 1, "match is not exhaustive over enum variants", true)
+    ret if ok then s0 else ck7_diag_rich(s0, "TYP-NON-EXHAUSTIVE-MATCH", start, endb, c3("arms covering every variant of enum ", ename, "", heap), c3("missing variants: ", ck7_missing_loop(vs, covered, "", heap), "", heap), "match on an enum must cover every variant or provide a catch-all wildcard", "", "", "", true)
   end
   fn ck_pattern (s0: st, scrutT: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
-    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "true") then ck_pat_lit(set_pos(s, s.p.pos add 4), "bool", scrutT, heap) else if at_kw(s, "false") then ck_pat_lit(set_pos(s, s.p.pos add 5), "bool", scrutT, heap) else if is_digit_b(byte_at(s.p.src, s.p.pos)) then ck_pat_int(s, scrutT, heap) else if byte_at(s.p.src, s.p.pos) eq 34 then ck_pat_text(s, scrutT, heap) else if at_kw(s, "_") then set_res(set_pos(s, s.p.pos add 1), "*") else if at_kw(s, "some") then ck_pat_opt(s, scrutT, heap) else if at_kw(s, "none") then ck_pat_none(s, scrutT, heap) else if at_kw(s, "ok") then ck_pat_res(s, scrutT, heap, "ok") else if at_kw(s, "err") then ck_pat_res(s, scrutT, heap, "err") else ck_pat_ident(s, scrutT, heap)
+    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "true") then ck_pat_lit(set_pos(s, s.p.pos add 4), "bool", scrutT, s.p.pos, heap) else if at_kw(s, "false") then ck_pat_lit(set_pos(s, s.p.pos add 5), "bool", scrutT, s.p.pos, heap) else if is_digit_b(byte_at(s.p.src, s.p.pos)) then ck_pat_int(s, scrutT, heap) else if byte_at(s.p.src, s.p.pos) eq 34 then ck_pat_text(s, scrutT, heap) else if at_kw(s, "_") then set_res(set_pos(s, s.p.pos add 1), "*") else if at_kw(s, "some") then ck_pat_opt(s, scrutT, heap) else if at_kw(s, "none") then ck_pat_none(s, scrutT, heap) else if at_kw(s, "ok") then ck_pat_res(s, scrutT, heap, "ok") else if at_kw(s, "err") then ck_pat_res(s, scrutT, heap, "err") else ck_pat_ident(s, scrutT, heap)
   end
   fn ck_pat_int (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let start: Int = skip_ws(s0).p.pos
     let s: st = ck_read_int(s0)
-    ret ck_pat_lit(s, "i64", scrutT, heap)
+    ret ck_pat_lit(s, "i64", scrutT, start, heap)
   end
   fn ck_pat_text (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let start: Int = skip_ws(s0).p.pos
     let s: st = ck_string(s0)
-    ret ck_pat_lit(s, "text", scrutT, heap)
+    ret ck_pat_lit(s, "text", scrutT, start, heap)
   end
-  fn ck_pat_lit (s0: st, pt: Text, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
-    ret if pt ne scrutT then ck_diag(set_res(s0, ""), "TYP-PATTERN-MISMATCH", s0.p.pos, s0.p.pos add 1, "pattern type does not match scrutinee type", false) else set_res(s0, "")
+  fn ck_pat_constraint (pt: Text) -> Text effects none do
+    ret if pt eq "bool" then "boolean pattern requires a Bool scrutinee" else if pt eq "i64" then "integer pattern requires an Int scrutinee" else if pt eq "text" then "text pattern requires a Text scrutinee" else "pattern type must match the scrutinee type"
+  end
+  fn ck_pat_lit (s0: st, pt: Text, scrutT: Text, start: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let endp: Int = s0.p.pos
+    ret if pt ne scrutT then ck7_diag_rich(set_res(s0, ""), "TYP-PATTERN-MISMATCH", start, endp, ck7_ty_display(s0, pt, heap), ck7_ty_display(s0, scrutT, heap), ck_pat_constraint(pt), "", "", "", false) else set_res(s0, "")
   end
   fn ck_pat_opt (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = set_pos(s0, s0.p.pos add 4)
@@ -691,13 +894,15 @@
     ret if byte_at(s.p.src, s.p.pos) eq 46 then ck_place_field(set_pos(s, s.p.pos add 1)) else s
   end
   fn ck_place_field (s0: st) -> st effects memory_mutate do
+    let fstart: Int = skip_ws(s0).p.pos
     let mut s: st = ck_ident(s0)
     let fname: Text = s.e.res
+    let fend: Int = s.p.pos
     let heap: Allocator = s.p.heap
     let bt: Text = s.e.ty
     let def: Text = if prefix_is(bt, "rec:") then ck66_rec_fields_code(s.m.env, bt, heap) else ""
     let ft: Text = ck_field_lookup(def, fname, heap)
-    let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    let s1: st = if ft eq "" then ck7_diag_rich(s, "TYP-UNKNOWN-FIELD", fstart, fend, "known record field", c3("unknown field `", fname, "`", heap), "field must exist on the record type", "", "", "", false) else s
     ret set_ty(s1, if ft eq "" then "?" else ft)
   end
   fn ck_atom_atomic (s0: st, ety: Text) -> st effects memory_mutate do
@@ -772,14 +977,19 @@
     ret if byte_at(s.p.src, s.p.pos) eq 125 then ck_rec_lit_done(set_pos(s, s.p.pos add 1), ety, def, "", heap) else ck_rec_lit_fields(s, ety, def, "", heap)
   end
   fn ck_rec_lit_fields (s0: st, ety: Text, def: Text, seen: Text, allocator heap: Allocator) -> st effects memory_mutate do
-    let mut s: st = ck_ident(skip_ws(s0))
+    let fs0: st = skip_ws(s0)
+    let fstart: Int = fs0.p.pos
+    let mut s: st = ck_ident(fs0)
     let fnm: Text = s.e.res
+    let fend: Int = s.p.pos
     s = ck_expect(s, 58)
     let ft: Text = ck_field_lookup(def, fnm, heap)
-    let s1: st = if (def ne "") and (ft eq "") then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    let s1: st = if (def ne "") and (ft eq "") then ck7_diag_rich(s, "TYP-UNKNOWN-FIELD", fstart, fend, "known record field", c3("unknown field `", fnm, "`", heap), "field must exist on the record type", "", "", "", false) else s
+    let estart: Int = skip_ws(s1).p.pos
     s = ck_expr(s1, ft)
     let aty: Text = s.e.ty
-    let s2: st = if (ft ne "") and (aty ne ft) then ck_diag(s, "TYP-MISMATCH", 0, 1, "record field type mismatch", false) else s
+    let eend: Int = ck7_trim_end(s.p.src, estart, s.p.pos)
+    let s2: st = if (ft ne "") and (aty ne ft) then ck7_diag_rich(s, "TYP-MISMATCH", estart, eend, ck7_ty_display(s, ft, heap), ck7_ty_display(s, aty, heap), "expected type and actual type must unify; V1 has no implicit conversion", "", "", "", false) else s
     let seen2: Text = ck_bar_add(seen, fnm, heap)
     s = skip_ws(s2)
     let s3: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_rec_lit_fields(set_pos(s, s.p.pos add 1), ety, def, seen2, heap) else ck_rec_lit_done(ck_expect(s, 125), ety, def, seen2, heap)
@@ -820,12 +1030,13 @@
     ret set_ty(s, if ety ne "" then ety else t1)
   end
   fn ck_atom_match (s0: st, ety: Text) -> st effects memory_mutate do
+    let mstart: Int = skip_ws(s0).p.pos
     let mut s: st = ck_eat_kw(s0, "match")
     s = ck_expr(s, "")
     let st: Text = s.e.ty
     s = ck_expect(s, 123)
     let heap: Allocator = s.p.heap
-    s = ck_match_arms(s, st, ety, "", false, "")
+    s = ck_match_arms(s, st, ety, "", false, "", mstart)
     ret set_ty(s, if ety ne "" then ety else s.e.ty)
   end
   fn ck_propagate (s0: st, ety: Text) -> st effects memory_mutate do
@@ -1190,12 +1401,14 @@
     ret if at_kw(s, "propagate") then ck_postfix_tail(ck_propagate(set_pos(s, s.p.pos add 9), ety), ety) else if byte_at(s.p.src, s.p.pos) eq 46 then ck_fields_tail(s, ety, heap) else s
   end
   fn ck_fields_tail (s0: st, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let fstart: Int = s0.p.pos add 1
     let mut s: st = ck_ident(set_pos(s0, s0.p.pos add 1))
     let fname: Text = s.e.res
+    let fend: Int = s.p.pos
     let bt: Text = s.e.ty
     let def: Text = if prefix_is(bt, "rec:") then ck66_rec_fields_code(s.m.env, bt, heap) else ""
     let ft: Text = ck_field_lookup(def, fname, heap)
-    let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    let s1: st = if ft eq "" then ck7_diag_rich(s, "TYP-UNKNOWN-FIELD", fstart, fend, "known record field", c3("unknown field `", fname, "`", heap), "field must exist on the record type", "", "", "", false) else s
     ret ck_postfix_tail(set_ty(s1, if ft eq "" then "?" else ft), ety)
   end
   fn ck_unary (s0: st, ety: Text) -> st effects memory_mutate do
@@ -1301,11 +1514,13 @@
     s = set_disp(s, "")
     s = skip_ws(s)
     let rhsState: st = s
+    let rhsStart: Int = rhsState.p.pos
     let rhsBorrow: Bool = at_kw(rhsState, "borrow")
     s = ck_expr(s, dcode)
     let aty: Text = s.e.ty
+    let rhsEnd: Int = ck7_trim_end(s.p.src, rhsStart, s.p.pos)
     let code: Text = if dcode ne "" then dcode else aty
-    let s3: st = if (dcode ne "") and (aty ne dcode) then ck_diag(s, "TYP-MISMATCH", 0, 1, "let initializer type mismatch", false) else s
+    let s3: st = if (dcode ne "") and (aty ne dcode) then ck7_diag_rich(s, "TYP-MISMATCH", rhsStart, rhsEnd, ck7_ty_display(s, dcode, heap), ck7_ty_display(s, aty, heap), "expected type and actual type must unify; V1 has no implicit conversion", "", "", "", false) else s
     let disp: Text = s3.m.disp
     let broot: Text = if rhsBorrow then ck_field(disp, 1, heap) else ""
     let bmut: Text = if rhsBorrow then ck_field(disp, 2, heap) else ""
@@ -1323,13 +1538,17 @@
     let mut s: st = ck_eat_kw(s0, "ret")
     let heap: Allocator = s.p.heap
     let sA: st = skip_ws(s)
+    let rstart: Int = sA.p.pos
     let sn: st = ck_ident(sA)
     let rn: Text = sn.e.res
     let sB: st = skip_ws(sn)
     let isdirect: Bool = (rn ne "") and (byte_at(sB.p.src, sB.p.pos) ne 40) and (ck_vget(s, rn) ne "")
-    s = ck_expr(s, rty)
+    let sM: st = ck_put(s, "@mcode", "TYP-RETURN-MISMATCH")
+    s = ck_expr(sM, rty)
     let aty: Text = s.e.ty
-    let s1: st = if (rty ne "") and (aty ne rty) and (aty ne "?") then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
+    let rend: Int = ck7_trim_end(s.p.src, rstart, s.p.pos)
+    let sC: st = ck_put(s, "@mcode", "")
+    let s1: st = if (rty ne "") and (aty ne rty) and (aty ne "?") then ck7_diag_rich(sC, "TYP-RETURN-MISMATCH", rstart, rend, ck7_ty_display(sC, rty, heap), ck7_ty_display(sC, aty, heap), "expected type and actual type must unify; V1 has no implicit conversion", "", "", "", false) else sC
     let s2: st = if isdirect then ck_envf(s1, rn, 4, "0") else s1
     ret s2
   end

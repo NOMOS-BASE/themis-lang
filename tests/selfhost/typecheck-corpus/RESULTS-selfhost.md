@@ -14,8 +14,8 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 - Passed: 81
 - Failed: 0
 - Positive build/run: 5 built and ran, 11 check-only
-- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `5c4f423a6daf27f611ed0983ad9ca4b22174cdbf90f10f8141d26414c18cf33e`)
-- Selfhost source: `selfhost/compiler.themis` (sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`)
+- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`)
+- Selfhost source: `selfhost/compiler.themis` (sha256 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`)
 - Stage0 reference contract: `themis-check` (themis-typeck schema 1.2), registry version 0.0.8
 
 ## Positive cases
@@ -114,6 +114,6 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 - The corpus is independent of `tests/selfhost/corpus` and its runner. The checker binary is selected with `--themis-check`; positive build/run uses stage0 `themis-build` only for the declared executable checks.
 - Positive cases with `run.build: true` are built and executed; `positive_scope_task` is check-only because the native backend rejects `CancelToken` (`LLVM-E-ABI: unresolved enum declaration CancelToken`). See manifest.json for the declared reason.
 - Expected diagnostic codes are the exact sorted stage0 `themis-check --json` `diagnostic_codes`; the code -> category map is validated against `spec/diagnostics/registry.json` schema 1.2.
-- This record is selfhost-check evidence against the stage0 oracle: code sets, categories, registry validity, span presence and positive build/run match. Diagnostic text and exact span byte/line values are not compared; R6.3-R6.5 remain a bounded local analysis, not a full borrow/lifetime checker.
-- R6.6 coverage includes trait/impl method bodies, generic record/enum declarations and nominal type arguments, and a multi-module bundle mode (`programs`: the selfhost checker receives the concatenated source, while stage0 receives the original files) for `COH-ORPHAN` and cross-module coherence/signature checks. `COH-GEN-OVERLAP` is a stage0 generation-reload API check never emitted by single-source `themis-check`; monomorphization caps and const-evaluation budgets are not checked. Multi-module selfhost spans are bundle-relative, and diagnostic text/exact spans are not compared; see the R6 plan section 3.6.
+- This record is selfhost-check evidence against the stage0 oracle: code sets, categories, registry validity, span presence and positive build/run match. R6.7 additionally compares all diagnostic fields/rendered text/spans for `parity: exact` cases and seven-field spans for `span_parity` cases; for other cases diagnostic text and exact span byte/line values are not compared. R6.3-R6.5 remain a bounded local analysis, not a full borrow/lifetime checker.
+- R6.6 coverage includes trait/impl method bodies, generic record/enum declarations and nominal type arguments, and a multi-module bundle mode (`programs`; stage0 receives the original files) for `COH-ORPHAN` and cross-module coherence/signature checks. `COH-GEN-OVERLAP` is a stage0 generation-reload API check never emitted by single-source `themis-check`; monomorphization caps and const-evaluation budgets are not checked. R6.7 diagnostic parity: cases with `parity: exact` compare all stage0 diagnostic fields, rendered text and spans; `span_parity` cases compare seven-field spans (multi-module). The selfhost run is given a `// @themis-file` marker bundle so per-file byte/line/column/file spans match stage0; other negative cases still compare codes/categories/registry validity/span presence, not full diagnostic text or spans. See the R6 plan sections 3.6-3.7.
 
