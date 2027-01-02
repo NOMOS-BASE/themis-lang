@@ -442,3 +442,30 @@ Recorded result:
 - Full `option-a` with hello_write source: C1 `0b9da892...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S10: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S9/S10 change only the Option A compiler source.
 - Remaining before C1 (reported and consistent with the above): isolate the `emit_image16k` failure and first-failure marker; bump-heap record allocation (page per record/byte_text); string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 19. ae68d71/d309524 Option A S11 record-literal call args and S12 finish/stride diagnosis (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s11_test.py --work-dir <s11-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <8 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s11-dir>/c0-seed/option-a-compiler --no-tamper --json
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+<option-a-compiler> compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/call_record_arg.themis --fixture-manifest <manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/call_record_arg.themis --fixture-manifest <manifest> --output-dir <dir>
+```
+
+Recorded result:
+
+- `run_option_a_s11_test.py`: **14/14 pass** (8 positive + 6 fail-closed negatives incl. `self_source_clean_fail`); S2-S8 suites all re-run green (5/17/23/16/18/21/20) with S8 target files byte-identical to the S8 baseline (ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`, argv_fs `33176c61...`).
+- Independent audit of the 8 S11 positive targets: **8/8 PASS**, 0 source findings, Tier A0, codesign strict, tamper execution killed (`-9`). New call_record_arg target: 1,064,960 B, SHA-256 `60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83`; the other targets keep their S8/S10 hashes.
+- C0' at S11: **1,113,408 B**, SHA-256 `f09372b0742d897ead9dbb5e8bb1f5e685fd77abc38b1b5674e617f65b5d2bdf`; S12 (d309524) is docs-only and keeps this pin. Source S is 116,678 B / 2,109 lines / 259 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- Clean fail-closed checks: `C0' compile selfhost/selfcontained/option_a/compiler.themis -o <out>` exits **1 cleanly with no artifact** (~0.3 s); `neg_unsupported` exits 1 with no artifact. S12's marker diagnosis reports that `emit_image16k` emission now completes (last fn=emit_image16k, total=4992 B, stride=3584 B, s.ok=1, no unknown/bad statement) but the 4992 B function exceeds the 3584 B per-function slot; 259 functions at 4992 B would need 1,292,928 B against a 980,992 B helper start. Next options are a 2 MiB wide image or splitting `emit_image16k` into <=~3776 B helpers.
+- Real `option-a --compile-only` with S11 C0' and call_record_arg/hello_write/text_concat manifest: **PASS**, `MODE: compile-only`, `BOOTSTRAP: option-a`, `EVIDENCE: option-a-c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C1 `60fc232b...` (call_record_arg), unchanged `0b9da892...`/`23c75066...`; C0' apps audit PASS, exit 42/empty stdout, 12/`hello themis`, 4/`abcd`; argv_fs manifest passes with C1 `33176c61...`; no C2/C3.
+- Full `option-a` with call_record_arg source: C0' -> C1 compile 0; C1 `60fc232b...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S11/S12: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S11 changes only the Option A compiler source; S12 is docs-only.
+- Remaining before C1: resolve the 4992 B `emit_image16k` > 3584 B slot (2 MiB wide image or split); bump-heap record allocation (page per record/byte_text); string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
