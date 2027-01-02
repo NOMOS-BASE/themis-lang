@@ -172,3 +172,27 @@ Recorded result:
 - `--compile-only` with C0, source and fixture `examples/hello.themis`: `RESULT: PASS`, `MODE: compile-only`, `EVIDENCE: c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`. C0 -> C1 compile exit 0; C1 audit PASS; C1 SHA-256 `647353c1...`; the C0 fixture application audit passes and exits 42; only `C1.macho` and `apps/hello.c0.macho` are produced; no C2/C3 files.
 - The full chain (without `--compile-only`) exits 1 at C1 -> C2: C0 -> C1 compile exit 0, C1 audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 42 because C1 is the hello program, not a compiler). Report: `chain.complete=false`, `chain.produced=["c1"]`, no fixed-point claim.
 - The driver CLI now implements `compile <source.themis> -o <output.macho>` for the documented `themis.selfcontained_source.v1` subset (front end `selfhost/selfcontained/frontend.themis`); C1 is the hello application, not a compiler. Full compiler self-compile remains the C1 blocker. No C1/C2/C3 chain, clean-env compile path or clean VM exists; none of this is R9.3 evidence.
+
+
+## 9. b15b8fd extended C0 source subset (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_source_test.py --work-dir <work-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained --scan-source selfhost/backend --tamper-exec --json --artifact <targets> ... --artifact <chain-out>/C1.macho
+python3 tests/selfcontained/run_backend_subset.py --work-dir <backend-dir> --keep-work
+python3 tests/selfcontained/run_driver_test.py --work-dir <driver-dir> --keep-work
+python3 scripts/run_selfcontained_chain.py run --compile-only --c0 <driver> --source examples/hello.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py run --c0 <driver> --source examples/hello.themis --fixture examples/hello.themis --output-dir <dir>
+```
+
+Recorded result:
+
+- `run_source_test.py`: 22 cases pass (21 audited source targets + fail-closed `unsupported_while`); independent audit PASS over 21 targets, 0 source findings; clean-env compile and run pass.
+- Independent audit of the 21 source targets plus the chain C1: 22 artifacts PASS; `codesign --verify --strict` pass; tampered execution killed (`-9`); 0 source findings over `selfhost/selfcontained` and `selfhost/backend`. All are 66,560 bytes and keep the same Tier A0 shape.
+- New source target hashes at this record: `records` `2f392730c922...`, `records_text` `3b5633611730...`, `records_rec` `8e902fde4442...`, `text_bytes` `cbdfb58cc5f9...`, `text_abi` `0dc931960085...`, `bitwise` `fa5e2ade8101...`, `divrem` `156df064189d...`; `ret42` and `example_hello` remain `647353c1...`.
+- Legacy stability: legacy TIR-mode targets (13, including template) are byte-identical to ca00452; the previously recorded source targets are byte-identical; `run_backend_subset.py` 13 cases pass and `run_driver_test.py` 13 cases pass; the 12 driver outputs are byte-identical to the C-harness outputs. The b15b8fd C0 driver is 1,288,640 bytes SHA-256 `b449acff0e134ee434353c1b8e929ae212939391af5201518a90b4199ea5c44d`; its audit is non-gating and fails as the expected bootstrap boundary.
+- `--compile-only` with the b15b8fd C0, source/fixture `examples/hello.themis`: PASS, `MODE: compile-only`, `EVIDENCE: c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C0 -> C1 compile exit 0, C1 SHA-256 `647353c1...`, C1 audit PASS; C0 fixture app audit PASS and exit 42; no C2/C3 files.
+- Full chain with the same inputs: exit 1 at C1 -> C2 (`COMPILE-FAIL`, C1 exits 42 because C1 is the hello application); `chain.complete=false`, `chain.produced=["c1"]`; C0 -> C1 compile and C1 audit pass. No C1/C2/C3 chain, fixed point, clean-env compiler compile path or clean VM exists.
+- Remaining C1 blockers reported by the backend stream (details in [the self-contained C0 README](../../selfhost/selfcontained/README.md) and `selfhost/backend/README.md`): the front end rejects the 167 KB combined driver source; the fixed backend layout caps targets at 6 functions and 16 blocks per function (compiler source: 273 functions, 1,765 blocks, 36 blocks in one function, 1,594,142 B TIR); Text `eq`/`ne` is a word compare rather than content equality; the target runtime lacks file I/O helpers and a `themis_main` entry shim; Text/string building is quadratic in the current emitter and allocates via mmap per allocation; match/Option and record corner cases remain. None of this is R9.3 evidence.
