@@ -22,9 +22,9 @@ TIR-OPT pending; the seed staging/production manifests omit the bound entries).
 The earlier audit addenda do not cover those 0.6.0
 increments. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0`
 and GitHub release are created by the maintainer after the independent 0.6.0 audit
-addendum is appended. The independent 0.6.0 audit addendum is not yet recorded at
-this commit: reviewer-dev appends it to this file after the release commit
-(build-plan lead-update item), and no 0.6.0 audit sign-off is claimed here. Final
+addendum is appended. The independent 0.6.0 audit addendum is recorded in section 12.
+It is scoped to the 0.6.0 release increments at release commit `43649f0`; it does
+not replace the 0.3.0 whole-repo audit or the 0.4.0/0.5.0 addenda. Final
 release-engine evidence at source revision `a46ea4c`: 39/39 conformance suites
 (0 failed, 949.2 s); `cargo test --workspace --no-fail-fast` 2235 passed / 0 failed /
 0 ignored across 175 test binaries; E14 mutation clean at `a46ea4c` (report commit
@@ -1331,3 +1331,180 @@ variance, the R9 prototype bounds and the R6.6 checker limits. This addendum is
 bounded: it does not certify the final totals independently, does not claim a
 clean-format release, and does not claim a full self-hosted or self-contained
 compiler or a C1/C2/C3 chain.
+
+## 12. Independent 0.6.0 audit addendum (2 January 2027)
+
+### 12.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.6.0 audit of the post-0.5.0 release
+increments, including the package build-record sidecar, THEMIS-PKG-001 0.2.0,
+THEMIS-DIST-001 0.1.4, the automatic-parallelization Stage A analysis, the
+selfhost R6.6 continuation and THEMIS-SELFHOST-001 0.7.0, compiler build
+performance, the R9 C0 source-subset CLI and compile-only chain, the TCB/mutation
+refresh and the release documentation. It is not a new whole-repo audit: sections
+0 to 9 remain the independent 0.3.0 whole-repo audit, section 10 the 0.4.0
+addendum and section 11 the 0.5.0 addendum. This review relies on those results,
+the tracked suite records and the targeted checks below. The audit was read-only
+except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `43649f01c257b31051b2f0ce628337a7cb4a1fe0` (clean tree) |
+| Verification source revision | `a46ea4c0f6ad4a18e07e9bb798ae4c73982f1461` (final conformance and cargo runs; mutation campaign) |
+| Mutation report commit | `ab1bddb` (report measured at `a46ea4c`) |
+| Selfhost clean evidence | canonical `ab1bddb` / `RESULTS` at `8c9c584`; corpus `97067b4` / `RESULTS` at `c9c4770`; workspace `8c9c584` / `RESULTS` at `97067b4` |
+| Release-set date / addendum date | 2 January 2027 / 2 January 2027 |
+
+`git diff --name-status a46ea4c..43649f0` contains documentation,
+specification, selfhost result-record and assurance-pin updates only; no
+compiler, runtime or selfhost production source changed after the verification
+source. The post-verification docs fixes `7fe60e9` and `43649f0` corrected the
+selfhost clean-record wording and the TCB manifest scope; the assurance suite
+pins were updated at `ab1bddb` to the mutation report measured at `a46ea4c`; and
+the selfhost clean results were committed at `8c9c584`, `97067b4` and `c9c4770`.
+The auditor reran the affected checks below; the full-suite totals remain the
+release-engine measurements at `a46ea4c`.
+
+### 12.2 Blocking findings and closure
+
+The initial 0.6.0 audit at `ba798b5` found one blocking normative inconsistency,
+plus a TCB evidence overclaim. Both were fixed and re-audited:
+
+- **Selfhost clean-record contradiction (`7fe60e9`).** THEMIS-SELFHOST-001
+  `0.7.0` §8.5 still said the tracked `tests/selfhost/RESULTS.*` and
+  `tests/selfhost/corpus/RESULTS.*` records were not rewritten, retained earlier
+  clean records and required clean-tree re-anchoring at the next freeze. That
+  contradicted the same spec's suite-status table and §8.5 evidence, the actual
+  clean records and the 0.6.0 release docs. The spec now records the completed
+  clean records: canonical **447/447** at `ab1bddb` (`RESULTS` committed
+  `8c9c584`), full-language corpus **340/340** at `97067b4` (`RESULTS` committed
+  `c9c4770`) and workspace **16/16** at `8c9c584` (`RESULTS` committed `97067b4`);
+  the coverage design record's §11B/§11C are aligned and §11B is marked
+  historical.
+- **TCB manifest scope (`43649f0`).** The three design manifests
+  (`docs/design/tcb-manifest.{development,staging,production}.json`) carry both
+  refreshed digests: `TCB-LLVM-LOWER`/`TCB-LLVM-PASSES` `3a0b7118...` and
+  `TCB-TIR-OPT` `e3dd3eaa...` (8 non-recursive source files). The spec seed
+  development manifest carries the refreshed LLVM digest but keeps
+  `TCB-TIR-OPT` pending/uncovered with no digest; the seed staging and production
+  manifests omit the bound entries. The release notes, CHANGELOG, README,
+  build-plan and assurance/index wording now state this scope precisely instead
+  of claiming that all six manifests carry both digests.
+
+No blocking finding remains in the scoped 0.6.0 release review.
+
+### 12.3 Evidence
+
+**Post-0.5.0 work reviewed.** The package build-record sidecar (`33edf87`,
+`a46ea4c`) adds the derived `themis.package_build_record.v1` record emitted by
+`themis-build --workspace ... --emit-build-record <file>` for merged or separate
+canonical package builds, binding root/lock/module-table/plan hashes, compiler
+and ABI/TIR identity, module package/table/interface/TIR/object hashes and
+artifact outputs; the manifest and module-table record schemas are unchanged and
+the release notes retain the sidecar's non-provenance, unsigned and
+post-build-verification limits. THEMIS-DIST-001 0.1.4 (`39c70df`, `a2a231b`)
+changes executable-bridge polling to 1 ms for the first four checks and at most
+5 ms thereafter, with the record schema and resource contract unchanged. The
+automatic-parallelization Stage A analyzer (`9b8c3cb`, `f9812ff`) is opt-in and
+report-only: its reports set `auto_spawn: false` and `codegen_enabled: false`, and
+it is not wired into `themis-build`; there is no Stage B. Selfhost 0.7.0
+(`79a8e95`, `8da0494`) publishes the R6.6 continuation — multi-module
+`COH-ORPHAN`, cross-module overlap and impl-signature checks, trait/impl method
+bodies and generic nominal record/enum types — with 81/81 typecheck cases and
+the clean records above. Compiler build performance (`801bc5a`, `a8ef6da`,
+`79dcb95`) removes duplicate validation/lowering and the redundant clang probe
+pass with byte-identical outputs; the same-source measurement is 36.485 s to
+19.759 s (1.85x), with the current capture at 20.387 s. The R9 C0 source-subset
+CLI (`c8cfb59`, `ebee15a`) compiles the documented source subset to 66,560-byte
+signed targets; C0 -> C1 compile/audit passes, while C1 is the hello application
+and C1 -> C2 fails `COMPILE-FAIL`. TCB manifests and the E14 mutation report are
+refreshed as scoped above.
+
+Targeted checks run by this auditor:
+
+| Check | Result |
+|---|---|
+| `python3 tests/packages/run_packages_suite.py` | 73/73 cases passed |
+| `python3 spec/packaging/check-package.py` | PASS: 12 seed records, 67 negative probes, build-record hash checked |
+| `python3 tests/imports/run_imports_suite.py` | 50/50 cases passed |
+| `python3 tests/distributed/run_distributed_suite.py` | 49/49 cases passed |
+| `python3 tests/auto-parallel/run_auto_parallel_suite.py` | 11/11 fixtures, 7/7 CLI checks passed |
+| `cargo test -p themis-tir-opt --test auto_parallel` | 9/9 integration tests passed |
+| `python3 tests/selfcontained/run_source_test.py` | 15/15 source cases passed (14 targets + fail-closed); C0 -> C1 compile/audit pass, C1 -> C2 `COMPILE-FAIL` |
+| `python3 tests/assurance/run_assurance_suite.py` | 35/35 cases passed with the re-anchored mutation pins |
+| `python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-build --no-write` | stage0 oracle 81/81 (16 positive, 65 negative; 5 built/run, 11 check-only) |
+| `python3 tests/preservation/run_preservation_suite.py` | 22/22 cases passed |
+| `python3 spec/preservation/check-preservation.py` | PASS: 3 seed manifests hash-checked, 2 seed records, 7 negative probes rejected |
+| `python3 scripts/refresh-tcb-manifests.py --check` | all six TCB manifests unchanged; LLVM digest `3a0b7118...` |
+| TIR-OPT 8-file source digest / `cargo test -p themis-tir-opt --test manifests` | recomputed `e3dd3eaa...` over 8 files; 7/7 tests passed |
+| `python3 tests/runtime-perf/run_runtime_perf_suite.py --no-build` | 25/25 deterministic checks passed |
+| Crate test inventory (`cargo test -- --list`) | dist 54, tir-opt 46, pkg 55, modules 31 |
+| Mutation report | SHA-256 `a75449db13db5ef8418ecc114fc7a06ff3157e538d10089b12bd73d67fd5e71a`, revision `a46ea4c`, 129/129/0/0, 125/125 rules, 311207 ms |
+| `python3 scripts/run-conformance.py --list` | 39 suites discovered |
+| `cargo fmt --all --check` | non-zero with diffs in multiple files; declared formatting residual |
+| `python3 scripts/check-docs.py` | 12/12 rules passed |
+
+**Final release totals.** The release-engine measurements recorded in the
+release documentation at `43649f0` and supplied to the auditor are: conformance
+39 of 39 suites passed, 0 failed, 949.2 s total; `cargo test --workspace
+--no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries, both
+at source revision `a46ea4c`; and the E14 mutation campaign at `a46ea4c` with
+129 generated / 129 killed / 0 survived / 0 equivalent, 125/125 rules,
+311207 ms and the report SHA-256 above. The auditor verified the 39-suite
+inventory, the mutation report hash/counts and the consistency of these pins
+across the release documents, but did **not** rerun the full conformance, cargo
+or mutation campaigns and does not independently certify those totals.
+
+### 12.4 Limits and conclusion
+
+- The final conformance, cargo and mutation totals are the release engine's
+  recorded measurements at `a46ea4c`; they are not independently remeasured in
+  this addendum. The post-verification changes are documentation, specification,
+  selfhost result records and assurance pins; the affected suites were rerun by
+  the auditor.
+- `cargo fmt --all --check` is not clean on several new files. This is a declared
+  formatting residual; no formatting-clean claim is made for release set 0.6.0.
+- Host-runtime archive bytes remain repeat-build deterministic in the recorded
+  environment, not an absolute cross-environment constant: the recorded 0.5.0
+  observation of 19,663,496 bytes versus a 19,663,504-byte rebuild remains the
+  documented cross-environment variance. The performance measurements and
+  baselines are non-normative; thin LTO was evaluated and not adopted and PGO was
+  not run. The stage0 build profile remains clang-dominated.
+- R9 has no C1/C2/C3 chain. C0 is a stage0/clang-built bootstrap tool linked with
+  `libSystem`, not a Tier A0 target; its source front end covers only the
+  documented subset. C0 -> C1 compile/audit passes, but C1 is an application and
+  C1 -> C2 fails `COMPILE-FAIL`; the compile-only chain record has
+  `complete=false` and `release_evidence=false`. No clean-environment compiler
+  self-compile, clean VM, self-contained compiler or C1/C2/C3 claim is made;
+  R9.0-R9.7 remain unimplemented.
+- Selfhost 0.7.0 remains bounded. `COH-GEN-OVERLAP`, monomorphization caps and
+  const-evaluation budgets, forward nominal declarations, cross-module duplicate
+  names/imports/interface tables, match-arm context-dependent diagnostic codes,
+  diagnostic-text/exact-span parity, full registered-diagnostics parity, TIR
+  spans/source maps and full checker acceptance on the compiler source remain
+  open. No full V1 self-hosting claim is made; stage0 remains the trusted seed.
+- Automatic parallelization is Stage A only and report-only; there is no
+  automatic spawn, code generation, scheduler change or performance claim.
+  Package build records are unsigned sidecars, not embedded in the existing
+  provenance or ABI build-provenance records, and retain the recorded limits
+  (object artifact kind unit-tested only, data-only packages omitted, no
+  post-build re-verification, no runtime loader). Distributed 0.1.4 remains a
+  loopback runtime with the recorded resource and networking limits; the 1.50x
+  poll measurement is environment-dependent.
+- The release documents at `43649f0` correctly state that this addendum was not
+  yet recorded at that commit and identify the build-plan lead-update item. The
+  maintainer owns replacing that item and any release-document wording intended
+  to describe the tagged revision after this addendum is committed.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.6.0
+release increments and release set 0.6.0 may proceed within the declared
+limitations, including the formatting residual, the archive cross-environment
+variance, the R9 prototype bounds, the R6.6 checker limits, the Stage A-only
+automatic-parallelization scope and the package build-record sidecar limits. This
+addendum is bounded: it does not certify the final totals independently, does
+not claim a clean-format release, and does not claim a full self-hosted or
+self-contained compiler or a C1/C2/C3 chain.
