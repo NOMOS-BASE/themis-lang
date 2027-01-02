@@ -397,3 +397,15 @@ unchanged. S 117,111 B / 2,121 lines / 261 fns; C0' 1,113,568 B sha256
 failure after g_scan_tables not yet isolated. emit16k_cd/emit_big_cd sizes
 unmeasured; bump-heap and string escapes remain. S2-S11 suites green with
 unchanged hashes; no C1/C2/C3 claim.
+
+## S15: g_teq_emit word-table split + maxf 262 (landed, partial)
+
+Marker: after g_scan_tables, g_teq_emit finished (ok=1) at 3872 B > 3744 B;
+moved its 15 inline Text-equality word emits into `g_teq_mid(op, heap)`
+(identical target bytes). S 116,960 B / 2,113 lines / 262 fns; widestride
+max 262 at stride 3744 (16+262*3744=980,944 <= 980,992); C0' 1,113,648 B
+sha256 `2874ed6c38fec1afa071f60507965eca94a610db25ace79461f145de33947ea5`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
+failure after g_teq_emit not yet isolated. emit16k_cd/emit_big_cd sizes
+unmeasured; bump-heap and string escapes remain. S2-S11 suites green with
+unchanged hashes; no C1/C2/C3 claim.

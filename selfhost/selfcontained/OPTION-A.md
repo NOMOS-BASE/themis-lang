@@ -810,7 +810,27 @@ Must not be reused as-is:
   S11 14/14 re-run green; all S2-S11 target hashes unchanged (argv_fs
   33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3 claim.
 
-## 21. Open questions / risks
+
+## 21. S15 design notes (landed, partial slice)
+
+- First-failure/finish marker after S14: emission passed g_scan_tables and
+  more functions; next stop was `g_teq_emit` which finished (ok=1) with
+  total=3872 B > widestride 3744 B. Its 15 inline fixed word emits were the
+  bulk; moved them into `g_teq_mid(op, heap)` (same emitted target bytes).
+  S now has 262 functions; widestride max raised to 262 (stride 3744:
+  16 + 262*3744 = 980,944 <= 980,992).
+- S 116,960 B / 2,113 lines / 262 functions; C0' 1,113,648 B sha256
+  `2874ed6c38fec1afa071f60507965eca94a610db25ace79461f145de33947ea5`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); next failure after
+  g_teq_emit not yet isolated. emit16k_cd/emit_big_cd sizes still unmeasured;
+  bump-heap record allocation and string escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all target hashes unchanged (text_eq 71266e1d...,
+  argv_fs 33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3
+  claim.
+
+## 22. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

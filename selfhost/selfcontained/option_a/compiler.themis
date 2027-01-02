@@ -795,27 +795,19 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       x = g_emit(x, g_ldr8(1, lhs, heap), heap)
       x = g_emit(x, g_ldr(2, rhs, heap), heap)
       x = g_emit(x, g_ldr8(3, rhs, heap), heap)
-      x = g_emit(x, u32le(3942842431, heap), heap)
-      x = g_emit(x, u32le(2594113513, heap), heap)
-      x = g_emit(x, u32le(3036676489, heap), heap)
-      x = g_emit(x, u32le(3531603977, heap), heap)
-      x = g_emit(x, u32le(3942711615, heap), heap)
-      x = g_emit(x, u32le(1409286378, heap), heap)
-      x = g_emit(x, u32le(946432010, heap), heap)
-      x = g_emit(x, u32le(946432075, heap), heap)
-      x = g_emit(x, u32le(1795883359, heap), heap)
-      x = g_emit(x, u32le(1409286305, heap), heap)
-      x = g_emit(x, u32le(2432697641, heap), heap)
-      x = g_emit(x, u32le(402653177, heap), heap)
-      x = g_emit(x, u32le((if op eq "ne" then 3531603968 else 3531604000), heap), heap)
-      x = g_emit(x, u32le(335544322, heap), heap)
-      x = g_emit(x, u32le((if op eq "ne" then 3531604000 else 3531603968), heap), heap)
+      x = g_emit(x, g_teq_mid(op, heap), heap)
       x = g_emit(x, g_str(0, dst, heap), heap)
       x.rv = dst
       x.ty = "Bool"
       ret x
     end
   end
+  fn g_teq_mid (op: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret c4(c4(u32le(3942842431, heap), u32le(2594113513, heap), u32le(3036676489, heap), u32le(3531603977, heap), heap), c4(u32le(3942711615, heap), u32le(1409286378, heap), u32le(946432010, heap), u32le(946432075, heap), heap), c4(u32le(1795883359, heap), u32le(1409286305, heap), u32le(2432697641, heap), u32le(402653177, heap), heap), c4(u32le((if op eq "ne" then 3531603968 else 3531604000), heap), u32le(335544322, heap), u32le((if op eq "ne" then 3531604000 else 3531603968), heap), "", heap), heap)
+    end
+  end
+
   fn g_binop (s: g_st, op: Text, lhs: Int, lty: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let rhs: Int = s.rv
@@ -2068,7 +2060,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
       let stride: Int = if widestride then 3744 else if big then 2048 else 1024
-      let maxf: Int = if widestride then 261 else if big then 478 else 14
+      let maxf: Int = if widestride then 262 else if big then 478 else 14
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code
