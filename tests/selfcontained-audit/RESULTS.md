@@ -512,3 +512,18 @@ Recorded result:
 - Real `option-a --compile-only` with S14 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
 - Driver/emitter untouched at S14: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S14 changes only the Option A compiler source.
 - Remaining before C1: isolate the next failure after `g_scan_tables`; measure `emit16k_cd`/`emit_big_cd` sizes; bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 22. 485b19b Option A S15 g_teq_emit split (not C1/C2/C3 evidence)
+
+Commands: same S15 pattern (`run_option_a_s11_test.py`, S2-S8 runners, audit 8 S11 positive targets, C0' audit, `compile S`, compile-only manifests, full option-a).
+
+Recorded result:
+
+- C0' at S15: **1,113,648 B**, SHA-256 `2874ed6c38fec1afa071f60507965eca94a610db25ace79461f145de33947ea5`; source S 116,960 B / 2,113 lines / 262 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- S15 moves `g_teq_emit`'s 15 inline fixed Text-equality word emits into `g_teq_mid(op, heap)` (identical emitted target bytes) and raises widestride max to 262 (16+262*3744 = 980,944 <= 980,992). S11-runner targets under S15 C0' are byte-identical to S14 (call_record_arg `60fc232b...`, argv_fs `33176c61...`, text_eq `71266e1d...`, ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`).
+- S2-S8 suites re-run green (5/17/23/16/18/21/20); S11 runner 14/14; independent audit of 8 S11 positive targets: **8/8 PASS**, 0 source findings, Tier A0, tamper killed (`-9`). No S15 target suite.
+- `C0' compile S` passes `g_scan_tables` and `g_teq_emit`, then exits **1 cleanly with no artifact** (~0.9 s); the next failure after `g_teq_emit` is not yet isolated. `neg_unsupported` exits 1 with no artifact; compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S15 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
+- Driver/emitter untouched at S15: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S15 changes only the Option A compiler source.
+- Remaining before C1: isolate the post-`g_teq_emit` failure; measure `emit16k_cd`/`emit_big_cd` sizes; bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
