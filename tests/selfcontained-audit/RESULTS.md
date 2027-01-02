@@ -356,3 +356,31 @@ Recorded result:
 - Full `option-a` with text_abi source: C0' -> C1 compile 0; C1 `64047c3e...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S6: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S6 changes only the Option A compiler source.
 - Remaining before C1 (reported and consistent with the above): match lowering for the six observed S forms (`text_byte_at`/`text_slice`/`byte_text`), argv/fs runtime (`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`) plus text builtins, string escapes, nested field assignment, bump-heap record allocation (inline page mmap per record too heavy for S); then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 16. 7fc3b70 Option A S7 match lowering (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s7_test.py --work-dir <s7-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <12 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s7-dir>/c0-seed/option-a-compiler --no-tamper --json
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+<option-a-compiler> compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/match_slice.themis --fixture-manifest <manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/match_slice.themis --fixture-manifest <manifest> --output-dir <dir>
+```
+
+Recorded result:
+
+- `run_option_a_s7_test.py`: **21/21 pass** (12 positive + 9 fail-closed negatives incl. `neg_unsupported` argv runtime call, `neg_text_order`, `neg_record_missing`, `self_source_clean_fail`); S6 18/18, S5 16/16, S4 23/23, S3 17/17, S2 5/5 re-run with S7 C0'.
+- Independent audit of the 12 S7 positive targets: **12/12 PASS**, 0 source findings, Tier A0, codesign strict, tamper execution killed (`-9`).
+- New S7 target hashes (all 1,064,960 B): match_byte_at `5a1a99074a0d2089...` (exit 42), match_slice `f60fb13833c50c3f...` (exit 42, stdout `bcd`), match_byte_text `bfd9297d27a3c3ce...` (exit 42, stdout `Aok`), match_if_expr `55ca71473f214472...` (exit 42, stdout `wx`). Existing S2-S6 hashes unchanged.
+- C0' at S7: **1,013,824 B**, SHA-256 `cbe1f0e4aacac80dccba381ccdb52ea4b2f7fb574e324941872c308c614e1b98`; source S 109,950 B / 2,046 lines / 253 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- Clean fail-closed checks: `C0' compile selfhost/selfcontained/option_a/compiler.themis -o <out>` exits **1** with no artifact; `C0' compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>` (argv runtime call) exits **1** with no artifact. S now progresses past match and fails at argv/fs runtime calls; chain compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S7 C0' and a manifest of the four match targets + hello_write/text_concat: **PASS**; C1 `f60fb138...` (match_slice), `5a1a9907...` (match_byte_at), `bfd9297d...` (match_byte_text), `55ca7147...` (match_if_expr), unchanged `0b9da892...`/`23c75066...`; C0' apps audit PASS with exit 42/stdout ``, `bcd`, `Aok`, `wx` and 12/`hello themis`, 4/`abcd`; C0' audit non-gating; no C2/C3.
+- Full `option-a` with match_slice source: C0' -> C1 compile 0; C1 `f60fb138...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S7: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S7 changes only the Option A compiler source.
+- Remaining before C1 (reported and consistent with the above): argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`) plus `text_slice`/`byte_text`/`text_byte_at` outside match, string escapes, nested field assignment, bump-heap record allocation (inline page mmap per record, and per-byte byte_text, too heavy for S); then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
