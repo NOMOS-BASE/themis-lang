@@ -325,7 +325,9 @@ candidate** release set. The record remains candidate/experimental evidence only
 no full V1 self-hosting, full self-contained toolchain, clean-VM or external
 third-party sign-off claim is made. The S28 audit in sections 1-9 was performed at
 code revision `01209e9a` and recorded at commit `7433c64f`; the second independent
-review is recorded at commit `60f0727a` (section 9).
+review is recorded at commit `60f0727a` (section 9). Release set 0.8.0 is noted as
+an experimental candidate at this commit; the annotated tag `v0.8.0` and GitHub
+release are created by the maintainer from this release commit.
 
 The v0.7.0 full conformance, cargo and E14 mutation records remain the last full
 records and were **not rerun for 0.8.0** after S28 due to the memory caution. The
@@ -338,8 +340,14 @@ run. Memory/scalability work (bump heap, lower O(n^2) accumulation and a
 lower-memory regression path) is required before promotion.
 
 R7 external / third-party sign-off and R8 clean-VM / hidden-dependency closure remain
-pending. The two non-blocking observations in section 9.2 remain housekeeping for
-S29: stale C0' build-report limit strings and emitted targets written with mode
-`0644` (direct execution requires `chmod 0755`). The independent 0.8.0 audit addendum
-is pending reviewer and is not recorded at this commit; the release-set wording
-treats the S28 result as candidate evidence only.
+pending. The two non-blocking observations in section 9.2 were recorded at S28:
+the stale C0' build-report limit strings were refreshed in `dc181b7d` (the build
+report text and the OPTION-A/option_a README top status were updated; C0' hash is
+unchanged), while emitted targets remain mode `0644` (direct execution requires
+`chmod 0755`). The S28 observations in section 9.2 remain the historical record of
+what the reviewer found at that time. The independent 0.8.0 audit addendum is
+recorded in section 14 of [post-v1-audit.md](post-v1-audit.md) (commit `f98d4fa`;
+audited release commit `8b323e8`; code/source `01209e9`; experimental candidate;
+`release_evidence=false`; no blocking finding; limits declared); no pending audit
+addendum remains; the release-set wording treats the S28 result as candidate
+evidence only.

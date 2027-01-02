@@ -1115,8 +1115,9 @@ for 0.8.0 after S28.
   escapes and a bump heap are unsupported; the candidate is not the full V1 language,
   standard library, package/module system or full toolchain and makes no full TIR
   0.0.10/diagnostic parity claim. Emitted targets are written with mode `0644` and
-  require `chmod 0755` for direct execution; C0' build-report limit strings are stale
-  from earlier slices. `release_evidence` remains false.
+  require `chmod 0755` for direct execution; the C0' build-report limit text and OPTION-A/option_a README
+  top status were refreshed in `dc181b7d` (C0' hash unchanged; the S28 audit
+  observation remains historical). `release_evidence` remains false.
 - **Memory and S29.** C1 compile-S remains O(n²) and peaks at about 2.62 GB RSS
   (audit; reviewer independent run 2.21 GB). S29 memory/scalability work was not
   landed and was reverted; the `themis-run` footprint guard (~2–3x RSS; hard ceiling
@@ -1133,9 +1134,10 @@ for 0.8.0 after S28.
   files (formatting residual declared; no formatting-clean claim).
 - **Audit and final status.** Release set 0.8.0 is finalized as an experimental
   candidate at this commit; the annotated tag `v0.8.0` and GitHub release are created
-  by the maintainer after the independent 0.8.0 audit addendum is appended. The
-  independent 0.7.0 audit addendum remains recorded in section 13 of
-  [post-v1-audit.md](post-v1-audit.md); the independent 0.8.0 audit addendum is
-  pending reviewer and is not claimed recorded at this commit; reviewer-dev appends
-  it after this release commit per the build-plan lead-update item. No new release
-  version beyond 0.8.0 is set; the next release version remains undecided.
+  by the maintainer from this release commit. The independent 0.7.0 audit addendum
+  remains recorded in section 13 of [post-v1-audit.md](post-v1-audit.md); the
+  independent 0.8.0 audit addendum is recorded in section 14 of that file (commit
+  `f98d4fa`; audited release commit `8b323e8`; code/source `01209e9`; experimental
+  candidate; `release_evidence=false`; no blocking finding; limits declared); no
+  pending audit addendum remains. No new release version beyond 0.8.0 is set; the
+  next release version remains undecided.

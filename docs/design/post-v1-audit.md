@@ -24,9 +24,12 @@ historical, not 0.8.0 measurements. TCB manifests are unchanged; `cargo fmt --al
 --check` is not clean on several new files (formatting residual declared). The earlier
 audit addenda do not cover the 0.8.0 increments. Release set 0.8.0 is finalized as an
 experimental candidate at this commit; the annotated tag `v0.8.0` and GitHub release
-are created by the maintainer after the independent 0.8.0 audit addendum is appended.
-The independent 0.8.0 audit addendum is recorded in section 14. It is scoped to the
-0.8.0 experimental-candidate release at release commit `8b323e8`; it does not replace
+are created by the maintainer from this release commit. The independent 0.8.0 audit
+addendum is recorded in section 14 (commit `f98d4fa`; audited release commit
+`8b323e8`; code/source `01209e9`; experimental candidate; `release_evidence=false`;
+no blocking finding; limits declared); no pending audit addendum remains. It is
+scoped to the 0.8.0 experimental-candidate release at release commit `8b323e8`; it
+does not replace
 the 0.3.0 whole-repo audit or the 0.4.0-0.7.0 addenda. The S29 memory
 optimization was not landed and was reverted; C1 compile S peaks at ~2.62 GB RSS and
 the `themis-run` footprint guard currently blocks the C0'->C1 regression run.
