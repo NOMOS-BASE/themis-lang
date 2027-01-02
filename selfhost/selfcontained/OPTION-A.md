@@ -967,7 +967,30 @@ Verified wide geometry (all offsets in code/file bytes):
   S11 14/14 re-run green; all target hashes unchanged (argv_fs 33176c61...);
   results refreshed; check-docs 12/12.
 
-## 27. Open questions / risks
+
+## 27. S21 design notes (landed, diagnostic slice)
+
+- No product code change; S/C0' remain S20 state (S 121,660 B / 2,190 lines /
+  270 fns; C0' 1,163,872 B sha256
+  `70524232d2dd3157b778e1aa5ca68dabb921368a7c78aff2c911312a77190c2b`;
+  compile S still exits 1 cleanly, no artifact; CLI unchanged).
+- Batch marker with wide layout after g_assign_scalar split: 212/270
+  functions emitted before failure. The ONLY function >7168 B was fid 211
+  g_match_branch at 24,008 B (anomalous: ~24 KB for a ~70-line helper;
+  likely a codegen blowup, not just many statements). Next sizes: 6008
+  g_assign_scalar_done, 5168 emit_image_wide, 4124 g_assign_done, 3616
+  g_binop_num, 3244 g_assign_field, 3096 g_rec_alloc_store, 3056 g_call_bit,
+  2988 g_field_emit, 2948 emit_image_big, 2808 emit_image16k, 2804
+  g_teq_emit, 2684 g_not, 2632 g_hdr_param; rest smaller. (Marker build
+  sha e.g. c84f126b...; product C0' hash unchanged.)
+- Next step: investigate why g_match_branch emits 24 KB (inspect accumulated
+  s.cur / per-line sizes; check for large-slot Text-arg or record-branch
+  codegen blowup in its long boolean `goodhdr`/`goodmid` lines and branch
+  assembly, or mis-parsed region depth pulling extra lines into it), then
+  fix or split. Bump-heap record allocation and string escapes remain; no
+  C1/C2/C3 claim.
+
+## 28. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

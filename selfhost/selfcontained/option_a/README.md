@@ -478,3 +478,14 @@ thin wrapper. S 121,660 B / 2,190 lines / 270 fns; C0' 1,163,872 B sha256
 (stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
 blocker after fid202 unmeasured; bump-heap and string escapes remain.
 S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.
+
+## S21: wide batch marker — g_match_branch anomaly (diagnostic slice)
+
+No code change; S/C0' at S20 state (S 121,660 B / 2,190 lines / 270 fns;
+C0' 1,163,872 B sha256 `70524232...`; compile S exits 1 cleanly). Batch
+marker: 212/270 functions emitted; only fid211 g_match_branch exceeded 7168
+B, at 24,008 B (anomalous for a ~70-line helper; likely a codegen blowup —
+next largest 6008 B). Next step: inspect how g_match_branch accumulates
+24 KB (per-line s.cur growth / branch assembly / slot or region mis-parse)
+and fix or split; then bump-heap and string escapes. S2-S20 suites/hashes
+unchanged; no C1/C2/C3 claim.
