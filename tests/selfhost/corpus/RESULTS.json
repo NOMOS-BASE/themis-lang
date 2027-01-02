@@ -1,25 +1,25 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c",
-      "size": 25657894
+      "sha256": "7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41",
+      "size": 25692732
     },
     "stage1_object": {
-      "sha256": "1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d"
+      "sha256": "dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf"
     },
     "stage1_self_tir": {
-      "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-      "size": 26397790
+      "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+      "size": 26433726
     },
     "stage2_object": {
-      "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+      "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
     },
     "stage2_self_tir": {
-      "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-      "size": 26397790
+      "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+      "size": 26433726
     },
     "stage3_object": {
-      "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+      "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
     }
   },
   "bootstrap_recursion_budget": 4000000,
@@ -32,7 +32,7 @@
       "ok": true
     },
     {
-      "detail": "build_selfhost: ok (check) bytes=404716 sha256=145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346 fragments=7",
+      "detail": "build_selfhost: ok (check) bytes=406185 sha256=c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679 fragments=7",
       "name": "selfhost_source_generation_check",
       "ok": true
     },
@@ -1492,7 +1492,7 @@
       "ok": true
     },
     {
-      "detail": "stage2=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f stage3=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f",
+      "detail": "stage2=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877 stage3=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -3167,7 +3167,7 @@
     }
   ],
   "passed_count": 340,
-  "repository_revision": "1daf7a299bf9af43d373a4963581f7795c9cc732",
+  "repository_revision": "27b7f361d6f332896329bb6dcedc6267edd3d1fc",
   "schema": "themis.selfhost_full_corpus_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/corpus/run_full_corpus.py",
