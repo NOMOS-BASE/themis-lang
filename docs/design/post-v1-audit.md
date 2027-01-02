@@ -20,9 +20,9 @@ TCB design-manifest refresh (LLVM digest `43d86024...`; TIR-OPT `e3dd3eaa...`). 
 earlier audit addenda do not cover those 0.7.0 increments. Release set 0.7.0 is final
 at this commit; the annotated tag `v0.7.0` and GitHub release are created by the
 maintainer after the independent 0.7.0 audit addendum is appended. The independent
-0.7.0 audit addendum is pending reviewer and is not yet recorded at this commit:
-reviewer-dev appends it to this file after the release commit and the lead replaces
-the build-plan lead-update line with the recorded confirmation. Final release-engine
+0.7.0 audit addendum is recorded in section 13. It is scoped to the 0.7.0 release
+increments at release commit `d4730ea`; it does not replace the 0.3.0 whole-repo
+audit or the 0.4.0/0.5.0/0.6.0 addenda. Final release-engine
 evidence at source revision `20decc6`: conformance 39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace
 --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`; E14 mutation clean at `20decc6` (report
 commit `1c86268`; 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199; report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`); `cargo fmt --all
@@ -1533,3 +1533,188 @@ automatic-parallelization scope and the package build-record sidecar limits. Thi
 addendum is bounded: it does not certify the final totals independently, does
 not claim a clean-format release, and does not claim a full self-hosted or
 self-contained compiler or a C1/C2/C3 chain.
+
+## 13. Independent 0.7.0 audit addendum (2 January 2027)
+
+### 13.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.7.0 audit of the post-0.6.0 release
+increments, including selfhost R6.7 diagnostic parity and the function-span
+sidecar (THEMIS-SELFHOST-001 0.8.0), the extended R9 C0 source subset,
+THEMIS-PKG-001 0.2.1 consumer build-record verification, external enum
+references and layout witnesses in separate compilation, task-66 build memory
+admission, task-67 network/TLS readiness, and the TCB/mutation and release-doc
+refresh. It is not a new whole-repo audit: sections 0 to 9 remain the independent
+0.3.0 whole-repo audit and sections 10 to 12 remain the 0.4.0, 0.5.0 and 0.6.0
+addenda. This review relies on those results, the tracked suite records and the
+targeted checks below. The audit was read-only except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `d4730eacb293ee7cc5123e85db283445077a12c` (clean tree) |
+| Code/source revision | `b15b8fd` (latest compiler/selfhost production source; no such source changed after it through `d4730ea`) |
+| Conformance revision | `20decc6` (39/39 suites, 0 failed, 1054.1 s) |
+| Cargo test revision | `9830f5c` (2253 passed / 0 failed / 0 ignored across 176 test binaries) |
+| Mutation campaign revision | `20decc6` (report commit `1c86268`; 129/129/0/0; 125/125 rules; 278008 ms; report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`) |
+| Selfhost clean evidence | canonical `9830f5c` / `RESULTS` at `6c64aa8`; workspace `6c64aa8` / `RESULTS` at `1daf7a2`; corpus `1daf7a2` / `RESULTS` at `20decc6` |
+| Release-set date / addendum date | 2 January 2027 / 2 January 2027 |
+
+`git diff --name-status b15b8fd..d4730ea` contains documentation, specification,
+test-runner/metadata and result-record changes only; no compiler, runtime,
+selfhost or build-script production source changed after `b15b8fd`. The
+post-conformance changes are release documentation, assurance mutation pins,
+selfhost clean records and the two audit fixes `d4730ea`/`0c389f5`. The auditor
+reran the affected checks below; the full-suite totals remain the release-engine
+measurements at `20decc6` (conformance/mutation) and `9830f5c` (cargo).
+
+### 13.2 Blocking findings and closure
+
+The initial 0.7.0 audit at `6aeadb1` found one blocking normative inconsistency
+and one stale non-normative pin. Both were fixed and re-audited:
+
+- **Selfhost clean-record contradiction (`d4730ea`).** THEMIS-SELFHOST-001
+  `0.8.0`'s suite-status table and §8.6 still carried the 0.6.0 clean records
+  (`ab1bddb`/`8c9c584`, `97067b4`/`c9c4770`, `8c9c584`/`97067b4`) and said the
+  tracked RESULTS were not rewritten and required clean-tree re-anchoring at the
+  next freeze. That contradicted the 0.7.0 clean records, coverage §11D and the
+  release docs. The spec now records canonical **447/447** at `9830f5c`
+  (`RESULTS` committed `6c64aa8`), workspace **16/16** at `6c64aa8` (`RESULTS`
+  committed `1daf7a2`) and full-language corpus **340/340** at `1daf7a2`
+  (`RESULTS` committed `20decc6`); the 0.6.0/0.7.0 historical sections are kept.
+- **PKG companion pin (`0c389f5`).** The build-plan companion table still named
+  THEMIS-PKG-001 `0.2.0`; it now records `0.2.1` (PATCH consumer
+  `verify-build-record` and TIR hash-record correction) with the 0.2.0/0.2.1
+  history. No other current THEMIS-PKG-001 `0.2.0` pin remains.
+
+No blocking finding remains in the scoped 0.7.0 release review.
+
+### 13.3 Evidence
+
+**Post-0.6.0 work reviewed.** Selfhost `0.8.0` (`cb43d78`, `b08b89e`) adds
+stage0-shaped diagnostic fields and rendered text with exact parity for 19
+marked fixtures across 10 codes, per-file multi-module spans and the
+`--span-table` function-span sidecar (`themis.selfhost_span_table.v1`, 860 rows,
+149,416 bytes, SHA-256 `e356442d...`), with 81/81 typecheck cases, clean
+canonical/corpus/workspace records and fixed point TIR `aea6d736...` / object
+`581d83e0...`. The R9 C0 extension (`b15b8fd`) adds records, `div`/`rem`, boolean
+and bitwise operations, `Text` byte/slice operations and an extended ABI; 22
+source cases pass (21 audited targets plus fail-closed `unsupported_while`), C0
+-> C1 compile/audit passes, C1 is the hello application and C1 -> C2 fails
+`COMPILE-FAIL`; no C1/C2/C3 chain exists. THEMIS-PKG-001 `0.2.1` (`ded2715`)
+adds consumer-side `verify-build-record` over the existing artifact/TIR/plan/
+record evidence, with 81/81 package cases, 59 `themis-pkg` tests, 12 seed
+records/68 negative probes and a corrected TIR hash record; the sidecar remains
+unsigned and outside the ABI build-provenance record. External enum references
+and layout witnesses (`948885d`) extend `--separate` with a local witness
+checked by the link verifier; 54/54 imports cases, 32 `themis-modules` tests and
+132 `themis-llvm` library tests pass, while third-module provider types remain
+rejected. Task-66 admission (`b03468f`, `3cddde1`) adds conservative memory
+admission to parallel `--separate` object builds with deterministic
+pressure-warning/refusal behavior; task-67 (`8faff0c`, `f83bf78`) adds poll-based
+accept readiness and `TCP_NODELAY`, and deliberately rejects TLS session reuse.
+
+Targeted checks run by this auditor:
+
+| Check | Result |
+|---|---|
+| `python3 tests/packages/run_packages_suite.py` | 81/81 cases passed |
+| `python3 spec/packaging/check-package.py` | PASS: 12 seed records, 68 negative probes, build-record hash checked |
+| `python3 tests/imports/run_imports_suite.py` | 54/54 cases passed |
+| `python3 tests/selfcontained/run_source_test.py` | 22/22 source cases passed (21 audited targets + fail-closed); C0 -> C1 compile/audit pass, C1 -> C2 `COMPILE-FAIL` |
+| `python3 tests/assurance/run_assurance_suite.py` | 35/35 cases passed with the re-anchored mutation pins |
+| `python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --no-build --no-write` | stage0 oracle 81/81 (16 positive, 65 negative; 5 built/run, 11 check-only) |
+| `python3 tests/runtime-perf/run_runtime_perf_suite.py --no-build` | 28/28 deterministic checks passed |
+| `python3 tests/stdlib/network-perf/run_network_perf_suite.py --no-build --no-write` | 13/13 network/TLS workloads passed |
+| `python3 tests/preservation/run_preservation_suite.py` | 22/22 cases passed |
+| `python3 spec/preservation/check-preservation.py` | PASS: 3 seed manifests hash-checked, 2 seed records, 7 negative probes rejected |
+| `python3 scripts/refresh-tcb-manifests.py --check` | all six TCB manifests unchanged; LLVM digest `43d86024...` |
+| TIR-OPT 8-file digest / manifest tests | `e3dd3eaa...` unchanged; TIR-OPT manifest tests 7/7 (`e3dd3eaa...` in the three design manifests) |
+| Crate test inventory (`cargo test -- --list`) | pkg 59, modules 32, llvm lib 132 (169 total), host-runtime 152, dist 54, tir-opt 46 |
+| Mutation report | SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`, revision `20decc6`, 129/129/0/0, 125/125 rules, 278008 ms |
+| `python3 scripts/run-conformance.py --list` | 39 suites discovered |
+| `cargo fmt --all --check` | non-zero with diffs in multiple files; declared formatting residual |
+| `python3 scripts/check-docs.py` | 12/12 rules passed |
+
+**Final release totals.** The release-engine measurements recorded in the
+release documentation at `d4730ea` and supplied to the auditor are: conformance
+39 of 39 suites passed, 0 failed, 1054.1 s total at `20decc6`; `cargo test
+--workspace --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test
+binaries at `9830f5c`; and the E14 mutation campaign at `20decc6` with
+129 generated / 129 killed / 0 survived / 0 equivalent, 125/125 rules,
+278008 ms and the report SHA-256 above. The auditor verified the 39-suite
+inventory, the mutation report hash/counts and the consistency of these pins
+across the release documents, but did **not** rerun the full conformance, cargo
+or mutation campaigns and does not independently certify those totals.
+
+### 13.4 Limits and conclusion
+
+- The final conformance, cargo and mutation totals are the release engine's
+  recorded measurements at `20decc6`/`9830f5c`; they are not independently
+  remeasured in this addendum. The post-source changes are documentation,
+  specification, test-runner/metadata and result records; the affected suites
+  were rerun by the auditor.
+- `cargo fmt --all --check` is not clean on several new files. This is a declared
+  formatting residual; no formatting-clean claim is made for release set 0.7.0.
+- Host-runtime archive bytes remain repeat-build deterministic in the recorded
+  environment, not an absolute cross-environment constant; the earlier
+  19,663,496-versus-19,663,504-byte observation remains the documented
+  cross-environment variance. Timings and RSS are non-normative; the stage0
+  build remains clang-dominated, thin LTO was evaluated and not adopted, and PGO
+  was not run.
+- Selfhost `0.8.0` remains bounded. Exact diagnostic parity covers the 19 marked
+  fixtures/10 codes and exact span parity the 5 multi-module negatives; the
+  remaining 62 cases carry default structured fields and code/category/
+  registry/span-presence checks, and diagnostic ordering is not yet
+  stage0-sorted. The sidecar covers functions only (`fn`..`end`), is not the ABI
+  `themis.span_table.v1`, and has no ECMA-426/DWARF projection or stage0/LLVM
+  tooling integration. `COH-GEN-OVERLAP`, monomorphization caps and
+  const-evaluation budgets, forward nominal declarations, multi-module
+  interface/import resolution and full checker acceptance on the compiler source
+  remain open. No full V1 self-hosting claim is made; stage0 remains the trusted
+  seed.
+- R9 has no C1/C2/C3 fixed point. C0 is a stage0/clang-built bootstrap tool
+  linked with `libSystem`, not a Tier A0 target; its source front end covers only
+  the documented subset. C0 -> C1 compile/audit passes, but C1 is the hello
+  application and C1 -> C2 fails `COMPILE-FAIL`; the compile-only chain record is
+  partial (`complete=false`, not release evidence for a self-compiled compiler).
+  The current combined driver source (167,498 bytes) is rejected by the C0 front
+  end and measures 377 functions, 2,559 blocks, a maximum of 46 blocks in one
+  function, 3,012,388 bytes of stage0 TIR, 14 record declarations and at most 14
+  parameters, exceeding the current backend caps (6 functions / 16 blocks per
+  function). No clean-environment compiler self-compile, clean VM, self-contained
+  compiler or C1/C2/C3 claim is made; R9.0-R9.7 remain unimplemented.
+- Package verification is consumer-side and explicit: `verify-build-record`
+  hashes existing evidence and never rebuilds, does not verify LLVM/clang
+  identity, sign or attest records, and is not a proof the compiler was not
+  compromised. The build record remains an unsigned sidecar not embedded in
+  `themis.provenance.json` or ABI build provenance; object-kind coverage is
+  unit-tested only, data-only packages are omitted from the plan, and there is
+  no runtime loader. Separate compilation remains a bounded export subset;
+  external enum references require a unique provider enum name and a local
+  layout witness, while third-module provider types, external record aliases,
+  cross-module function values, generic exports, traits/impls, `--lib
+  --separate` and runtime loading remain unimplemented.
+- Task-66 memory admission is conservative and partial: the stage0 watchdog
+  still covers only the driver process, clang/linker children are not sampled,
+  RLIMIT/feedback enforcement remains open, and admission may reduce concurrency
+  or refuse a unit even when the OS could fit it. Task-67 network optimization
+  leaves blocking receive/send/handshake paths in place; TLS session reuse is
+  deliberately disabled and no non-blocking event loop or readiness ABI exists;
+  loopback measurements are single-host and non-normative.
+- The release documents at `d4730ea` correctly state that this addendum was not
+  yet recorded at that commit and identify the build-plan lead-update item. The
+  maintainer owns replacing that item and any release-document wording intended
+  to describe the tagged revision after this addendum is committed.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.7.0
+release increments and release set 0.7.0 may proceed within the declared
+limitations, including the formatting residual, archive cross-environment
+variance, R9 prototype bounds, selfhost 0.8.0 diagnostic/span limits, partial
+memory admission and bounded network/TLS optimization. This addendum is bounded:
+it does not certify the final totals independently, does not claim a
+clean-format release, and does not claim a full self-hosted or self-contained
+compiler or a C1/C2/C3 chain.
