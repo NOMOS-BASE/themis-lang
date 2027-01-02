@@ -5,7 +5,7 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
-Post-0.8.0 / release 0.9.0 note: this document remains the historical independent audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 audit addenda in sections 10-14 (all recorded; no blocking finding; limits declared). Release set 0.9.0 (2 January 2027) is an experimental/candidate MINOR release-set milestone for the Option A C1 subset compiler at S31 (source code `417d5665`; release baseline `20041874`). Its new evidence is the S31 candidate: C0' 1,329,872 B sha256 `3ae1d5f5...`; S 133,096 B / 2,304 lines / 280 functions; C1=C2=C3 4,767,744 B sha256 `ceb7860c...`; chain `complete=True fixed_point=True`, `release_evidence=false`; Tier A0 PASS, 28 fixture stage runs, 59 clean-env checks; S31 spec-conformant `u{HEX}` escapes (S30 backslash escapes corrected); S29/S30 memory/scalability and wide bump-heap mmap fallback history; runner `--memory-metric` (`rss` or `footprint`) with dual reporting; guarded RSS C0'->C1 2,126,938,112 B / 7.95 s (2560MiB), C1->C2 1,210,499,072 B / 3.37 s and C2->C3 1,237,286,912 B / 3.16 s (3072MiB), swap unchanged, watchdog not triggered, with the C0'->C1 margin still tight (S30 natural peak 2,755,330,048 B); the rich `selfhost/compiler.themis` (404,716 B; 860 function declarations) is not compiled by C1 and the gap analysis is static planning only. R7 external sign-off and R8 clean VM remain pending. It is not a full V1 self-hosted compiler, not a full release-grade claim and not production-ready. No full conformance, cargo or E14 mutation run was performed for 0.8.0 or 0.9.0 after S28; the last full records remain v0.7.0 (conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation 129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are historical, not 0.9.0 measurements. TCB manifests are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared). The earlier audit addenda do not cover the 0.8.0 or 0.9.0 increments. The independent 0.8.0 audit addendum is recorded in section 14 (commit `f98d4fa`; audited release commit `8b323e8`; code/source `01209e9`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared) and remains history. The independent 0.9.0 audit addendum is pending reviewer at this commit and is not claimed recorded. The earlier 0.8.0 note below remains history.
+Post-0.8.0 / release 0.9.0 note: this document remains the historical independent audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 audit addenda in sections 10-14 (all recorded; no blocking finding; limits declared). Release set 0.9.0 (2 January 2027) is an experimental/candidate MINOR release-set milestone for the Option A C1 subset compiler at S31 (source code `417d5665`; release baseline `20041874`). Its new evidence is the S31 candidate: C0' 1,329,872 B sha256 `3ae1d5f5...`; S 133,096 B / 2,304 lines / 280 functions; C1=C2=C3 4,767,744 B sha256 `ceb7860c...`; chain `complete=True fixed_point=True`, `release_evidence=false`; Tier A0 PASS, 28 fixture stage runs, 59 clean-env checks; S31 spec-conformant `u{HEX}` escapes (S30 backslash escapes corrected); S29/S30 memory/scalability and wide bump-heap mmap fallback history; runner `--memory-metric` (`rss` or `footprint`) with dual reporting; guarded RSS C0'->C1 2,126,938,112 B / 7.95 s (2560MiB), C1->C2 1,210,499,072 B / 3.37 s and C2->C3 1,237,286,912 B / 3.16 s (3072MiB), swap unchanged, watchdog not triggered, with the C0'->C1 margin still tight (S30 natural peak 2,755,330,048 B); the rich `selfhost/compiler.themis` (404,716 B; 860 function declarations) is not compiled by C1 and the gap analysis is static planning only. R7 external sign-off and R8 clean VM remain pending. It is not a full V1 self-hosted compiler, not a full release-grade claim and not production-ready. No full conformance, cargo or E14 mutation run was performed for 0.8.0 or 0.9.0 after S28; the last full records remain v0.7.0 (conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation 129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are historical, not 0.9.0 measurements. TCB manifests are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared). The earlier audit addenda do not cover the 0.8.0 or 0.9.0 increments. The independent 0.8.0 audit addendum is recorded in section 14 (commit `f98d4fa`; audited release commit `8b323e8`; code/source `01209e9`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared) and remains history. The independent 0.9.0 audit addendum is recorded in section 15 (audited release commit `20600254`; source code `417d5665`; docs fix `20041874`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); it does not replace the 0.3.0 whole-repo audit or the 0.4.0-0.8.0 addenda. The earlier 0.8.0 note below remains history.
 
 Post-0.7.0 / release 0.8.0 note: this document remains the historical independent
 audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
@@ -1879,3 +1879,165 @@ may proceed as an **experimental/candidate** release only, within the declared
 limits above. This addendum is bounded: it does not certify full V1
 self-hosting, a production/stable release, independent full-suite measurements,
 clean-VM closure or external sign-off, and `release_evidence` remains false.
+
+## 15. Independent 0.9.0 experimental-candidate audit addendum (2 January 2027)
+
+### 15.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.9.0 audit of the release set that
+packages the S31 Option A C1 subset compiler as an **experimental candidate**.
+It is not a new whole-repo audit: sections 0 to 9 remain the independent 0.3.0
+whole-repo audit, and sections 10 to 14 remain the 0.4.0 to 0.8.0 addenda. The
+review relies on those results and on the recorded S31 evidence, together with
+the reviewer's independent Phase-1 S31 conformance check. The audit was
+read-only except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `20600254679106fc655816b3bd96ef4435945799` (clean tree) |
+| Source code | `417d56651f4d6f712059b449ee0ec842eacf9b65` (S31 Option A C1 subset compiler) |
+| Release baseline / docs fix | `20041874d57a571cc46ae9eb70b26023e5f5e854` (S31 top-status alignment and `u{75}{` typo fix; docs only) |
+| Previous release | 0.8.0 at `8b323e8`; independent audit addendum `f98d4fa` (section 14) |
+| Candidate artifacts | C0' 1,329,872 B SHA-256 `3ae1d5f5...`; S 133,096 B / 2,304 lines / 280 functions SHA-256 `52965603...`; C1 = C2 = C3 4,767,744 B SHA-256 `ceb7860c...` |
+| Evidence status | `release_evidence=false`; chain `complete=True fixed_point=True`; experimental candidate; not full V1 or full self-hosted |
+| Release-set / addendum date | 2 January 2027 / 2 January 2027 |
+
+The reviewer rebuilt C0' and ran the targeted S31 conformance runner (34 cases,
+0 failures); no heavy C1 compile of S was rerun for this addendum because of
+the declared memory caution. The C1/C2/C3 pin is therefore recorded evidence
+only for this review. No full conformance, cargo or E14 mutation run was
+performed for 0.8.0 or 0.9.0 after S28; the v0.7.0 records remain historical.
+
+### 15.2 Verified S31 conformance and candidate evidence
+
+- **Specification.** DR-LDS-O03 / THEMIS-GRAMMAR-001 permit only `u{HEX}`
+  escapes: uppercase hexadecimal, 1 to 6 digits, no leading zeros (except
+  `u{0}`), Unicode scalar 0..10FFFF excluding surrogates, encoded as UTF-8.
+  Printable ASCII 0x20-0x7E is literal except `"` and the trigger `u{`;
+  backslash is an ordinary literal byte and there are no backslash escapes;
+  malformed escapes, raw `u{` and raw control/DEL/non-ASCII input fail closed.
+- **Static implementation review.** In `selfhost/selfcontained/option_a/
+  compiler.themis` (source `417d5665`), `g_decode` enforces the `u{HEX}`
+  grammar and scalar range and emits 1-4 UTF-8 bytes; `g_find_char` skips
+  `u{...}` blocks when scanning quotes; decode failure sets `count=-1`, the
+  string scan stops and the build fails closed with exit 1 and no artifact.
+  No implementation defect was found.
+- **Targeted independent run.** The reviewer rebuilt C0' (1,329,872 B, SHA-256
+  `3ae1d5f5...`, matching the pin) and ran
+  `tests/selfcontained/run_option_a_s31_test.py --c0 ...` without writing
+  tracked results: **PASS, 34 cases, 0 failures** (3 escape positives, 26
+  fail-closed negatives, 5 narrow byte-identity cases).
+- **Committed evidence.** `OPTION-A-S31-RESULTS.json` records 34/34 with the
+  three positive targets deterministic/audited/clean-env and exact stdout hex
+  (including NUL), and the five narrow target hashes unchanged.
+  `OPTION-A-S31-GUARDED-RESULTS.json` records pins C1 = C2 = C3 4,767,744 B
+  SHA-256 `ceb7860c...`; chain `complete=True fixed_point=True`,
+  `release_evidence=false`; 7 fixtures x 4 stages = 28 stage runs with 0
+  failures; 59 clean-env checks with `all_path_isolated: true` and
+  `forbidden_tools_resolvable: false`; Tier A0 `overall_ok: true`,
+  `source_scan_ok: true`, 0 findings, three artifacts ok, no dylibs, no
+  undefined symbols, codesign pass and tamper execution killed `-9`. Guarded
+  serial RSS: C0'->C1 at 2560MiB exit 0, peak 2,126,938,112 B / 7.95 s;
+  C1->C2 1,210,499,072 B / 3.37 s; C2->C3 1,237,286,912 B / 3.16 s; swap
+  unchanged and watchdog not triggered. The S30 natural peak
+  2,755,330,048 B (sampled above the cap between watchdog samples) keeps the
+  C0'->C1 margin tight; guarded success is not a memory fix.
+- **S30 history and gap non-claim.** The non-conformant S30 backslash escapes
+  are explicitly corrected in the S30 section banner, the S31 record and the
+  Option A top status (`20041874`); the S30 runner/results were regenerated as
+  history (13/13) with no current backslash-escape claim. The gap analysis at
+  `29f4f0af` is a static planning record: no heavy build, no compile claim,
+  and the rich `selfhost/compiler.themis` (404,716 B / 6,242 lines / 860
+  function declarations = 858 `fn` + 2 exports) is explicitly not compiled by
+  C1.
+
+### 15.3 Verified 0.9.0 release framing, pins and boundaries
+
+- **Experimental/candidate framing and evidence status.** [v0.9.0 release
+  notes](../releases/v0.9.0.md) are titled experimental candidate and state
+  `release_evidence=false`, "not a full V1 compiler", "not production-ready"
+  and "not a clean-VM/third-party-certified artifact" in the status block,
+  highlights and honest limits. [README](../../README.md),
+  [CHANGELOG](../../CHANGELOG.md), [docs hub](../README.md),
+  [landing page](../landing.md), [feature](../feature-roadmap.md) and
+  [technical](../technical-roadmap.md) roadmaps, [manual](../manual.md),
+  [getting started](../getting-started.md),
+  [build plan](../plan/build-plan.md) (0.0.42),
+  [documentation index](../../spec/documentation-index.md), and the six
+  release-set documents (all version 0.9.0, with 0.9.0 experimental-candidate
+  revision rows) are aligned. No current 0.9.0 release claim says
+  `release_evidence=true` or claims a full V1 self-hosted compiler.
+- **Artifact pins.** The release pages consistently record C0' **1,329,872 B,
+  SHA-256 `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`**;
+  source S **133,096 B / 2,304 lines / 280 functions, SHA-256
+  `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`**; and
+  C1 = C2 = C3 **4,767,744 B, SHA-256
+  `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`**. The
+  checked tree at `20600254` has S at the S31 hash (`52965603...`) and 280
+  function declarations, confirming the S31 source is present and unchanged by
+  the docs-only baseline `20041874`.
+- **S31 correction, memory and runner metrics.** Release pages describe the
+  S31 `u{HEX}` correction of S30 backslash escapes, S29-RSS history
+  (1,683,308,544 B / 3.44 s; `ecc2aa57...`), S30 history (`d93eb97f...`;
+  natural peak 2,755,330,048 B), the S31 guarded RSS figures and tight 2560MiB
+  margin, fallback-mmap and inline-mmap reclamation limits, the O(n²) emitter
+  and page-granular allocator, and runner commit `39b9c2a9`
+  (`--memory-metric rss|footprint`, precedence, invalid-value exits and 53
+  library + 20 integration tests). The runner metric changes what the watchdog
+  compares, not the budget; no memory-fix claim is made.
+- **Subset and gap-doc non-claim.** The supported subset and unsupported
+  features (loops, imports, traits, generics, enums, arrays, bytes, closures,
+  full match forms, full V1 language/stdlib/packages/toolchain, full
+  diagnostics/TIR parity) are declared; emitted targets are mode `0644` and
+  require `chmod 0755`. The gap analysis at `29f4f0af` is explicitly static and
+  non-claim: the rich 860-function compiler is not compiled by C1, and
+  S32-S36 are not implemented by 0.9.0.
+- **Audits, clean-env and R7/R8.** Release pages record the first S28 audit
+  (`7433c64f`) and second review (`60f0727a`) as history, Tier A0 pass for
+  C1/C2/C3, codesign strict/tamper `-9`, 0 source findings, 28 fixture stage
+  runs, 59 clean-env checks with `all_path_isolated: true`, and R7
+  external/third-party sign-off plus R8 clean-VM/hidden-dependency closure as
+  pending. The audits were on the same macOS host/kernel/dyld; dyld shared
+  cache, stage0/clang seed trust and project-authored audit heuristics remain
+  limits. The release pages do not claim a 0.9.0 audit sign-off at this commit.
+- **Verification boundary and history.** All release pages state that no full
+  conformance, cargo or E14 mutation run was performed for 0.8.0 or 0.9.0
+  after S28; the v0.7.0 records (39/39 conformance at 1054.1 s at `20decc6`;
+  cargo 2253 passed/0 failed/176 binaries at `9830f5c`; E14 mutation
+  129/129/0/0 at `20decc6`, report `1c86268`, SHA-256 `9c376969...`) are
+  historical, not 0.9.0 measurements. TCB manifests are unchanged and the
+  formatting residual is declared. Release set 0.8.0, its S28 candidate, its
+  section 14 addendum, and 0.7.0 and earlier records remain history and were
+  not rewritten.
+- **Checks.** `python3 scripts/check-docs.py` passes 12/12 rules at `20600254`;
+  the audit snapshot had a clean worktree.
+
+### 15.4 Observations, limits and conclusion
+
+- **No blocking finding** was identified in the 0.9.0 experimental-candidate
+  release documentation, S31 conformance evidence or claim boundary.
+- **Non-blocking process observation.** The release docs correctly say at
+  `20600254` that the independent 0.9.0 audit addendum is pending; the
+  maintainer should update the build-plan lead-update line and any "pending
+  addendum" wording intended to describe the tagged revision after this
+  section is committed. This is the same release-finalization step used for
+  prior addenda, not a defect in the audited release set.
+- **Bounded audit.** This addendum is a light documentation/claim audit plus
+  the targeted S31 static and 34-case conformance check. It does not
+  independently certify C1/C2/C3 by recompiling S, does not rerun the full
+  conformance, cargo or E14 mutation suites, does not refresh the TCB, does
+  not perform clean-VM, network-isolation or syscall-level tracing, and does
+  not provide external third-party sign-off. The S31 guarded RSS and chain
+  results are recorded evidence relied on here.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.9.0
+experimental-candidate release documentation, S31 conformance record or claim
+boundary. Release set 0.9.0 may proceed as an **experimental/candidate**
+release only, within the declared limits above. This addendum is bounded: it
+does not certify full V1 self-hosting, a production/stable release,
+independent full-suite measurements, clean-VM closure or external sign-off,
+and `release_evidence` remains false.
