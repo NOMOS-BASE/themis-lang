@@ -352,3 +352,17 @@ hashes unchanged. C0' compile S still exits 1 cleanly; after the arg-want fix
 no let/ret/assign failure remains in emit_image16k, so the next failure is a
 finish/stride/other-stage issue not yet isolated. Bump heap and string escapes
 remain; no C1/C2/C3 claim.
+
+## S12: finish/stride diagnostic (landed, diagnostic slice)
+
+Temporary markers (function name, g_fn_finish total/stride/ok, unknown/bad
+statement) on compile-S show: last function `emit_image16k`, total=4992,
+stride=3584, s.ok=1, no unknown/bad/region failure. Emission now completes
+for emit_image16k; it fails only because 4992 B > 3584 B per-function slot.
+Under the 1 MiB layout, 259 functions allow at most ~3787 B each, so next
+work is either a 2 MiB wide image (helper/pool moved after functions, 512
+SHA pages, CodeDirectory ~16,483 B, signature 32,768 B, target 2,113,536 B)
+or splitting emit_image16k/emit_image_big into <=3776 B helpers. emit_image_big
+size not yet measured. Bump-heap allocation and string escapes remain.
+S unchanged from S11 (116,678 B / 2,109 lines, 259 fns; C0' 1,113,408 B sha256
+`f09372b0...`); S2-S11 suites/hashes unchanged. No C1/C2/C3 claim.

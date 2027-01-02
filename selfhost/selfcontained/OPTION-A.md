@@ -733,7 +733,34 @@ Must not be reused as-is:
   (`OPTION-A-S11-RESULTS.json`); S2-S8 re-run green with all hashes unchanged;
   results refreshed; check-docs 12/12. No C1/C2/C3 claim.
 
-## 18. Open questions / risks
+
+## 18. S12 design notes (landed, diagnostic slice)
+
+- S source unchanged from S11: 116,678 B / 2,109 lines / 259 functions; C0'
+  1,113,408 B sha256 `f09372b0742d897ead9dbb5e8bb1f5e685fd77abc38b1b5674e617f65b5d2bdf`
+  (stage0/clang seed, non-gating); CLI unchanged. No product code change this
+  slice; C0' compile S still exits 1 cleanly (no artifact).
+- Added diagnostic markers to a temporary C0' (not committed): g_emit_fn_at
+  writes the function name; g_fn_finish writes total/stride/ok;
+  g_fn_lines writes unknown/bad statements. Result for compile-S: last
+  function = emit_image16k, total=4992, stride=3584, `s.ok`=1, no unknown/bad
+  statement, no region-depth failure. So emission of emit_image16k now
+  completes fully; it fails only because 4992 B > 3584 B per-function slot.
+- Layout capacity: with the 1 MiB image, helper area at 980,992 and pool at
+  983,040, 259 functions can have at most ~3787 B each (259 x 3776 =
+  977,984 + 16 base fits; 259 x 4992 = 1,292,928 does not fit under
+  980,992). The next slice must either (a) add a 2 MiB wide image used only
+  by S-sized ext sources: functions region up to ~2,007,056 (e.g., stride
+  7168 / max 280), helper area moved after functions, pool base moved to
+  ~2,008,080, 512 SHA pages, CodeDirectory ~16,483 B, SuperBlob ~16,503 B,
+  signature 32,768 B, target 2,113,536 B; or (b) split emit_image16k and
+  emit_image_big in S into smaller helper functions (each <=3776 B) using
+  the existing layout. emit_image_big size is not yet measured (probably
+  larger than emit_image16k).
+- Bump-heap record allocation (replace page mmap per record/byte_text) and
+  string escapes remain. No C1/C2/C3 claim.
+
+## 19. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
