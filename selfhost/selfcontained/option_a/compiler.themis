@@ -1140,30 +1140,40 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let code_size: Int = text_len(code)
       let pool_len: Int = text_len(pool)
+      // Derived wide geometry (S33a): one parameter set drives every image
+      // constant. For the 280-function tier this reproduces __TEXT 4,718,592,
+      // pages 1,152, CD 36,963, SB 36,983 and sig 49,152; for the 512 tier
+      // (code_size = hbase + 2048 = 8,390,672) it gives __TEXT 8,519,680,
+      // pages 2,080, CD 66,659, SB 66,679, sig 81,920 and target 8,601,600.
+      let text_size: Int = ((1024 add code_size add 65536 add 65535) div 65536) mul 65536
+      let pages: Int = text_size div 4096
+      let cdlen: Int = 99 add (pages mul 32)
+      let sblen: Int = 20 add cdlen
+      let sig_size: Int = ((sblen add 16383) div 16384) mul 16384
       let pagezero: Text = seg("__PAGEZERO", { vmaddr: 0, vmsize: 4294967296, fileoff: 0, filesize: 0 }, 0, 0, 0, heap)
-      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: 4718592, fileoff: 0, filesize: 4718592 }, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let textseg: Text = c2(seg("__TEXT", { vmaddr: 4294967296, vmsize: text_size, fileoff: 0, filesize: text_size }, 5, 5, 1, heap), text_section(code_size, heap), heap)
       let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
       let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
-      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4299685888, vmsize: 49152, fileoff: 4718592, filesize: 49152 }, 1, 1, 0, heap)
-      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(4718592, heap), u32le(49152, heap), heap)
+      let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4294967296 add text_size, vmsize: sig_size, fileoff: text_size, filesize: sig_size }, 1, 1, 0, heap)
+      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(text_size, heap), u32le(sig_size, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
       let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
       let h0: Text = c2(header, cmds, heap)
       let h1: Text = c2(h0, zeros(1024 sub text_len(h0), heap), heap)
-      let head: Text = c2(c2(c2(c2(h1, code, heap), g_zeros_fast(4589584 sub code_size, heap), heap), pool, heap), g_zeros_fast(4718592 sub (1024 add 4589584 add pool_len), heap), heap)
-      let hashes: Text = g_pages(head, 0, 1152, heap)
+      let head: Text = c2(c2(c2(h1, code, heap), pool, heap), g_zeros_fast(text_size sub 1024 sub code_size sub pool_len, heap), heap)
+      let hashes: Text = g_pages(head, 0, pages, heap)
       let mut cd: Text = ""
       cd = c2(cd, u32be(4208856066, heap), heap)
-      cd = c2(cd, u32be(36963, heap), heap)
+      cd = c2(cd, u32be(cdlen, heap), heap)
       cd = c2(cd, u32be(132096, heap), heap)
       cd = c2(cd, u32be(2, heap), heap)
       cd = c2(cd, u32be(99, heap), heap)
       cd = c2(cd, u32be(88, heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
-      cd = c2(cd, u32be(1152, heap), heap)
-      cd = c2(cd, u32be(4718592, heap), heap)
+      cd = c2(cd, u32be(pages, heap), heap)
+      cd = c2(cd, u32be(text_size, heap), heap)
       cd = c2(cd, c4(bt(32, heap), bt(2, heap), bt(0, heap), bt(12, heap), heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
       cd = c2(cd, u32be(0, heap), heap)
@@ -1171,14 +1181,14 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       cd = c2(cd, u32be(0, heap), heap)
       cd = c2(cd, u64be(0, heap), heap)
       cd = c2(cd, u64be(0, heap), heap)
-      cd = c2(cd, u64be(4718592, heap), heap)
+      cd = c2(cd, u64be(text_size, heap), heap)
       cd = c2(cd, u64be(1, heap), heap)
       cd = c2(cd, "themis_out", heap)
       cd = c2(cd, z1(heap), heap)
       cd = c2(cd, hashes, heap)
-      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(36983, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
-      let sig: Text = c2(sb, g_zeros_fast(49152 sub text_len(sb), heap), heap)
-      ret if (code_size le 4589584) and (pool_len le 65536) and (text_len(head) eq 4718592) and (text_len(sig) eq 49152) then c2(head, sig, heap) else ""
+      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(sblen, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
+      let sig: Text = c2(sb, g_zeros_fast(sig_size sub text_len(sb), heap), heap)
+      ret if (pool_len le 65536) and (text_len(cd) eq cdlen) and (text_len(sb) eq sblen) and (text_len(head) eq text_size) and (text_len(sig) eq sig_size) then c2(head, sig, heap) else ""
     end
   end
   fn g_ext_c0 (allocator heap: Allocator) -> Text effects memory_mutate do
@@ -2255,9 +2265,14 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
+      // S33a tiers on the wide path only (big/narrow selection is unchanged):
+      // <=280 functions keep hbase 4,587,536; 281..512 functions move to
+      // maxf 512, hbase 16 + 512*16384 = 8,388,624, stride 16 KiB; more than
+      // 512 functions fail the ft.count le maxf check and emit no artifact.
+      let tier512: Bool = widestride and (ft.count gt 280)
       let stride: Int = if widestride then 16384 else if big then 2048 else 1024
-      let maxf: Int = if widestride then 280 else if big then 478 else 14
-      let hbase: Int = if widestride then 4587536 else 980992
+      let maxf: Int = if tier512 then 512 else if widestride then 280 else if big then 478 else 14
+      let hbase: Int = if tier512 then 8388624 else if widestride then 4587536 else 980992
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext, helper: hbase }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_balanced(src, ft.table, ctx, 0, ft.count, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code

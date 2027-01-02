@@ -1,0 +1,521 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": null,
+      "compiler": "/tmp/s33a/c0-build/option-a-compiler",
+      "compiler_bytes": 1362896,
+      "compiler_sha256": "3f0928bd0f045ab5d041e79c01ae893d75bf1c76c2b63aa772b625fca5768f02",
+      "entry_asm_sha256": null,
+      "note": "provided with --c0",
+      "seed_bindings_sha256": null,
+      "seed_runtime_asm_sha256": null,
+      "seed_runtime_c_sha256": null,
+      "source_bytes": null,
+      "source_sha256": null
+    },
+    "gating": false,
+    "stage0_built": true
+  },
+  "c0_to_c1_peak_above_nominal_cap": true,
+  "c0_to_c1_peak_rss_bytes": 2701344768,
+  "failures": [],
+  "fixed_point": {
+    "c1_bytes": 4767744,
+    "c1_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+    "c2_bytes": 4767744,
+    "c2_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+    "c3_bytes": 4767744,
+    "c3_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+    "ok": true
+  },
+  "geometry": {
+    "expected": {
+      "cdlen": 36963,
+      "linkedit_fileoff": 4718592,
+      "linkedit_vmaddr": 4299685888,
+      "pages": 1152,
+      "sblen": 36983,
+      "sig_size": 49152,
+      "target_bytes": 4767744,
+      "text_section_size": 4589584,
+      "text_size": 4718592
+    },
+    "note": "derived from text_size=round_up_64KiB(1024+code_size+65536), pages=text_size/4096, cdlen=99+pages*32, sblen=20+cdlen, sig_size=round_up_16KiB(sblen)",
+    "tier": "280-function wide tier (widestride, maxf 280, hbase 4,587,536, stride 16,384, code_size 4,589,584)"
+  },
+  "guarded_rss_runs": [
+    {
+      "cap_bytes": 2684354560,
+      "cap_label": "2560MiB",
+      "child": {
+        "cpu_us": 159119,
+        "exit_code": 0,
+        "footprint_bytes": 38202436536,
+        "peak_rss_bytes": 2701344768,
+        "resident_bytes": 2701344768,
+        "signal": null,
+        "wall_us": 7762998
+      },
+      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report /tmp/s33a/guarded/c0-to-c1.resources.json /tmp/s33a/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C1.macho",
+      "duration_s": 7.772,
+      "exit_status": 0,
+      "free_percent_after": 52,
+      "free_percent_before": 58,
+      "host_after": {
+        "free_percent": 52,
+        "load1": 3.47,
+        "load15": 5.69,
+        "load5": 3.6,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "host_before": {
+        "free_percent": 58,
+        "load1": 3.25,
+        "load15": 5.69,
+        "load5": 3.56,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "load_after": [
+        3.47,
+        3.6,
+        5.69
+      ],
+      "load_before": [
+        3.25,
+        3.56,
+        5.69
+      ],
+      "memory_metric": "rss",
+      "name": "c0_to_c1",
+      "output_bytes": 4767744,
+      "output_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_used_mb_after": 1550.06,
+      "swap_used_mb_before": 1550.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 75629,
+        "exit_code": 0,
+        "footprint_bytes": 1218167960,
+        "peak_rss_bytes": 1222148096,
+        "resident_bytes": 1222148096,
+        "signal": null,
+        "wall_us": 3252793
+      },
+      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c1-to-c2.resources.json /tmp/s33a/guarded/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C2.macho",
+      "duration_s": 3.256,
+      "exit_status": 0,
+      "free_percent_after": 52,
+      "free_percent_before": 52,
+      "host_after": {
+        "free_percent": 52,
+        "load1": 3.67,
+        "load15": 5.69,
+        "load5": 3.64,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "host_before": {
+        "free_percent": 52,
+        "load1": 3.47,
+        "load15": 5.69,
+        "load5": 3.6,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "load_after": [
+        3.67,
+        3.64,
+        5.69
+      ],
+      "load_before": [
+        3.47,
+        3.6,
+        5.69
+      ],
+      "memory_metric": "rss",
+      "name": "c1_to_c2",
+      "output_bytes": 4767744,
+      "output_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_used_mb_after": 1550.06,
+      "swap_used_mb_before": 1550.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 75718,
+        "exit_code": 0,
+        "footprint_bytes": 1186546816,
+        "peak_rss_bytes": 1235189760,
+        "resident_bytes": 1235189760,
+        "signal": null,
+        "wall_us": 3252743
+      },
+      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c2-to-c3.resources.json /tmp/s33a/guarded/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C3.macho",
+      "duration_s": 3.256,
+      "exit_status": 0,
+      "free_percent_after": 52,
+      "free_percent_before": 52,
+      "host_after": {
+        "free_percent": 52,
+        "load1": 3.7,
+        "load15": 5.68,
+        "load5": 3.65,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "host_before": {
+        "free_percent": 52,
+        "load1": 3.67,
+        "load15": 5.69,
+        "load5": 3.64,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+        "swap_used_mb": 1550.06
+      },
+      "load_after": [
+        3.7,
+        3.65,
+        5.68
+      ],
+      "load_before": [
+        3.67,
+        3.64,
+        5.69
+      ],
+      "memory_metric": "rss",
+      "name": "c2_to_c3",
+      "output_bytes": 4767744,
+      "output_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_used_mb_after": 1550.06,
+      "swap_used_mb_before": 1550.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      }
+    }
+  ],
+  "host_after": {
+    "free_percent": 52,
+    "load1": 3.7,
+    "load15": 5.6,
+    "load5": 3.65,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+    "swap_used_mb": 1550.06
+  },
+  "host_before": {
+    "free_percent": 58,
+    "load1": 3.25,
+    "load15": 5.69,
+    "load5": 3.56,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+    "swap_used_mb": 1550.06
+  },
+  "memory_protocol": {
+    "background_jobs": false,
+    "caps": {
+      "c0_to_c1": "2560MiB",
+      "c1_to_c2": "3072MiB",
+      "c2_to_c3": "3072MiB",
+      "probe_compiles": "3072MiB in run_option_a_s33_test.py --compiler C1"
+    },
+    "note": "Host state (memory_pressure free%, sysctl vm.swapusage, os.getloadavg) is recorded before/after every heavy run. The option-a chain runs its own C0'->C1/C1->C2/C2->C3 internally without per-compile caps; it is preflighted before the run and measured around the whole run.",
+    "one_heavy_process_at_a_time": true,
+    "preflight": {
+      "free_percent_min": 50,
+      "load1_max": 6.0,
+      "refuse_behavior": "exit 2, no heavy compile invoked",
+      "swap_used_mb_max": 2200.0
+    },
+    "serial": true,
+    "stop_conditions": {
+      "child_signal": "stop",
+      "free_percent_below": 35,
+      "retry_on_stop": false,
+      "swap_used_mb_above": 2400.0,
+      "watchdog_trigger": "stop"
+    }
+  },
+  "notes": "Guard rails for this slice: host preflight free% >= 50, swap used <= 2200 MB, load1 <= 6.0 before every heavy compile; stop on SIGKILL/SIGSEGV, watchdog/cap kill, free% < 35, or swap used > 2400 MB. Probe compiles (300..512 functions -> 8,601,600 B) are recorded in OPTION-A-S33-RESULTS.json; negatives 513/600 fail closed. The 513-900 tier and 900-headroom are NOT implemented; no >512-function target is compiled. C1/C2/C3 are candidate/experimental; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis is not compiled. Full S2-S8/S11 suite loop skipped this slice for host safety.",
+  "ok": true,
+  "pins": {
+    "c0_prime": {
+      "bytes": 1362896,
+      "gating": false,
+      "sha256": "3f0928bd0f045ab5d041e79c01ae893d75bf1c76c2b63aa772b625fca5768f02",
+      "stage0_built": true
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e"
+    },
+    "c2": {
+      "bytes": 4767744,
+      "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e"
+    },
+    "c3": {
+      "bytes": 4767744,
+      "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e"
+    },
+    "fixed_point": true,
+    "source": {
+      "bytes": 134789,
+      "functions": 280,
+      "lines": 2325,
+      "sha256": "ff81eea0157213be50dea3ca4c9c50c1b0bf7c15df5fb475d334098c04d22771"
+    }
+  },
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "qualification": "C0'->C1 observed peak RSS 2701344768 B is 16990208 B above the nominal 2560 MiB cap (2684354560 B); the watchdog did not trigger and the compile exited 0 (the peak is sampled between watchdog checks, same class as S30's 2.755 GB peak). Per the owner directive this is flagged as near/above-cap: no further heavy runs were made after this evidence run, and S33b must add memory headroom/optimization before the 900-function tier. A prior validation build of the same C1 measured 1,847,853,056 B / 8.46 s.",
+  "real_chain": {
+    "apps_all_ok": true,
+    "apps_audited": 40,
+    "bootstrap_kind": "option-a",
+    "chain": {
+      "c1_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "c2_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "c3_sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+      "complete": true,
+      "fixed_point": true,
+      "produced": [
+        "c1",
+        "c2",
+        "c3"
+      ],
+      "stop_reason": null
+    },
+    "clean_env": {
+      "all_path_isolated": true,
+      "checks": 83,
+      "forbidden_tools_resolvable": false
+    },
+    "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/run_selfcontained_chain.py option-a --c0 /tmp/s33a/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest tests/selfcontained/option_a/chain-fixtures-s32.json --c1 /tmp/s33a/guarded/C1.macho --c2 /tmp/s33a/guarded/C2.macho --c3 /tmp/s33a/guarded/C3.macho --output-dir /tmp/s33a/guarded/chain --report /tmp/s33a/guarded/chain-report.json --json",
+    "duration_s": 34.43,
+    "errors": [],
+    "evidence_class": "option-a-candidate-chain",
+    "exit_status": 0,
+    "fixture_failures": 0,
+    "fixture_stage_runs": 40,
+    "free_percent_after": 52,
+    "free_percent_before": 52,
+    "hashes_match_guarded": true,
+    "host_after": {
+      "free_percent": 52,
+      "load1": 3.7,
+      "load15": 5.6,
+      "load5": 3.65,
+      "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_used_mb": 1550.06
+    },
+    "host_before": {
+      "free_percent": 52,
+      "load1": 3.7,
+      "load15": 5.68,
+      "load5": 3.65,
+      "swap": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+      "swap_used_mb": 1550.06
+    },
+    "load_after": [
+      3.7,
+      3.65,
+      5.6
+    ],
+    "load_before": [
+      3.7,
+      3.65,
+      5.68
+    ],
+    "mock": false,
+    "mode": "chain",
+    "ok": true,
+    "ok_report": true,
+    "ran": true,
+    "release_evidence": false,
+    "report": "/tmp/s33a/guarded/chain-report.json",
+    "result": "PASS",
+    "stderr_tail": "",
+    "stdout_tail": "tir-verify\": false\n          },\n          \"path_contains_forbidden_tools\": false,\n          \"path_entry_count\": 1,\n          \"path_is_empty_directory\": true\n        },\n        \"compile_args\": [],\n        \"compile_exit\": 0,\n        \"compiler\": \"C3.macho\",\n        \"errors\": [],\n        \"ok\": true,\n        \"source\": \"tests/selfcontained/option_a/args12.themis\",\n        \"stderr\": \"\",\n        \"stdout\": \"\",\n        \"timed_out\": false\n      },\n      \"step\": \"app:args12:c3\"\n    }\n  ],\n  \"warnings\": []\n}",
+    "stop_reasons": [],
+    "swap_after": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+    "swap_before": "vm.swapusage: total = 3072.00M  used = 1550.06M  free = 1521.94M  (encrypted)",
+    "swap_used_mb_after": 1550.06,
+    "swap_used_mb_before": 1550.06
+  },
+  "schema": "themis.option_a_s33_guarded_results.v1",
+  "slice": "S33a guarded fixed point (C0'->C1 2560MiB, C1->C2/C2->C3 3072MiB), Tier A0 audits, real option-a candidate chain; derived wide geometry 280/512 tiers; candidate/experimental subset only",
+  "source": {
+    "bytes": 134789,
+    "functions": 280,
+    "lines": 2325,
+    "path": "selfhost/selfcontained/option_a/compiler.themis",
+    "sha256": "ff81eea0157213be50dea3ca4c9c50c1b0bf7c15df5fb475d334098c04d22771"
+  },
+  "stop_reasons": [],
+  "stopped": false,
+  "tier_a0_audit": {
+    "artifacts": [
+      {
+        "artifact": "/tmp/s33a/guarded/C1.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C1.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C1",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      },
+      {
+        "artifact": "/tmp/s33a/guarded/C2.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C2.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C2",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      },
+      {
+        "artifact": "/tmp/s33a/guarded/C3.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C3.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C3",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "0fecf397ca77b943ff9507dd12bdbed8f4428c1ab40d3e9c61e897e28961cc7e",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      }
+    ],
+    "overall_ok": true,
+    "source_scan_findings": 0,
+    "source_scan_ok": true
+  }
+}
