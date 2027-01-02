@@ -19,8 +19,10 @@ compiler build memory admission, task-67 network/TLS readiness optimization and 
 TCB design-manifest refresh (LLVM digest `43d86024...`; TIR-OPT `e3dd3eaa...`). The
 earlier audit addenda do not cover those 0.7.0 increments. Release set 0.7.0 is final
 at this commit; the annotated tag `v0.7.0` and GitHub release are created by the
-maintainer after the independent 0.7.0 audit addendum is appended. The independent
-0.7.0 audit addendum is recorded in section 13. It is scoped to the 0.7.0 release
+maintainer from this release commit. The independent 0.7.0 audit addendum is recorded
+in section 13 (commit `6db4443`; audited release commit `d4730ea`; verification
+source `20decc6`; cargo `9830f5c`; mutation `20decc6`; no blocking finding; limits
+declared); no pending audit addendum remains. It is scoped to the 0.7.0 release
 increments at release commit `d4730ea`; it does not replace the 0.3.0 whole-repo
 audit or the 0.4.0/0.5.0/0.6.0 addenda. Final release-engine
 evidence at source revision `20decc6`: conformance 39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace

@@ -1065,10 +1065,11 @@ status and does not replace the 0.6.0 record in section 13 or the audit addenda.
   39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`;
   `cargo fmt --all --check` is not clean on several new files (formatting residual
   declared; no formatting-clean claim). Release set 0.7.0 is finalized; the
-  annotated tag `v0.7.0` and GitHub release are created by the maintainer after the
-  independent 0.7.0 audit addendum is appended. The independent 0.4.0, 0.5.0 and
-  0.6.0 audit addenda remain recorded in sections 10, 11 and 12 of
-  [post-v1-audit.md](post-v1-audit.md); the independent 0.7.0 audit addendum is
-  pending reviewer and is not claimed recorded at this commit; reviewer-dev appends
-  it after this release commit per the build-plan lead-update item. No new release
-  version beyond 0.7.0 is set; the next release version remains undecided.
+  annotated tag `v0.7.0` and GitHub release are created by the maintainer from this
+  release commit. The independent 0.4.0, 0.5.0 and 0.6.0 audit addenda remain
+  recorded in sections 10, 11 and 12 of [post-v1-audit.md](post-v1-audit.md); the
+  independent 0.7.0 audit addendum is recorded in section 13 (commit `6db4443`;
+  audited release commit `d4730ea`; verification source `20decc6`; cargo `9830f5c`;
+  mutation `20decc6`; no blocking finding; limits declared); no pending audit
+  addendum remains. No new release version beyond 0.7.0 is set; the next release
+  version remains undecided.
