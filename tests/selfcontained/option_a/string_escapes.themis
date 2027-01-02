@@ -1,0 +1,34 @@
+module m id "option_a.string_escapes" generation 1 aliasing tree_borrows do
+  fn chk_s (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let s: Text = "a\nb\tc\"d\\e\rf\0g"
+      let b1: Int = match text_byte_at(s, 1) { some(b) -> b, none -> 0 sub 1 }
+      let b3: Int = match text_byte_at(s, 3) { some(b) -> b, none -> 0 sub 1 }
+      let b5: Int = match text_byte_at(s, 5) { some(b) -> b, none -> 0 sub 1 }
+      let b7: Int = match text_byte_at(s, 7) { some(b) -> b, none -> 0 sub 1 }
+      let b9: Int = match text_byte_at(s, 9) { some(b) -> b, none -> 0 sub 1 }
+      let b11: Int = match text_byte_at(s, 11) { some(b) -> b, none -> 0 sub 1 }
+      let b12: Int = match text_byte_at(s, 12) { some(b) -> b, none -> 0 sub 1 }
+      let e: Bool = s eq "a\nb\tc\"d\\e\rf\0g"
+      let neq: Bool = s ne "a\nb\tc\"d\\e\rf\0h"
+      ret if (text_len(s) eq 13) and (b1 eq 10) and (b3 eq 9) and (b5 eq 34) and (b7 eq 92) and (b9 eq 13) and (b11 eq 0) and (b12 eq 103) and e and neq then 1 else 0
+    end
+  end
+  fn chk_u (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let u: Text = "p\qx"
+      let ub1: Int = match text_byte_at(u, 1) { some(b) -> b, none -> 0 sub 1 }
+      let ub2: Int = match text_byte_at(u, 2) { some(b) -> b, none -> 0 sub 1 }
+      ret if (text_len(u) eq 4) and (ub1 eq 92) and (ub2 eq 113) then 1 else 0
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let msg: Text = "esc\nok\t\"x\"\\y\0z"
+      let w: Int = rt_write(1, msg)
+      let a: Int = chk_s(heap)
+      let u: Int = chk_u(heap)
+      ret if (w eq 14) and (a eq 1) and (u eq 1) then 42 else 0
+    end
+  end
+end

@@ -1,27 +1,40 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status (current, S29 candidate):** the **Option A C1 subset compiler** is an
-**experimental / candidate** artifact; `release_evidence` is **false**. S29
-adds wide-only bump-heap allocation (2 GB reserve, x20/x21), a 128-byte
-`g_emit` pending buffer, balanced function emission, a split
-`g_match_branch_mid`, and keeps 16 KiB wide geometry. C0' is stage0/clang-built
-`1,280,240 B`, SHA-256
-`1254e09e327ad27616c05bed87fe5d8ab67e5bf6a761fc813b6f6350be86c50e`;
-S is `127,544 B / 2,260 lines / 279 functions`, source SHA-256
-`16794db64f5322aa7b0a764fc5fa7395acc9d0c54867afe4b51ee01d091f3dbf`.
+**Status (current, S30 candidate):** the **Option A C1 subset compiler** is an
+**experimental / candidate** artifact; `release_evidence` is **false**. S30 adds
+A-0 string escapes (`\n`, `\t`, `\r`, `\0`, `\"`, `\\`) in the G
+scanner/pool and emitter (unrecognized backslash pairs stay literal; sources
+without escapes keep byte-identical targets) and wide bump-heap exhaustion
+safety: every wide bump site (record literal, `byte_text`, `rt_concat_code_wide`)
+checks `pointer+size <= x21` before committing x20, falls back to per-allocation
+mmap pages on overflow, and fails closed with `exit(1)` when the fallback mmap
+fails (raw Darwin syscalls signal errors with the carry flag, so helpers branch
+`b.cs` immediately after `svc`); the 2 GB heap-reserve mmap is guarded the same
+way (failure sets x20=x21=0 so all allocations fall back). Function padding now
+uses `g_zeros_fast` (same zero bytes, fewer seed-allocator pages). C0' is
+stage0/clang-built `1,313,360 B`, SHA-256
+`ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`;
+S is `131,313 B / 2,292 lines / 280 functions`, source SHA-256
+`3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`.
 C0' compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256
-`ecc2aa57384a6852ab48981ad32e76ca7fd2a073f03fbd994573da31a9666bbf`**;
+`d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`**;
 the real `option-a` full chain reports `RESULT: PASS`, `CHAIN: complete=True
 fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
 release_evidence=False)`; C1/C2/C3 pass Tier A0 audit (0 findings, 0 dylibs,
-0 undefined symbols, codesign strict, tamper killed `-9`). Guarded RSS
-measurements (`themis-run --memory-metric rss`): C0'->C1 **1.92 GB / 9.54 s**,
-C1->C2 **1.68 GB / 3.44 s**, C2->C3 **1.19 GB / 3.38 s** (vs S28 C1 compile-S
-~2.62 GB / 21.6 s). The S28 independent audits are at commits `7433c64f` and
-`60f0727a`; S29 has not yet had external/third-party sign-off (R7 partial) and
-clean-VM/hidden-dependency closure (R8) remains pending. Bump heap has no
-exhaustion fallback yet (reserve 2 GB); string escapes remain unsupported.
-Release set 0.8.0 (`8b323e84`) records the S28 candidate; this S29 work is a
+0 undefined symbols, 0 errors, codesign strict, tamper killed `-9`). Guarded
+RSS (`themis-run --memory-metric rss`): C0'->C1 cap 2560 MiB, exit 0, child
+peak RSS **2,755,330,048 B / 8.34 s**, free 52->51%, watchdog not triggered
+(peak is ~2.6% above the nominal cap between watchdog samples; the O(n^2)
+page-granular seed allocator keeps C0'->C1 tight); C1->C2 cap 3072 MiB, exit 0,
+RSS **1,236,156,416 B / 3.39 s**, free 57->57%; C2->C3 cap 3072 MiB, exit 0,
+RSS **1,226,850,304 B / 2.98 s**, free 57->58%; swap unchanged at 2702.88 MB
+across the measured runs. S30 runner 13/13 (escapes + narrow byte-identity +
+synthetic 16-byte-heap record/byte_text/concat probes + init/alloc/concat
+mmap-failure fail-closed probes); S2-S8/S11 suites green
+(5/17/23/16/18/21/20/14). The S28 independent audits remain at commits
+`7433c64f` and `60f0727a`; S30 has not yet had external/third-party sign-off
+(R7 partial) and clean-VM/hidden-dependency closure (R8) remains pending.
+Release set 0.8.0 (`8b323e84`) records the S28 candidate; this S30 work is a
 post-0.8.0 candidate slice.
 
 **Subset and limits:** C1 is a **subset** compiler only (Option A source
@@ -1148,3 +1161,78 @@ Verified wide geometry (all offsets in code/file bytes):
 - Wide geometry: stride 16384 / maxf 280; hbase 4,587,536; `__TEXT` 4,718,592; `__LINKEDIT` vmaddr 4,299,685,888 fileoff 4,718,592 vmsize/filesize 49,152; CD 36,963; SB 36,983; sig 49,152; 1,152 SHA pages; target 4,767,744. `__LINKEDIT` vmsize/filesize must be a multiple of 0x4000 (host page). `g_match_branch` split into `g_match_branch` + `g_match_branch_mid` to fit 16 KiB slots (g_fn_let 9,384 B fits).
 - C0' 1,180,544 B sha256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`; S 122,507 B / 2,203 lines / 272 functions. C0' compile S -> C1 4,767,744 B sha256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`; C1 -> C2 -> C3 byte-identical; Tier A0 audit PASS; real `option-a` full chain PASS (`option-a-candidate-chain`, `release_evidence: false`, `complete=True`, `fixed_point=True`). C1 emits ret42/hello_write/text_concat byte-identically to C0' in a stripped env; Bool-variable-if target bytes changed (argv_fs 695a235c..., match_slice 4294649e..., text_abi 42a6b34d..., match_if_expr 83a73311..., text_eq 27e52b88...).
 - Remaining: C1 compile-S peak RSS ~2.5-2.7 GB (O(n^2) code accumulation), bump-heap record allocation, string escapes; clean-VM and independent release audit still required. Candidate evidence only.
+
+
+## 33. S30 design notes (string escapes, carry-safe bump fallback, guarded fixed point)
+
+- **String escapes (A-0 extension).** G's string scanner and emitter now decode
+  the six backslash escapes in A-0 string literals: `\n` (10), `\t` (9), `\r`
+  (13), `\0` (0), `\"` (34), `\\` (92). An unrecognized backslash pair is kept
+  literally (conservative: pre-S30 sources with backslashes in literals keep
+  their bytes); a trailing lone backslash is kept; an unterminated literal fails
+  closed (exit 1, no artifact). `g_find_char` is escape-aware only for quote
+  searches (`ch == 34`), so `\"` no longer terminates a literal. The scanner
+  adds the raw source slice as the `ptab` key and the decoded bytes to the
+  string pool; the emitter looks the raw slice up and emits the decoded length
+  (`g_string_emit`/`g_string_code`), so escape-free sources are byte-identical
+  (ret42 `d1ef766a`, hello_write `0b9da892`, argv_fs `695a235c`, text_concat
+  `23c75066`, call_record_arg `60fc232b` unchanged). New function `g_decode`
+  (280 functions total, at the `maxf=280` limit).
+- **Fixtures.** `string_escapes.themis` (1,064,960 B, SHA-256
+  `61c817aad5a52c85a1313c09b8f1d44be1c7d624acef490afd696384b7a4b385`) exits 42
+  and writes `esc\nok\t"x"\\y\0z` to stdout (exact bytes incl. NUL) after
+  byte-level, length, content-eq and unknown-escape checks;
+  `neg_string_unterminated.themis` fails closed.
+- **Wide bump-heap exhaustion safety.** Wide targets (widestride, `helper !=
+  980992`) allocate from the 2 GB mmap reserve in x20 with end x21. The shared
+  wide alloc helper (helper+512, 17 words, 68 B) takes size in x1 and returns
+  the pointer in x0: record literals and `byte_text` emit `movz x1, #size` +
+  `bl` it. The concat helper (`rt_concat_code_wide`, 46 words, 184 B at
+  helper+0) handles its own allocation. Each checks `newtop = x20 + size <= x21`
+  (`b.ls` to bump); on overflow it mmaps the requested bytes, and a raw Darwin
+  syscall failure is detected by the carry flag (`b.cs` immediately after `svc`)
+  and followed by `exit(1)` (never stores errno as a pointer). The x22-x25
+  callee-saved registers preserve concat arguments across the fallback syscall.
+  The heap-reserve `mmap` in `themis_main`'s prologue (initw, 15 words, 60 B)
+  is guarded the same way: on failure x20=x21=0, so every allocation takes the
+  fallback. Wide-only; narrow/big paths and all five pinned narrow targets are
+  byte-identical.
+- **Padding.** `g_fn_finish` pads functions with `g_zeros_fast` instead of
+  `zeros` (same zero bytes, far fewer page-granular seed allocations); this
+  brought C0'->C1 back under the 2560 MiB RSS guard (without it, C0'->C1 peaked
+  above 3 GB and the watchdog killed it).
+- **S30 runner** `tests/selfcontained/run_option_a_s30_test.py`: 13/13 cases
+  (`OPTION-A-S30-RESULTS.json`). Besides escapes and narrow hashes, three
+  synthetic wide probes (250 dummy fns + `rt_argc`; 4,767,744 B) are compiled
+  with C0', then both heap-size `movz x1,#0x8000,lsl #16` immediates (mmap
+  length and x21 end) are patched to 16 B and the target is re-signed ad-hoc:
+  record probe 1101 allocations / 17,616 B -> exit 77; byte_text probe
+  1101 / 17,616 B -> exit 77; concat probe 129 allocations / 16,770 B -> exit 2
+  (len 258, first/last bytes checked); unpatched targets exit the same.
+  Forcing the init reserve mmap to fail still exits 77 (all fallback); forcing
+  the alloc fallback mmap to fail exits 1 (clean, no signal); forcing the concat
+  fallback mmap to fail exits 1.
+- **Pins.** C0' 1,313,360 B SHA-256
+  `ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`; S
+  131,313 B / 2,292 lines / 280 functions SHA-256
+  `3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`;
+  C1 = C2 = C3 4,767,744 B SHA-256
+  `d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`;
+  geometry unchanged (16 KiB stride / maxf 280 / hbase 4,587,536).
+- **Guard evidence.** Independent audit of C1/C2/C3: overall ok, 0 source
+  findings, each ok, 0 errors, dylibs [], undefined symbols [], codesign strict
+  pass, tamper killed -9. Real `option-a` chain PASS: complete=True,
+  fixed_point=True, `option-a-candidate-chain`, `mock=False`,
+  `release_evidence=False`, 20 fixture stage runs (hello_write, text_concat,
+  call_record_arg, argv_fs, string_escapes at C0'/C1/C2/C3) all pass, 43
+  clean-env checks with `all_path_isolated: true`. Suites S2 5/5, S3 17/17,
+  S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20, S11 14/14.
+- **Remaining limits.** C0'->C1 peak RSS 2,755,330,048 B under the 2560 MiB cap
+  is ~2.6% over the nominal cap (the sampler did not observe it; no cap kill) -
+  the page-granular seed allocator plus O(n^2) emitter keeps this tight and a
+  robust margin needs further allocation reduction. C1/C2/C3 compile-S are
+  1.24/1.23 GB. Fallback allocations are per-allocation mmap (not reclaimed).
+  Narrow record/`byte_text` allocation and `rt_alloc` still use unchecked inline
+  mmap (unchanged from S29; mmap failure there is not carry-checked). External
+  sign-off (R7) and clean-VM closure (R8) remain pending; `release_evidence`
+  stays false; candidate/experimental subset only.

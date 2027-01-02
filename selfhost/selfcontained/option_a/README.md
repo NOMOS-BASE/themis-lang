@@ -2,29 +2,33 @@
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S29 candidate/experimental):** the Option A C1 **subset**
+**Current status (S30 candidate/experimental):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
-S29 adds wide-only bump-heap allocation (2 GB reserve, x20/x21), a 128-byte
-`g_emit` pending buffer, balanced function emission, a split
-`g_match_branch_mid`, and keeps 16 KiB wide geometry. C0' is stage0/clang-built
-`1,280,240 B`, SHA-256
-`1254e09e327ad27616c05bed87fe5d8ab67e5bf6a761fc813b6f6350be86c50e`;
-S is `127,544 B / 2,260 lines / 279 functions`, source SHA-256
-`16794db64f5322aa7b0a764fc5fa7395acc9d0c54867afe4b51ee01d091f3dbf`.
+S30 adds A-0 string escapes (`\n`, `\t`, `\r`, `\0`, `\"`, `\\`; unknown
+backslash pairs kept literal) and wide bump-heap exhaustion safety: wide record
+literals, `byte_text` and concat check `pointer+size <= x21`, fall back to mmap
+pages on overflow, and exit(1) cleanly if the fallback mmap fails (carry-flag
+check right after `svc`); the 2 GB reserve mmap is guarded too (failure sets
+x20=x21=0 so all allocations fall back). C0' is stage0/clang-built
+`1,313,360 B`, SHA-256
+`ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`;
+S is `131,313 B / 2,292 lines / 280 functions`, source SHA-256
+`3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`.
 C0' compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256
-`ecc2aa57384a6852ab48981ad32e76ca7fd2a073f03fbd994573da31a9666bbf`**; the real
+`d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`**; the real
 `option-a` full chain reports `RESULT: PASS`, `CHAIN: complete=True
 fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
 release_evidence=False)`; C1/C2/C3 pass Tier A0 audit (0 findings, 0 dylibs,
 0 undefined symbols; codesign strict; tamper killed `-9`). Guarded RSS
-(`themis-run --memory-metric rss`): C0'->C1 **1.92 GB / 9.54 s**, C1->C2
-**1.68 GB / 3.44 s**, C2->C3 **1.19 GB / 3.38 s** (S28 C1 compile-S was
-~2.62 GB / 21.6 s). S28 independent audits remain at `7433c64f` and
-`60f0727a`; S29 external/third-party sign-off (R7) and clean-VM/hidden-
-dependency closure (R8) are pending. Bump heap has no exhaustion fallback yet
-(2 GB reserve); string escapes remain unsupported. Subset only: not full
-Themis V1 and not a full self-hosted compiler. No clean-VM, production or
-stable release claim.
+(`themis-run --memory-metric rss`): C0'->C1 cap 2560 MiB exit 0, child peak
+RSS **2,755,330,048 B / 8.34 s**, free 52->51% (peak ~2.6% over the nominal cap
+between watchdog samples; watchdog not triggered); C1->C2 cap 3072 MiB exit 0,
+RSS **1,236,156,416 B / 3.39 s**, free 57->57%; C2->C3 cap 3072 MiB exit 0,
+RSS **1,226,850,304 B / 2.98 s**, free 57->58%; swap unchanged at 2702.88 MB.
+S30 runner 13/13; S2-S8/S11 suites green. S28 independent audits remain at
+`7433c64f` and `60f0727a`; S30 external sign-off (R7) and clean-VM closure
+(R8) are pending. Subset only: not full Themis V1 and not a full self-hosted
+compiler. No clean-VM, production or stable release claim.
 
 The S1-S8 probe and early-slice descriptions below are history; S9-S28 are
 recorded in later sections and in `../OPTION-A.md`.
@@ -562,3 +566,42 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
 - C0' compiles S -> C1 4,767,744 B sha256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`; C1 -> C2 -> C3 byte-identical; Tier A0 audit PASS on C1/C2/C3; real `option-a` full chain PASS (`complete=True`, `fixed_point=True`, `option-a-candidate-chain`, `release_evidence: false`).
 - C1 compiles ret42/hello_write/text_concat in a stripped env to audited targets. ret42/hello_write/text_concat/call_record_arg targets unchanged; Bool-variable-if targets changed (argv_fs 695a235c..., match_slice 4294649e..., text_abi 42a6b34d..., match_if_expr 83a73311...).
 - Remaining: C1 compile-S peak RSS ~2.5-2.7 GB (O(n^2) code accumulation); bump-heap record allocation and string escapes; clean-VM and independent release audit. Candidate evidence only; C0' non-gating seed.
+
+
+## S30: string escapes + wide bump-heap exhaustion fallback (candidate)
+
+- **Files.** `compiler.themis` adds `g_decode` (A-0 escapes in the scanner/pool
+  and emitter; `g_find_char` quote scan skips backslash pairs), carry-safe wide
+  alloc/concat helpers (alloc helper at helper+512; `b.cs` after `svc`, exit(1)
+  on mmap failure), a guarded 2 GB heap-reserve init (x20=x21=0 on failure) and
+  `g_zeros_fast` function padding. New fixtures
+  `tests/selfcontained/option_a/string_escapes.themis` (exit 42; exact stdout
+  `esc\nok\t"x"\\y\0z`, 1,064,960 B, SHA-256 `61c817aa...`) and
+  `neg_string_unterminated.themis` (clean fail).
+- **Runner.** `tests/selfcontained/run_option_a_s30_test.py` 13/13
+  (`OPTION-A-S30-RESULTS.json`): escapes compile-x2/audit/run; unterminated
+  literal; five narrow hash pins (ret42 `d1ef766a...`, hello_write `0b9da892...`,
+  argv_fs `695a235c...`, text_concat `23c75066...`, call_record_arg
+  `60fc232b...`); synthetic wide probes (250 dummy fns + `rt_argc`, 4,767,744 B)
+  with both heap-size movz immediates patched to 16 B and re-signed ad-hoc:
+  1101 record allocs -> 77, 1101 byte_text allocs -> 77, 129 concats -> 2;
+  init-mmap-failure -> 77; alloc-fallback-mmap-failure -> 1; concat-fallback-
+  mmap-failure -> 1.
+- **Pins.** C0' 1,313,360 B SHA-256 `ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`;
+  S 131,313 B / 2,292 lines / 280 functions SHA-256
+  `3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`;
+  C1=C2=C3 4,767,744 B SHA-256
+  `d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`.
+- **Guard/chain/audit.** Guarded RSS (serial, one at a time): C0'->C1 cap
+  2560 MiB exit 0 RSS 2,755,330,048 B / 8.34 s free 52->51% (peak ~2.6% above
+  nominal cap between samples; watchdog not triggered); C1->C2 cap 3072 MiB
+  exit 0 RSS 1,236,156,416 B / 3.39 s free 57->57%; C2->C3 cap 3072 MiB exit 0
+  RSS 1,226,850,304 B / 2.98 s free 57->58%; swap 2702.88 MB unchanged. Audit
+  C1/C2/C3: ok, 0 findings, 0 errors, dylibs [], undefined [], codesign strict,
+  tamper -9. Real `option-a` chain PASS: complete=True fixed_point=True,
+  `option-a-candidate-chain` (`release_evidence=False`), 20 fixture stage runs
+  (incl. string_escapes) pass, 43 clean-env checks. Suites S2-S8/S11 green.
+- **Limits.** C0'->C1 RSS is tight against the 2560 MiB cap (page-granular seed
+  allocator + O(n^2) emitter); fallback mmaps are not reclaimed; narrow
+  record/byte_text and `rt_alloc` inline mmap remain unchecked; external
+  sign-off (R7) and clean-VM closure (R8) pending; `release_evidence=false`.
