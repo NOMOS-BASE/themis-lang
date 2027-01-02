@@ -972,6 +972,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_adrword (rd: Int, delta: Int) -> Int effects none do
     ret int_or(268435456, int_or(int_shl(int_and(delta, 3), 29), int_or(int_shl(int_and(int_shr(delta, 2), 524287), 5), rd)))
   end
+  fn g_adrpword (rd: Int, pages: Int) -> Int effects none do
+    ret int_or(2415919104, int_or(int_shl(int_and(pages, 3), 29), int_or(int_shl(int_and(int_shr(pages, 2), 524287), 5), rd)))
+  end
   fn g_ldr8_word (reg: Int, slot: Int) -> Int effects none do
     ret int_or(4181721088, int_or(int_shl(int_and(slot mul 2 add 1, 4095), 10), int_or(int_shl(31, 5), reg)))
   end
@@ -1660,9 +1663,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       x.nval = dst add 1
       let code_abs: Int = 16 add (x.fid mul x.stride) add x.base add text_len(x.cur)
       let delta: Int = x.helper add 2048 add off sub code_abs
-      let absaddr: Int = 1024 add x.helper add 2048 add off
-      let hiword: Int = 4070572032 add (int_shr(absaddr, 16) mul 32)
-      x = if x.helper ne 980992 then g_emit(g_emit(x, u32le(g_movz(0, int_and(absaddr, 65535)), heap), heap), u32le(hiword, heap), heap) else g_emit(x, u32le(g_adrword(0, delta), heap), heap)
+      let tgt: Int = 1024 add x.helper add 2048 add off
+      let pages: Int = int_shr(tgt, 12) sub int_shr(1024 add code_abs, 12)
+      x = if x.helper ne 980992 then g_emit(g_emit(x, u32le(g_adrpword(0, pages), heap), heap), u32le(g_addi(0, 0, int_and(tgt, 4095)), heap), heap) else g_emit(x, u32le(g_adrword(0, delta), heap), heap)
       x = g_emit(x, u32le(g_movz(1, text_len(lit)), heap), heap)
       x = g_emit(x, g_str(0, dst, heap), heap)
       x = g_emit(x, g_str8(1, dst, heap), heap)
