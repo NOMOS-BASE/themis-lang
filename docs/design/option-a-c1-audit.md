@@ -6,6 +6,8 @@ Status: **candidate / experimental evidence only**. `release_evidence` remains
 not claim a clean-VM run, a full V1 self-hosted compiler, or a production
 release.
 
+Current status note: this document is the S28 independent audit record (sections 1-9) with the 0.8.0 release-context status in section 10. Section 11 records the current 0.9.0 experimental-candidate status at S31 (source code `417d5665`; release baseline `20041874`); the independent 0.9.0 audit addendum is pending reviewer at this commit and is not claimed recorded.
+
 ## 1. Scope and claim boundary
 
 - Subject: the Option A compiler S (`selfhost/selfcontained/option_a/compiler.themis`)
@@ -351,3 +353,87 @@ audited release commit `8b323e8`; code/source `01209e9`; experimental candidate;
 `release_evidence=false`; no blocking finding; limits declared); no pending audit
 addendum remains; the release-set wording treats the S28 result as candidate
 evidence only.
+
+## 11. Release-set 0.9.0 experimental-candidate status (2 January 2027)
+
+Release set 0.9.0 packages the S31 Option A C1 subset compiler as an **experimental
+candidate** release set at source code `417d5665` (release baseline `20041874`;
+docs-only S31 top-status and `u{75}{` typo alignment). The record remains
+candidate/experimental evidence only: `release_evidence` stays **false**, C1/C2/C3
+are byte-identical and Tier A0 clean, and no full V1 self-hosting, full
+self-contained toolchain, clean-VM or external third-party sign-off claim is made.
+The S28 audit in sections 1-9 was performed at code revision `01209e9a` and
+recorded at commit `7433c64f`; the second independent review is recorded at commit
+`60f0727a` (section 9), and section 10 records the 0.8.0 status. Those remain
+history and are not rewritten. The independent 0.9.0 audit addendum is pending
+reviewer at this commit and is not claimed recorded.
+
+- **Pins and chain.** C0' **1,329,872 B**, SHA-256
+  `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S
+  `selfhost/selfcontained/option_a/compiler.themis` **133,096 B / 2,304 lines /
+  280 functions**, SHA-256 `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`;
+  C1 = C2 = C3 = **4,767,744 B**, SHA-256
+  `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`. The real
+  `option-a` chain reports `RESULT: PASS`, `MODE: chain`,
+  `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)` and
+  `CHAIN: complete=True fixed_point=True`. C0' is a stage0/clang-built non-gating
+  seed with 5 expected findings; C1/C2/C3 are Tier A0 targets (overall audit ok,
+  0 errors, 0 source findings, codesign strict pass, tamper execution killed `-9`,
+  no dylibs, no undefined symbols, no tool-string findings).
+- **S31 escapes and fixtures.** S31 implements DR-LDS-O03 / THEMIS-GRAMMAR-001
+  `u{HEX}` escapes only: uppercase hex, 1-6 digits, no leading zeros, Unicode
+  scalar 0..10FFFF non-surrogate, UTF-8; printable ASCII and backslash literal;
+  no backslash escapes. Malformed escapes and raw control/non-ASCII fail closed
+  with exit 1 and no artifact; no `SYN-INVALID-ESCAPE` diagnostics registry entry
+  exists. S31 corrects S30's non-conformant backslash escapes; S30 remains
+  history with its correction banner. Fixtures `string_escapes` (SHA-256
+  `948db529...`), `backslash_literal` (`4f4e1685...`) and `unicode_escapes`
+  (`feca7e5f...`) plus the four narrow fixtures pass at all stages; 28 fixture
+  stage runs (7 fixtures x 4 stages) and 59 clean-env checks with
+  `all_path_isolated: true`. Suites: S31 34/34, S30 13/13, S2 5/5, S3 17/17,
+  S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20 and S11 14/14.
+- **S29/S30 memory, S31 guarded RSS and runner metric.** S29-RSS (`886fc86f`)
+  added the wide bump heap, 128-byte pending buffer and balanced emitter
+  (historical C1 compile S 1,683,308,544 B / 3.44 s; C1=C2=C3 `ecc2aa57...`).
+  S30 (`d8a78702`) added the wide bump-heap mmap exhaustion fallback with
+  carry-safe exit(1) and initial backslash escapes (corrected by S31); its
+  natural C0'->C1 peak was 2,755,330,048 B, sampled above the 2560MiB cap between
+  watchdog samples. S31 guarded serial RSS (`themis-run --memory-metric rss
+  --resource-report`): C0'->C1 at 2560MiB exit 0, peak RSS **2,126,938,112 B /
+  7.95 s** (free 53% -> 48%); C1->C2 at 3072MiB exit 0 **1,210,499,072 B / 3.37 s**;
+  C2->C3 at 3072MiB exit 0 **1,237,286,912 B / 3.16 s**; swap unchanged and
+  watchdog not triggered. The C0'->C1 margin remains tight. Runner commit
+  `39b9c2a9` adds `--memory-metric rss|footprint` (and `=METRIC`), ambient
+  `THEMIS_RESOURCE_MEMORY_METRIC` (wrapper-only), config `memory_metric`,
+  precedence flags > env > config > default footprint, invalid values exit 2,
+  dual resident/footprint reporting, the unchanged threshold and default
+  footprint, and 53 library + 20 integration tests.
+- **Gap analysis and S32-S36 roadmap.** Commit `29f4f0af` adds
+  [option-a-full-compiler-gap.md](option-a-full-compiler-gap.md): static analysis
+  and planning only; no heavy build was run and it is not a failed-compile
+  transcript. The rich `selfhost/compiler.themis` (404,716 B / 6,242 lines; 860
+  function declarations = 858 `fn` + 2 exports) is not compiled by C1. Hard
+  blockers: 860 functions vs maxf 280/478; 14 functions with more than 8 params
+  and 67 call sites with 9-12 args; no `themis_main`/export dispatch; five
+  `rt_output_append_raw` host-bound stubs; likely 16 KiB per-function slot
+  overflow. Roadmap: S32 12-register ABI/large-target geometry/memory; S33
+  standalone rich compiler/native TIR emitter; S34 self-contained TIR-to-native
+  backend/runtime; S35 full V1 front end/imports/modules/stdlib; S36 clean-VM
+  fixed point/release. None is implemented by 0.9.0.
+- **Limits.** Option A remains a subset: loops, imports, traits, generics, enums,
+  arrays, bytes, closures and full match forms are unsupported; the candidate is
+  not full V1. Fallback mmaps are per-allocation and not reclaimed; narrow
+  record/`byte_text` and `rt_alloc` inline mmap remain unchecked; the
+  page-granular seed allocator and O(n²) emitter remain. Emitted targets are
+  mode `0644` and require `chmod 0755`. R7 external/third-party sign-off and R8
+  clean-VM/hidden-dependency closure remain pending; the S31 evidence uses the
+  same macOS host/kernel/dyld and the audit toolkit is project-authored. No full
+  conformance, cargo or E14 mutation run was performed for 0.8.0 or 0.9.0 after
+  S28; the v0.7.0 full records (39/39 at 1054.1 s; cargo 2253/0/176; E14 129/129
+  at `20decc6`/`9830f5c`) are historical. TCB manifests are unchanged; no new
+  E14 campaign or TCB refresh; formatting residual declared.
+- **Release status.** Release set 0.9.0 is prepared as an experimental candidate
+  at this commit. The independent 0.9.0 audit addendum is pending reviewer at
+  this commit and is not claimed recorded; the annotated tag `v0.9.0` and GitHub
+  release follow after that addendum is appended. Release set 0.8.0, its S28
+  candidate and its section 14 audit addendum remain history.

@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.8.0
+**Version:** 0.9.0
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -545,3 +545,5 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.6.0 — 2 January 2027: MINOR (release-set milestone): final release set 0.6.0; version header aligned to 0.6.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases and the E14 mutation campaign is clean at `a46ea4c` (report SHA-256 `a75449db13db5ef8418ecc114fc7a06ff3157e538d10089b12bd73d67fd5e71a`; 311207 ms), re-anchored in [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) revision 3.
 - 0.7.0 — 2 January 2027: MINOR (release-set milestone): final release set 0.7.0; version header aligned to 0.7.0; no translation decision, rule, TCTL rule id or conformance ID changed; the recorded translator suite is 51 of 51 cases and the E14 mutation campaign is clean at `20decc6` (report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`; 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199), re-anchored in [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) revision 3; the independent 0.7.0 audit addendum is pending reviewer at this commit.
 - 0.8.0 — 2 January 2027: MINOR (release-set milestone, experimental candidate): final candidate/experimental release set 0.8.0; version header aligned to 0.8.0; no translation decision, rule, TCTL rule id or conformance ID changed; the translator suite remains 51 of 51 cases from the historical v0.7.0 record and was not rerun for 0.8.0; the Option A C1 subset compiler candidate is not a translation artifact; the independent 0.8.0 audit addendum is pending reviewer at this commit.
+
+- 0.9.0 — 2 January 2027: MINOR (release-set milestone, experimental candidate): prepared experimental/candidate release set 0.9.0; version header aligned to 0.9.0; no translation decision, rule, TCTL rule id or conformance ID changed; the translator suite remains 51 of 51 cases from the historical v0.7.0 record and was not rerun for 0.8.0 or 0.9.0; the Option A C1 subset compiler S31 candidate (source code `417d5665`; release baseline `20041874`) and the S32-S36 gap analysis are not translation artifacts; the independent 0.9.0 audit addendum is pending reviewer at this commit; no full conformance, cargo or E14 mutation rerun occurred after S28; TCB manifests are unchanged; formatting residual declared.
