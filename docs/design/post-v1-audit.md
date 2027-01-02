@@ -5,7 +5,7 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
-Post-0.9.0 / release 0.10.0 note: this document remains the historical independent audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0-0.9.0 audit addenda in sections 10-15 (all recorded; no blocking finding; limits declared). Release set 0.10.0 (2 January 2027) is an experimental/candidate MINOR release-set milestone for the Option A S38 rich compiler candidate and refreshed S38 selfhost records at release baseline HEAD `d5637c46` (S38 implementation `8536f7a4`; S38 selfhost records refreshed at `d5637c46`; 0.9.0 tag `8dcd7aa9` is history). Its new evidence is the S38 candidate: C1 compiles the rich source (406,185 B / 6,257 lines / 860 declarations sha256 `c2f1f595...`) to a 15,007,744 B target (sha256 `33084585...`); the recorded R6.7 source compiles to TIR 26,397,790 B sha256 `aea6d736...` (recorded fixed point) and the patched S38 source to TIR 26,433,726 B sha256 `52484409...`; Patch A makes rich `check_program` safe on malformed input while `compile_program`/valid-module TIR are unchanged. Final pins: C0' 1,478,560 B sha256 `fd56ac70...`; S 149,358 B / 2,502 lines / 280 functions sha256 `ff7b8701...`; C1=C2=C3 4,767,744 B sha256 `be2d7e7a...`; rich source 406,185 B / 6,257 lines / 860 declarations `c2f1f595...`; assembled 410,700 B sha256 `af444311...`; rich target 15,007,744 B sha256 `33084585...`; output_sink 1,064,960 B sha256 `cf8f1512...` (stacksize 0). Guarded C0'->C1 261,505,024 B / 3.608 s, C1->C2 371,376,128 B / 2.812 s and C2->C3 350,109,696 B / 2.794 s; rich target compiled twice at 15,007,744 B / 1,355,366,400 B; full-source TIR 22.567 s / 2,198,732,800 B and 22.535 s / 2,203,107,328 B; chain PASS in 26.61 s with 40 fixture stage runs, 40 app audits and 83 clean-env checks; host free 64-65%, swap stable. S32-S37 added the 12-register ABI, derived 280/512/640/900 tiers, 4 GiB reserve, SHA/seed-allocator memory cuts, the runner host-memory preflight (`17f29734`; 77 library + 27 integration tests) and the `rt_output_*` runtime sinks/TIR path. Refreshed S38 selfhost records at `d5637c46`: canonical 447/447 at `8536f7a4` (`RESULTS` `27b7f361`), corpus 340/340 at `3fe125aa` (`RESULTS` `0afbae6f`), workspace 16/16 at `400394e4` (`RESULTS` `c06713de`), typecheck 81/81 on stage0 and stage1/stage2, span sidecar 860 rows / 149,416 B sha256 `d0d68caf...`, stage1==stage2 TIR 26,433,726 B sha256 `52484409...`, stage2==stage3 object 15,058,168 B sha256 `437bbb17...`; pre-Patch-A values (`145363b0...`, `aea6d736...`, `581d83e0...`, `e356442d...`, old clean revisions) remain history. The TIR backend remains stage0/LLVM; the rich compiler remains SB-0.1 + R1-R6.6 (no imports/stdlib/full V1 checker); `coverage.obligations` rich `absent` vs stage0 `proven` is a known gap (Patch B not landed); compile mirrors compile_program (no typecheck); exports internal; `out_span=0`; no atomic rename; wrapper source <=1 MiB and streams <=32 MiB; 128 MiB stack out+wide only; R7 external/third-party sign-off and R8 clean-VM/hidden-dependency closure remain pending. It is not a full V1 self-hosted compiler, not a full release-grade claim and not production-ready. No full conformance, cargo or E14 mutation run was performed for 0.8.0, 0.9.0 or 0.10.0 after S28; the last full records remain v0.7.0 (conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation 129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are historical, not 0.10.0 measurements. TCB manifests are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared). The earlier audit addenda do not cover the 0.8.0, 0.9.0 or 0.10.0 increments. The independent 0.9.0 audit addendum is recorded in section 15 (commit `1a071e8f`; audited release commit `20600254`; source code `417d5665`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared) and remains history. The independent 0.10.0 audit addendum is pending reviewer at this commit and is not claimed recorded. The 0.9.0 note below remains history.
+Post-0.9.0 / release 0.10.0 note: this document remains the historical independent audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0-0.9.0 audit addenda in sections 10-15 (all recorded; no blocking finding; limits declared). Release set 0.10.0 (2 January 2027) is an experimental/candidate MINOR release-set milestone for the Option A S38 rich compiler candidate and refreshed S38 selfhost records at release baseline HEAD `d5637c46` (S38 implementation `8536f7a4`; S38 selfhost records refreshed at `d5637c46`; 0.9.0 tag `8dcd7aa9` is history). Its new evidence is the S38 candidate: C1 compiles the rich source (406,185 B / 6,257 lines / 860 declarations sha256 `c2f1f595...`) to a 15,007,744 B target (sha256 `33084585...`); the recorded R6.7 source compiles to TIR 26,397,790 B sha256 `aea6d736...` (recorded fixed point) and the patched S38 source to TIR 26,433,726 B sha256 `52484409...`; Patch A makes rich `check_program` safe on malformed input while `compile_program`/valid-module TIR are unchanged. Final pins: C0' 1,478,560 B sha256 `fd56ac70...`; S 149,358 B / 2,502 lines / 280 functions sha256 `ff7b8701...`; C1=C2=C3 4,767,744 B sha256 `be2d7e7a...`; rich source 406,185 B / 6,257 lines / 860 declarations `c2f1f595...`; assembled 410,700 B sha256 `af444311...`; rich target 15,007,744 B sha256 `33084585...`; output_sink 1,064,960 B sha256 `cf8f1512...` (stacksize 0). Guarded C0'->C1 261,505,024 B / 3.608 s, C1->C2 371,376,128 B / 2.812 s and C2->C3 350,109,696 B / 2.794 s; rich target compiled twice at 15,007,744 B / 1,355,366,400 B; full-source TIR 22.567 s / 2,198,732,800 B and 22.535 s / 2,203,107,328 B; chain PASS in 26.61 s with 40 fixture stage runs, 40 app audits and 83 clean-env checks; host free 64-65%, swap stable. S32-S37 added the 12-register ABI, derived 280/512/640/900 tiers, 4 GiB reserve, SHA/seed-allocator memory cuts, the runner host-memory preflight (`17f29734`; 77 library + 27 integration tests) and the `rt_output_*` runtime sinks/TIR path. Refreshed S38 selfhost records at `d5637c46`: canonical 447/447 at `8536f7a4` (`RESULTS` `27b7f361`), corpus 340/340 at `3fe125aa` (`RESULTS` `0afbae6f`), workspace 16/16 at `400394e4` (`RESULTS` `c06713de`), typecheck 81/81 on stage0 and stage1/stage2, span sidecar 860 rows / 149,416 B sha256 `d0d68caf...`, stage1==stage2 TIR 26,433,726 B sha256 `52484409...`, stage2==stage3 object 15,058,168 B sha256 `437bbb17...`; pre-Patch-A values (`145363b0...`, `aea6d736...`, `581d83e0...`, `e356442d...`, old clean revisions) remain history. The TIR backend remains stage0/LLVM; the rich compiler remains SB-0.1 + R1-R6.6 (no imports/stdlib/full V1 checker); `coverage.obligations` rich `absent` vs stage0 `proven` is a known gap (Patch B not landed); compile mirrors compile_program (no typecheck); exports internal; `out_span=0`; no atomic rename; wrapper source <=1 MiB and streams <=32 MiB; 128 MiB stack out+wide only; R7 external/third-party sign-off and R8 clean-VM/hidden-dependency closure remain pending. It is not a full V1 self-hosted compiler, not a full release-grade claim and not production-ready. No full conformance, cargo or E14 mutation run was performed for 0.8.0, 0.9.0 or 0.10.0 after S28; the last full records remain v0.7.0 (conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation 129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are historical, not 0.10.0 measurements. TCB manifests are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared). The earlier audit addenda do not cover the 0.8.0, 0.9.0 or 0.10.0 increments. The independent 0.9.0 audit addendum is recorded in section 15 (commit `1a071e8f`; audited release commit `20600254`; source code `417d5665`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared) and remains history. The independent 0.10.0 audit addendum is recorded in section 16 (audited release commit `36cd247d`; S38 implementation `8536f7a4`; selfhost refresh `d5637c46`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); it does not replace the 0.3.0 whole-repo audit or the 0.4.0-0.9.0 addenda. The 0.9.0 note below remains history.
 
 Post-0.8.0 / release 0.9.0 note: this document remains the historical independent audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 audit addenda in sections 10-14 (all recorded; no blocking finding; limits declared). Release set 0.9.0 (2 January 2027) is an experimental/candidate MINOR release-set milestone for the Option A C1 subset compiler at S31 (source code `417d5665`; release baseline `20041874`). Its new evidence is the S31 candidate: C0' 1,329,872 B sha256 `3ae1d5f5...`; S 133,096 B / 2,304 lines / 280 functions; C1=C2=C3 4,767,744 B sha256 `ceb7860c...`; chain `complete=True fixed_point=True`, `release_evidence=false`; Tier A0 PASS, 28 fixture stage runs, 59 clean-env checks; S31 spec-conformant `u{HEX}` escapes (S30 backslash escapes corrected); S29/S30 memory/scalability and wide bump-heap mmap fallback history; runner `--memory-metric` (`rss` or `footprint`) with dual reporting; guarded RSS C0'->C1 2,126,938,112 B / 7.95 s (2560MiB), C1->C2 1,210,499,072 B / 3.37 s and C2->C3 1,237,286,912 B / 3.16 s (3072MiB), swap unchanged, watchdog not triggered, with the C0'->C1 margin still tight (S30 natural peak 2,755,330,048 B); the rich `selfhost/compiler.themis` (404,716 B; 860 function declarations) is not compiled by C1 and the gap analysis is static planning only. R7 external sign-off and R8 clean VM remain pending. It is not a full V1 self-hosted compiler, not a full release-grade claim and not production-ready. No full conformance, cargo or E14 mutation run was performed for 0.8.0 or 0.9.0 after S28; the last full records remain v0.7.0 (conformance 39/39, 1054.1 s at `20decc6`; cargo 2253/0/176 at `9830f5c`; mutation 129/129/0/0 at `20decc6`, report `1c86268`, report SHA-256 `9c376969...`) and are historical, not 0.9.0 measurements. TCB manifests are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared). The earlier audit addenda do not cover the 0.8.0 or 0.9.0 increments. The independent 0.8.0 audit addendum is recorded in section 14 (commit `f98d4fa`; audited release commit `8b323e8`; code/source `01209e9`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared) and remains history. The independent 0.9.0 audit addendum is recorded in section 15 (commit `1a071e8f`; audited release commit `20600254`; source code `417d5665`; docs fix `20041874`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); no pending audit addendum remains. Release set 0.9.0 is finalized as an experimental candidate at this commit; the annotated tag `v0.9.0` and GitHub release are created by the maintainer from this release commit. It does not replace the 0.3.0 whole-repo audit or the 0.4.0-0.8.0 addenda. The earlier 0.8.0 note below remains history.
 
@@ -2039,6 +2039,242 @@ performed for 0.8.0 or 0.9.0 after S28; the v0.7.0 records remain historical.
 On the evidence reviewed, the auditor finds no blocking finding in the 0.9.0
 experimental-candidate release documentation, S31 conformance record or claim
 boundary. Release set 0.9.0 may proceed as an **experimental/candidate**
+release only, within the declared limits above. This addendum is bounded: it
+does not certify full V1 self-hosting, a production/stable release,
+independent full-suite measurements, clean-VM closure or external sign-off,
+and `release_evidence` remains false.
+
+## 16. Independent 0.10.0 experimental-candidate audit addendum (2 January 2027)
+
+### 16.1 Scope, revision and method
+
+Status: non-normative independent audit addendum. Auditor: independent audit
+agent (reviewer-dev), not an author of the post-V1 implementation; write scope
+for this addendum: this file only.
+
+This addendum records the independent 0.10.0 audit of the release set that
+packages the **Option A S38 rich compiler candidate** and the refreshed S38
+selfhost records as an **experimental candidate**. It is not a new whole-repo
+audit: sections 0 to 9 remain the independent 0.3.0 whole-repo audit, and
+sections 10 to 15 remain the 0.4.0 to 0.9.0 addenda. The review relies on those
+results and on the committed S38/S32-S37 evidence and refreshed selfhost
+records. The audit was read-only except for this addendum.
+
+| Identity | Value |
+|---|---|
+| Release commit audited | `36cd247dc575960bdd9e0ebe3b7b48cd784e345d` (clean tree) |
+| S38 implementation | `8536f7a4a8938e895f3e9001cb9989f61b985b7b` |
+| Release baseline / selfhost refresh | `d5637c4674b2e5780730624a70c2c6daf7dc0599` (S38 records refreshed) |
+| Previous release | 0.9.0, tag `v0.9.0` = `8dcd7aa9912a9965e950b5e87ca1f6c44d6ec924`; audit addendum section 15 |
+| Candidate artifacts | C0' 1,478,560 B SHA-256 `fd56ac70...`; S 149,358 B / 2,502 lines / 280 functions SHA-256 `ff7b8701...`; C1 = C2 = C3 4,767,744 B SHA-256 `be2d7e7a...`; rich source 406,185 B / 6,257 lines / 860 declarations SHA-256 `c2f1f595...`; assembled 410,700 B / 6,330 lines / 865 declarations SHA-256 `af444311...`; rich target 15,007,744 B SHA-256 `33084585...`; output_sink 1,064,960 B SHA-256 `cf8f1512...` |
+| Evidence status | `release_evidence=false`; chain `complete=True fixed_point=True`; experimental candidate; TIR backend stage0/LLVM; not full V1 or full self-hosted |
+| Release-set / addendum date | 2 January 2027 / 2 January 2027 |
+
+This was a light documentation, claim and recorded-evidence audit. No heavy
+C0'/C1 compile or rich-target compile was rerun for this addendum because of
+the declared memory caution; the C0'/C1/C2/C3 and rich-target pins are recorded
+evidence, while the source hashes on disk at `36cd247d` were independently
+computed. No full conformance, cargo or E14 mutation run was performed for
+0.8.0, 0.9.0 or 0.10.0 after S28; the v0.7.0 records remain historical.
+
+### 16.2 Verified S38 rich compiler and refreshed selfhost evidence
+
+- **Patch A and rich source.** The source file `selfhost/src/50_checker.themis`
+  at `36cd247d` is 113,621 B, SHA-256 `80c96fab...`, and the regenerated rich
+  aggregate `selfhost/compiler.themis` is 406,185 B / 6,257 lines / 860
+  declarations (858 `fn` + 2 `export version 1 fn`), SHA-256 `c2f1f595...`.
+  `OPTION-A-S38-GUARDED-RESULTS.json` records the five-function wrapper
+  assembled output at 410,700 B / 6,330 lines / 865 declarations SHA-256
+  `af444311...`. Patch A makes rich `check_program` terminate on malformed
+  input (`SYN-EXPECTED-TOKEN`, `SYN-UNTERMINATED-STRING`,
+  `SYN-DISALLOWED-TOKEN`, `SYN-EXPECTED-EXPR`; JSON, exit 0, no SIGSEGV, no
+  temp files); the six `syn_check` cases all pass, while `compile` still exits
+  1 with `ERROR: SYN` and no output.
+- **Rich target and audit.** C1 compiles the assembled rich source to a
+  **15,007,744 B** native target, SHA-256 `33084585...`, twice deterministically
+  at 3072MiB RSS cap, with 1,355,366,400 B peak RSS (25.954 s and 26.161 s),
+  host free 64% -> 64% and swap unchanged (1478.06 MB). The rich audit is clean:
+  `audit_overall_ok: true`, `tier_a0_ok: true`, `geometry_ok: true`, 0 source
+  findings, codesign strict pass, tamper execution killed `-9`, no dylibs, no
+  undefined symbols and no artifact-string findings; 900-tier geometry exact
+  with `LC_MAIN.stacksize` 128 MiB. The focused `output_sink` target remains
+  1,064,960 B, SHA-256 `cf8f1512...`, with stacksize 0, confirming the 128 MiB
+  stack applies only to out+wide targets.
+- **Full-source TIR match.** The S38 rich target compiles the recorded R6.7
+  source (404,716 B, SHA-256 `145363b0...`) to **26,397,790 B**, SHA-256
+  `aea6d736...`, matching the recorded stage1==stage2 fixed-point TIR digest
+  (22.567 s / 2,198,732,800 B; `tir-check` digest `df354ce4...`), and the
+  patched S38 source (406,185 B, `c2f1f595...`) to **26,433,726 B**, SHA-256
+  `52484409...` (22.535 s / 2,203,107,328 B; digest `227ced8d...`). Both pass
+  `tir-check --document` with exit 0 and no temp leftovers. C1 compiles the
+  rich compiler to a target, but that target only emits TIR; lowering TIR to
+  native code remains the **stage0/LLVM** backend.
+- **TIR parity and compile/check contract.** `OPTION-A-S38-GUARDED-RESULTS.json`
+  records 9 parity cases all ok: 6 strict, 2 normalized (`text_concat`,
+  `hello_write`) and 1 shape-only `json_only` (`records_simple`, rejected by
+  stage0). Rich `coverage.obligations` remains `absent` where stage0 reports
+  `proven` (Patch B not landed). `compile` mirrors rich `compile_program`
+  (syntax to TIR, no typecheck); stage0 `themis-lower`/`themis-build` run the
+  V1 checker and reject `TYP-RETURN-MISMATCH`, which `compile` accepts while
+  `check_program` reports it.
+- **Guarded fixed point, chain and audits.** C0'->C1 261,505,024 B / 3.608 s;
+  C1->C2 371,376,128 B / 2.812 s; C2->C3 350,109,696 B / 2.794 s; all exit 0
+  under 3072MiB with the watchdog not triggered and swap stable. The real
+  `option-a` chain is PASS in 26.61 s (`option-a-candidate-chain`, mock=False,
+  `release_evidence=False`), with 40 fixture stage runs and 40 app audits (all
+  ok) and 83 clean-env checks with `all_path_isolated: true` and
+  `forbidden_tools_resolvable: false`. Tier A0 audits for C1/C2/C3 are ok.
+- **S32-S37 substrate.** S34 reduced SHA page-hashing garbage 11.47x and added
+  the lazy 4 GiB bump seed allocator: C0'->C1 **254,328,832 B / 4.01 s**
+  (C1->C2 359,038,976 B; C2->C3 359,186,432 B; 640-tier probe 761,004,032 B /
+  8.6 s). S35 added the 641..900 tier (15,007,744 B target) and `g_find_text`
+  batching: 860/900 probes stayed at or below **1,176,354,816 B** RSS under
+  2048MiB (the 900-probe second compile is the recorded maximum). Runner
+  commit `17f29734` adds the launch-time host-memory preflight
+  (`--memory-preflight off|warn|refuse`, default `off`; ambient
+  `THEMIS_RESOURCE_HOST_PREFLIGHT`; config `host_memory_preflight`; default 15%
+  free / 256 MiB free swap; `RES-W-HOST-MEMORY`; exit 73 `RES-E-HOST-MEMORY`
+  in refuse mode), with 77 library + 27 integration runner tests; the
+  `tests/runtime-resources` Python suite was not rerun for that slice and its
+  26 recorded checks remain historical. S38 revalidation passes S31 34/34,
+  S32 16/16, S33a 8/8, S33b 9/9, S34 6/6 and S35 8/8 with existing target pins
+  byte-identical; 901 remains fail-closed (exit 1, no artifact).
+- **Source pins on disk.** At `36cd247d`, S `selfhost/selfcontained/option_a/
+  compiler.themis` is 149,358 B / 2,502 lines / 280 function declarations
+  (279 `fn` + 1 `export version 1 fn`), SHA-256 `ff7b8701...`; the rich source
+  is `c2f1f595...` as above; `selfhost/src/50_checker.themis` is `80c96fab...`.
+  These match the release pages. The C0'/C1/C2/C3 pins are recorded evidence
+  from the S38 guarded JSON, not independently rebuilt here.
+- **Refreshed S38 selfhost records at `d5637c46`.** The tracked record files
+  state canonical **447/447** at `8536f7a4` (`RESULTS` `27b7f361`; 358.54 s,
+  stage1 self-compile 1,913,847,808 B / 29.627 s, runner max RSS 2,477,031,424
+  B), full-language corpus **340/340** at `3fe125aa` (`RESULTS` `0afbae6f`;
+  197.66 s, stage1 2,477,080,576 B / 28.728 s, runner max RSS 2,477,096,960 B),
+  workspace bridge **16/16** at `400394e4` (`RESULTS` `c06713de`; 77.25 s, max
+  RSS 2,475,425,792 B), and typecheck **81/81** on stage0 and on selfhost
+  stage1/stage2. Recorded current artifacts: span sidecar 860 rows / 149,416 B
+  SHA-256 `d0d68caf...`; stage1 lowered TIR 25,692,732 B `7989b798...`; stage1
+  object `dda1c8a7...`; stage1==stage2 TIR **26,433,726 B** `52484409...`;
+  stage2==stage3 object **15,058,168 B** `437bbb17...`; launcher 5/5.
+  THEMIS-SELFHOST-001 stays 0.8.0. Pre-Patch-A values (`145363b0...` / 404,716
+  B, `aea6d736...` / 26,397,790 B, `581d83e0...` / 15,025,832 B, `e356442d...`,
+  old 0.7.0 clean revisions) are explicitly history, not current S38 records.
+- **Gap analysis as history.** `docs/design/option-a-full-compiler-gap.md`
+  (commit `29f4f0af`) remains the earlier static S32-S36 planning record and is
+  labeled historical by the 0.10.0 release notes. The 0.10.0 pages do not make
+  a current claim that the rich compiler is uncompiled; older 0.9.0 and OPTION-A
+  sections retain the earlier state as history only.
+- **Evidence hygiene observation (non-blocking).** The committed
+  `OPTION-A-S38-GUARDED-RESULTS.json` `known_limitations` array still carries
+  its pre-refresh line that the selfhost fixed-point records are stale after
+  Patch A. The current selfhost README/result records were refreshed at
+  `d5637c46` and are the current source of truth; the release pages and this
+  addendum rely on the refreshed records. Updating that limitation array on a
+  future evidence regeneration would avoid confusion, but it does not affect
+  the S38 artifact pins or the release claim boundary.
+
+### 16.3 Verified 0.10.0 release framing, pins and boundaries
+
+- **Experimental/candidate framing and evidence status.** [v0.10.0 release
+  notes](../releases/v0.10.0.md) are titled experimental candidate and state
+  `release_evidence=false`, "not a full V1 self-hosted compiler", "not
+  production-ready", TIR backend stage0/LLVM, rich compiler SB-0.1 + R1-R6.6,
+  no full V1 checker, and R7/R8 pending in the status block, highlights and
+  honest limits. [README](../../README.md), [CHANGELOG](../../CHANGELOG.md),
+  [docs hub](../README.md), [landing page](../landing.md),
+  [feature](../feature-roadmap.md) and [technical](../technical-roadmap.md)
+  roadmaps, [manual](../manual.md), [getting started](../getting-started.md),
+  [build plan](../plan/build-plan.md) (0.0.43),
+  [documentation index](../../spec/documentation-index.md), the six
+  release-set documents (all version 0.10.0, with 0.10.0 experimental-candidate
+  revision rows), [option-a-c1 audit](option-a-c1-audit.md) §12,
+  [post-v1 closure](post-v1-closure.md) §17, and the Option A plan top status
+  and §42 are aligned. No current 0.10.0 release claim says
+  `release_evidence=true`, claims a full V1 self-hosted compiler or claims a
+  stage0-free TIR backend.
+- **Artifact pins.** Release pages consistently record C0' **1,478,560 B,
+  SHA-256 `fd56ac70bda1d226f959c858758e9e7d795e3edc1baa3d317ee435e311cfad53`**;
+  S **149,358 B / 2,502 lines / 280 functions, SHA-256
+  `ff7b8701a0a263abb8b248a502cfa514656b918c17e6f16ac2ca67e13f47b276`**;
+  C1 = C2 = C3 **4,767,744 B, SHA-256
+  `be2d7e7aff0b0c35a9f377eeeaa1ffd73a62dff72eced6a3923edda13fadcc87`**;
+  rich source **406,185 B, SHA-256 `c2f1f595...`**; assembled **410,700 B,
+  SHA-256 `af444311...`**; rich target **15,007,744 B, SHA-256 `33084585...`**;
+  and output_sink **1,064,960 B, SHA-256 `cf8f1512...`**. The checked tree at
+  `36cd247d` has S at `ff7b8701...` and the rich source at `c2f1f595...`,
+  matching the release pins.
+- **S38 claims and limits.** Release pages state the recorded R6.7 source and
+  patched S38 TIR matches, 6 strict + 2 normalized + 1 shape-only parity, the
+  `coverage.obligations` rich `absent` versus stage0 `proven` gap (Patch B not
+  landed), the compile-as-`compile_program` no-typecheck contract, and the
+  limits: TIR backend stage0/LLVM; rich compiler SB-0.1 + R1-R6.6 with no
+  imports, standard library or full V1 checker; exports stay internal;
+  `out_span=0`; no atomic output rename; wrapper source <= 1 MiB and stream
+  buffers <= 32 MiB; 128 MiB stack only for out+wide targets; safe
+  `check_program` only on the tested malformed inputs, not full V1 checker
+  conformance; S36/S37 runner pins historical while S37 fixture checks still
+  pass.
+- **Memory and preflight limits.** Release pages state the S38 guarded fixed
+  point/RSS and full-source TIR memory figures, and that the host-memory
+  preflight is a launch-time guard, defaults to `off`, is confined to
+  `themis-run`, does not change child budgets or the contract and does not
+  replace serial heavy-run discipline. The `tests/runtime-resources` 26
+  recorded checks are declared historical, not rerun for the preflight slice.
+- **Selfhost records and history.** Refreshed S38 records at `d5637c46` are
+  presented as current, with pre-Patch-A values and old clean revisions
+  explicitly history. The typecheck 81/81 record is bounded acceptance, not
+  full V1 checker conformance. Stage1/corpus self-compiles recorded 1.914 GB /
+  2.477 GB peak RSS, and clean reruns used memory preflight and serial
+  execution.
+- **Audits, clean-env and R7/R8.** Release pages record R7 external/third-party
+  sign-off and R8 clean-VM/hidden-dependency closure as pending; evidence was
+  on the same macOS host/kernel/dyld; C0' remains a stage0/clang-built
+  non-gating seed; the audit toolkit/source scan are project-authored
+  heuristics, not external certification. No clean VM, network isolation or
+  syscall-level tracing is claimed. The independent 0.10.0 audit addendum is
+  not claimed recorded at `36cd247d`.
+- **Verification boundary and history.** All release pages state that no full
+  conformance, cargo or E14 mutation run was performed for 0.8.0, 0.9.0 or
+  0.10.0 after S28; the v0.7.0 records (39/39 conformance at 1054.1 s at
+  `20decc6`; cargo 2253 passed/0 failed/176 binaries at `9830f5c`; E14
+  mutation 129/129/0/0 at `20decc6`, report `1c86268`, SHA-256 `9c376969...`)
+  are historical, not 0.10.0 measurements. TCB manifests are unchanged and the
+  formatting residual is declared. Release set 0.9.0 (tag `v0.9.0`,
+  `8dcd7aa9`), its S31 candidate, its section 15 addendum, 0.8.0/S28, 0.7.0
+  and earlier records remain history; the v0.9.0, v0.8.0 and v0.7.0 release
+  notes are unchanged since the 0.9.0 tag.
+- **Checks.** `python3 scripts/check-docs.py` passes 12/12 rules at `36cd247d`;
+  the audit snapshot had a clean worktree.
+
+### 16.4 Observations, limits and conclusion
+
+- **No blocking finding** was identified in the 0.10.0 experimental-candidate
+  release documentation, S38 recorded evidence, refreshed selfhost records or
+  claim boundary.
+- **Non-blocking process observation.** The release docs correctly say at
+  `36cd247d` that the independent 0.10.0 audit addendum is pending; the
+  maintainer should update the build-plan lead-update line and any "pending
+  addendum" wording intended to describe the tagged revision after this
+  section is committed, including the build-plan 0.10.0 row status if it is
+  meant to be final at the tag. This is the same release-finalization step
+  used for prior addenda, not a defect in the audited release set.
+- **Non-blocking evidence-hygiene observation.** As noted in section 16.2, the
+  S38 guarded JSON retains a pre-refresh "selfhost records stale" limitation
+  even though the current selfhost records were refreshed at `d5637c46`; the
+  release pages and this addendum use the refreshed records.
+- **Bounded audit.** This addendum is a light documentation/claim audit plus
+  static and recorded-evidence verification. It does not independently rebuild
+  C0' or compile C1/C2/C3, does not recompile the rich target, does not rerun
+  the S31-S35 revalidations or S38 focused/guarded runners, does not rerun the
+  full conformance, cargo or E14 mutation suites, does not refresh the TCB,
+  does not perform clean-VM, network-isolation or syscall-level tracing, and
+  does not provide external third-party sign-off. The S38 guarded results,
+  revalidation, chain and refreshed selfhost records are recorded evidence
+  relied on here.
+
+On the evidence reviewed, the auditor finds no blocking finding in the 0.10.0
+experimental-candidate release documentation, S38 conformance record or claim
+boundary. Release set 0.10.0 may proceed as an **experimental/candidate**
 release only, within the declared limits above. This addendum is bounded: it
 does not certify full V1 self-hosting, a production/stable release,
 independent full-suite measurements, clean-VM closure or external sign-off,
