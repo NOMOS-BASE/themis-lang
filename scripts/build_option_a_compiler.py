@@ -151,10 +151,10 @@ def main() -> int:
         ],
         "limits": [
             "C0' is a stage0/clang-built seed executable, linked with libSystem; it is not a Tier A0 artifact and its chain audit is non-gating",
-            "C0' is the allowed seed only to produce C1; C1/C2/C3 are the self-contained candidate artifacts (S28 candidate: C1 = C2 = C3 = 4,767,744 B, SHA-256 c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613; real option-a full chain PASS, evidence option-a-candidate-chain, release_evidence=false)",
+            "C0' is the allowed seed only to produce C1; C1/C2/C3 are the self-contained S29 candidate artifacts (C1 = C2 = C3 = 4,767,744 B, SHA-256 ecc2aa57384a6852ab48981ad32e76ca7fd2a073f03fbd994573da31a9666bbf; real option-a full chain PASS, evidence option-a-candidate-chain, release_evidence=false)",
             "C1 is an Option A subset compiler only: not the full Themis V1 language or toolchain; string escapes and some constructs remain out of scope; C0' emits Tier A0 targets with no LC_LOAD_DYLIB and no undefined symbols",
-            "C1 compile of S is O(n^2) in code accumulation and peaks at about 2.5-2.7 GB RSS; bump-heap record allocation is not landed (S29 memory/scalability work was reverted)",
-            "release_evidence is false: clean-VM reproduction, external/third-party sign-off (R7) and hidden-dependency closure (R8) remain pending; default hardware policy is 85% but actual usage must stay far lower",
+            "S29 guarded RSS: C0'->C1 1.92 GB/9.54 s, C1->C2 1.68 GB/3.44 s, C2->C3 1.19 GB/3.38 s (S28 C1 compile-S ~2.62 GB/21.6 s); wide bump heap reserves 2 GB and has no exhaustion fallback yet",
+            "release_evidence is false: S29 external/third-party sign-off (R7) and clean-VM/hidden-dependency closure (R8) remain pending; default hardware policy is 85% but actual usage must stay far lower",
         ],
         "steps": steps,
     }
