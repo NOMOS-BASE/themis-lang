@@ -1,0 +1,10 @@
+module m id "option_a.bitwise" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = int_and(15, 6)
+    let b: Int = int_or(8, 5)
+    let c: Int = int_xor(15, 6)
+    let d: Int = int_shl(3, 4)
+    let e: Int = int_shr(48, 4)
+    ret if (a eq 6) and (b eq 13) and (c eq 9) and (d eq 48) and (e eq 3) then 42 else 0
+  end
+end

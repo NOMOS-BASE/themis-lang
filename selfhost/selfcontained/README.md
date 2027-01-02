@@ -26,10 +26,15 @@ and `run_option_a_s4_test.py` 23/23 (`OPTION-A-S4-RESULTS.json`; C0'
 fields, params/returns, copy semantics), scalar and field assignment with type
 tracking, `region`/`arena` body lines, and a clean exit-1 failure when C0'
 compiles S (scanner recursion crash fix); `run_option_a_s5_test.py` 16/16
-(`OPTION-A-S5-RESULTS.json`; C0' 814,400 B sha256 `c91e0db7...`). `match`,
-Text content equality, Text params/returns in local calls, bitwise builtins,
-argv/fs runtime calls and self-compilation remain. S1-S5 are not a
-self-compiling compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+(`OPTION-A-S5-RESULTS.json`; C0' 814,400 B sha256 `c91e0db7...`). Slice S6
+added Text content equality (`eq`/`ne`, with Text ordering failing closed),
+Text params/returns ABI in local calls (including Text-typed `if` and record
+fields) and bitwise builtins (`int_and`/`int_or`/`int_xor`/`int_shl`/
+`int_shr`); `run_option_a_s6_test.py` 18/18 (`OPTION-A-S6-RESULTS.json`; C0'
+914,144 B sha256 `b1e5a98b...`). `match` lowering, argv/fs runtime calls,
+string escapes, nested field assignment, bump-heap allocation and
+self-compilation remain. S1-S6 are not a self-compiling compiler and no
+C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
 source inputs above 128 KiB instead of crashing on much larger combined
 sources; Option A's C0' is the stage0-built compact compiler.
 

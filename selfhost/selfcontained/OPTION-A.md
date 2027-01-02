@@ -7,10 +7,12 @@ layout: 1 MiB signed image, 478 x 2048 B function slots, 8 args, 64 KiB
 string pool; S3's small 16,640 B layout preserved for tiny programs) + **S5
 landed** (partial slice: records with nested/Text fields, field access and
 params/returns, scalar and field assignment with type tracking, region lines
-in bodies, and a clean exit-1 fix for compiling the Option A source S).
-`match` lowering, Text content equality, Text params/returns in local calls,
-bitwise builtins, argv/fs runtime calls, string escapes, nested field
-assignment and compiling S itself remain. **No C1/C2/C3 claim.**
+in bodies, and a clean exit-1 fix for compiling the Option A source S) + **S6
+landed** (partial slice: Text content equality, Text params/returns ABI in
+local calls including Text-typed if and records, and bitwise builtins).
+`match` lowering, argv/fs runtime calls, string escapes, nested field
+assignment, bump-heap allocation and compiling S itself remain. **No
+C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -506,18 +508,66 @@ Must not be reused as-is:
   5/5 re-run green with the new C0'. The shared negative
   `neg_unsupported.themis` now uses unsupported `match text_byte_at` (it had
   used assignment, which is supported since S5).
-- Remaining gaps before C1: `match` lowering for `text_byte_at`/
-  `text_slice`/`byte_text`; Text content equality (`eq`/`ne` on Text must be
-  content comparison, not pointer compare); Text params/returns in local
-  calls (ABI); bitwise builtins (`int_and`/`int_or`/`int_xor`/`int_shl`/
-  `int_shr`); argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/
-  `rt_write_file`) and `text_slice`/`byte_text`/`text_byte_at` builtins;
-  string escapes if needed; nested field assignment; record allocation via a
-  real bump heap (inline page mmap is too slow/heavy for compiling S); then
-  C0' compiling S to C1 and C1->C2->C3 fixed point plus Tier A0 audit via the
-  option-a chain. G still cannot compile S; no C1/C2/C3 claim.
+- Remaining gaps before C1 (partly closed in S6, see section 12):
+  `match` lowering for `text_byte_at`/`text_slice`/`byte_text`; Text content
+  equality (landed in S6); Text params/returns in local calls ABI (landed in
+  S6); bitwise builtins (landed in S6); argv/fs runtime calls (`rt_argc`/
+  `rt_argv_into`/`rt_read_file`/`rt_write_file`) and `text_slice`/
+  `byte_text`/`text_byte_at` builtins; string escapes if needed; nested
+  field assignment; record allocation via a real bump heap (inline page mmap
+  is too slow/heavy for compiling S); then C0' compiling S to C1 and
+  C1->C2->C3 fixed point plus Tier A0 audit via the option-a chain. G still
+  cannot compile S; no C1/C2/C3 claim.
 
-## 12. Open questions / risks
+## 12. S6 design notes (landed, partial slice)
+
+- S source is now 100,673 B (1,868 lines, 246 functions); C0' 914,144 B sha256
+  `b1e5a98bca34e8977137d3ac9c38b8456f6e0626d744a8e1c3ac48a327b4815f`
+  (stage0/clang seed, libSystem, non-gating). CLI unchanged.
+- Text content equality: `eq`/`ne` on Text (both operand types tracked via
+  `g_binop`'s left-type) emit an inline ARM64 loop over `{ptr,len}`: length
+  compare then byte loop, result 1/0 in the destination slot (`ne` swaps the
+  two result constants). No helper-area change, so untouched programs keep
+  identical bytes. Text ordering (`lt`/`le`/`gt`/`ge`) and `and`/`or` on Text
+  now fail closed (`neg_text_order.themis`); integer comparisons are
+  unchanged.
+- Text ABI in local calls: a Text argument is passed as the address of its
+  16 B value slot in one register (`add xk, sp, #slot*16`, one slot per
+  parameter, still up to 8 arguments); the callee prologue copies
+  `{ptr,len}` from `[xk]` into its parameter slot. Text returns use `x0`
+  (ptr) and `x1` (len); callers store both words, `if` join slots carry both
+  for Text branches, and `ret` loads `x1` when the return type is Text.
+  Text values pass through record fields and Text-param/Text-return calls
+  (`text_record_abi.themis`). Runtime stubs whose names start with `rt_` are
+  special-cased and never invoked through this ABI, so their prologue
+  Text-copy and Text-return `x1` load are skipped; this keeps existing
+  fixture target bytes identical.
+- Bitwise builtins: `int_and`, `int_or`, `int_xor`, `int_shl`, `int_shr` map
+  to inline ARM64 `and`/`orr`/`eor`/`lslv`/`lsrv` with an Int result
+  (`bitwise.themis`, small 16,640 B layout).
+- S6 targets (1,064,960 B unless noted; codesign strict valid, audit PASS,
+  tamper -9, stripped-env compile x2 deterministic + run): text_eq (exit 42)
+  `71266e1d...`; bitwise (exit 42, 16,640 B small layout) `b19c2a69...`;
+  text_abi (exit 42, stdout "abcd") `64047c3e...`; text_record_abi (exit 42,
+  stdout "ok!") `9f7a7bd3...`. All S2-S5 targets are byte-identical to S5
+  (ret42/hello `d1ef766a...`, many_fns `d572d544...`, hello_write
+  `0b9da892...`, text_concat `23c75066...`, records_* `6e6a30ce...` etc.).
+- Tests: `tests/selfcontained/run_option_a_s6_test.py` 18/18
+  (`OPTION-A-S6-RESULTS.json`); S5 16/16, S4 23/23, S3 17/17, S2 5/5 all
+  re-run green. `self_source_clean_fail` still passes: compiling S exits 1
+  cleanly with no artifact (match is the first unsupported construct).
+- Remaining gaps before C1: `match` lowering for the six observed S forms
+  (`match text_byte_at(...) { some(x) -> ..., none -> ... }`, `text_slice`,
+  `byte_text`; inline ARM64 sequences designed but not landed); argv/fs
+  runtime calls `rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file` and
+  `text_slice`/`byte_text`/`text_byte_at` builtins; string escapes (S has no
+  backslashes; one non-ASCII em dash only in a comment); nested field
+  assignment (`x.p.y = ...`); bump-heap record allocation (inline page mmap
+  per record is too heavy for S); then C0' compiling S to C1 and C1->C2->C3
+  fixed point plus Tier A0 audit via the option-a chain. G still cannot
+  compile S; no C1/C2/C3 claim.
+
+## 13. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

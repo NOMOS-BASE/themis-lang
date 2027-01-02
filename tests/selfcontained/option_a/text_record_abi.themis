@@ -1,0 +1,20 @@
+module m id "option_a.text_record_abi" generation 1 aliasing tree_borrows do
+  record tbox { name: Text, n: Int }
+  fn concat2 (a: Text, b: Text) -> Text effects memory_mutate do
+    ret text_concat(a, b)
+  end
+  fn mk (nm: Text, n: Int) -> tbox effects memory_mutate do
+    ret { name: nm, n: n }
+  end
+  fn get (t: tbox) -> Text effects none do
+    ret t.name
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let t: tbox = mk(text_concat("o", "k"), 1)
+    let mut u: tbox = t
+    u.name = concat2(u.name, "!")
+    let v: Text = get(u)
+    let w: Int = rt_write(1, v)
+    ret if w eq 3 then 42 else 0
+  end
+end

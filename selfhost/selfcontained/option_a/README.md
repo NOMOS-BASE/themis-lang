@@ -1,9 +1,10 @@
-# Option A probes and compiler slices (S1-S5)
+# Option A probes and compiler slices (S1-S6)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
 target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
 tiny-core codegen; S4 added Text/runtime support and the big layout; S5 added
-records, assignment and type tracking. Nothing here is a self-compiling
+records, assignment and type tracking; S6 added Text content equality, Text
+params/returns ABI and bitwise builtins. Nothing here is a self-compiling
 compiler; no C1/C2/C3 claim.
 
 | Probe | What it proves | Expected |
@@ -191,3 +192,43 @@ argv/fs runtime calls, `text_slice`/`byte_text`/`text_byte_at`, string
 escapes, nested field assignment, bump-heap allocation, and C0' compiling S
 to C1 with a C1==C2==C3 fixed point and Tier A0 audits. G still cannot
 compile S; no C1/C2/C3 claim.
+
+## S6: Text content equality, Text ABI and bitwise builtins (landed, partial)
+
+`compiler.themis` is now 100,673 B (1,868 lines, 246 functions); C0' 914,144 B
+sha256 `b1e5a98bca34e8977137d3ac9c38b8456f6e0626d744a8e1c3ac48a327b4815f`
+(stage0/clang seed, non-gating). CLI unchanged.
+
+- Text content equality: `eq`/`ne` on Text lowers to an inline ARM64 loop over
+  the two `{ptr,len}` slots (length compare, byte loop, 1/0 result; `ne`
+  swaps the result constants). Text `<`/`<=`/`>`/`>=` and `and`/`or` on Text
+  fail closed (`neg_text_order.themis`).
+- Text params/returns in local calls: Text arguments are passed by 16 B slot
+  address (one register per parameter); the callee prologue copies
+  `{ptr,len}`; Text returns use x0/x1, including Text-typed `if` joins and
+  Text values through record fields. `rt_*` runtime stubs (special-cased,
+  never invoked through the local ABI) skip the prologue copy and the
+  Text-return x1 load, keeping all pre-S6 fixture target bytes identical.
+- Bitwise builtins: `int_and`/`int_or`/`int_xor`/`int_shl`/`int_shr` emit
+  inline ARM64 and/orr/eor/lslv/lsrv (Int result); `bitwise.themis` stays in
+  the 16,640 B small layout.
+- New fixtures: `text_eq.themis`, `text_abi.themis`, `text_record_abi.themis`
+  (all exit 42; text_abi stdout `abcd`, text_record_abi stdout `ok!`),
+  `bitwise.themis` (exit 42), `neg_text_order.themis` (fail closed).
+
+Tests: `tests/selfcontained/run_option_a_s6_test.py` 18/18 pass
+(`OPTION-A-S6-RESULTS.json`); `run_option_a_s5_test.py` 16/16,
+`run_option_a_s4_test.py` 23/23, `run_option_a_s3_test.py` 17/17 and
+`run_option_a_s2_test.py` 5/5 re-run green with all S2-S5 target hashes
+unchanged. `self_source_clean_fail` still passes (C0' compiling S exits 1 with
+no artifact).
+
+S6 artifacts (1,064,960 B unless noted; codesign strict valid, audit PASS,
+tamper -9): text_eq `71266e1d...`; bitwise (16,640 B) `b19c2a69...`;
+text_abi `64047c3e...`; text_record_abi `9f7a7bd3...`.
+
+Remaining before C1: `match` lowering for text_byte_at/text_slice/byte_text,
+argv/fs runtime calls, `text_slice`/`byte_text`/`text_byte_at` builtins,
+string escapes, nested field assignment, bump-heap allocation, and the
+C0' -> C1 -> C2 -> C3 fixed point with Tier A0 audits. G still cannot compile
+S; no C1/C2/C3 claim.

@@ -1,0 +1,7 @@
+module m id "option_a.neg_text_order" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Text = "a"
+    let b: Text = "b"
+    ret if a lt b then 1 else 0
+  end
+end

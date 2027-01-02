@@ -1,0 +1,12 @@
+module m id "option_a.text_eq" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Text = text_concat("ab", "cd")
+    let b: Text = text_concat("a", "bcd")
+    let c: Text = text_concat("ab", "ce")
+    let e1: Bool = a eq b
+    let e2: Bool = a eq c
+    let e3: Bool = a ne c
+    let e4: Bool = "" eq ""
+    ret if e1 and (not e2) and e3 and e4 then 42 else 0
+  end
+end

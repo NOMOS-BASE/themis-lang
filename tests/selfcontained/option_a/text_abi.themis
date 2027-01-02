@@ -1,0 +1,19 @@
+module m id "option_a.text_abi" generation 1 aliasing tree_borrows do
+  fn concat2 (a: Text, b: Text) -> Text effects memory_mutate do
+    ret text_concat(a, b)
+  end
+  fn ident (s: Text) -> Text effects none do
+    ret s
+  end
+  fn first (s: Text, n: Int) -> Text effects memory_mutate do
+    ret if n le 0 then "" else s
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Text = concat2("ab", "cd")
+    let b: Text = ident(a)
+    let c: Text = first(b, 4)
+    let w: Int = rt_write(1, c)
+    let e1: Bool = c eq text_concat("a", "bcd")
+    ret if (w eq 4) and e1 then text_len(c) add 38 else 0
+  end
+end
