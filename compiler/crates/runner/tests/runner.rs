@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use themis_runner::detect::detect;
 use themis_runner::env::{
     ENV_CPU_BUDGET_US, ENV_CPU_RATE_PERCENT, ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS,
-    ENV_MEMORY_LIMIT_BYTES, ENV_POLICY,
+    ENV_MEMORY_LIMIT_BYTES, ENV_MEMORY_METRIC, ENV_POLICY,
 };
 
 fn runner() -> &'static str {
@@ -34,6 +34,7 @@ fn clean(command: &mut Command) {
         ENV_MAX_TASKS,
         ENV_MAX_THREADS,
         ENV_MEMORY_LIMIT_BYTES,
+        ENV_MEMORY_METRIC,
         ENV_POLICY,
         "THEMIS_RESOURCE_TOTAL_CORES",
         "THEMIS_RESOURCE_USABLE_CORES",
@@ -71,6 +72,31 @@ fn temp_path(label: &str) -> PathBuf {
         unique,
         label
     ))
+}
+
+fn report_block<'a>(record: &'a str, start: &str, next: &str) -> &'a str {
+    let begin = record
+        .find(start)
+        .unwrap_or_else(|| panic!("missing block {} in {}", start, record));
+    let end = record[begin..]
+        .find(next)
+        .map(|offset| begin + offset)
+        .unwrap_or(record.len());
+    &record[begin..end]
+}
+
+fn report_number(block: &str, key: &str) -> Option<u64> {
+    let needle = format!("\"{}\": ", key);
+    let start = block.find(&needle)? + needle.len();
+    let value = block[start..]
+        .split(|ch: char| ch == ',' || ch == '\n' || ch == '}')
+        .next()?
+        .trim();
+    if value == "null" {
+        None
+    } else {
+        Some(value.parse::<u64>().expect("numeric report field"))
+    }
 }
 
 #[test]
@@ -396,6 +422,12 @@ fn resource_report_records_effective_limits_and_outcome() {
     assert!(record.contains("\"exit_status\": 0"), "{}", record);
     assert!(record.contains("\"argc\": 1"), "{}", record);
     assert!(record.contains("\"triggered\": false"), "{}", record);
+    assert!(record.contains("\"memory_metric\": \"auto\""), "{}", record);
+    assert!(
+        record.contains("\"memory_metric\": \"footprint\""),
+        "{}",
+        record
+    );
     assert!(
         record.contains("hello") || record.contains("themis-run-probe"),
         "{}",
@@ -411,6 +443,227 @@ fn resource_report_records_effective_limits_and_outcome() {
     let record = std::fs::read_to_string(&path).expect("report written");
     assert!(record.contains("\"exit_status\": 9"), "{}", record);
     let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn report_records_both_memory_metrics_and_selected_metric() {
+    let path = temp_path("report-metrics-rss");
+    let path_text = path.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-metric",
+        "rss",
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "alloc-mb",
+        "8",
+        "120",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.matches("\"memory_metric\": \"rss\"").count() >= 3,
+        "requested/effective/watchdog must record rss: {}",
+        record
+    );
+    let child = report_block(&record, "\"child\": {", "\"watchdog\": {");
+    let resident = report_number(child, "resident_bytes").expect("child resident sample");
+    let footprint = report_number(child, "footprint_bytes").expect("child footprint sample");
+    assert!(resident > 0, "resident sample: {}", resident);
+    assert!(footprint > 0, "footprint sample: {}", footprint);
+    assert_eq!(
+        report_number(child, "peak_rss_bytes"),
+        Some(resident),
+        "rss selection makes legacy peak_rss_bytes the resident peak: {}",
+        child
+    );
+    assert!(
+        report_number(child, "footprint_bytes").is_some(),
+        "footprint still reported"
+    );
+
+    let path_default = temp_path("report-metrics-footprint");
+    let path_default_text = path_default.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_default_text,
+        probe(),
+        "alloc-mb",
+        "8",
+        "120",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let record = std::fs::read_to_string(&path_default).expect("report written");
+    assert!(
+        record.contains("\"memory_metric\": \"auto\""),
+        "requested metric stays auto: {}",
+        record
+    );
+    assert!(
+        record.matches("\"memory_metric\": \"footprint\"").count() >= 2,
+        "effective/watchdog default to footprint: {}",
+        record
+    );
+    let child = report_block(&record, "\"child\": {", "\"watchdog\": {");
+    let resident = report_number(child, "resident_bytes").expect("child resident sample");
+    let footprint = report_number(child, "footprint_bytes").expect("child footprint sample");
+    assert!(resident > 0 && footprint > 0);
+    assert_eq!(
+        report_number(child, "peak_rss_bytes"),
+        Some(footprint),
+        "default selection makes legacy peak_rss_bytes the footprint peak: {}",
+        child
+    );
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&path_default);
+}
+
+#[test]
+fn memory_metric_env_and_cli_precedence_reaches_the_report() {
+    let path = temp_path("report-metrics-env");
+    let path_text = path.to_str().expect("path").to_string();
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command.env(ENV_MEMORY_METRIC, "rss").args([
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "alloc-mb",
+        "8",
+        "120",
+    ]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.matches("\"memory_metric\": \"rss\"").count() >= 3,
+        "env rss recorded: {}",
+        record
+    );
+
+    let path_cli = temp_path("report-metrics-env-cli");
+    let path_cli_text = path_cli.to_str().expect("path").to_string();
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command.env(ENV_MEMORY_METRIC, "rss").args([
+        "--memory-metric",
+        "footprint",
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_cli_text,
+        probe(),
+        "alloc-mb",
+        "8",
+        "120",
+    ]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let record = std::fs::read_to_string(&path_cli).expect("report written");
+    assert!(
+        record.matches("\"memory_metric\": \"footprint\"").count() >= 3,
+        "cli footprint overrides env rss: {}",
+        record
+    );
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&path_cli);
+}
+
+#[test]
+fn rss_watchdog_terminates_a_memory_hog_and_records_both_samples() {
+    let path = temp_path("report-watchdog-rss");
+    let path_text = path.to_str().expect("path").to_string();
+    let started = Instant::now();
+    let output = run(&[
+        "--memory-metric",
+        "rss",
+        "--memory-limit",
+        "32MiB",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "alloc-mb",
+        "96",
+        "5000",
+    ]);
+    let elapsed = started.elapsed();
+    assert_eq!(
+        output.status.code(),
+        Some(70),
+        "stderr: {}",
+        stderr(&output)
+    );
+    let text = stderr(&output);
+    assert!(text.contains("RES-E-MEMORY-QUOTA"), "stderr: {}", text);
+    assert!(text.contains("metric=rss"), "stderr: {}", text);
+    assert!(
+        elapsed < Duration::from_secs(4),
+        "rss watchdog did not stop the allocation in time: {:?}",
+        elapsed
+    );
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.matches("\"memory_metric\": \"rss\"").count() >= 3,
+        "report metric rss: {}",
+        record
+    );
+    let watchdog = report_block(&record, "\"watchdog\": {", "\"result\": {");
+    assert!(watchdog.contains("\"triggered\": true"), "{}", watchdog);
+    assert!(watchdog.contains("\"kind\": \"memory\""), "{}", watchdog);
+    let observed = report_number(watchdog, "observed_bytes").expect("observed bytes");
+    let resident = report_number(watchdog, "resident_bytes").expect("trigger resident");
+    let footprint = report_number(watchdog, "footprint_bytes").expect("trigger footprint");
+    assert!(observed > 32 * 1024 * 1024, "observed {}", observed);
+    assert_eq!(
+        observed, resident,
+        "rss selection observes the resident sample: {}",
+        watchdog
+    );
+    assert!(footprint > 0, "footprint sample at trigger: {}", footprint);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn memory_metric_invalid_values_are_usage_errors() {
+    for args in [
+        vec!["--memory-metric", "bogus", probe()],
+        vec!["--memory-metric", probe()],
+        vec![
+            "--memory-metric",
+            "rss",
+            "--memory-metric",
+            "footprint",
+            probe(),
+        ],
+    ] {
+        let output = run(&args);
+        assert_eq!(output.status.code(), Some(2), "argv {:?}", args);
+        assert!(
+            stderr(&output).contains("RES-E-USAGE"),
+            "argv {:?}: {}",
+            args,
+            stderr(&output)
+        );
+    }
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command
+        .env(ENV_MEMORY_METRIC, "resident")
+        .args([probe(), "hello"]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("RES-E-USAGE")
+            && stderr(&output).contains("THEMIS_RESOURCE_MEMORY_METRIC"),
+        "stderr: {}",
+        stderr(&output)
+    );
 }
 
 #[test]

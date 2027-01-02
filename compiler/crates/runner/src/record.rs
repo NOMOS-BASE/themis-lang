@@ -11,7 +11,7 @@ use std::path::Path;
 use crate::detect::Detected;
 use crate::error::RunnerError;
 use crate::policy::{
-    allocation_capacity_bytes, overhead_reserve_bytes, Effective, Requested,
+    allocation_capacity_bytes, overhead_reserve_bytes, Effective, MemoryMetric, Requested,
     DEFAULT_CPU_RATE_PERCENT, FALLBACK_MEMORY, FIXED_THREADS, MAX_JOBS, MAX_TASKS_HARD,
     MAX_THREADS_HARD, MIN_RUNTIME_MEMORY, PERCENT,
 };
@@ -23,7 +23,13 @@ pub const RECORD_KIND: &str = "runtime_resources";
 pub struct ChildFacts {
     pub exit_code: Option<i32>,
     pub signal: Option<i32>,
+    /// Peak of the selected watchdog memory metric (legacy `peak_rss_bytes`
+    /// field; footprint by default on macOS, resident when rss is selected).
     pub peak_rss_bytes: Option<u64>,
+    /// Peak resident size (`ri_resident_size` on macOS, `VmRSS` on Linux).
+    pub resident_bytes: Option<u64>,
+    /// Peak physical footprint (`ri_phys_footprint` on macOS; `VmRSS` on Linux).
+    pub footprint_bytes: Option<u64>,
     pub cpu_us: Option<u64>,
     pub wall_us: u64,
 }
@@ -32,7 +38,13 @@ pub struct ChildFacts {
 pub struct WatchdogFacts {
     pub triggered: bool,
     pub kind: &'static str,
+    /// Metric the wrapper used for the memory comparison and `observed_bytes`.
+    pub memory_metric: MemoryMetric,
+    /// Selected-metric sample at trigger (legacy `observed_bytes` field).
     pub observed_bytes: Option<u64>,
+    /// Resident and footprint samples at trigger, when available.
+    pub resident_bytes: Option<u64>,
+    pub footprint_bytes: Option<u64>,
     pub observed_cpu_us: Option<u64>,
 }
 
@@ -124,6 +136,11 @@ pub fn render(record: &RunRecord<'_>) -> String {
             escape(message)
         ));
     }
+    let requested_metric = match record.requested.memory_metric {
+        Some(metric) => escape(metric.as_str()),
+        None => "\"auto\"".to_string(),
+    };
+    let effective_metric = escape(record.effective.memory_metric.as_str());
     let limits = format!(
         "{{\n    \"percent\": {},\n    \"max_jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"fixed_threads\": {},\n    \"min_runtime_memory_bytes\": {},\n    \"fallback_memory_bytes\": {},\n    \"cpu_rate_default_percent\": {},\n    \"overhead_reserve_bytes\": {},\n    \"allocation_capacity_bytes\": {}\n  }}",
         PERCENT,
@@ -138,7 +155,7 @@ pub fn render(record: &RunRecord<'_>) -> String {
         allocation_capacity_bytes(record.effective.memory_limit_bytes)
     );
     format!(
-        "{{\n  \"schema_version\": {},\n  \"record_kind\": {},\n  \"tool\": {},\n  \"version\": {},\n  \"policy\": {},\n  \"requested\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {}\n  }},\n  \"effective\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {}\n  }},\n  \"detected\": {},\n  \"limits\": {},\n  \"program\": {},\n  \"argc\": {},\n  \"events\": [\n{}\n  ],\n  \"child\": {{\n    \"exit_code\": {},\n    \"signal\": {},\n    \"peak_rss_bytes\": {},\n    \"cpu_us\": {},\n    \"wall_us\": {}\n  }},\n  \"watchdog\": {{\n    \"triggered\": {},\n    \"kind\": {},\n    \"observed_bytes\": {},\n    \"observed_cpu_us\": {}\n  }},\n  \"result\": {{\n    \"exit_status\": {},\n    \"code\": {}\n  }}\n}}\n",
+        "{{\n  \"schema_version\": {},\n  \"record_kind\": {},\n  \"tool\": {},\n  \"version\": {},\n  \"policy\": {},\n  \"requested\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {}\n  }},\n  \"effective\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {}\n  }},\n  \"detected\": {},\n  \"limits\": {},\n  \"program\": {},\n  \"argc\": {},\n  \"events\": [\n{}\n  ],\n  \"child\": {{\n    \"exit_code\": {},\n    \"signal\": {},\n    \"peak_rss_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"cpu_us\": {},\n    \"wall_us\": {}\n  }},\n  \"watchdog\": {{\n    \"triggered\": {},\n    \"kind\": {},\n    \"memory_metric\": {},\n    \"observed_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"observed_cpu_us\": {}\n  }},\n  \"result\": {{\n    \"exit_status\": {},\n    \"code\": {}\n  }}\n}}\n",
         escape(RECORD_SCHEMA_VERSION),
         escape(RECORD_KIND),
         escape(record.tool),
@@ -150,12 +167,14 @@ pub fn render(record: &RunRecord<'_>) -> String {
         requested_number(record.requested.memory_limit_bytes),
         requested_number(record.requested.cpu_budget_us),
         requested_number(record.requested.cpu_rate_percent),
+        requested_metric,
         record.effective.jobs,
         record.effective.max_tasks,
         record.effective.max_threads,
         record.effective.memory_limit_bytes,
         record.effective.cpu_budget_us,
         record.effective.cpu_rate_percent,
+        effective_metric,
         detected_json(record.detected),
         limits,
         escape(&record.program),
@@ -164,11 +183,16 @@ pub fn render(record: &RunRecord<'_>) -> String {
         opt_signed(record.child.exit_code.map(|value| value as i64)),
         opt_signed(record.child.signal.map(|value| value as i64)),
         opt_num(record.child.peak_rss_bytes),
+        opt_num(record.child.resident_bytes),
+        opt_num(record.child.footprint_bytes),
         opt_num(record.child.cpu_us),
         record.child.wall_us,
         record.watchdog.triggered,
         escape(record.watchdog.kind),
+        escape(record.watchdog.memory_metric.as_str()),
         opt_num(record.watchdog.observed_bytes),
+        opt_num(record.watchdog.resident_bytes),
+        opt_num(record.watchdog.footprint_bytes),
         opt_num(record.watchdog.observed_cpu_us),
         record.exit_status,
         match record.code {
@@ -218,6 +242,7 @@ mod tests {
         let requested = Requested {
             jobs: Some(4),
             memory_limit_bytes: Some(1024 * 1024 * 1024),
+            memory_metric: Some(MemoryMetric::Rss),
             ..Requested::default()
         };
         let effective = Effective {
@@ -227,6 +252,7 @@ mod tests {
             memory_limit_bytes: 1024 * 1024 * 1024,
             cpu_budget_us: 0,
             cpu_rate_percent: 85,
+            memory_metric: MemoryMetric::Rss,
         };
         let events = vec![("RES-W-MEMORY-CLAMPED", "clamped \"message\"".to_string())];
         let record = RunRecord {
@@ -243,10 +269,15 @@ mod tests {
                 exit_code: Some(0),
                 signal: None,
                 peak_rss_bytes: Some(1000),
+                resident_bytes: Some(1000),
+                footprint_bytes: Some(2500),
                 cpu_us: Some(2000),
                 wall_us: 3000,
             },
-            watchdog: WatchdogFacts::default(),
+            watchdog: WatchdogFacts {
+                memory_metric: MemoryMetric::Rss,
+                ..WatchdogFacts::default()
+            },
             exit_status: 0,
             code: None,
         };
@@ -255,6 +286,9 @@ mod tests {
         assert!(json.contains("\"schema_version\": \"1.0\""));
         assert!(json.contains("\"jobs\": 4"));
         assert!(json.contains("\"memory_limit_bytes\": 1073741824"));
+        assert!(json.contains("\"memory_metric\": \"rss\""), "{}", json);
+        assert!(json.contains("\"resident_bytes\": 1000"), "{}", json);
+        assert!(json.contains("\"footprint_bytes\": 2500"), "{}", json);
         assert!(json.contains("clamped \\\"message\\\""));
         assert!(json.contains("\"exit_status\": 0"));
         assert!(!json.contains("not valid"));

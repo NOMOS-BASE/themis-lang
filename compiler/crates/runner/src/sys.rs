@@ -8,6 +8,8 @@
 
 use std::sync::atomic::{AtomicI32, Ordering};
 
+use crate::policy::MemoryMetric;
+
 pub const SIGINT: i32 = 2;
 pub const SIGKILL: i32 = 9;
 pub const SIGTERM: i32 = 15;
@@ -17,12 +19,35 @@ pub const SIGXCPU: i32 = 24;
 static RECEIVED: AtomicI32 = AtomicI32::new(0);
 
 /// A watchdog sample of one direct child process.
+///
+/// On macOS `resident_bytes` is `ri_resident_size` and `footprint_bytes` is
+/// `ri_phys_footprint` from `proc_pid_rusage(RUSAGE_INFO_V4)`. On Linux both
+/// are `VmRSS` from `/proc/<pid>/status`. Other targets return `None`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ChildSample {
-    /// Resident/footprint bytes when the platform exposes a live sample.
-    pub rss_bytes: Option<u64>,
+    /// Resident size bytes, when the platform exposes a live sample.
+    pub resident_bytes: Option<u64>,
+    /// Physical footprint bytes (Linux: VmRSS), when exposed.
+    pub footprint_bytes: Option<u64>,
     /// User + system CPU time in microseconds across the child's threads.
     pub cpu_us: Option<u64>,
+}
+
+impl ChildSample {
+    /// Memory sample selected by the wrapper's `--memory-metric`.
+    ///
+    /// `rss` uses resident size only. `footprint` uses physical footprint and
+    /// falls back to resident size when footprint is unavailable or zero,
+    /// preserving the pre-metric watchdog behavior.
+    pub fn memory_bytes(&self, metric: MemoryMetric) -> Option<u64> {
+        match metric {
+            MemoryMetric::Rss => self.resident_bytes,
+            MemoryMetric::Footprint => self
+                .footprint_bytes
+                .filter(|bytes| *bytes > 0)
+                .or(self.resident_bytes),
+        }
+    }
 }
 
 pub fn signal_name(signal: i32) -> &'static str {
@@ -242,7 +267,8 @@ mod sample {
         let resident = read_u64(&info.raw, 64);
         let footprint = read_u64(&info.raw, 72);
         ChildSample {
-            rss_bytes: Some(if footprint > 0 { footprint } else { resident }),
+            resident_bytes: Some(resident),
+            footprint_bytes: Some(footprint),
             cpu_us: Some(user_ns.saturating_add(system_ns) / 1_000),
         }
     }
@@ -266,7 +292,9 @@ mod sample {
                         .next()
                         .and_then(|v| v.parse::<u64>().ok())
                     {
-                        sample.rss_bytes = Some(kib.saturating_mul(1024));
+                        let bytes = kib.saturating_mul(1024);
+                        sample.resident_bytes = Some(bytes);
+                        sample.footprint_bytes = Some(bytes);
                     }
                 }
             }
@@ -299,13 +327,17 @@ mod sample {
 
 pub use sample::sample_child;
 
-/// Sample the current process's live resident/footprint memory in bytes.
-///
-/// macOS uses `proc_pid_rusage(RUSAGE_INFO_V4)` physical footprint (resident
-/// fallback); Linux reads `VmRSS` from `/proc/self/status`. Other targets
-/// return `None`, so the compiler watchdog is inactive there.
+/// Sample the current process's live memory in bytes for the compiler
+/// watchdog. macOS uses `proc_pid_rusage(RUSAGE_INFO_V4)` physical footprint
+/// with resident fallback (the pre-metric default); Linux reads `VmRSS` from
+/// `/proc/self/status`. Other targets return `None`, so the compiler watchdog
+/// is inactive there.
 pub fn sample_self_rss() -> Option<u64> {
-    sample_child(std::process::id()).rss_bytes
+    let sample = sample_child(std::process::id());
+    sample
+        .footprint_bytes
+        .filter(|bytes| *bytes > 0)
+        .or(sample.resident_bytes)
 }
 
 #[cfg(test)]
@@ -318,6 +350,43 @@ mod tests {
         assert_eq!(signal_name(SIGTERM), "SIGTERM");
         assert_eq!(signal_name(SIGKILL), "SIGKILL");
         assert_eq!(signal_name(SIGXCPU), "SIGXCPU");
+    }
+
+    #[test]
+    fn memory_metric_selects_resident_or_footprint_with_footprint_fallback() {
+        let sample = ChildSample {
+            resident_bytes: Some(100),
+            footprint_bytes: Some(250),
+            cpu_us: None,
+        };
+        assert_eq!(sample.memory_bytes(MemoryMetric::Rss), Some(100));
+        assert_eq!(sample.memory_bytes(MemoryMetric::Footprint), Some(250));
+        let zero_footprint = ChildSample {
+            resident_bytes: Some(100),
+            footprint_bytes: Some(0),
+            cpu_us: None,
+        };
+        assert_eq!(
+            zero_footprint.memory_bytes(MemoryMetric::Footprint),
+            Some(100)
+        );
+        let rss_only = ChildSample {
+            resident_bytes: Some(100),
+            footprint_bytes: None,
+            cpu_us: None,
+        };
+        assert_eq!(rss_only.memory_bytes(MemoryMetric::Footprint), Some(100));
+        let none = ChildSample::default();
+        assert_eq!(none.memory_bytes(MemoryMetric::Rss), None);
+        assert_eq!(none.memory_bytes(MemoryMetric::Footprint), None);
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn live_sample_exposes_both_resident_and_footprint() {
+        let sample = sample_child(std::process::id());
+        assert!(sample.resident_bytes.is_some(), "resident sample missing");
+        assert!(sample.footprint_bytes.is_some(), "footprint sample missing");
     }
 
     #[test]

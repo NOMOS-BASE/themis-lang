@@ -142,7 +142,7 @@ checks and low-cap/soak stress remain R3.
 | Accounted bytes | Bytes currently charged against the quota: live default-heap and arena allocations, live host buffers, output-sink buffers and explicitly charged runtime bulk buffers. |
 | Allocation capacity | `B - overhead_reserve`; the maximum accounted bytes. |
 | Implicit fail-fast | A controlled runtime termination (not an abort, not a signal) with a diagnostic on stderr and a dedicated exit status (70 memory, 71 CPU). |
-| Wrapper watchdog | The `themis-run` parent process sampling the application's footprint/CPU and terminating it as a backstop when the runtime does not fail fast itself. |
+| Wrapper watchdog | The `themis-run` parent process sampling the application's memory (resident and footprint; the selected metric defaults to footprint) and CPU, and terminating it as a backstop when the runtime does not fail fast itself. |
 
 Tiers:
 
@@ -293,6 +293,7 @@ application, not the wrapper). `--` ends runner options explicitly.
 | `--tasks N`, `--tasks=N` | 1..=4096 or `auto` | Maximum live task handles (running + waiting). Default `jobs + max(64, 4 * jobs)`; the task scheduler's queue capacity is `max_tasks - jobs` |
 | `--threads N`, `--threads=N` | 3..=4096 or `auto` | Maximum runtime-created OS threads including workers and `FIXED_THREADS`; must be at least `jobs + 2` when both are explicit. Default `jobs + 2` |
 | `--memory-limit SIZE`, `--memory-limit=SIZE` | size or `auto` | Memory budget `B`: bare integer = MiB; suffixes `MB` (10^6), `MiB` (2^20), `GB` (10^9), `GiB` (2^30), case-insensitive; digits only, no sign, fraction, underscore, exponent or internal space; checked overflow |
+| `--memory-metric METRIC`, `--memory-metric=METRIC` | `rss` or `footprint` | Watchdog memory sample: `footprint` (default, application safety) or `rss` (resident size); sets the comparison metric, not the budget |
 | `--cpu-budget TIME`, `--cpu-budget=TIME` | duration or `auto` | Absolute total CPU-time budget: integer with `ms`, `s`, `m` or `h`; bare integer = milliseconds; `auto` or omitted = no absolute cap |
 | `--cpu-rate PERCENT`, `--cpu-rate=PERCENT` | 1..=100 or `auto` | Cooperative CPU-time rate ceiling as percent of total online cores; default 85 |
 | `--resource-config FILE` | path | Flat JSON config with lower precedence than flags and environment |
@@ -303,10 +304,11 @@ application, not the wrapper). `--` ends runner options explicitly.
 
 Rules:
 
-- `--jobs`, `--tasks`, `--threads`, `--memory-limit`, `--cpu-budget` and
-  `--cpu-rate` may each appear once; duplicates are `RES-E-USAGE-DUPLICATE`
-  (exit 2), including `=auto` followed by a number. `-j` and `--jobs` count as
-  the same knob.
+- `--jobs`, `--tasks`, `--threads`, `--memory-limit`, `--memory-metric`,
+  `--cpu-budget` and `--cpu-rate` may each appear once; duplicates are
+  `RES-E-USAGE-DUPLICATE` (exit 2), including `=auto` followed by a number. `-j`
+  and `--jobs` count as the same knob. An invalid or missing `--memory-metric`
+  value is `RES-E-USAGE` (exit 2).
 - `auto` on the command line overrides lower-precedence sources with the
   automatic policy. An explicit `auto` therefore suppresses an ambient
   environment value or config value for that knob.
@@ -346,6 +348,15 @@ runs.
 Memory in the environment is an exact byte count (decimal digits), not a
 unit-suffixed command-line size; this avoids the bare-integer-means-MiB
 ambiguity for a value the wrapper already computed.
+
+**Wrapper-only memory metric input.** `THEMIS_RESOURCE_MEMORY_METRIC=rss|footprint`
+(inherited ambient environment, case-insensitive; empty/`auto` means unset) is
+also read by the wrapper as the lower-precedence equivalent of
+`--memory-metric` (flags override env; config key `memory_metric` is lower
+again). It is a wrapper watchdog selector, not one of the nine runtime contract
+variables: the wrapper does not write it to the child (it still strips inherited
+`THEMIS_RESOURCE_*` values), and the effective metric is reported in the run
+record. An invalid value is `RES-E-USAGE` (exit 2).
 
 Example (10 logical CPUs, 12 GiB available of 16 GiB, no flags):
 
@@ -395,6 +406,7 @@ trailing content are `RES-E-CONFIG` (exit 2). Keys are optional:
 | `max_tasks` | integer 1..=4096 or `"auto"` | `--tasks` |
 | `max_threads` | integer 3..=4096 or `"auto"` | `--threads` |
 | `memory_limit` | string size (`"2GiB"`, `"512MB"`) or integer MiB, or `"auto"` | `--memory-limit` |
+| `memory_metric` | `"rss"`, `"footprint"`, or `"auto"` | `--memory-metric` |
 | `cpu_budget` | duration string (`"30s"`, `"500ms"`, `"2m"`) or `"auto"` | `--cpu-budget` |
 | `cpu_rate_percent` | integer 1..=100 or `"auto"` | `--cpu-rate` |
 
@@ -415,8 +427,12 @@ Precedence, highest first:
 4. the automatic policy of section 2.
 
 The wrapper computes the effective values and writes the complete contract to
-the child, so the runtime never has to re-merge lower layers. Validation is the
-same at every layer: range and format errors are usage errors (exit 2); a
+the child, so the runtime never has to re-merge lower layers. The watchdog
+memory metric follows the same precedence (flag, ambient env, config, default
+`footprint`) but is not exported as a child contract variable and does not by
+itself make the report `policy` marker `explicit` (the policy marker continues
+to mean that a resource limit came from a flag, env value or config). Validation
+is the same at every layer: range and format errors are usage errors (exit 2); a
 derived budget below 16 MiB, or an explicit budget that clamps to `H` below
 16 MiB, is `RES-E-MEMORY-TOO-LOW` (exit 70); explicit memory above `H` clamps
 with `RES-W-MEMORY-CLAMPED`; auto jobs clamped to fit an explicit thread count
@@ -772,9 +788,12 @@ observed and configured microseconds.
 
 The wrapper watchdog prints the same code family from the parent side:
 `themis-run: RES-E-MEMORY-QUOTA: application exceeded the memory budget of
-... bytes (observed footprint ... bytes); terminated by the wrapper watchdog`.
-The runtime is expected to fire first; the wrapper line means the runtime did
-not (or could not) and is evidence of a quota or accounting gap.
+... bytes (metric=footprint observed=... bytes; resident=... bytes,
+footprint=... bytes); terminated by the wrapper watchdog`. The selected metric
+is named (`footprint` by default or `rss` with `--memory-metric rss`), and both
+resident and footprint samples are included so a footprint/RSS divergence is
+visible. The runtime is expected to fire first; the wrapper line means the
+runtime did not (or could not) and is evidence of a quota or accounting gap.
 
 ### 5.4 CPU budget and rate
 
@@ -902,16 +921,23 @@ preserves 72 if an application returns it.
    its budget, or CPU exceeds the absolute budget, it triggers the same
    fail-fast. This is best effort; the wrapper watchdog is independent of it.
 5. **Wrapper watchdog and OS backstop.** `themis-run` samples the direct
-   child's footprint (macOS `proc_pid_rusage` physical footprint; Linux
-   `/proc/<pid>/status` `VmRSS`) every 20 ms and terminates the application
-   process group (SIGTERM, then SIGKILL after 150 ms) when the footprint
-   exceeds `B + max(32 MiB, B / 10)`, or when sampled CPU exceeds
-   `cpu_budget_us + 250 ms`; memory termination maps to exit 70, CPU to 71.
-   `RLIMIT_CPU` (one-second granularity) is set on the child when an absolute
-   CPU budget is configured. `RLIMIT_AS` is not set by default: on macOS it is
-   a poor proxy for unified/compressed memory and can turn a quota failure into
-   an abort; it remains an optional future Linux backstop. The wrapper samples
-   the direct child only.
+   child's resident size and physical footprint every 20 ms (macOS
+   `proc_pid_rusage(RUSAGE_INFO_V4)`: `ri_resident_size` and
+   `ri_phys_footprint`; Linux `/proc/<pid>/status` `VmRSS` for both) and
+   terminates the application process group (SIGTERM, then SIGKILL after
+   150 ms) when the **selected metric** exceeds `B + max(32 MiB, B / 10)`, or
+   when sampled CPU exceeds `cpu_budget_us + 250 ms`; memory termination maps
+   to exit 70, CPU to 71. The default metric is `footprint` (application
+   safety); `--memory-metric rss` selects `ri_resident_size` for cases where
+   macOS `phys_footprint` is much larger than RSS (the Option A C0' false-kill
+   case in section 7). Both samples are still recorded in the run record
+   (`child.resident_bytes`/`footprint_bytes` and `watchdog.*`), and the selected
+   metric is named in the report and diagnosis. `RLIMIT_CPU` (one-second
+   granularity) is set on the child when an absolute CPU budget is configured.
+   `RLIMIT_AS` is not set by default: on macOS it is a poor proxy for
+   unified/compressed memory and can turn a quota failure into an abort; it
+   remains an optional future Linux backstop. The wrapper samples the direct
+   child only; selecting RSS does not widen that scope.
 6. **OS limits inherited from the environment.** A cgroup memory limit or an
    external `ulimit` still applies; the runtime detects cgroup limits for its
    policy and does not try to raise or bypass them.
@@ -1014,13 +1040,16 @@ What is implemented now:
 - `policy.rs`: the exact formulas of section 2.2, range validation, clamps and
   warnings, size and duration parsers, golden jobs table, memory formula,
   fallbacks, thread/task cross-checks and overhead reserve.
-- `env.rs`: the nine `THEMIS_RESOURCE_*` names, ambient snapshot reading and
-  validation, effective pair rendering, removal of stale contract values and
-  scheduler alias emission (`THEMIS_RUNTIME_WORKERS`, `_TASK_QUEUE`,
-  `_TASK_MEMORY`).
+- `env.rs`: the nine `THEMIS_RESOURCE_*` runtime contract names plus the
+  wrapper-only ambient `THEMIS_RESOURCE_MEMORY_METRIC` selector, ambient
+  snapshot reading and validation, effective pair rendering, removal of stale
+  contract values and scheduler alias emission (`THEMIS_RUNTIME_WORKERS`,
+  `_TASK_QUEUE`, `_TASK_MEMORY`).
 - `flags.rs`: the section 3.1 grammar, pass-through rule, `--`, duplicates,
-  `auto` presence semantics, help/version and exit-2 validation errors.
-- `config.rs`: flat JSON parser, the six keys, unknown-key and shape rejection.
+  `auto` presence semantics, `--memory-metric rss|footprint`, help/version and
+  exit-2 validation errors.
+- `config.rs`: flat JSON parser, the seven keys (including `memory_metric`),
+  unknown-key and shape rejection.
 - `record.rs`: `themis.runtime_resources.v1` rendering and writing (`-` to
   stderr).
 - `run.rs`: precedence merge (flags, environment, config, policy), spawning in
@@ -1028,7 +1057,9 @@ What is implemented now:
   mapping, signal forwarding, watchdog, report writing.
 - `sys.rs`: Unix signal handling/forwarding, `RLIMIT_CPU` child setup, child
   sampling (`proc_pid_rusage` `RUSAGE_INFO_V4` on macOS: user time at offset
-  16, system time at 24, resident size at 64, footprint at 72; Linux `/proc`).
+  16, system time at 24, resident size at 64, footprint at 72; Linux `/proc`
+  `VmRSS` for both fields), and the selected-metric helper (footprint with
+  resident fallback when footprint is zero/unavailable; RSS uses resident only).
 
 Measured on the reference machine (10 logical CPUs, 16 GiB): the default is 8
 workers, 10 threads, 72 live-task capacity, `min(available, 13.6 GiB)` memory,
@@ -1040,7 +1071,17 @@ Wrapper limits and choices worth stating:
 
 - **Memory watchdog on macOS** `proc_pid_rusage` footprint works in the
   reference environment (a 96 MiB allocation under a 32 MiB budget is killed
-  with status 70 and `RES-E-MEMORY-QUOTA`). The CPU fields of
+  with status 70 and `RES-E-MEMORY-QUOTA`). The default footprint metric is
+  preserved for application safety. Because `phys_footprint` can be ~2-3x RSS
+  on the Option A C0' compiler (about 4.06 GB footprint vs 1.26 GB RSS; the
+  hard ceiling also clamps a 4096 MB request to the machine ceiling), a run
+  that must be capped by resident memory uses `--memory-metric rss` (or
+  `THEMIS_RESOURCE_MEMORY_METRIC=rss`). The watchdog then compares
+  `ri_resident_size` against the same `B + max(32 MiB, B / 10)` threshold and
+  reports both resident and footprint in the run record. Selecting RSS does not
+  change the budget, clamp, exit statuses or sampling scope; it only switches
+  which of the two samples is compared and used for `observed_bytes`/
+  `peak_rss_bytes`. The CPU fields of
   `proc_pid_rusage` on the reference macOS environment report far less CPU time
   than `wait4`/`getrusage` (a busy 800 ms probe reads about 16 ms of
   `ri_user_time`), so the wrapper does not rely on live rusage CPU for its CPU
@@ -1059,6 +1100,37 @@ Wrapper limits and choices worth stating:
   runtime's explicit allocator APIs still behave as they do today. The wrapper
   tests prove the wrapper contract, not host-runtime enforcement.
 
+**Option A C0' -> C1 and C1 -> C2 at RSS caps (task-119).** On the recorded
+host the current hard ceiling is about 3.51 GB (the value is host/load
+dependent; check `--verbose` or the resource report), so `--memory-limit
+4096MiB` clamps while 2560 and 3072 MiB fit below the ceiling. Build the seed
+with stage0/clang (not itself a guarded C1 run), then wrap the compiles with
+`--memory-metric rss`; emitted targets are mode 0644, so `chmod 0755` before
+executing C1:
+
+```sh
+python3 scripts/build_option_a_compiler.py --out-dir /tmp/themis-option-a-compiler
+mkdir -p /tmp/task119-option-a
+
+# C0' -> C1 at RSS cap 2560 MiB (or 3072 MiB)
+themis-run --memory-metric rss --memory-limit 2560MiB \
+  --resource-report /tmp/task119-option-a/c0-to-c1.resources.json \
+  /tmp/themis-option-a-compiler/option-a-compiler compile \
+  selfhost/selfcontained/option_a/compiler.themis -o /tmp/task119-option-a/C1.macho
+
+# C1 -> C2 at RSS cap 3072 MiB
+chmod 0755 /tmp/task119-option-a/C1.macho
+themis-run --memory-metric rss --memory-limit 3072MiB \
+  --resource-report /tmp/task119-option-a/c1-to-c2.resources.json \
+  /tmp/task119-option-a/C1.macho compile \
+  selfhost/selfcontained/option_a/compiler.themis -o /tmp/task119-option-a/C2.macho
+```
+
+Use `./compiler/target/release/themis-run` if the binary is not on `PATH`, and
+substitute `3072MiB` for `2560MiB` in the first command for the higher C0' cap.
+The footprint default remains unchanged for application launches; these Option A
+runs opt into RSS explicitly.
+
 ## 8. Records and observability
 
 ### 8.1 `themis.runtime_resources.v1`
@@ -1068,16 +1140,29 @@ writes it to standard error. It is run evidence, not application output and not
 build provenance. It is not embedded in an artifact and is not reproducible
 between runs.
 
-Top-level fields (draft schema 1.0): `schema_version`, `record_kind`
-(`runtime_resources`), `tool`, `version`, `policy` (`auto` or `explicit`),
-`requested` (each knob `auto` or its normalized value), `effective`, `detected`
-(detection source, cores total/usable/affinity, cgroup quota, total/available
-RAM, page size, load average, swap used), `limits` (fixed policy constants:
-percent, hard maxima, minimum memory, fallback memory, overhead reserve and
-allocation capacity for the effective budget), `program` and `argc` (not the
-argument strings), `events` (warnings and wrapper events), `child` (exit code,
-signal, peak RSS, CPU microseconds, wall microseconds), `watchdog` (triggered,
-kind, observed bytes/CPU) and `result` (exit status, code).
+Top-level fields (draft schema 1.0; the memory-metric fields below are
+additive within that draft, so `schema_version` stays `"1.0"`):
+`schema_version`, `record_kind` (`runtime_resources`), `tool`, `version`,
+`policy` (`auto` or `explicit`), `requested` (each knob `auto` or its normalized
+value, including `memory_metric`: `auto`, `rss` or `footprint`), `effective`
+(including the selected `memory_metric`), `detected` (detection source, cores
+total/usable/affinity, cgroup quota, total/available RAM, page size, load
+average, swap used), `limits` (fixed policy constants: percent, hard maxima,
+minimum memory, fallback memory, overhead reserve and allocation capacity for
+the effective budget), `program` and `argc` (not the argument strings), `events`
+(warnings and wrapper events), `child` (exit code, signal, `peak_rss_bytes`,
+`resident_bytes`, `footprint_bytes`, CPU microseconds, wall microseconds),
+`watchdog` (triggered, kind, `memory_metric`, `observed_bytes`,
+`resident_bytes`, `footprint_bytes`, CPU microseconds) and `result` (exit
+status, code).
+
+`child.peak_rss_bytes` is kept for compatibility: it is the peak of the
+**selected** metric (footprint by default on macOS; resident when
+`--memory-metric rss`). `child.resident_bytes` and `child.footprint_bytes` are
+the independent peaks of both samples. `watchdog.observed_bytes` is the selected
+metric sample at trigger; `watchdog.resident_bytes`/`footprint_bytes` are both
+samples at trigger (null when not triggered or unavailable). `memory_metric` is
+the selected metric in `requested`, `effective` and `watchdog`.
 
 The record deliberately omits argument strings, environment values other than
 the effective contract, and source bytes. It is safe to attach to a CI artifact
@@ -1089,7 +1174,7 @@ when a team wants to see which limits a run used.
   diagnostics it emits for its own refusals, watchdog terminations, forwarded
   signals (record event only) and unmapped application signals. With
   `--verbose` it prints one line before starting:
-  `themis-run: resources policy=auto jobs=8 tasks=72 threads=10 memory_bytes=... cpu_rate=85 cpu_budget_us=0`.
+  `themis-run: resources policy=auto jobs=8 tasks=72 threads=10 memory_bytes=... memory_metric=footprint cpu_rate=85 cpu_budget_us=0`.
 - The runtime's fail-fast diagnostic is one line on stderr in the
   `themis-runtime: RES-E-...: ...` form of section 5.3. An application's own
   stderr is untouched.
@@ -1418,19 +1503,21 @@ The registry is not an application runtime and has no part in this design.
 
 ### 10.1 Wrapper tests implemented now
 
-`compiler/crates/runner/src/*` unit tests (35 at the time of writing):
+`compiler/crates/runner/src/*` unit tests (53 at the time of writing):
 detection parsers (`parse_cpu_list`, `parse_cpu_max`, cgroup v1 CPU quota,
 `parse_meminfo` with and without `MemAvailable`, memory limits and cgroup path),
 live detection bounds, policy golden jobs table (1..64 totals, usable/quota
 reductions, hard cap), memory formula, explicit override and hard-ceiling clamp,
 minimum refusals, threads/jobs/tasks cross-checks, fallback, size/duration
-parsers, overhead reserve, environment snapshot parsing and malformed values,
-effective pairs covering all nine variables, flag parsing (pass-through after
-program, `--`, duplicates, `auto` presence, validation codes, help/version),
-config parsing (all keys, integer MiB, unknown keys and nested shapes), record
-rendering, and run merge precedence.
+parsers, overhead reserve, environment snapshot parsing and malformed values
+(including the wrapper-only `THEMIS_RESOURCE_MEMORY_METRIC` selector), effective
+pairs covering all nine contract variables, flag parsing (pass-through after
+program, `--`, duplicates, `auto` presence, `--memory-metric`, validation codes,
+help/version), config parsing (all keys including `memory_metric`, integer MiB,
+unknown keys and nested shapes), record rendering (resident/footprint/metric
+fields), memory-metric selection and fallback, and run merge precedence.
 
-`compiler/crates/runner/tests/runner.rs` black-box tests (16 at the time of
+`compiler/crates/runner/tests/runner.rs` black-box tests (20 at the time of
 writing) against `themis-run-probe`:
 
 - explicit flags reach the child; arguments after the program are not parsed;
@@ -1449,7 +1536,14 @@ writing) against `themis-run-probe`:
 - report write failure is `RES-E-IO`, exit 1;
 - missing program is `RES-E-SPAWN`, exit 127;
 - memory watchdog kills a 96 MiB allocation under a 32 MiB budget with exit 70
-  and `RES-E-MEMORY-QUOTA` in well under the allocation hold time;
+  and `RES-E-MEMORY-QUOTA` in well under the allocation hold time (default
+  footprint metric preserved);
+- the report records both `resident_bytes`/`footprint_bytes`, the selected
+  `memory_metric` in requested/effective/watchdog, and the legacy
+  `peak_rss_bytes` tracks the selected metric; env and CLI precedence reach the
+  report; `--memory-metric rss` watchdog terminates a 96 MiB allocation under a
+  32 MiB budget and records both samples at trigger; invalid flag/env values
+  exit 2;
 - CPU watchdog/`RLIMIT_CPU` backstop kills a busy loop under a 100 ms budget
   with exit 71 and `RES-E-CPU-BUDGET`;
 - SIGINT is forwarded and the wrapper exits 130;
@@ -1702,7 +1796,12 @@ host-runtime slot after GO).**
   `RLIMIT_CPU` backstop; it is not a preemptive hard cap. CPU rate is
   cooperative.
 - The memory watchdog samples the direct child only; descendants and child
-  processes started by the application are outside the parent quota.
+  processes started by the application are outside the parent quota. The
+  default metric remains footprint; `--memory-metric rss` is an explicit opt-in
+  for comparisons where footprint is much larger than resident memory. RSS is
+  not a complete memory figure (it excludes compressed/other footprint
+  components and can under-report the process's physical-memory cost), so the
+  footprint default stays the safer application guard.
 - The wrapper does not make allocations outside the runtime tracker obey the
   memory budget below the watchdog threshold: Rust `Vec`/`String` growth inside
   the runtime, VM, post and distributed interpreters and unaccounted internals
@@ -1735,6 +1834,7 @@ host-runtime slot after GO).**
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
 | Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | **implemented in R1**: fail fast with `RES-E-ALLOCATION-FAILED` and exit 70 for generated-code misuse; checked callers get negative statuses (-1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator), never exit | host-runtime and ABI owners (done) |
 | CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | **implemented in R2**: in-process `getrusage` primary with `CLOCK_PROCESS_CPUTIME_ID` fallback, 10 ms cached host-call refresh, 50 ms monitor, one-second `RLIMIT_CPU` wrapper backstop, 1..=5 ms rate sleep steps with a 100 ms per-checkpoint catch-up cap | runtime and wrapper owners (implemented) |
+| Wrapper watchdog memory metric | **resolved (task-119)**: default `footprint` preserved for application safety; explicit `--memory-metric rss` (or `THEMIS_RESOURCE_MEMORY_METRIC=rss`) selects resident size; both samples and the selected metric are reported; exit codes/clamps/ABI unchanged | runtime and owner (implemented) |
 | Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | implemented in R1/R2: memory minimum/reserve and env formulas, default `max_tasks`, `FIXED_THREADS = 2` including the CPU monitor; calibrate with stress evidence later | lead and evidence owners |
 | Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
 | Whether to add the `RES-E-*` resource family to the diagnostics registry (new `resource` category) | not required for R1; driver diagnostics first | diagnostics and release owners |

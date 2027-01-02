@@ -13,7 +13,7 @@ use crate::config;
 use crate::detect::detect;
 use crate::env::{
     ambient_requested, ambient_snapshot, apply_to_command, ENV_CPU_BUDGET_US, ENV_CPU_RATE_PERCENT,
-    ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS, ENV_MEMORY_LIMIT_BYTES,
+    ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS, ENV_MEMORY_LIMIT_BYTES, ENV_MEMORY_METRIC,
 };
 use crate::error::{RunnerError, EXIT_CPU_BUDGET, EXIT_IO, EXIT_MEMORY_QUOTA, EXIT_TASK_LIMIT};
 use crate::flags::{self, Parsed, RunArgs, USAGE, VERSION};
@@ -110,19 +110,27 @@ fn merge_requested(
             ambient.cpu_rate_percent,
             config_requested.cpu_rate_percent,
         ),
+        memory_metric: if present.memory_metric {
+            flags.requested.memory_metric
+        } else if env_has(ambient_vars, ENV_MEMORY_METRIC) {
+            ambient.memory_metric
+        } else {
+            config_requested.memory_metric
+        },
     }
 }
 
 fn summary_line(computed: &Computed) -> String {
     let effective = &computed.effective;
     format!(
-        "{}: resources policy={} jobs={} tasks={} threads={} memory_bytes={} cpu_rate={} cpu_budget_us={}",
+        "{}: resources policy={} jobs={} tasks={} threads={} memory_bytes={} memory_metric={} cpu_rate={} cpu_budget_us={}",
         TOOL,
         computed.policy,
         effective.jobs,
         effective.max_tasks,
         effective.max_threads,
         effective.memory_limit_bytes,
+        effective.memory_metric.as_str(),
         effective.cpu_rate_percent,
         effective.cpu_budget_us
     )
@@ -172,7 +180,10 @@ fn supervise(mut child: Child, effective: &Effective, verbose: bool) -> Outcome 
     let start = Instant::now();
     let pid = child.id();
     let mut child_facts = ChildFacts::default();
-    let mut watchdog = WatchdogFacts::default();
+    let mut watchdog = WatchdogFacts {
+        memory_metric: effective.memory_metric,
+        ..WatchdogFacts::default()
+    };
     let mut events: Vec<(&'static str, String)> = Vec::new();
     let mut forwarded_signal: Option<i32> = None;
     let mut kill_deadline: Option<Instant> = None;
@@ -225,22 +236,38 @@ fn supervise(mut child: Child, effective: &Effective, verbose: bool) -> Outcome 
             }
         }
         let sample = sys::sample_child(pid);
-        if let Some(rss) = sample.rss_bytes {
+        if let Some(resident) = sample.resident_bytes {
+            child_facts.resident_bytes = Some(
+                child_facts
+                    .resident_bytes
+                    .map_or(resident, |current| current.max(resident)),
+            );
+        }
+        if let Some(footprint) = sample.footprint_bytes {
+            child_facts.footprint_bytes = Some(
+                child_facts
+                    .footprint_bytes
+                    .map_or(footprint, |current| current.max(footprint)),
+            );
+        }
+        if let Some(selected) = sample.memory_bytes(effective.memory_metric) {
             child_facts.peak_rss_bytes = Some(
                 child_facts
                     .peak_rss_bytes
-                    .map_or(rss, |current| current.max(rss)),
+                    .map_or(selected, |current| current.max(selected)),
             );
         }
         if let Some(cpu) = sample.cpu_us {
             child_facts.cpu_us = Some(child_facts.cpu_us.map_or(cpu, |current| current.max(cpu)));
         }
         if !watchdog.triggered {
-            if let Some(rss) = sample.rss_bytes {
-                if rss > memory_threshold {
+            if let Some(selected) = sample.memory_bytes(effective.memory_metric) {
+                if selected > memory_threshold {
                     watchdog.triggered = true;
                     watchdog.kind = "memory";
-                    watchdog.observed_bytes = Some(rss);
+                    watchdog.observed_bytes = Some(selected);
+                    watchdog.resident_bytes = sample.resident_bytes;
+                    watchdog.footprint_bytes = sample.footprint_bytes;
                     sys::signal_group(pid, sys::SIGTERM);
                     kill_deadline = Some(Instant::now() + KILL_AFTER);
                 }
@@ -251,6 +278,8 @@ fn supervise(mut child: Child, effective: &Effective, verbose: bool) -> Outcome 
                         watchdog.triggered = true;
                         watchdog.kind = "cpu";
                         watchdog.observed_cpu_us = Some(cpu);
+                        watchdog.resident_bytes = sample.resident_bytes;
+                        watchdog.footprint_bytes = sample.footprint_bytes;
                         sys::signal_group(pid, sys::SIGTERM);
                         kill_deadline = Some(Instant::now() + KILL_AFTER);
                     }
@@ -270,9 +299,12 @@ fn supervise(mut child: Child, effective: &Effective, verbose: bool) -> Outcome 
                 EXIT_MEMORY_QUOTA,
                 "RES-E-MEMORY-QUOTA",
                 format!(
-                    "application exceeded the memory budget of {} bytes (observed footprint {} bytes); terminated by the wrapper watchdog",
+                    "application exceeded the memory budget of {} bytes (metric={} observed={} bytes; resident={} bytes, footprint={} bytes); terminated by the wrapper watchdog",
                     effective.memory_limit_bytes,
-                    watchdog.observed_bytes.unwrap_or(0)
+                    effective.memory_metric.as_str(),
+                    watchdog.observed_bytes.unwrap_or(0),
+                    watchdog.resident_bytes.unwrap_or(0),
+                    watchdog.footprint_bytes.unwrap_or(0)
                 ),
             ),
             _ => (
@@ -493,10 +525,15 @@ pub fn run(args: Vec<OsString>) -> i32 {
                         exit_code: None,
                         signal: None,
                         peak_rss_bytes: None,
+                        resident_bytes: None,
+                        footprint_bytes: None,
                         cpu_us: None,
                         wall_us: 0,
                     },
-                    watchdog: WatchdogFacts::default(),
+                    watchdog: WatchdogFacts {
+                        memory_metric: computed.effective.memory_metric,
+                        ..WatchdogFacts::default()
+                    },
                     exit_status,
                     code: Some("RES-E-SPAWN"),
                 };
@@ -558,6 +595,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
 mod tests {
     use super::*;
     use crate::flags::FieldPresence;
+    use crate::policy::MemoryMetric;
 
     #[test]
     fn merge_prefers_flags_then_environment_then_config() {
@@ -614,5 +652,38 @@ mod tests {
         };
         let merged = merge_requested(&flags, &ambient_vars, &ambient, &Requested::default());
         assert_eq!(merged.jobs, None);
+    }
+
+    #[test]
+    fn memory_metric_precedence_is_flag_then_env_then_config() {
+        let base_flags = RunArgs {
+            requested: Requested::default(),
+            present: FieldPresence::default(),
+            resource_config: None,
+            resource_report: None,
+            verbose: false,
+            program: OsString::from("prog"),
+            program_args: Vec::new(),
+        };
+        let config = Requested {
+            memory_metric: Some(MemoryMetric::Rss),
+            ..Requested::default()
+        };
+        let merged = merge_requested(&base_flags, &[], &Requested::default(), &config);
+        assert_eq!(merged.memory_metric, Some(MemoryMetric::Rss));
+
+        let ambient_vars = vec![(ENV_MEMORY_METRIC.to_string(), "footprint".to_string())];
+        let ambient = Requested {
+            memory_metric: Some(MemoryMetric::Footprint),
+            ..Requested::default()
+        };
+        let merged = merge_requested(&base_flags, &ambient_vars, &ambient, &config);
+        assert_eq!(merged.memory_metric, Some(MemoryMetric::Footprint));
+
+        let mut flags = base_flags;
+        flags.requested.memory_metric = Some(MemoryMetric::Rss);
+        flags.present.memory_metric = true;
+        let merged = merge_requested(&flags, &ambient_vars, &ambient, &config);
+        assert_eq!(merged.memory_metric, Some(MemoryMetric::Rss));
     }
 }

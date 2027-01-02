@@ -13,11 +13,15 @@ use std::process::Command;
 
 use crate::detect::Detected;
 use crate::error::RunnerError;
-use crate::policy::{Effective, Requested};
+use crate::policy::{Effective, MemoryMetric, Requested};
 
 pub const ENV_PREFIX: &str = "THEMIS_RESOURCE_";
 
 pub const ENV_MEMORY_LIMIT_BYTES: &str = "THEMIS_RESOURCE_MEMORY_LIMIT_BYTES";
+/// Wrapper-only ambient selector for the memory watchdog sample. It is read
+/// from the wrapper's inherited environment (and config/flag precedence) but
+/// is not one of the nine runtime contract variables written to the child.
+pub const ENV_MEMORY_METRIC: &str = "THEMIS_RESOURCE_MEMORY_METRIC";
 pub const ENV_JOBS: &str = "THEMIS_RESOURCE_JOBS";
 pub const ENV_MAX_TASKS: &str = "THEMIS_RESOURCE_MAX_TASKS";
 pub const ENV_MAX_THREADS: &str = "THEMIS_RESOURCE_MAX_THREADS";
@@ -100,6 +104,20 @@ pub fn parse_snapshot(vars: &[(String, String)]) -> Result<Requested, RunnerErro
                     format!(
                         "environment variable {} is out of range, found `{}`",
                         ENV_MEMORY_LIMIT_BYTES, raw
+                    ),
+                )
+            })?);
+        }
+    }
+    if let Some(raw) = lookup(vars, ENV_MEMORY_METRIC) {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("auto") {
+            requested.memory_metric = Some(MemoryMetric::parse(trimmed).ok_or_else(|| {
+                RunnerError::usage(
+                    "RES-E-USAGE",
+                    format!(
+                        "environment variable {} expects rss or footprint, found `{}`",
+                        ENV_MEMORY_METRIC, raw
                     ),
                 )
             })?);
@@ -295,6 +313,31 @@ mod tests {
     }
 
     #[test]
+    fn memory_metric_env_is_parsed_but_is_not_a_runtime_contract_variable() {
+        let vars = vec![(ENV_MEMORY_METRIC.to_string(), "rss".to_string())];
+        let requested = parse_snapshot(&vars).expect("snapshot");
+        assert_eq!(requested.memory_metric, Some(MemoryMetric::Rss));
+        assert_eq!(requested.jobs, None);
+        assert!(!CONTRACT_VARIABLES.contains(&ENV_MEMORY_METRIC));
+
+        for value in ["", "auto", "AUTO"] {
+            let vars = vec![(ENV_MEMORY_METRIC.to_string(), value.to_string())];
+            assert_eq!(
+                parse_snapshot(&vars).expect("auto").memory_metric,
+                None,
+                "value {:?}",
+                value
+            );
+        }
+        for value in ["resident", "phys_footprint", "rss,footprint"] {
+            let vars = vec![(ENV_MEMORY_METRIC.to_string(), value.to_string())];
+            let error = parse_snapshot(&vars).expect_err("invalid metric");
+            assert_eq!(error.code, "RES-E-USAGE", "value {:?}", value);
+            assert_eq!(error.exit_code, 2);
+        }
+    }
+
+    #[test]
     fn auto_and_absent_values_mean_unset() {
         let vars = vec![
             (ENV_MEMORY_LIMIT_BYTES.to_string(), "auto".to_string()),
@@ -335,6 +378,7 @@ mod tests {
             memory_limit_bytes: 1_073_741_824,
             cpu_budget_us: 5_000_000,
             cpu_rate_percent: 85,
+            memory_metric: MemoryMetric::Footprint,
         };
         let detected = Detected::synthetic(8, 8, 16 * 1024 * 1024 * 1024, 12 * 1024 * 1024 * 1024);
         let pairs = effective_pairs(&effective, &detected, "explicit");

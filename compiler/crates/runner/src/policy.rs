@@ -39,6 +39,41 @@ pub fn allocation_capacity_bytes(memory_limit_bytes: u64) -> u64 {
     memory_limit_bytes.saturating_sub(overhead_reserve_bytes(memory_limit_bytes))
 }
 
+/// Which memory sample the `themis-run` wrapper watchdog compares against the
+/// effective memory budget. `Footprint` is the default for application safety
+/// (it includes compressed/IOKit/other dirty memory that RSS omits); `Rss`
+/// selects the resident-size sample for hosts/workloads where the footprint
+/// multiplier would cause a false kill.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MemoryMetric {
+    Rss,
+    #[default]
+    Footprint,
+}
+
+impl MemoryMetric {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MemoryMetric::Rss => "rss",
+            MemoryMetric::Footprint => "footprint",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "rss" => Some(MemoryMetric::Rss),
+            "footprint" => Some(MemoryMetric::Footprint),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for MemoryMetric {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Requested limits after merging defaults, config, environment and flags.
 /// `None` means `auto`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,6 +86,8 @@ pub struct Requested {
     /// absolute cap (the worker cap still bounds parallelism).
     pub cpu_budget_us: Option<u64>,
     pub cpu_rate_percent: Option<u32>,
+    /// Watchdog memory metric; `None` resolves to the default `footprint`.
+    pub memory_metric: Option<MemoryMetric>,
 }
 
 impl Requested {
@@ -61,6 +98,8 @@ impl Requested {
             || self.memory_limit_bytes.is_some()
             || self.cpu_budget_us.is_some()
             || self.cpu_rate_percent.is_some()
+        // `memory_metric` selects how the wrapper samples memory; it is not
+        // a resource limit and does not change the report `policy` marker.
     }
 }
 
@@ -72,6 +111,7 @@ pub struct Effective {
     pub memory_limit_bytes: u64,
     pub cpu_budget_us: u64,
     pub cpu_rate_percent: u32,
+    pub memory_metric: MemoryMetric,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -317,6 +357,7 @@ pub fn compute(detected: &Detected, requested: &Requested) -> Result<Computed, R
             memory_limit_bytes,
             cpu_budget_us,
             cpu_rate_percent,
+            memory_metric: requested.memory_metric.unwrap_or_default(),
         },
         policy,
         jobs_policy,
@@ -509,6 +550,7 @@ mod tests {
             memory_limit_bytes: Some(2 * 1024 * 1024 * 1024),
             cpu_budget_us: Some(5_000_000),
             cpu_rate_percent: Some(50),
+            memory_metric: Some(MemoryMetric::Rss),
         };
         let computed =
             compute(&Detected::synthetic(8, 8, total, available), &requested).expect("compute");
@@ -522,6 +564,7 @@ mod tests {
         );
         assert_eq!(computed.effective.cpu_budget_us, 5_000_000);
         assert_eq!(computed.effective.cpu_rate_percent, 50);
+        assert_eq!(computed.effective.memory_metric, MemoryMetric::Rss);
 
         // Explicit memory above available is clamped to H = min(available,total).
         let requested = Requested {
@@ -645,6 +688,27 @@ mod tests {
                 .code,
             "RES-E-CPU-RATE-RANGE"
         );
+    }
+
+    #[test]
+    fn memory_metric_defaults_to_footprint_and_parses_both_values() {
+        let computed = compute(&detected(8, 8), &Requested::default()).expect("compute");
+        assert_eq!(computed.effective.memory_metric, MemoryMetric::Footprint);
+        assert_eq!(MemoryMetric::parse("rss"), Some(MemoryMetric::Rss));
+        assert_eq!(
+            MemoryMetric::parse(" FOOTPRINT "),
+            Some(MemoryMetric::Footprint)
+        );
+        assert_eq!(MemoryMetric::parse("auto"), None);
+        assert_eq!(MemoryMetric::parse("resident"), None);
+        let requested = Requested {
+            memory_metric: Some(MemoryMetric::Rss),
+            ..Requested::default()
+        };
+        let computed = compute(&detected(8, 8), &requested).expect("compute");
+        // Metric selection is not a limit, so the auto policy marker is kept.
+        assert_eq!(computed.policy, "auto");
+        assert_eq!(computed.effective.memory_metric, MemoryMetric::Rss);
     }
 
     #[test]

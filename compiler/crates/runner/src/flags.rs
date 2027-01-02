@@ -8,8 +8,8 @@ use std::ffi::OsString;
 
 use crate::error::RunnerError;
 use crate::policy::{
-    parse_cpu_budget, parse_memory_limit, Requested, FIXED_THREADS, MAX_CPU_RATE_PERCENT, MAX_JOBS,
-    MAX_TASKS_HARD, MAX_THREADS_HARD, MIN_RUNTIME_MEMORY,
+    parse_cpu_budget, parse_memory_limit, MemoryMetric, Requested, FIXED_THREADS,
+    MAX_CPU_RATE_PERCENT, MAX_JOBS, MAX_TASKS_HARD, MAX_THREADS_HARD, MIN_RUNTIME_MEMORY,
 };
 
 pub const USAGE: &str = "\
@@ -23,6 +23,7 @@ unchanged.
       --tasks N, --tasks=N        maximum live task handles; 1..=4096 or auto
       --threads N, --threads=N    maximum runtime OS threads (>= jobs + 2); 3..=4096 or auto
       --memory-limit SIZE         memory budget for the runtime (MB/MiB/GB/GiB; bare = MiB) or auto
+      --memory-metric METRIC      watchdog memory metric: footprint (default) or rss (resident size)
       --cpu-budget TIME           absolute total CPU time (ms/s/m/h; bare = ms) or auto (no cap)
       --cpu-rate PERCENT          CPU-time rate ceiling as percent of total online cores (default 85)
       --resource-config FILE      JSON file with default limits (flags and environment override it)
@@ -35,6 +36,12 @@ The default policy is min(usable cores, floor(0.85 * total online cores)) worker
 min(available RAM, floor(0.85 * total RAM)) bytes of memory, swap excluded.
 Automatic choice: if no limit is given, the effective memory budget is at least
 16 MiB and the default worker count is at least 1.
+
+The memory watchdog samples both resident size and physical footprint. The
+default metric is footprint (application safety); --memory-metric rss selects
+resident size for hosts/workloads where footprint is much larger than RSS.
+THEMIS_RESOURCE_MEMORY_METRIC=rss|footprint is the lower-precedence environment
+equivalent (flags override it).
 ";
 
 pub const VERSION: &str = "themis-run 0.0.1";
@@ -45,6 +52,7 @@ pub struct FieldPresence {
     pub max_tasks: bool,
     pub max_threads: bool,
     pub memory_limit: bool,
+    pub memory_metric: bool,
     pub cpu_budget: bool,
     pub cpu_rate: bool,
 }
@@ -304,6 +312,19 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, RunnerError> {
                 }
                 state.args.present.memory_limit = true;
             }
+            "--memory-metric" => {
+                state.mark("memory-metric", "--memory-metric")?;
+                let value = take_value("--memory-metric", inline_value, &mut index)?;
+                let text = os_to_text(&value, "--memory-metric")?;
+                let metric = MemoryMetric::parse(&text).ok_or_else(|| {
+                    RunnerError::usage(
+                        "RES-E-USAGE",
+                        format!("--memory-metric expects rss or footprint, found `{}`", text),
+                    )
+                })?;
+                state.args.requested.memory_metric = Some(metric);
+                state.args.present.memory_metric = true;
+            }
             "--cpu-budget" => {
                 state.mark("cpu-budget", "--cpu-budget")?;
                 let value = take_value("--cpu-budget", inline_value, &mut index)?;
@@ -389,6 +410,8 @@ mod tests {
             "--jobs",
             "4",
             "--memory-limit=512MiB",
+            "--memory-metric",
+            "rss",
             "--tasks",
             "12",
             "--threads",
@@ -408,6 +431,7 @@ mod tests {
         };
         assert_eq!(run.requested.jobs, Some(4));
         assert_eq!(run.requested.memory_limit_bytes, Some(512 * 1024 * 1024));
+        assert_eq!(run.requested.memory_metric, Some(MemoryMetric::Rss));
         assert_eq!(run.requested.max_tasks, Some(12));
         assert_eq!(run.requested.max_threads, Some(6));
         assert_eq!(run.requested.cpu_budget_us, Some(30_000_000));
@@ -421,6 +445,26 @@ mod tests {
                 OsString::from("9"),
                 OsString::from("tail")
             ]
+        );
+    }
+
+    #[test]
+    fn memory_metric_accepts_equals_and_footprint() {
+        let Parsed::Run(run) = parse(&args(&["--memory-metric=footprint", "prog"])).expect("parse")
+        else {
+            panic!("expected run");
+        };
+        assert!(run.present.memory_metric);
+        assert_eq!(run.requested.memory_metric, Some(MemoryMetric::Footprint));
+        assert!(run.program_args.is_empty());
+
+        let Parsed::Run(run) = parse(&args(&["prog", "--memory-metric", "bogus"])).expect("parse")
+        else {
+            panic!("expected run");
+        };
+        assert_eq!(
+            run.program_args,
+            vec![OsString::from("--memory-metric"), OsString::from("bogus")]
         );
     }
 
@@ -455,6 +499,18 @@ mod tests {
                 "RES-E-MEMORY-FORMAT",
             ),
             (vec!["--memory-limit", "8MiB", "prog"], "RES-E-MEMORY-RANGE"),
+            (vec!["--memory-metric", "bogus", "prog"], "RES-E-USAGE"),
+            (vec!["--memory-metric", "prog"], "RES-E-USAGE"),
+            (
+                vec![
+                    "--memory-metric",
+                    "rss",
+                    "--memory-metric",
+                    "footprint",
+                    "prog",
+                ],
+                "RES-E-USAGE-DUPLICATE",
+            ),
             (
                 vec!["--cpu-budget", "0s", "prog"],
                 "RES-E-CPU-BUDGET-FORMAT",
@@ -472,6 +528,11 @@ mod tests {
 
     #[test]
     fn help_and_version_are_recognised() {
+        assert!(USAGE.contains("--memory-metric"), "help lists metric flag");
+        assert!(
+            USAGE.contains("THEMIS_RESOURCE_MEMORY_METRIC"),
+            "help documents env"
+        );
         assert_eq!(parse(&args(&["--help"])).expect("parse"), Parsed::Help);
         assert_eq!(parse(&args(&["-h"])).expect("parse"), Parsed::Help);
         assert_eq!(

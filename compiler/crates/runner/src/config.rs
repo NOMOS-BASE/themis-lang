@@ -4,8 +4,9 @@
 //!
 //! The file is a single JSON object with these optional keys:
 //! `jobs`, `max_tasks`, `max_threads` (integer or `"auto"`), `memory_limit`
-//! (string with MB/MiB/GB/GiB or integer MiB, or `"auto"`), `cpu_budget`
-//! (duration string or `"auto"`), and `cpu_rate_percent` (integer or `"auto"`).
+//! (string with MB/MiB/GB/GiB or integer MiB, or `"auto"`), `memory_metric`
+//! (`"rss"`, `"footprint"`, or `"auto"`), `cpu_budget` (duration string or
+//! `"auto"`), and `cpu_rate_percent` (integer or `"auto"`).
 //! Unknown keys, floats, arrays and nested objects are configuration errors
 //! (`RES-E-CONFIG`, exit 2). Precedence is flags, then environment, then this
 //! file, then the automatic policy.
@@ -13,7 +14,7 @@
 use std::path::Path;
 
 use crate::error::RunnerError;
-use crate::policy::{parse_cpu_budget, parse_memory_limit, Requested};
+use crate::policy::{parse_cpu_budget, parse_memory_limit, MemoryMetric, Requested};
 
 #[derive(Clone, Debug, PartialEq)]
 enum ConfigValue {
@@ -303,6 +304,28 @@ pub fn parse_requested(text: &str) -> Result<Requested, RunnerError> {
                     ConfigValue::Null => None,
                 }
             }
+            "memory_metric" => match value {
+                ConfigValue::Null => {}
+                ConfigValue::Str(text) => {
+                    if text.trim().eq_ignore_ascii_case("auto") {
+                        requested.memory_metric = None;
+                    } else {
+                        requested.memory_metric = Some(MemoryMetric::parse(&text).ok_or_else(
+                            || {
+                                config_error(format!(
+                                    "config key `memory_metric` expects \"rss\" or \"footprint\", found `{}`",
+                                    text
+                                ))
+                            },
+                        )?);
+                    }
+                }
+                ConfigValue::Num(_) => {
+                    return Err(config_error(
+                        "config key `memory_metric` must be a string: \"rss\", \"footprint\" or \"auto\"",
+                    ))
+                }
+            },
             "cpu_budget" => match value {
                 ConfigValue::Null => {}
                 ConfigValue::Str(text) => {
@@ -331,7 +354,7 @@ pub fn parse_requested(text: &str) -> Result<Requested, RunnerError> {
             }
             other => {
                 return Err(config_error(format!(
-                    "unknown config key `{}`; allowed keys are memory_limit, jobs, max_tasks, max_threads, cpu_budget, cpu_rate_percent",
+                    "unknown config key `{}`; allowed keys are memory_limit, memory_metric, jobs, max_tasks, max_threads, cpu_budget, cpu_rate_percent",
                     other
                 )))
             }
@@ -359,6 +382,7 @@ mod tests {
     fn parses_every_supported_key() {
         let text = r#"{
             "memory_limit": "2GiB",
+            "memory_metric": "rss",
             "jobs": 4,
             "max_tasks": 16,
             "max_threads": "auto",
@@ -367,6 +391,7 @@ mod tests {
         }"#;
         let requested = parse_requested(text).expect("config");
         assert_eq!(requested.memory_limit_bytes, Some(2 * 1024 * 1024 * 1024));
+        assert_eq!(requested.memory_metric, Some(MemoryMetric::Rss));
         assert_eq!(requested.jobs, Some(4));
         assert_eq!(requested.max_tasks, Some(16));
         assert_eq!(requested.max_threads, None);
@@ -389,6 +414,8 @@ mod tests {
             (r#"{"jobs": [1,2]}"#, "RES-E-CONFIG"),
             (r#"{"jobs": true}"#, "RES-E-CONFIG"),
             (r#"{"memory_limit": "12XB"}"#, "RES-E-MEMORY-FORMAT"),
+            (r#"{"memory_metric": "resident"}"#, "RES-E-CONFIG"),
+            (r#"{"memory_metric": 1}"#, "RES-E-CONFIG"),
             (r#"{"cpu_budget": "-1s"}"#, "RES-E-CPU-BUDGET-FORMAT"),
             ("[]", "RES-E-CONFIG"),
             ("not json", "RES-E-CONFIG"),
