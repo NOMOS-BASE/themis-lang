@@ -223,3 +223,30 @@ Recorded result:
 - Option A chain mode: `run_selfcontained_chain.py` now has an `option-a` subcommand with the OPTION-A.md contract `<C0'> compile <source> -o <output>`, `bootstrap.kind: option-a`, C0' non-gating seed, C1/C2/C3 strict, C1==C2==C3 fixed point, `evidence_class: option-a-candidate-chain` (full) or `option-a-c0-compile-only` (compile-only), `release_evidence: false`. Mock self-test verifies the labels (`evidence_class: option-a-mock`); a mock CLI demonstration produced `RESULT: PASS`, `BOOTSTRAP: option-a`, `CHAIN: complete=True fixed_point=True`. Mock output is not C1/C2/C3 evidence.
 - **S2 has not landed at this record**: no Option A C0' compiler executable, no Option A source S, no real Option A C1/C2/C3, no fixed point, no clean-env compiler compile path and no clean VM. S1 is runtime substrate only; the old driver remains the reference/baseline. The `option-a` mode's real run awaits S2 and confirmation of the C0' CLI/path from the backend stream.
 - Current-source gap measurement at 274f6d5 (supersedes the b15b8fd section 9 numbers for currency): the combined driver source is now **178,956 B**; stage0 `themis-lower --json` gives **3,129,770 B TIR, 389 functions, 2,628 blocks, max 46 blocks/function, 14 record declarations, max 14 parameters**. `themis-driver compile-tir` on this current 178,956 B source exits **139 (SIGSEGV)** with no TIR output, whereas b15b8fd's 167,498 B source exited 1 cleanly; the crash-versus-clean-exit regression is reported to the backend stream. At this measurement the Option A plan's working tree was being refreshed toward the current 178,956 B / 389 / 2,628 figures and now records the SIGSEGV; the committed 274f6d5 plan still had older 167,498 B / 377 entries in its budget table. No C1/C2/C3 evidence.
+
+
+## 11. 0f01a5c Option A S2 C0' and option-a compile-only (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s2_test.py --work-dir <s2-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --artifact <s2-dir>/c0-seed/option-a-compiler --no-tamper --json
+python3 scripts/audit-selfcontained.py audit --artifact <s2-dir>/compile-hello/out1.macho --scan-source selfhost/selfcontained/option_a --tamper-exec --json
+python3 scripts/build_option_a_compiler.py --out-dir <c0-dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir> --report option-a-s2.json
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir> --report option-a-s2-full.json
+python3 scripts/build_backend_driver.py --out-dir <driver-dir>
+<driver-dir>/themis-driver compile-tir <driver-dir>/driver_combined.themis -o <out.tir>
+```
+
+Recorded result:
+
+- `run_option_a_s2_test.py`: **5/5 pass** (`hello`, `ret42`, `missing_source`, `empty_source`, `bad_args`); missing/empty/bad-args exit 1 with no artifact; stripped-env compile/run; target deterministic.
+- C0' (`<c0-dir>/option-a-compiler`): 154,880 B, SHA-256 `72cec2473279f1c6dc7205e4fa2688315cfe25bd1a22c2c3ef5bfdbde861fb7f`. Non-gating audit: 5 expected seed findings — 1 `LC_LOAD_DYLIB` (`/usr/lib/libSystem.B.dylib`), 3 artifact strings (`clang`, `libsystem`, `themis-build`) and 1 aggregate of 8 undefined symbols (`___chkstk_darwin`, `___memcpy_chk`, `___stack_chk_fail`, `___stack_chk_guard`, `_close`, `_open`, `_read`, `_write`); `codesign --verify --strict` passes; `nm -u` is not empty on this seed. C0' is not Tier A0 and is not claimed as such.
+- S2 target from `examples/hello.themis` and `tests/selfcontained/option_a/ret42.themis`: 16,640 B, SHA-256 `e3543a3d0dfa4bc796248fe2af21b7bb271c32fa0914aaf34f0ab8b3baec58e0`; independent audit PASS (Tier A0, no dylib/undefined/tool strings), tamper execution killed (`-9`), stripped-env run exit 42. S2 is a fixed minimal `ret 42` target, not codegen G.
+- Real `option-a --compile-only` with C0', source `selfhost/selfcontained/option_a/compiler.themis` and fixture `examples/hello.themis`: **PASS**; `MODE: compile-only`, `BOOTSTRAP: option-a`, `EVIDENCE: option-a-c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C0' -> C1 compile exit 0, C1 SHA-256 `e3543a3d...`, C1 strict audit PASS; C0' fixture app compiles to `e3543a3d...`, audit PASS, exit 42; only `C1.macho` and `apps/hello.c0.macho`; no C2/C3.
+- Real full `option-a`: exit 1 at C1 -> C2 (`COMPILE-FAIL`, C1 exits 42 because C1 is the fixed `ret 42` target, not a compiler); C0' -> C1 compile exit 0 and C1 audit PASS; `chain.complete=false`, `chain.produced=["c1"]`; C0' audit non-gating with the 5 seed findings above. No C1/C2/C3 claim.
+- Driver guard: `scripts/build_backend_driver.py` builds driver 1,372,224 B, SHA-256 `95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b`; current combined source 179,320 B -> `compile-tir` exits **1** cleanly with no TIR (the 274f6d5 SIGSEGV is fixed by the >128 KiB guard); hello `compile-tir` still succeeds (364 B TIR). `run_source_test.py` 22/22 with 21 audited and source targets byte-identical to b15b8fd; `run_backend_subset.py` 13/13; `run_driver_test.py` 13/13; 12 driver outputs byte-identical to C-harness outputs.
+- Current S2 combined source gap figures: 179,320 B -> stage0 `themis-lower` 3,130,876 B TIR, 389 functions, 2,631 blocks, max 46 blocks/function, 14 record declarations, max 14 parameters. (The 274f6d5 pre-guard figures were 178,956 B / 3,129,770 B / 2,628 blocks; selfhost docs at S2 message used those.) Both far exceed the old 6-function/16-block caps; Option A S3 codegen is the next step.
+- S2 is the seed C0' + fixed minimal signed Mach-O CLI; it is not self-compile and no C1/C2/C3, fixed point, clean-env compiler compile path or clean VM exists. `option-a` mode needed no target-size or exit assumptions beyond the generic fixture expectations; the 16,640 B target passed.
