@@ -1,10 +1,10 @@
 {
-  "checks": 25,
+  "checks": 28,
   "failed": 0,
-  "passed": 25,
+  "passed": 28,
   "results": [
     {
-      "detail": "build skipped (--no-build); 5 release binaries present",
+      "detail": "5 release binaries present",
       "name": "perf_release_tools_built",
       "ok": true
     },
@@ -89,6 +89,21 @@
       "ok": true
     },
     {
+      "detail": "3-module --separate build at --memory-limit 64MiB reduces admission to one module at a time, deterministic RES-W-MEMORY-PRESSURE warning, outputs byte-identical to 256MiB",
+      "name": "perf_parallel_admission_tiny_budget",
+      "ok": true
+    },
+    {
+      "detail": "10-module --separate build at --jobs 8 / 256MiB admits under the budget, emits pressure warning, and matches jobs=1 objects/executable",
+      "name": "perf_parallel_admission_many_modules",
+      "ok": true
+    },
+    {
+      "detail": "large-TIR module under 256MiB budget refused before clang with RES-E-UNIT-TOO-LARGE exit 1, deterministic diagnostic, no output/object paths, report primary code recorded",
+      "name": "perf_parallel_admission_refusal",
+      "ok": true
+    },
+    {
       "detail": "2 native Themis allocator fixtures built against std.mem.allocator",
       "name": "perf_app_allocator_build",
       "ok": true
@@ -119,7 +134,7 @@
       "ok": true
     },
     {
-      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663480 bytes, sha 07754f7b7a83f93f); 69 ABI 0.6.0 symbols; differs from opt0",
+      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663784 bytes, sha b20b666235e97df4); 69 ABI 0.6.0 symbols; differs from opt0",
       "name": "perf_host_runtime_archive_optimized",
       "ok": true
     },

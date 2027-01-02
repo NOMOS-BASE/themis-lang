@@ -21,9 +21,9 @@ Per-child `RLIMIT`, clang/linker child sampling, measured feedback, link
 reservation, the full module-graph scheduler and the default
 `<output>.resources.json` sidecar are not implemented (R2/R3). Workspace
 `--separate` builds run up to `--jobs` admission-bounded independent
-module-object workers with byte-identical outputs: 1.65x on the 3-module tiny
-fixture and 3.01x on a 10-module chain at `--jobs 8` under a 256 MiB budget in
-the task-66 runtime-perf capture. No grammar, TIR, ABI, diagnostics-registry,
+module-object workers with byte-identical outputs: 1.51x on the 3-module tiny
+fixture and 2.38x on a 10-module chain at `--jobs 8` under a 256 MiB budget in
+the task-66 runtime-perf capture (`f83bf78`; non-normative and load-dependent). No grammar, TIR, ABI, diagnostics-registry,
 package or release artifact change accompanies it.
 **Date:** 2 January 2027
 **Scope:** The owner requirement that the compiler use free hardware safely,

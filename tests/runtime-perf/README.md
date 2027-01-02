@@ -1,7 +1,7 @@
 # tests/runtime-perf -- runtime and compiler performance baseline
 
 Deterministic suite plus a clearly separated non-normative measurement snapshot
-for the runtime and stage0 compiler performance work (task-24). The design and
+for the runtime and stage0 compiler performance work (task-24, task-43, task-56, task-66, task-67). The design and
 investigation are in
 [`docs/design/runtime-performance-plan.md`](../../docs/design/runtime-performance-plan.md);
 the recorded baseline is in
@@ -16,7 +16,7 @@ python3 tests/runtime-perf/run_runtime_perf_suite.py
 
 The runner builds the release stage0 tools
 (`themis-build`, `themis-lower`, `themis-check`, `tir-check`, `themis-run`) and
-the standalone Rust benchmark fixture, runs 25 deterministic checks, and prints
+the standalone Rust benchmark fixture, runs 28 deterministic checks, and prints
 one line per check. `--write-results` rewrites `RESULTS.json` / `RESULTS.md`;
 `--write-baseline` rewrites the non-normative `BASELINE.json` / `BASELINE.md`;
 `--no-build` reuses existing release stage0 binaries (the Rust fixture is still
@@ -41,6 +41,9 @@ host-runtime archive.
   (`2cda6c5`) and `BASELINE-task56-after.json` (`801bc5a`) preserve the clean
   same-source v0.5.0 captures used for the stage0 build before/after
   comparison; `BASELINE-before.json` preserves the earlier task-24 snapshot.
+  The generated `BASELINE.md` includes the task-56 stage0 before/after table and
+  the task-66 parallel admission section; `BASELINE.json` also records
+  `parallel_admission` timings/RSS (non-normative).
 
 ## Workloads
 
@@ -54,6 +57,7 @@ host-runtime archive.
 | Archive-linked before/after | C ABI benchmark `fixtures/archive_bench.c` linked directly to opt0 and production archives: scheduler, allocator, fs direct/fallback, TLS loopback, TCP loopback | counters verified for both archives; opt0 vs opt2 both exit 0 | `archive_runtime.before_opt0` vs `after_opt2_cgu1` + `speedups` |
 | Selfhost archive equivalence | same stage1 object linked with opt0 and opt2+cgu1 archives; selfhost self-compile run with each | both exit 0 and produce byte-identical TIR; `perf_selfhost_stage1_compile` checks production output | `compiler.selfhost_stage1_compile` vs `_opt0_archive` + `selfhost_archive_speedup` |
 | Parallel workspace | `themis-build --workspace fixtures/workspace_parallel --separate --emit-module-objects` at `--jobs 1` vs `--jobs 3` | 3 module objects + executable byte-identical; 3 objects present | median wall time, speedup, peak RSS for each job count |
+| Parallel admission (task-66) | tiny budget on the 3-module fixture (`--jobs 3 --memory-limit 64MiB`); generated 10-module chain at `--jobs 8 --memory-limit 256MiB`; generated 2000-function module at `--jobs 3 --memory-limit 256MiB` | `perf_parallel_admission_tiny_budget` (deterministic `RES-W-MEMORY-PRESSURE` warning, outputs identical to 256MiB); `perf_parallel_admission_many_modules` (warning, 10 objects/executable identical to jobs=1); `perf_parallel_admission_refusal` (`RES-E-UNIT-TOO-LARGE` exit 1, no output/object paths, deterministic repeat, report primary code) | `parallel_admission.tiny_budget`, `many_modules`, `refusal` (non-normative wall/RSS and admission fields) |
 | App runtime memory/allocator | native Themis fixtures built from `std.mem.allocator`: 64 MiB allocate/release (`hold_64mib`) and 512 x 4 MiB churn | both exit 0; direct and `themis-run`-wrapped churn exit 0 | median wall time, peak RSS, allocation ops/s, wrapper overhead |
 | Scheduler | host-runtime public task ABI: 262144 explicit tasks in 64-task batches, `THEMIS_RESOURCE_JOBS=8`, `THEMIS_RESOURCE_MAX_TASKS=256` | all tasks spawned+joined, refused=0, bad_join=0 | tasks/s, wall time, peak RSS |
 | Zero-copy large reads | `themis_rt_fs_read` direct 1 MiB chunks vs `themis_rt_fs_read_bytes` host-buffer fallback 64 KiB chunks, cached 8 MiB file, 2 GiB each | bytes_read and EOF counts match; both modes exit 0 | MiB/s, wall time, peak RSS, direct/fallback speedup |
@@ -73,7 +77,11 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
 - `fixtures/min_app.themis` -- nullary `themis_main` fixture for stage0 flag
   and report checks.
 - `fixtures/workspace_parallel/` -- three-module import chain (base -> middle ->
-  app) for `--separate` determinism/speedup checks.
+  app) for `--separate` determinism/speedup and tiny-budget admission checks.
+- Admission checks also generate temporary workspaces under the suite work
+  directory: a 10-module import chain for shared-budget admission and a
+  2000-function module plus app for the over-capacity refusal; nothing is added
+  under tracked fixtures.
 - App allocator fixtures are generated from the live
   `std/mem/allocator.themis` with an appended `themis_main` driver (module id
   `std.mem.allocator` so `std/host-bindings.json` binds the allocator
@@ -94,9 +102,20 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   watchdog samples the driver only; `clang`/linker child processes are not
   sampled, no `RLIMIT`/driver-reserve admission is set, and partial outputs/no
   report are possible on asynchronous watchdog exit (see
-  `docs/design/compiler-resource-manager.md` section 5.7). `--jobs` bounds only
-  the parallel `--separate` module-object pool; single-file tools have effective
-  concurrency 1.
+  `docs/design/compiler-resource-manager.md` section 5.7). `--jobs` bounds the
+  parallel `--separate` module-object pool; task-66 admission may reduce
+  effective concurrency below `--jobs` or refuse a single module above
+  `memory_limit - driver_reserve` (exit 1 `RES-E-UNIT-TOO-LARGE`, no clang child
+  or output/object path). Single-file tools have effective concurrency 1 and no
+  admission yet.
+- Task-66 admission estimates are `32 MiB + 80 * TIR JSON bytes + 32 *
+  source-span bytes` per module (`res-estimates-v1`; TIR ratio calibrated from
+  the stage0 selfhost build) against the effective compiler budget
+  (`--memory-limit` or default 85 percent; compiler policy has no ambient
+  environment override). It is a reservation model, not a physical cap: clang
+  child RSS is not sampled, the link step is not reserved, and measured
+  feedback/cancellation remain R2/R3. TCB C9c manifests were refreshed for the
+  task-66 `llvm/src` change (digest `43d86024...`).
 - Production host-runtime archive flags are `-C opt-level=2 -C codegen-units=1`
   (archive build ~2 s, ~19.7 MB at this record). Byte determinism is scoped to
   **repeat builds in the recorded environment** for the fixed
@@ -104,7 +123,9 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   use that basename. It is **not** an absolute cross-environment archive
   byte-identity claim: archive bytes can vary across build environments (the
   same flags rebuilt at `5da600a` produced 19,663,504 B / sha256 `bdfa1334...`,
-  versus 19,663,496 B / `9f078a23...` at `a6963c1`). Use the 69-symbol export,
+  versus 19,663,496 B / `9f078a23...` at `a6963c1`; the task-66 clean capture at
+  `f83bf78` recorded 19,663,784 B / `b20b6662...` after task-67's host-runtime
+  change). Use the 69-symbol export,
   archive-linked counters and same-environment selfhost TIR equivalence as the
   behavioral checks; measured values remain non-normative. Changing archive
   bytes changes linked Themis executable hashes; `tests/native/RESULTS.json`
@@ -130,6 +151,10 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   optimized build still spends most of its time in the required clang `-S` and
   single `-c` passes.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
-  document; only the low-risk parallel `--separate`, stage0 resource flags,
-  task-43 archive flags, task-55 adaptive exec poll and task-56 stage0 build
-  optimization are implemented.
+  document; implemented low-risk wins are the parallel `--separate` worker pool
+  plus task-66 admission, stage0 resource flags, task-43 archive flags,
+  task-55 adaptive exec poll, task-56 stage0 build optimization and task-67
+  poll-based accept/TCP_NODELAY (network evidence in
+  `docs/design/network-io-performance.md`). Task-67's `host-runtime/src/macos.rs`
+  change alters archive/linked-executable bytes, so `tests/native/RESULTS.json`
+  executable pins need their owner refresh.

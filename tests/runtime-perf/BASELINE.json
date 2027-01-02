@@ -1,5 +1,5 @@
 {
-  "date_utc": "2027-01-01T23:17:27Z",
+  "date_utc": "2027-01-02T00:40:45Z",
   "dirty_paths_count": 0,
   "dirty_paths_sample": [],
   "host": {
@@ -11,45 +11,45 @@
     "python": "3.14.5",
     "release": "27.3.0",
     "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
-    "themis_build_sha256": "1f066a9319e17f8ab4b1e3e4b83b34530b02f657966c7ec01464ce34726cf1aa",
+    "themis_build_sha256": "cb440c235633b8429dcd1762001726adfd728e3b1943bc8014941ec1f3199583",
     "themis_lower_sha256": "e0d6ca35480965cc7c34c1e7bfe50cc44c3cf40bbdae2405b4d5bae3b3ff5943"
   },
   "non_normative": true,
   "note": "Measured performance snapshot. Timings and peak RSS depend on the host, page cache and load and are not reproducible guarantees; they are excluded from RESULTS.json, artifact hashes and provenance. Deterministic checks live in RESULTS.json.",
-  "revision": "79a8e95f68049c257c1e36fb9d41663bf341eec8",
+  "revision": "f83bf78039d718bcec26fc58d5a634160294fc36",
   "schema": "themis.runtime_perf.baseline.v1",
   "working_tree_dirty": false,
   "workloads": {
     "app_runtime": {
       "allocator_churn_512x4mib": {
         "allocation_bytes": 2147483648,
-        "allocation_ops_per_second": 135117.60711933533,
-        "peak_rss_bytes": 5079040,
+        "allocation_ops_per_second": 67800.7219972736,
+        "peak_rss_bytes": 5029888,
         "samples_seconds": [
-          0.30187041699537076,
-          0.00757175000035204,
-          0.007578582997666672
+          0.30120549999992363,
+          0.015103084006113932,
+          0.007588999986182898
         ],
-        "seconds": 0.007578582997666672
+        "seconds": 0.015103084006113932
       },
       "allocator_hold_64mib": {
         "ops": 2,
-        "peak_rss_bytes": 4931584,
+        "peak_rss_bytes": 4915200,
         "samples_seconds": [
-          0.28705045898095705,
-          0.013913667004089803,
-          0.007578749995445833
+          0.29447708299267106,
+          0.015213500009849668,
+          0.006360583996865898
         ],
-        "seconds": 0.013913667004089803
+        "seconds": 0.015213500009849668
       },
       "wrapper_themis_run_churn_512x4mib": {
-        "overhead_seconds": 0.02854379199561663,
+        "overhead_seconds": 0.015012207994004712,
         "samples_seconds": [
-          0.08855341601883993,
-          0.0361223749932833,
-          0.03007429197896272
+          0.09631299998727627,
+          0.030115292000118643,
+          0.030091874999925494
         ],
-        "seconds": 0.0361223749932833
+        "seconds": 0.030115292000118643
       }
     },
     "archive_runtime": {
@@ -57,56 +57,56 @@
         "alloc": {
           "peak_rss_bytes": 4734976,
           "samples_seconds": [
-            0.007538292004028335,
-            0.007531500014010817,
-            0.007548458990640938
+            0.007548833003966138,
+            0.006628250004723668,
+            0.007138625020161271
           ],
-          "seconds": 0.007538292004028335
+          "seconds": 0.007138625020161271
         },
         "fs_direct": {
           "peak_rss_bytes": 5799936,
           "samples_seconds": [
-            0.03258558301604353,
-            0.033890458988025784,
-            0.03349333300138824
+            0.042963166983099654,
+            0.037771500006783754,
+            0.04028916600509547
           ],
-          "seconds": 0.03349333300138824
+          "seconds": 0.04028916600509547
         },
         "fs_fallback": {
-          "peak_rss_bytes": 4849664,
+          "peak_rss_bytes": 4931584,
           "samples_seconds": [
-            0.084119458013447,
-            0.08331595800700597,
-            0.07912583299912512
+            0.09044674999313429,
+            0.08353391700075008,
+            0.08138500002678484
           ],
-          "seconds": 0.08331595800700597
+          "seconds": 0.08353391700075008
         },
         "scheduler": {
-          "peak_rss_bytes": 130465792,
+          "peak_rss_bytes": 130400256,
           "samples_seconds": [
-            1.2616462919977494,
-            1.02091674998519,
-            0.99563608400058
+            1.5645149580086581,
+            1.3384999170084484,
+            1.3546873749874067
           ],
-          "seconds": 1.02091674998519
+          "seconds": 1.3546873749874067
         },
         "tcp": {
           "peak_rss_bytes": 4915200,
           "samples_seconds": [
-            0.11551995898480527,
-            0.12287099999957718,
-            0.10954587502055801
+            0.14892008301103488,
+            0.15055087499786168,
+            0.18867958401096985
           ],
-          "seconds": 0.11551995898480527
+          "seconds": 0.15055087499786168
         },
         "tls": {
-          "peak_rss_bytes": 9486336,
+          "peak_rss_bytes": 9551872,
           "samples_seconds": [
-            0.4837416250084061,
-            0.5084264590113889,
-            0.46820499998284504
+            0.4870885419950355,
+            0.5252821249887347,
+            0.5585807919851504
           ],
-          "seconds": 0.4837416250084061
+          "seconds": 0.5252821249887347
         }
       },
       "archive": {
@@ -114,86 +114,86 @@
         "exported_symbols": 69,
         "note": "C ABI benchmark linked directly against libthemis_host_runtime.a; before=opt-level=0 (task-24 archive policy), after=production opt-level=2/codegen-units=1",
         "opt0": {
-          "build_peak_rss_bytes": 213958656,
-          "build_seconds": 0.37134712500846945,
-          "bytes": 21457136,
-          "sha256": "fd42c7d3a89cd7282199292690752b0c8657380e9e0adb6bf8fd3dc2ea3b4994"
+          "build_peak_rss_bytes": 209305600,
+          "build_seconds": 0.419062250002753,
+          "bytes": 21458048,
+          "sha256": "57e6192d82c16167a63d560c73d80c76055b63599291a73a668253daf0b904da"
         },
         "opt2_cgu1": {
-          "build_peak_rss_bytes": 250003456,
-          "build_seconds": 2.8787761249986943,
-          "bytes": 19663480,
-          "sha256": "07754f7b7a83f93f1ef99ad16bd0ce5990d3a37b3f30146cb20bd691e28b963b"
+          "build_peak_rss_bytes": 249774080,
+          "build_seconds": 2.893086583004333,
+          "bytes": 19663784,
+          "sha256": "b20b666235e97df4cfdd29b38aec4adbe6de6b2cc03c54250a45cdec8d8ead82"
         },
         "production_flags": "-C opt-level=2 -C codegen-units=1"
       },
       "before_opt0": {
         "alloc": {
-          "peak_rss_bytes": 5029888,
+          "peak_rss_bytes": 5046272,
           "samples_seconds": [
-            0.01503787498222664,
-            0.012502249999670312,
-            0.012920084001962095
+            0.013614291994599625,
+            0.015043207997223362,
+            0.01417970799957402
           ],
-          "seconds": 0.012920084001962095
+          "seconds": 0.01417970799957402
         },
         "fs_direct": {
           "peak_rss_bytes": 6111232,
           "samples_seconds": [
-            0.036880250001559034,
-            0.03652695901109837,
-            0.03540087500005029
+            0.03872516599949449,
+            0.037568500003544614,
+            0.03643912501865998
           ],
-          "seconds": 0.03652695901109837
+          "seconds": 0.037568500003544614
         },
         "fs_fallback": {
-          "peak_rss_bytes": 5177344,
+          "peak_rss_bytes": 5259264,
           "samples_seconds": [
-            0.11632033297792077,
-            0.11434408399509266,
-            0.12365125000360422
+            0.13380987499840558,
+            0.1266155000193976,
+            0.1250117909803521
           ],
-          "seconds": 0.11632033297792077
+          "seconds": 0.1266155000193976
         },
         "scheduler": {
           "peak_rss_bytes": 130711552,
           "samples_seconds": [
-            1.5743104169960134,
-            1.246222999994643,
-            1.2523047499998938
+            1.968120290985098,
+            1.5904587080003694,
+            1.5910493340052199
           ],
-          "seconds": 1.2523047499998938
+          "seconds": 1.5910493340052199
         },
         "tcp": {
-          "peak_rss_bytes": 5210112,
+          "peak_rss_bytes": 5226496,
           "samples_seconds": [
-            0.12295158300548792,
-            0.11839141699601896,
-            0.11244804199668579
+            0.12013641599332914,
+            0.11751145802554674,
+            0.12223049998283386
           ],
-          "seconds": 0.11839141699601896
+          "seconds": 0.12013641599332914
         },
         "tls": {
-          "peak_rss_bytes": 9682944,
+          "peak_rss_bytes": 9797632,
           "samples_seconds": [
-            0.49695341699407436,
-            0.502391499991063,
-            0.48218979200464673
+            0.5015759579837322,
+            0.5121375419839751,
+            0.4979213329788763
           ],
-          "seconds": 0.49695341699407436
+          "seconds": 0.5015759579837322
         }
       },
       "speedups": {
-        "alloc": 1.7139272390957823,
-        "fs_direct": 1.0905740258691003,
-        "fs_fallback": 1.3961350953695988,
-        "scheduler": 1.226647275615823,
-        "tcp": 1.0248568129390643,
-        "tls": 1.027311670740426
+        "alloc": 1.9863360184246912,
+        "fs_direct": 0.9324715234560387,
+        "fs_fallback": 1.5157376137199536,
+        "scheduler": 1.1744771254105844,
+        "tcp": 0.7979788625940266,
+        "tls": 0.9548696483713187
       }
     },
     "compiler": {
-      "selfhost_archive_speedup": 1.10019416084588,
+      "selfhost_archive_speedup": 1.112959585741328,
       "selfhost_stage1_compile": {
         "archive": "opt2+cgu1",
         "flags": [
@@ -202,171 +202,204 @@
           "--jobs",
           "2"
         ],
-        "max_rss_bytes": 2305359872,
+        "max_rss_bytes": 1476706304,
         "output_bytes": 25480539,
         "output_sha256": "4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f",
-        "seconds": 15.7768837090116
+        "seconds": 16.173545875004493
       },
       "selfhost_stage1_compile_opt0_archive": {
         "archive": "opt0",
-        "max_rss_bytes": 2305556480,
+        "max_rss_bytes": 1642643456,
         "output_bytes": 25480539,
         "output_sha256": "4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f",
-        "seconds": 17.357635332999052
+        "seconds": 18.000502917013364
       },
       "stage0_build_stage1_object": {
-        "max_rss_bytes": 1909374976,
+        "max_rss_bytes": 1899266048,
         "object_bytes": 14476520,
         "object_sha256": "b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6",
-        "seconds": 20.387090290983906
+        "seconds": 22.306649250007467
       },
       "stage0_lower_selfhost": {
-        "max_rss_bytes": 1826160640,
+        "max_rss_bytes": 1818247168,
         "output_bytes": 24752691,
         "output_sha256": "d1b3398e79aa684a8ff21717044c9cb5fb702babb5df74f0871b801ba685130b",
-        "seconds": 2.5226719999918714,
+        "seconds": 2.9281061250076164,
         "tir_schema_version": "0.0.9"
       },
       "watchdog_low_cap": {
         "themis-build": {
-          "max_rss_bytes": 159399936,
+          "max_rss_bytes": 144637952,
           "returncode": 70,
-          "seconds": 0.06307029098388739
+          "seconds": 0.0565780829929281
         },
         "themis-check": {
           "max_rss_bytes": 143540224,
           "returncode": 70,
-          "seconds": 0.13523395798983984
+          "seconds": 0.14346720799221657
         },
         "themis-lower": {
-          "max_rss_bytes": 157827072,
+          "max_rss_bytes": 144982016,
           "returncode": 70,
-          "seconds": 0.06823295899084769
+          "seconds": 0.059665125008905306
         }
       }
     },
     "exec_bridge": {
-      "median_per_spawn_ms": 7.541708007920533,
-      "median_seconds": 0.007541708007920533,
+      "median_per_spawn_ms": 7.420187510433607,
+      "median_seconds": 0.007420187510433607,
       "note": "lower bound for the themis-dist executable bridge (OS spawn + minimal startup); the bridge adds a 5 ms child poll loop and HTTP dispatch",
       "samples_seconds": [
-        0.2848976250097621,
-        0.00762708400725387,
-        0.007561707985587418,
-        0.007556333992397413,
-        0.007559624995337799,
-        0.006191749998833984,
-        0.005804792017443106,
-        0.007562750019133091,
-        0.00755904201650992,
-        0.005481333006173372,
-        0.0075514999916777015,
-        0.007542583014583215,
-        0.005338208982720971,
-        0.007280791993252933,
-        0.007543832994997501,
-        0.006951874995138496,
-        0.007540833001257852,
-        0.007544207997852936,
-        0.007543290994362906,
-        0.007548041990958154,
-        0.0054815410112496465,
-        0.005354584020096809,
-        0.007290458015631884,
-        0.007250666007166728,
-        0.00753679100307636,
-        0.007548708992544562,
-        0.007546415989054367,
-        0.007532833988079801,
-        0.00613733398495242,
-        0.007540582999354228
+        0.27768791699782014,
+        0.007548208988737315,
+        0.006515333981951699,
+        0.007551249989774078,
+        0.006668458023341373,
+        0.006119083991507068,
+        0.005292083020322025,
+        0.007541500002844259,
+        0.007535083015682176,
+        0.005178874998819083,
+        0.006034457997884601,
+        0.006855541025288403,
+        0.007252375013194978,
+        0.007569540990516543,
+        0.0074676250224001706,
+        0.007372749998467043,
+        0.005421999987447634,
+        0.007144583010813221,
+        0.006849958997918293,
+        0.007551749993581325,
+        0.007553417002782226,
+        0.007541832979768515,
+        0.006145499995909631,
+        0.007550417009042576,
+        0.005874208000022918,
+        0.0075457080092746764,
+        0.006070208008168265,
+        0.0075707079959101975,
+        0.0075522080005612224,
+        0.0075345000077504665
       ],
       "spawns": 30,
-      "total_seconds": 0.48940712501644157
+      "total_seconds": 0.4780970820575021
     },
     "network": {
       "bytes": 1073741824,
       "chunk_size": 65536,
-      "mib_per_second": 10320.699303134563,
+      "mib_per_second": 11200.702879468332,
       "peak_rss_bytes": 4767744,
       "samples_seconds": [
-        0.10947650001617149,
-        0.09921808299259283,
-        0.09773500001756474
+        0.10656904199277051,
+        0.0870609580015298,
+        0.09142283399705775
       ],
-      "seconds": 0.09921808299259283
+      "seconds": 0.09142283399705775
+    },
+    "parallel_admission": {
+      "many_modules": {
+        "capacity_bytes": 241591911,
+        "jobs": 8,
+        "jobs_1_seconds": 0.47982358300941996,
+        "jobs_8_peak_rss_bytes": 60588032,
+        "jobs_8_seconds": 0.20119441699353047,
+        "memory_limit_bytes": 268435456,
+        "modules": 10,
+        "speedup": 2.38487523749155,
+        "warning": true
+      },
+      "refusal": {
+        "capacity_bytes": 241591911,
+        "functions": 2000,
+        "jobs": 3,
+        "memory_limit_bytes": 268435456,
+        "modules": 2,
+        "output_created": false,
+        "primary_code": "RES-E-UNIT-TOO-LARGE",
+        "returncode": 1,
+        "seconds": 0.7933631669729948
+      },
+      "tiny_budget": {
+        "capacity_bytes": 58720256,
+        "jobs": 3,
+        "memory_limit_bytes": 67108864,
+        "reference_seconds": 0.14097812498221174,
+        "tiny_peak_rss_bytes": 60309504,
+        "tiny_seconds": 0.19495599999208935,
+        "warning": true
+      }
     },
     "scheduler": {
       "batch": 64,
       "max_tasks": 256,
-      "peak_rss_bytes": 130252800,
+      "peak_rss_bytes": 130269184,
       "samples_seconds": [
-        1.2611549590073992,
-        1.0116789999883622,
-        0.9538734579982702
+        1.2847124580002856,
+        0.9917070840019733,
+        1.136082750017522
       ],
-      "seconds": 1.0116789999883622,
+      "seconds": 1.136082750017522,
       "tasks": 262144,
-      "tasks_per_second": 259117.7636414471,
+      "tasks_per_second": 230743.7552378618,
       "workers": 8
     },
     "tls": {
       "handshakes": 512,
-      "handshakes_per_second": 540.6022754604052,
-      "peak_rss_bytes": 9125888,
+      "handshakes_per_second": 522.4083330203086,
+      "peak_rss_bytes": 9256960,
       "samples_seconds": [
-        0.937348125007702,
-        0.9470918330189306,
-        0.9607609579979908
+        0.9413070000009611,
+        0.9800762500090059,
+        1.121403958008159
       ],
-      "seconds": 0.9470918330189306
+      "seconds": 0.9800762500090059
     },
     "workspace_parallel": {
-      "jobs_1_peak_rss_bytes": 60358656,
+      "jobs_1_peak_rss_bytes": 60653568,
       "jobs_1_samples_seconds": [
-        0.2188590839796234,
-        0.20279562499490567,
-        0.19620525001664646
+        0.20578525000019,
+        0.21087629100657068,
+        0.22763729098369367
       ],
-      "jobs_1_seconds": 0.20279562499490567,
-      "jobs_3_peak_rss_bytes": 60342272,
+      "jobs_1_seconds": 0.21087629100657068,
+      "jobs_3_peak_rss_bytes": 60391424,
       "jobs_3_samples_seconds": [
-        0.12313262501265854,
-        0.12226445900159888,
-        0.1289850420143921
+        0.14472733298316598,
+        0.13441070899716578,
+        0.1400344579888042
       ],
-      "jobs_3_seconds": 0.12313262501265854,
+      "jobs_3_seconds": 0.1400344579888042,
       "modules": 3,
       "note": "cached tiny 3-module workspace; per-build clang startup and link dominate; artifact bytes equal across jobs",
-      "speedup": 1.6469690707402482
+      "speedup": 1.5058885793911545
     },
     "zero_copy": {
       "direct": {
         "bytes_read": 2147483648,
         "chunk_size": 1048576,
         "iterations": 256,
-        "mib_per_second": 36324.9379247709,
-        "peak_rss_bytes": 5652480,
+        "mib_per_second": 33019.05523690316,
+        "peak_rss_bytes": 5668864,
         "samples_seconds": [
-          0.058410792000358924,
-          0.056379999994533136,
-          0.05537445901427418
+          0.06465083299553953,
+          0.06144649998168461,
+          0.062024790997384116
         ],
-        "seconds": 0.056379999994533136
+        "seconds": 0.062024790997384116
       },
-      "direct_vs_fallback_speedup": 2.5963920539916794,
+      "direct_vs_fallback_speedup": 2.596773490106007,
       "fallback": {
         "bytes_read": 2147483648,
         "chunk_size": 65536,
         "iterations": 256,
-        "mib_per_second": 13990.544251175448,
+        "mib_per_second": 12715.41602019175,
         "peak_rss_bytes": 4718592,
         "samples_seconds": [
-          0.14737416699063033,
-          0.14317429199581966,
-          0.14638458398985676
+          0.15957191699999385,
+          0.16229795801336877,
+          0.1610643329913728
         ],
-        "seconds": 0.14638458398985676
+        "seconds": 0.1610643329913728
       }
     }
   }

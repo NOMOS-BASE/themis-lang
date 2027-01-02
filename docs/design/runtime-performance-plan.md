@@ -1,6 +1,6 @@
 # Runtime and compiler performance: baseline, low-risk wins and optimization plan
 
-**Status:** Investigation and baseline plus implemented low-risk wins (task-24, task-43 archive, task-56 stage0 build) and adaptive exec-bridge polling.
+**Status:** Investigation and baseline plus implemented low-risk wins (task-24, task-43 archive, task-56 stage0 build, task-66 admission), adaptive exec-bridge polling and task-67 network I/O.
 **Date:** 2 January 2027
 **Scope:** Deterministic performance baseline and safe optimizations for the
 stage0 compiler, the native host runtime and the process-isolated executable
@@ -59,8 +59,9 @@ The settled-revision measurements are recorded in
 `tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
 Highlights at the task-43 clean capture `a6963c1` (reference Apple M4, 10
 CPUs, 16 GiB; production opt2+cgu1 archive); the task-56 before/after capture is
-`801bc5a` and the current clean capture is `79a8e95` (see the task-56 bullets
-and `BASELINE.json`):
+`801bc5a`, the task-66 admission baseline is `f83bf78` (including task-67's
+host-runtime network change), and the current clean capture is `f83bf78` (see
+the task-56/task-66 bullets and `BASELINE.json`):
 
 - stage0 `themis-lower --json selfhost/compiler.themis`: 2.61 s,
   1.67 GB peak RSS, 22.26 MB TIR.
@@ -107,25 +108,36 @@ and `BASELINE.json`):
   profile and residuals are in section 3.5. The selfhost stage1 self-compile at
   that capture is 14.88 s (opt2 archive) versus 16.61 s (opt0 archive, 1.12x)
   with identical TIR.
-- current clean capture `79a8e95` (after task-52 added R6.6 multi-module,
-  impl-body and generic nominal features to `selfhost/compiler.themis`):
-  `themis-build --lib --tir` stage1 object build is 20.39 s / 1.91 GB RSS,
-  object 14,476,520 bytes (TIR 24,752,691 bytes, up from 24,100,669 at
-  `801bc5a`); selfhost stage1 self-compile is 15.78 s (opt2 archive) versus
-  17.36 s (opt0 archive, **1.10x**) with identical TIR. This is not a
-  like-for-like timing against the 19.76 s v0.5.0 capture; the optimization code
-  is unchanged and `perf_stage0_build_output_identity` now pins the current
-  source's expected stage1 digests (section 3.5).
+- after task-52 added R6.6 multi-module, impl-body and generic nominal features
+  to `selfhost/compiler.themis` and task-52/task-67 source changes landed:
+  `themis-build --lib --tir` stage1 object build is 22.31 s / 1.90 GB RSS in the
+  current `f83bf78` capture (20.39 s at `79a8e95`), object 14,476,520 bytes
+  (TIR 24,752,691 bytes, up from 24,100,669 at `801bc5a`); selfhost stage1
+  self-compile is 16.17 s (opt2 archive) versus 18.00 s (opt0 archive,
+  **1.11x**) with identical TIR. This is not a like-for-like timing against the
+  19.76 s v0.5.0 capture; the optimization code is unchanged and
+  `perf_stage0_build_output_identity` pins the current source's expected stage1
+  digests (section 3.5).
+- task-66 admission baseline at clean `f83bf78` (`tests/runtime-perf` now 28
+  checks): 3-module `--separate` at `--jobs 3`/`--memory-limit 256MiB` is
+  0.211 s vs 0.140 s (1.51x, byte-identical); a 10-module chain at `--jobs 8`/
+  256MiB is 0.480 s vs 0.201 s (2.38x) with admission capping concurrency below
+  eight and identical objects/executable; the same 3-module fixture at
+  `--jobs 3`/64MiB serializes with a deterministic `RES-W-MEMORY-PRESSURE`
+  warning and identical outputs; a 2000-function module under 256MiB is refused
+  before clang with `RES-E-UNIT-TOO-LARGE` (exit 1, clean paths, report primary
+  code). Profile and limits are in sections 3.6-3.7.
 
 Run-to-run timings vary with host load. The prior task-24 snapshot (opt0
 archive before the task-43 optimization and before the watchdog) is preserved as
 `tests/runtime-perf/BASELINE-before.json`; the clean v0.5.0 pre-task-56 snapshot
 is `tests/runtime-perf/BASELINE-before-task56.json`; the task-56 same-source
 after snapshot is `tests/runtime-perf/BASELINE-task56-after.json`;
-`BASELINE.json` and this plan reflect the current `79a8e95` capture, which is
+`BASELINE.json` and this plan reflect the current `f83bf78` capture, which is
 authoritative. Artifact/TIR digests are unchanged by the archive and task-56
-optimizations on a fixed selfhost source; task-52 later changed the selfhost
-source and therefore its stage1 digests.
+optimizations on a fixed selfhost source; task-52/task-67 later changed the
+selfhost and host-runtime sources, and task-66 does not change emitted artifact
+bytes or ABI.
 
 These values are non-normative snapshots; rerun `--write-baseline` on the
 target host before comparing. The baseline suite also checks artifact identity
@@ -369,6 +381,106 @@ the two seed manifests under `spec/preservation` that predate those entries
 (staging, production) are unchanged. Release/assurance documents citing the old
 digest or the 0.5.0 runtime-perf 24/24 count need their owners' refresh.
 
+### 3.6 Parallel `--separate` memory admission (task-66)
+
+`themis-build --workspace --separate` used to spawn up to `--jobs` independent
+clang children without memory admission: the driver reserve and memory cap were
+reported policy, not enforced across children. Task-66 adds the R2 admission
+slice in `compiler/crates/llvm/src/parallel_admission.rs` and wires it into the
+per-module object loop in `bin/themis_build.rs`:
+
+- **Estimate:** `32 MiB + 80 * TIR JSON bytes + 32 * source-span bytes` per
+  module (saturating), recorded as `res-estimates-v1`. The TIR ratio is
+  calibrated from the measured stage0 selfhost build (approximately 1.91 GB
+  peak for 24.75 MB TIR, about 76 bytes per TIR byte, rounded up); base and
+  source ratio remain conservative placeholders. The source bytes are the
+  module parser span; the TIR bytes are the canonical per-module TIR JSON held
+  by the split step.
+- **Budget:** admission capacity is `effective.memory_limit_bytes -
+  effective.driver_reserve_bytes` from `compiler_resource` (`--memory-limit` or
+  the default 85 percent policy; per design section 2 there is no ambient
+  environment override for compiler flags, so the runtime
+  `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` contract does not silently change
+  stage0 compiler concurrency).
+- **Refusal:** all modules are preflighted in canonical order before the object
+  directory is created or any clang child starts. A unit whose reservation
+  exceeds capacity returns exit 1 with deterministic
+  `themis-build: RES-E-UNIT-TOO-LARGE: module ...` naming the estimate, base,
+  TIR/source terms, capacity, budget, driver reserve and estimate table; no
+  output or object path is created, and `--resource-report` records
+  `result.exit_status=1`, `result.primary_code=RES-E-UNIT-TOO-LARGE`.
+- **Admission window:** worker threads share a mutex/condvar `AdmissionWindow`.
+  `try_admit` scans pending module indices in canonical order and reserves the
+  first unit that fits (`in_flight < requested_workers` and
+  `committed + reservation <= capacity`); a reservation is released when the
+  unit completes; workers wait when nothing fits and are woken on release.
+  Results are written by module index, so objects, link order and error order
+  remain canonical. Completion timing can affect which units are pending
+  together, but not estimate/warning text, refusal order or output bytes.
+- **Pressure warning:** if the largest requested worker set cannot fit the
+  capacity, one deterministic `RES-W-MEMORY-PRESSURE` warning reports
+  `jobs`, `capacity`, `requested_workers`, `largest_worker_set`,
+  `total_reservations`, `memory_limit`, `driver_reserve`, module count and
+  estimate table. Normal budgets (default policy or 256 MiB for the 3-module
+  fixture) emit no warning and preserve `--jobs` behavior.
+
+Measurements (clean `f83bf78` capture; non-normative, from `BASELINE.json`
+`parallel_admission`):
+
+- 3-module fixture, `--jobs 3`/64 MiB: capacity 58,720,256 bytes; one module
+  admitted at a time; 0.195 s, peak RSS 60,309,504 bytes; deterministic warning
+  and byte-identical executable/objects versus the 256 MiB run (0.141 s).
+- 10-module chain, `--jobs 1` vs `--jobs 8` at 256 MiB: capacity 241,591,911
+  bytes; 0.480 s vs 0.201 s (**2.38x**), peak RSS 60,588,032 bytes; all 10
+  objects and the executable are byte-identical, and admission warns that the
+  requested eight workers cannot fit together (seven 33.6 MB reservations fit).
+- 2000-function module (3.7 MB TIR) under 256 MiB: refused in 0.79 s before any
+  clang child, with no output/object paths and identical repeated diagnostic;
+  this is the `RES-E-UNIT-TOO-LARGE` path, not a timeout or watchdog exit.
+- Existing `perf_parallel_separate_build` (3-module, jobs 1 vs 3, 256 MiB)
+  remains byte-identical; imports 50/50 and packages 73/73 passed in a clean
+  worktree with admission active.
+
+Limits and residuals: admission is a reservation model, not a physical cap on
+clang children; clang/linker child RSS is not sampled, the link step has no
+reservation, no measured feedback or overrun cancellation is implemented, and
+`RLIMIT` is not set. The driver's own 50 ms RSS watchdog is unchanged and still
+covers only the driver. TCB impact: `compiler/crates/llvm/src` changed, so rule
+C9c digest moved to
+`43d86024adc1f8bcbcfe169ea01e83de92507d746a806727ccf989b7ce6fcc38` (including
+parent `948885d`'s external-enum change) and the four manifests carrying
+`TCB-LLVM-LOWER`/`TCB-LLVM-PASSES` were refreshed. Release/assurance documents
+citing earlier C9c digests or runtime-perf check counts remain owner refresh
+sites.
+
+### 3.7 Remaining stage0 build profile after task-56 (task-66)
+
+The task-66 profile on the current `f83bf78` tree kept `build.rs`/`emit.rs`
+untouched (imports-dev task-65 scope) and measured the remaining stage0
+`--lib --tir` cost:
+
+| component | measured | share of 21.36 s profile run |
+| --- | ---: | ---: |
+| clang IR -> assembly (`-S`, pinned flags) | 3.904 s | 18% |
+| clang assembly -> object (`-c`) | 11.226 s | 53% |
+| `themis-llc` parse + single validation + lowering + IR write (31.39 MB `.ll`) | 4.319 s | 20% |
+| remaining (TIR read, hash, span/source-map/provenance/build records, sidecars, startup) | ~1.91 s | 9% |
+| **total (`themis-build --lib --tir`)** | **21.36 s** (clean suite capture at `f83bf78`: 22.31 s) | 100% |
+
+After task-56 the two clang passes are required by the recipe: `-S` also
+produces the `.s` assembly sidecar and `-c` assembles the final object; the
+debug two-pass path is already skipped when there are no events. The single
+validation/lowering path is exercised by `themis-llc`, and the remaining ~1.9 s
+is driver JSON/span/metadata/provenance/source-map work and file I/O. No safe
+further reduction was available within task-66's allowed files; reducing the
+~4.3 s host lowering or ~1.9 s driver remainder would require edits to
+`build.rs`/`emit.rs` (owner task-65 or later) and has limited upside because
+clang is ~71%. LTO/PGO residual: the task-56 thin-LTO trial
+(`CARGO_PROFILE_RELEASE_LTO=thin`, codegen-units=1) gave median 19.78 s versus
+19.72 s, identical output and no RSS gain; LTO can only affect the Rust host
+portion, so it remains not adopted. PGO remains deferred under the
+reproducibility/TCB policy in section 4.2.
+
 ## 4. PGO, LTO, SIMD and backend pass tuning investigation
 
 ### 4.1 Toolchain capabilities
@@ -398,12 +510,14 @@ Not adopted by default in this task, for concrete reasons:
   generated on the selfhost source and carried as a build input, which is a
   release-policy change.
 - LTO (`thin`/`fat`) and `codegen-units=1` are reproducible for the same rustc
-  and inputs, but increase stage0 build time and memory. After task-56 the
-  stage0 build is 19.8 s / 1.84 GB, and about 77% of it is the two required
-  clang assembly passes; the Rust portion that LTO/PGO could influence is the
-  single validation+lowering (~3.8 s) plus JSON/span/metadata handling. The
-  attainable gain is therefore bounded and does not change the selfhost compile
-  bottleneck (the stage1 compiler process, not the stage0 binary).
+  and inputs, but increase stage0 build time and memory. After task-56/task-66
+  the current stage0 build is 21.4-22.3 s, and about 71% of it is the two
+  required clang assembly passes; the Rust portion that LTO/PGO could influence
+  is the single validation+lowering (`themis-llc` ~4.3 s) plus driver
+  JSON/span/metadata handling (~1.9 s). The attainable gain is therefore
+  bounded and does not change the selfhost compile bottleneck (the stage1
+  compiler process, not the stage0 binary); the task-56 thin-LTO trial showed no
+  measurable win (section 3.7).
 - `lto=fat` for the **host-runtime archive** was measured separately: it links
   with the pinned clang, exports the 69 symbols and shrinks the archive to about
   6.9 MB, but its archive-linked scheduler/benchmark runtime was the same as
@@ -594,11 +708,15 @@ change's write scope).
 ## 6. Not implemented / limits and next steps
 
 - Stage0 `--memory-limit`/default 85% budget is enforced for the driver process
-  by the in-process RSS watchdog; it does not set `RLIMIT`, enforce
-  driver-reserve admission or sample clang/linker children (declared residuals
-  in the compiler resource design section 5.7). Stage0 `--jobs` applies only to
-  the `--separate` worker pool. The full module-graph scheduler, family
-  accounting and per-child isolation remain R2.
+  by the in-process RSS watchdog; task-66 additionally enforces per-module
+  TIR/source reservation admission in `--separate` object builds (refusal,
+  reduced concurrency and deterministic warnings). It does not set `RLIMIT`,
+  sample clang/linker children, reserve the link step, or implement measured
+  feedback/overrun cancellation (declared residuals in
+  `docs/design/compiler-resource-manager.md` sections 4.4/5.7). Stage0 `--jobs`
+  applies only to the `--separate` worker pool. The full module-graph
+  coordinator, family accounting, link admission and per-child isolation remain
+  R2/R3.
 - Production host-runtime archive is opt-level=2/cgu1; archive-linked
   executable bytes change, so `tests/native/RESULTS.json` executable
   `stable_hashes` (e2e/opt/wp27) and release evidence citing them need refresh
@@ -607,11 +725,17 @@ change's write scope).
   identical on the v0.5.0 source and native outputs identical in the same
   worktree/archive environment; task-52 later changed selfhost source, and
   `perf_stage0_build_output_identity` expected digests are refreshed with the
-  current baseline capture. Task-56 changes the `compiler/crates/llvm/src` C9c
-  source digest
-  (`0eac7bc4...` -> `3a0b7118...`); the four TCB manifests carrying the LLVM
-  entries are refreshed, while release/assurance documents citing the old C9c
-  digest or 0.5.0 runtime-perf 24/24 count remain owner refresh sites.
+  current baseline capture. Task-56 changed the `compiler/crates/llvm/src` C9c
+  source digest (`0eac7bc4...` -> `3a0b7118...`), and task-66 changed it again
+  to
+  `43d86024adc1f8bcbcfe169ea01e83de92507d746a806727ccf989b7ce6fcc38`
+  (including the parent external-enum/layout witness change in `948885d`); the
+  four TCB manifests carrying the LLVM entries are refreshed each time, while
+  release/assurance documents citing older C9c digests or 24/25-check
+  runtime-perf counts remain owner refresh sites. Task-67's
+  `host-runtime/src/macos.rs` change alters archive/linked-exe bytes and
+  `tests/native/RESULTS.json` executable pins again; those are owned by the
+  native/task-67 refresh, not silently updated here.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
 - Task-24 left async/non-blocking I/O investigated only (no host-runtime/std
@@ -623,12 +747,14 @@ change's write scope).
 - Baseline timings are single-host snapshots; a repeated/soak or cross-host
   matrix is future work.
 - Next measurable targets (in priority order): (a) stage0 `themis-build
-  --lib --tir` residual - clang `-S` plus one `-c` pass are ~77% of the 19.8 s
-  build; both are required for the assembly sidecar/object pipeline, so further
-  gains need a different artifact pipeline (or a compiler-binary LTO/PGO
-  decision under section 4.2, with limited upside); (b) parallel `--separate`
-  with larger module graphs and memory admission; (c) server-side keep-alive /
-  connection pooling for TLS connection-per-request workloads (TLS session
-  cache resumption is rejected for verification safety, section 5.1);
+  --lib --tir` residual - clang `-S` plus one `-c` pass are ~71% of the
+  21-22 s build; both are required for the assembly sidecar/object pipeline, so
+  further gains need a different artifact pipeline, host-emitter work in
+  `build.rs`/`emit.rs` (outside task-66 scope), or a compiler-binary LTO/PGO
+  decision under section 4.2 with limited upside; (b) parallel `--separate`
+  admission follow-ups: clang/linker child sampling, link reservation, measured
+  feedback, larger module graphs and per-child isolation; (c) server-side
+  keep-alive / connection pooling for TLS connection-per-request workloads (TLS
+  session cache resumption is rejected for verification safety, section 5.1);
   (d) deterministic thin-LTO/PGO evaluation for the stage0 binary with
   TCB/reproducibility approval (candidate, not adopted).
