@@ -319,3 +319,20 @@ longer the blocker, and failure now occurs before function emission
 (prescan/gating or emitter) not yet isolated. S has no nested field
 assignment; bump-heap allocation and string escapes remain. All S2-S8
 suites re-run green with unchanged target hashes; no C1/C2/C3 claim.
+
+## S10: pre-emission fix, large-slot Text args, ext stride (landed, partial)
+
+S 116,607 B / 2,107 lines; C0' 1,113,408 B sha256
+`f7ef3fe4e371a4e0d0183938862148443a49bb3682a6f13325c80dbfe2fa8119`
+(stage0/clang seed, non-gating). Marker C0' showed g_is_header misclassified
+body lines containing `"fn "`/`" do"`/`(` (including g_is_header's own body)
+as headers, so prescan stopped at count=100, mainfid=-1. Fixed: headers must
+START with `fn ` or `export ... fn `. Prescan now ok=1, count=259,
+main=258. Also: Text args at slots >255 materialize the slot address with
+movz+add (the old add #imm limit was 4094); ext sources with >250 functions
+use stride 3072 / max 319 (emit_image16k overruns 2048 B); the
+`ext and count>250` gate keeps argv_fs and all S2-S8 targets byte-identical.
+C0' compile S still exits 1 cleanly inside emit_image16k after a statement
+sets state !ok; a first-failure marker is needed. Bump-heap allocation and
+string escapes remain. S2-S8 suites re-run green with unchanged hashes; no
+C1/C2/C3 claim.

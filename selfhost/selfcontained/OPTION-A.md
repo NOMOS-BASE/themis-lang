@@ -678,7 +678,35 @@ Must not be reused as-is:
   all re-run green; all S2-S8 target hashes unchanged; results refreshed.
   check-docs 12/12. No C1/C2/C3 claim.
 
-## 16. Open questions / risks
+
+## 16. S10 design notes (landed, partial slice)
+
+- S source 116,607 B / 2,107 lines; C0' 1,113,408 B sha256
+  `f7ef3fe4e371a4e0d0183938862148443a49bb3682a6f13325c80dbfe2fa8119`
+  (stage0/clang seed, non-gating). CLI unchanged.
+- Pre-emission failure isolated with a marker C0': g_is_header treated body
+  lines containing "fn ", " do" and '(' (notably g_is_header's own body) as
+  headers, so g_hdr failed and prescan stopped at count=100, mainfid=-1.
+  Fix: g_is_header requires the trimmed line to START with "fn " or
+  "export ... fn ". Prescan now reports ok=1, count=259, main=258 and
+  emission starts.
+- Next blocker in emit_image16k: `let sig: Text = c2(sb, zeros(256 sub
+  text_len(sb), heap), heap)` fails while minimal equivalents compile. Two
+  supporting fixes landed: Text arguments at slots >255 now materialize the
+  slot address with `movz xk,#imm; add xk,sp,xk` (previous `add #imm` was
+  limited to imm<=4094; large functions have >255 slots); and ext sources
+  with >250 functions use stride 3072 / max 319 (emit_image16k would overrun
+  2048 B); the `ext and count>250` gate keeps argv_fs and all S2-S8 targets
+  byte-identical.
+- C0' compile S still exits 1 cleanly (no artifact); it now fails inside
+  emit_image16k after a statement sets state !ok. Remaining diagnosis needs a
+  first-failure marker (last-write markers only show the final failing let/ret
+  in the cascade). Bump-heap record allocation and string escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20
+  re-run green; all S2-S8 target hashes unchanged (argv_fs 33176c61...);
+  results refreshed; check-docs 12/12. No C1/C2/C3 claim.
+
+## 17. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
