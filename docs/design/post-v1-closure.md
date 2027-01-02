@@ -946,8 +946,11 @@ gate, work package or decision record is created.
   with opt2 archive, identical TIR); runtime-perf 25/25. Thin LTO evaluated
   (19.78 s vs 19.72 s) and not adopted; PGO not run; baseline non-normative and
   archive determinism scoped to repeat builds in the recorded environment.
-- **TCB, mutation and final verification.** TCB manifests are refreshed for LLVM
-  source digest `3a0b7118...` and TIR-OPT 8-file digest `e3dd3eaa...`;
+- **TCB, mutation and final verification.** TCB manifest scope: the three design manifests carry both
+  refreshed LLVM `3a0b7118...` and TIR-OPT `e3dd3eaa...` (8-file) digests;
+  `spec/preservation/tcb-manifest.development.json` carries the refreshed LLVM
+  digest but keeps `TCB-TIR-OPT` pending/uncovered with no digest, and the spec
+  seed staging/production manifests omit the bound entries;
   preservation 22/22; native 147/147 with unchanged stable hashes. E14 mutation is
   clean at measured revision `a46ea4c` (report commit `ab1bddb`): 129/129/0/0,
   125/125 rules, 311207 ms (156538/92894/61758), report SHA-256
