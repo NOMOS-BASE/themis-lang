@@ -760,7 +760,31 @@ Must not be reused as-is:
 - Bump-heap record allocation (replace page mmap per record/byte_text) and
   string escapes remain. No C1/C2/C3 claim.
 
-## 19. Open questions / risks
+
+## 19. S13 design notes (landed, partial slice)
+
+- Chose option (b): split the image builders instead of a 2 MiB wide image.
+  `emit_image16k` now builds head and calls `emit16k_cd(head, heap)` for
+  d0..d3 hashes + CodeDirectory + SuperBlob + signature; `emit_image_big`
+  builds head and calls `emit_big_cd(head, code_size, pool_len, heap)` for
+  g_pages/cd/sb/sig. Geometry/helper/pool offsets unchanged (still 1 MiB).
+- S now 117,060 B / 2,119 lines / 261 functions (two new helpers);
+  widestride (ext and count>250) set to stride 3744 / max 261
+  (16 + 261*3744 = 977,200 <= 980,992); C0' 1,113,568 B sha256
+  `b77b0314117efe5f6245a5b94a18f49895ed693e5c18b117d069904bdf74eac3`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact). Marker C0' shows
+  emission now passes emit_image16k and several functions; it next stops at
+  `g_scan_tables` (previous function finished 656 B ok=1, so the failure is
+  inside g_scan_tables' body/statement; not yet isolated). Remaining steps:
+  isolate g_scan_tables statement with the first-failure marker; measure
+  emit_big_cd/emit16k_cd sizes (emit_image_big may still need another split);
+  bump-heap record allocation; then emit C1 and test C1->C2->C3.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all S2-S11 target hashes unchanged (argv_fs
+  33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3 claim.
+
+## 20. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

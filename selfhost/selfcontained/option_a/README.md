@@ -366,3 +366,19 @@ or splitting emit_image16k/emit_image_big into <=3776 B helpers. emit_image_big
 size not yet measured. Bump-heap allocation and string escapes remain.
 S unchanged from S11 (116,678 B / 2,109 lines, 259 fns; C0' 1,113,408 B sha256
 `f09372b0...`); S2-S11 suites/hashes unchanged. No C1/C2/C3 claim.
+
+## S13: image-builder split + widestride 3744/261 (landed, partial)
+
+Chose option (b): `emit_image16k` builds head then calls `emit16k_cd` (hashes
++ CodeDirectory + SuperBlob + signature); `emit_image_big` builds head then
+calls `emit_big_cd` (g_pages + cd + sb + sig). Geometry/helper/pool offsets
+unchanged (1 MiB). S now 117,060 B / 2,119 lines / 261 functions; widestride
+(ext and count>250) = stride 3744 / max 261; C0' 1,113,568 B sha256
+`b77b0314117efe5f6245a5b94a18f49895ed693e5c18b117d069904bdf74eac3`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; marker
+C0' shows emission now passes emit_image16k and several functions and next
+stops at `g_scan_tables` (previous function finished 656 B ok=1; failure is
+inside g_scan_tables' body/statement, not yet isolated). emit_big_cd/
+emit16k_cd sizes to measure; bump-heap allocation and string escapes remain.
+S2-S11 suites re-run green with all target hashes unchanged (argv_fs
+33176c61...); no C1/C2/C3 claim.
