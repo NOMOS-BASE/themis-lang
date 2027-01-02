@@ -1066,7 +1066,33 @@ Verified wide geometry (all offsets in code/file bytes):
 - S 121,676 B / 2,190 lines / 270 functions; narrow/ext layouts gated.
   S2-S20 hashes unchanged (not all re-run this turn). check-docs 12/12.
 
-## 31. Open questions / risks
+
+## 31. S25 design notes (C1 runtime segv isolated to text_concat under wide)
+
+- No product code change (S/C0'/C1 unchanged from S24: S 121,676 B / 2,190
+  lines / 270 fns; C0' 1,163,872 B sha256
+  `776874f4b74b47069b94982d84d04b68207881cd0488efac6f62aca8a78f614c`;
+  C1 9,519,104 B sha256 `ca323d4b...`).
+- Synthetic WIDE fixtures (270 dummy fns + rt_argc stub so widestride applies;
+  compiled with C0' to 9,519,104 B targets, run in stripped env):
+  * wide_ext (ret rt_argc(0)) -> exit 1 (argc=1): wide ext helper works.
+  * wide_rec (record literal + field read -> 42) -> exit 42: record mmap
+    allocation works under wide.
+  * wide_str (let t: Text = "ab"; ret text_len(t)) -> exit 2: absolute
+    movz/movk pool addressing works under wide.
+  * wide_txt (let t: Text = text_concat("ab","cd"); ret text_len(t)) ->
+    exit -11 (SIGSEGV). So C1's runtime SIGSEGV is isolated to the
+    text_concat / concat-helper path under wide (not ext helpers, not record
+    allocation, not string literals).
+- Next: test rt_text_concat vs text_concat under wide; inspect g_concat_go BL
+  delta / concat helper placement at hbase (8,912,912) vs withhelp layout;
+  compare computed BL target/delta with disassembly of the wide target at the
+  call site and at hbase; check x.helper/base/len(cur) values for fid 271
+  (themis_main) in wide mode. Fix, then run C1 ret42/hello, C1 compile S -> C2,
+  fixed point + Tier A0 audit. Bump-heap and string escapes remain. No
+  C1/C2/C3 claim.
+
+## 32. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

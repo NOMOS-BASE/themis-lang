@@ -521,3 +521,15 @@ vmsize 81920. C0' 1,163,872 B sha256 `776874f4...`; C1 9,519,104 B sha256
 SIGSEGV (was 134); no artifact. Next: bisect wide startup/argv/ext-helper
 offsets or C1 runtime (record mmap/argv-fs helpers). No C2/fixed point; no
 C1/C2/C3 claim.
+
+## S25: C1 runtime segv isolated to text_concat under wide
+
+Synthetic wide probes (270 dummy fns + rt_argc stub, compiled with C0' to
+9,519,104 B, run stripped): wide_ext (rt_argc) exit 1; wide_rec (record
+literal) exit 42; wide_str (text_len("ab")) exit 2; wide_txt
+(text_concat("ab","cd")) exit -11 SIGSEGV. So ext helpers, record
+allocation and string pool addressing work under wide; the C1 runtime
+segfault is in the text_concat/concat-helper path. No code change this
+slice; S/C0'/C1 unchanged from S24. Next: compare rt_text_concat vs
+text_concat, inspect g_concat_go BL delta and concat-helper placement at
+hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
