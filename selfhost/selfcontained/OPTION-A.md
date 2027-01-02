@@ -922,7 +922,30 @@ Verified wide geometry (all offsets in code/file bytes):
   C1->C2->C3 fixed point + Tier A0 audit via option-a chain. No C1/C2/C3
   claim.
 
-## 25. Open questions / risks
+
+## 25. S19 design notes (landed, wide layout code)
+
+- Implemented the 2 MiB wide layout per §24 (target 2,129,920 B =
+  2,097,152 + 32,768 sig): widestride=ext and count>250; stride 7168 /
+  maxf 280; H=2,007,056; helper base parameterized (g_ctx/g_st helper;
+  narrow 980992, wide 2007056); g_string_code delta uses helper+2048;
+  g_concat_go uses helper-16...; g_ext_bl target = g_ext_off+helper-980992;
+  g_attach_helper(raw, ext, helper, heap) pads to helper, concat 1024,
+  ext 1024; emit_image_wide with __TEXT 2 MiB, __LINKEDIT vmaddr 4297064448
+  fileoff 2097152 filesize 32768, codesig dataoff 2097152 datasize 32768,
+  CodeDirectory 16483 (512 pages), SuperBlob 16503, sig 32768, 512 SHA
+  pages; g_out gains wide:Bool; driver_main selects emit_image_wide.
+- All non-widestride paths keep helper=980992 and wide=false, so S2-S17
+  targets are byte-identical (verified: S2 5/5, S3 17/17, S4 23/23,
+  S5 16/16, S6 18/18, S7 21/21, S8 20/20, S11 14/14; argv_fs 33176c61...).
+- S 121,194 B / 2,179 lines / 268 functions; C0' 1,163,696 B sha256
+  `4bad33c044a5a03b894ced1242ddd1315a1889789409a5f91f06468b1a8bea1a`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); next blocker after
+  adding wide layout is unmeasured (batch marker needs a rerun). Bump-heap
+  record allocation and string escapes remain. No C1/C2/C3 claim.
+
+## 26. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

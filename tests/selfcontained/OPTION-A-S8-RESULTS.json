@@ -2,14 +2,14 @@
   "c0_seed": {
     "build": {
       "bootstrap_recursion_budget": 4000000,
-      "compiler_bytes": 1114080,
-      "compiler_sha256": "e688e7cca2b19abb713884d64422e61957ed4469f87ab439b726f98dc86aa2f1",
+      "compiler_bytes": 1163696,
+      "compiler_sha256": "4bad33c044a5a03b894ced1242ddd1315a1889789409a5f91f06468b1a8bea1a",
       "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
       "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
       "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
       "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
-      "source_bytes": 117591,
-      "source_sha256": "94b45034d3d5c32855022aab43a33a531b7df9212606585b14df47e6ea9fbf4f"
+      "source_bytes": 121194,
+      "source_sha256": "7b544a567941c19bc04da602b06f4b09ee68633ba5e749e8c86f558ae9c968dc"
     },
     "gating": false,
     "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
@@ -570,8 +570,8 @@
       "name": "self_source_clean_fail",
       "ok": true,
       "source": "selfhost/selfcontained/option_a/compiler.themis",
-      "source_bytes": 117591,
-      "source_sha256": "94b45034d3d5c32855022aab43a33a531b7df9212606585b14df47e6ea9fbf4f"
+      "source_bytes": 121194,
+      "source_sha256": "7b544a567941c19bc04da602b06f4b09ee68633ba5e749e8c86f558ae9c968dc"
     }
   ],
   "failures": [],

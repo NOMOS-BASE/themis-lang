@@ -451,3 +451,18 @@ cannot hold a 16,503 B SuperBlob. Parameterization map for helper/pool base
 (g_ctx/g_st helper; g_string_code/g_concat_go/g_ext_bl/g_attach_helper),
 emit_image_wide + g_out.wide + driver_main selection, then batch marker and
 bump-heap. No code changed this slice; no C1/C2/C3 claim.
+
+## S19: 2 MiB wide layout implemented (landed, partial)
+
+Wide layout code per §24: widestride=ext and count>250; stride 7168/maxf 280;
+H=2,007,056; helper/pool bases parameterized via g_ctx/g_st helper (narrow
+980992, wide 2007056; pool=helper+2048); g_string_code/g_concat_go/g_ext_bl/
+g_attach_helper updated; emit_image_wide (2 MiB __TEXT, linkedit vmaddr
+4297064448 fileoff 2097152 filesize 32768, CD 16483, SB 16503, sig 32768,
+512 SHA pages; target 2,129,920 B); g_out.wide + driver_main selection. All
+non-widestride paths byte-identical (S2-S11 suites green, hashes unchanged).
+S 121,194 B / 2,179 lines / 268 fns; C0' 1,163,696 B sha256
+`4bad33c044a5a03b894ced1242ddd1315a1889789409a5f91f06468b1a8bea1a`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
+blocker after wide layout unmeasured (rerun batch marker). Bump-heap and
+string escapes remain; no C1/C2/C3 claim.
