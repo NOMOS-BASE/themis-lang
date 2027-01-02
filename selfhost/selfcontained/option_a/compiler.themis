@@ -1140,11 +1140,14 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let code_size: Int = text_len(code)
       let pool_len: Int = text_len(pool)
-      // Derived wide geometry (S33a): one parameter set drives every image
-      // constant. For the 280-function tier this reproduces __TEXT 4,718,592,
-      // pages 1,152, CD 36,963, SB 36,983 and sig 49,152; for the 512 tier
-      // (code_size = hbase + 2048 = 8,390,672) it gives __TEXT 8,519,680,
-      // pages 2,080, CD 66,659, SB 66,679, sig 81,920 and target 8,601,600.
+      // Derived wide geometry (S33a; S33b 640 tier): one parameter set drives
+      // every image constant. For the 280-function tier this reproduces
+      // __TEXT 4,718,592, pages 1,152, CD 36,963, SB 36,983 and sig 49,152;
+      // for the 512 tier (code_size = hbase + 2048 = 8,390,672) it gives
+      // __TEXT 8,519,680, pages 2,080, CD 66,659, SB 66,679, sig 81,920 and
+      // target 8,601,600; for the 640 tier (code_size = 10,487,824) it gives
+      // __TEXT 10,616,832, pages 2,592, CD 83,043, SB 83,063, sig 98,304 and
+      // target 10,715,136.
       let text_size: Int = ((1024 add code_size add 65536 add 65535) div 65536) mul 65536
       let pages: Int = text_size div 4096
       let cdlen: Int = 99 add (pages mul 32)
@@ -2155,7 +2158,15 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_fn_finish (s: g_st, next: Int, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
       let frame: Int = g_frame(s.nval, s.big)
-      let initw: Text = if s.heapinit then c4(c4(c4(u32le(3531603968, heap), u32le(3534749697, heap), u32le(3531604066, heap), u32le(3531735107, heap), heap), c4(u32le(2457862148, heap), u32le(3531603973, heap), u32le(3531610288, heap), u32le(3556773889, heap), heap), "", "", heap), c4(c4(u32le(1409286306, heap), u32le(2852127732, heap), u32le(3534749697, heap), u32le(2332098581, heap), heap), c4(u32le(335544323, heap), u32le(3531603988, heap), u32le(3531603989, heap), "", heap), "", "", heap), "", "", heap) else ""
+      // S33b reserve mitigation: the 280-tier wide target (C1/C2/C3, which
+      // compiles the larger tiers) maps a 4 GiB wide bump reserve; 512/640-tier
+      // targets keep the 2 GiB reserve so the S33a 300..512 probe pins stay
+      // byte-identical. Without this, C1's ~2.6 GB of compile-time allocations
+      // for a 640-tier probe overflow the 2 GiB bump and every 192-byte SHA
+      // record falls back to a page-granular mmap (observed RSS blow-up and
+      // watchdog kill at 513). 4 GiB = movz x1,#1,lsl#32 = 0xD2C00021.
+      let resv: Int = if s.helper eq 4587536 then 3535798305 else 3534749697
+      let initw: Text = if s.heapinit then c4(c4(c4(u32le(3531603968, heap), u32le(resv, heap), u32le(3531604066, heap), u32le(3531735107, heap), heap), c4(u32le(2457862148, heap), u32le(3531603973, heap), u32le(3531610288, heap), u32le(3556773889, heap), heap), "", "", heap), c4(c4(u32le(1409286306, heap), u32le(2852127732, heap), u32le(resv, heap), u32le(2332098581, heap), heap), c4(u32le(335544323, heap), u32le(3531603988, heap), u32le(3531603989, heap), "", heap), "", "", heap), "", "", heap) else ""
       let pro: Text = c2(c2(g_prologue(frame, s.big, s.nparams, heap), g_prologue2(s.big, heap), heap), initw, heap)
       let b0: Int = (if s.big then 48 else 40) add (if s.heapinit then 60 else 0)
       let total: Int = b0 add g_clen(s)
@@ -2265,14 +2276,16 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
-      // S33a tiers on the wide path only (big/narrow selection is unchanged):
-      // <=280 functions keep hbase 4,587,536; 281..512 functions move to
-      // maxf 512, hbase 16 + 512*16384 = 8,388,624, stride 16 KiB; more than
-      // 512 functions fail the ft.count le maxf check and emit no artifact.
+      // S33b tiers on the wide path only (big/narrow selection is unchanged):
+      // <=280 functions keep hbase 4,587,536; 281..512 functions use maxf 512,
+      // hbase 16 + 512*16384 = 8,388,624; 513..640 functions use maxf 640,
+      // hbase 16 + 640*16384 = 10,485,776, stride 16 KiB; more than 640
+      // functions fail the ft.count le maxf check and emit no artifact.
       let tier512: Bool = widestride and (ft.count gt 280)
+      let tier640: Bool = widestride and (ft.count gt 512)
       let stride: Int = if widestride then 16384 else if big then 2048 else 1024
-      let maxf: Int = if tier512 then 512 else if widestride then 280 else if big then 478 else 14
-      let hbase: Int = if tier512 then 8388624 else if widestride then 4587536 else 980992
+      let maxf: Int = if tier640 then 640 else if tier512 then 512 else if widestride then 280 else if big then 478 else 14
+      let hbase: Int = if tier640 then 10485776 else if tier512 then 8388624 else if widestride then 4587536 else 980992
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext, helper: hbase }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_balanced(src, ft.table, ctx, 0, ft.count, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code

@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "record_kind": "runtime_resources",
+  "tool": "themis-run",
+  "version": "0.0.1",
+  "policy": "explicit",
+  "requested": {
+    "jobs": "auto",
+    "max_tasks": "auto",
+    "max_threads": "auto",
+    "memory_limit_bytes": 3221225472,
+    "cpu_budget_us": "auto",
+    "cpu_rate_percent": "auto",
+    "memory_metric": "rss",
+    "host_memory_preflight": "refuse"
+  },
+  "effective": {
+    "jobs": 8,
+    "max_tasks": 72,
+    "max_threads": 10,
+    "memory_limit_bytes": 3221225472,
+    "cpu_budget_us": 0,
+    "cpu_rate_percent": 85,
+    "memory_metric": "rss"
+  },
+  "detected": {
+    "detection": "os",
+    "cores_total": 10,
+    "cores_usable": 10,
+    "cores_affinity": 10,
+    "cgroup_cpu_quota_milli": null,
+    "total_ram_bytes": 17179869184,
+    "available_ram_bytes": 6305873920,
+    "page_size": 16384,
+    "load_avg": [2.128, 2.099, 2.870],
+    "swap_used_bytes": 1616969728
+  },
+  "limits": {
+    "percent": 85,
+    "max_jobs": 256,
+    "max_tasks": 4096,
+    "max_threads": 4096,
+    "fixed_threads": 2,
+    "min_runtime_memory_bytes": 16777216,
+    "fallback_memory_bytes": 134217728,
+    "cpu_rate_default_percent": 85,
+    "overhead_reserve_bytes": 33554432,
+    "allocation_capacity_bytes": 3187671040
+  },
+  "program": "/tmp/s33b/c0-build/option-a-compiler",
+  "argc": 4,
+  "events": [
+
+  ],
+  "child": {
+    "exit_code": 0,
+    "signal": null,
+    "peak_rss_bytes": 3465592832,
+    "resident_bytes": 3465592832,
+    "footprint_bytes": 38202567632,
+    "cpu_us": 150139,
+    "wall_us": 8136451
+  },
+  "watchdog": {
+    "triggered": false,
+    "kind": "",
+    "memory_metric": "rss",
+    "observed_bytes": null,
+    "resident_bytes": null,
+    "footprint_bytes": null,
+    "observed_cpu_us": null
+  },
+  "result": {
+    "exit_status": 0,
+    "code": null
+  },
+  "preflight": {
+    "mode": "refuse",
+    "decision": "pass",
+    "explicit_limit": true,
+    "reserve_bytes": 805306368,
+    "required_bytes": 4026531840,
+    "available_bytes": 5922914304,
+    "free_bytes": 1001783296,
+    "total_bytes": 17179869184,
+    "free_percent": 34,
+    "inactive_bytes": 4628824064,
+    "compressor_bytes": 3345186816,
+    "swap_total_bytes": 3221225472,
+    "swap_used_bytes": 1616969728,
+    "swap_free_bytes": 1604255744,
+    "swap_used_percent": 50,
+    "min_free_percent": 15,
+    "min_swap_free_mb": 256,
+    "reasons": []
+  }
+}

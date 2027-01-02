@@ -1,0 +1,559 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler": "/tmp/s33b/guarded/c0-build/option-a-compiler",
+      "compiler_bytes": 1362896,
+      "compiler_sha256": "d496818be262b4fe05e821791052455d942243d15046eb903456925b132dd1d1",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "note": null,
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 135762,
+      "source_sha256": "fcc619676078cd70e641d4b720511f003c2c578ea6a43f9e49997b1cfcd28199"
+    },
+    "gating": false,
+    "stage0_built": true
+  },
+  "c0_to_c1_peak_above_nominal_cap": false,
+  "c0_to_c1_peak_rss_bytes": 2620833792,
+  "failures": [],
+  "fixed_point": {
+    "c1_bytes": 4767744,
+    "c1_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+    "c2_bytes": 4767744,
+    "c2_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+    "c3_bytes": 4767744,
+    "c3_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+    "ok": true
+  },
+  "geometry": {
+    "expected": {
+      "cdlen": 36963,
+      "linkedit_fileoff": 4718592,
+      "linkedit_vmaddr": 4299685888,
+      "pages": 1152,
+      "sblen": 36983,
+      "sig_size": 49152,
+      "target_bytes": 4767744,
+      "text_section_size": 4589584,
+      "text_size": 4718592
+    },
+    "note": "derived from text_size=round_up_64KiB(1024+code_size+65536), pages=text_size/4096, cdlen=99+pages*32, sblen=20+cdlen, sig_size=round_up_16KiB(sblen); S33b 640 tier target 10,715,136 B is covered by OPTION-A-S33B-RESULTS.json",
+    "tier": "280-function wide tier (widestride, maxf 280, hbase 4,587,536, stride 16,384, code_size 4,589,584)"
+  },
+  "guarded_rss_runs": [
+    {
+      "available_bytes_after": 6175604736,
+      "available_bytes_before": 5830983680,
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 158629,
+        "exit_code": 0,
+        "footprint_bytes": 38236040168,
+        "peak_rss_bytes": 2620833792,
+        "resident_bytes": 2620833792,
+        "signal": null,
+        "wall_us": 8576620
+      },
+      "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33b/guarded/c0-to-c1.resources.json /tmp/s33b/guarded/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33b/guarded/C1.macho",
+      "duration_s": 8.586,
+      "exit_status": 0,
+      "free_percent_after": 57,
+      "free_percent_before": 61,
+      "host_after": {
+        "available_bytes": 6175604736,
+        "free_percent": 57,
+        "load1": 2.81,
+        "load15": 2.64,
+        "load5": 2.51,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "host_before": {
+        "available_bytes": 5830983680,
+        "free_percent": 61,
+        "load1": 2.71,
+        "load15": 2.63,
+        "load5": 2.48,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "load_after": [
+        2.81,
+        2.51,
+        2.64
+      ],
+      "load_before": [
+        2.71,
+        2.48,
+        2.63
+      ],
+      "memory_metric": "rss",
+      "name": "c0_to_c1",
+      "output_bytes": 4767744,
+      "output_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_used_mb_after": 1534.06,
+      "swap_used_mb_before": 1534.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      },
+      "wrapper_host_memory_preflight": "refuse"
+    },
+    {
+      "available_bytes_after": 6190006272,
+      "available_bytes_before": 6170656768,
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 75284,
+        "exit_code": 0,
+        "footprint_bytes": 1190265984,
+        "peak_rss_bytes": 1235484672,
+        "resident_bytes": 1235484672,
+        "signal": null,
+        "wall_us": 3338098
+      },
+      "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33b/guarded/c1-to-c2.resources.json /tmp/s33b/guarded/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33b/guarded/C2.macho",
+      "duration_s": 3.341,
+      "exit_status": 0,
+      "free_percent_after": 57,
+      "free_percent_before": 57,
+      "host_after": {
+        "available_bytes": 6190006272,
+        "free_percent": 57,
+        "load1": 3.07,
+        "load15": 2.66,
+        "load5": 2.56,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "host_before": {
+        "available_bytes": 6170656768,
+        "free_percent": 57,
+        "load1": 3.07,
+        "load15": 2.66,
+        "load5": 2.56,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "load_after": [
+        3.07,
+        2.56,
+        2.66
+      ],
+      "load_before": [
+        3.07,
+        2.56,
+        2.66
+      ],
+      "memory_metric": "rss",
+      "name": "c1_to_c2",
+      "output_bytes": 4767744,
+      "output_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_used_mb_after": 1534.06,
+      "swap_used_mb_before": 1534.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      },
+      "wrapper_host_memory_preflight": "refuse"
+    },
+    {
+      "available_bytes_after": 6174212096,
+      "available_bytes_before": 6184665088,
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 76792,
+        "exit_code": 0,
+        "footprint_bytes": 1219560600,
+        "peak_rss_bytes": 1223540736,
+        "resident_bytes": 1223540736,
+        "signal": null,
+        "wall_us": 3399944
+      },
+      "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33b/guarded/c2-to-c3.resources.json /tmp/s33b/guarded/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33b/guarded/C3.macho",
+      "duration_s": 3.403,
+      "exit_status": 0,
+      "free_percent_after": 57,
+      "free_percent_before": 57,
+      "host_after": {
+        "available_bytes": 6174212096,
+        "free_percent": 57,
+        "load1": 3.06,
+        "load15": 2.66,
+        "load5": 2.57,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "host_before": {
+        "available_bytes": 6184665088,
+        "free_percent": 57,
+        "load1": 3.07,
+        "load15": 2.66,
+        "load5": 2.56,
+        "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+        "swap_used_mb": 1534.06,
+        "total_bytes": 17179869184
+      },
+      "load_after": [
+        3.06,
+        2.57,
+        2.66
+      ],
+      "load_before": [
+        3.07,
+        2.56,
+        2.66
+      ],
+      "memory_metric": "rss",
+      "name": "c2_to_c3",
+      "output_bytes": 4767744,
+      "output_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "stop_reasons": [],
+      "swap_after": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_before": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_used_mb_after": 1534.06,
+      "swap_used_mb_before": 1534.06,
+      "watchdog": {
+        "kind": "",
+        "observed_bytes": null,
+        "triggered": false
+      },
+      "wrapper_host_memory_preflight": "refuse"
+    }
+  ],
+  "host_after": {
+    "available_bytes": 5983502336,
+    "free_percent": 57,
+    "load1": 3.22,
+    "load15": 2.7,
+    "load5": 2.69,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+    "swap_used_mb": 1534.06,
+    "total_bytes": 17179869184
+  },
+  "host_before": {
+    "available_bytes": 5941313536,
+    "free_percent": 61,
+    "load1": 2.68,
+    "load15": 2.63,
+    "load5": 2.47,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+    "swap_used_mb": 1534.06,
+    "total_bytes": 17179869184
+  },
+  "memory_protocol": {
+    "background_jobs": false,
+    "caps": {
+      "c0_to_c1": "3072MiB",
+      "c1_to_c2": "3072MiB",
+      "c2_to_c3": "3072MiB",
+      "probe_compiles": "3072MiB in run_option_a_s33b_test.py --compiler C1"
+    },
+    "note": "Host state (memory_pressure free%, sysctl vm.swapusage, os.getloadavg, vm_stat available bytes) is recorded before/after every heavy run. The option-a chain runs its own C0'->C1/C1->C2/C2->C3 internally without per-compile caps; it is preflighted before the run and measured around the whole run.",
+    "one_heavy_process_at_a_time": true,
+    "preflight": {
+      "available_min_bytes": 4026531840,
+      "free_percent_min": 55,
+      "load1_max": 4.0,
+      "refuse_behavior": "exit 2, no heavy compile invoked",
+      "swap_used_mb_max": 2000.0,
+      "wrapper_preflight": "themis-run --memory-preflight refuse (RES-E-HOST-MEMORY exit 73 => stop)"
+    },
+    "serial": true,
+    "stop_conditions": {
+      "child_signal": "stop",
+      "free_percent_below": 35,
+      "retry_on_stop": false,
+      "swap_used_mb_above": 2400.0,
+      "watchdog_trigger": "stop",
+      "wrapper_host_memory_refusal": "stop"
+    }
+  },
+  "notes": "Guard rails for this slice: host preflight free% >= 55, swap used <= 2000 MB, load1 <= 4.0, available >= limit + max(512 MiB, limit/4) before every heavy compile; wrapper --memory-preflight refuse; stop on SIGKILL/SIGSEGV, watchdog/cap kill, wrapper refusal, free% < 35, or swap used > 2400 MB. 513..640 probes (target 10,715,136 B) are in OPTION-A-S33B-RESULTS.json; the S33a 300..512 pins and the 641 count-guard negative are in OPTION-A-S33B-S33-REVALIDATION.json. No 641-900 tier. C1/C2/C3 are candidate/experimental; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis is not compiled. Full S2-S8/S11 suite loop skipped this slice for host safety.",
+  "ok": true,
+  "pins": {
+    "c0_prime": {
+      "bytes": 1362896,
+      "gating": false,
+      "sha256": "d496818be262b4fe05e821791052455d942243d15046eb903456925b132dd1d1",
+      "stage0_built": true
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538"
+    },
+    "c2": {
+      "bytes": 4767744,
+      "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538"
+    },
+    "c3": {
+      "bytes": 4767744,
+      "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538"
+    },
+    "expected_c1": {
+      "bytes": 4767744,
+      "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538"
+    },
+    "fixed_point": true,
+    "source": {
+      "bytes": 135762,
+      "functions": 280,
+      "lines": 2338,
+      "sha256": "fcc619676078cd70e641d4b720511f003c2c578ea6a43f9e49997b1cfcd28199"
+    }
+  },
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "qualification": "C0'->C1 observed child peak RSS 2620833792 B is within the nominal 3072 MiB cap (3221225472 B).",
+  "real_chain": {
+    "apps_all_ok": true,
+    "apps_audited": 40,
+    "available_bytes_after": 5985075200,
+    "available_bytes_before": 6182092800,
+    "bootstrap_kind": "option-a",
+    "chain": {
+      "c1_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "c2_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "c3_sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+      "complete": true,
+      "fixed_point": true,
+      "produced": [
+        "c1",
+        "c2",
+        "c3"
+      ],
+      "stop_reason": null
+    },
+    "clean_env": {
+      "all_path_isolated": true,
+      "checks": 83,
+      "forbidden_tools_resolvable": false
+    },
+    "command": "/usr/local/bin/python3 scripts/run_selfcontained_chain.py option-a --c0 /tmp/s33b/guarded/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest tests/selfcontained/option_a/chain-fixtures-s32.json --c1 /tmp/s33b/guarded/C1.macho --c2 /tmp/s33b/guarded/C2.macho --c3 /tmp/s33b/guarded/C3.macho --output-dir /tmp/s33b/guarded/chain --report /tmp/s33b/guarded/chain-report.json --json",
+    "duration_s": 42.49,
+    "errors": [],
+    "evidence_class": "option-a-candidate-chain",
+    "exit_status": 0,
+    "fixture_failures": 0,
+    "fixture_stage_runs": 40,
+    "free_percent_after": 57,
+    "free_percent_before": 57,
+    "hashes_match_guarded": true,
+    "host_after": {
+      "available_bytes": 5985075200,
+      "free_percent": 57,
+      "load1": 3.22,
+      "load15": 2.7,
+      "load5": 2.69,
+      "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_used_mb": 1534.06,
+      "total_bytes": 17179869184
+    },
+    "host_before": {
+      "available_bytes": 6182092800,
+      "free_percent": 57,
+      "load1": 3.06,
+      "load15": 2.66,
+      "load5": 2.57,
+      "swap": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+      "swap_used_mb": 1534.06,
+      "total_bytes": 17179869184
+    },
+    "load_after": [
+      3.22,
+      2.69,
+      2.7
+    ],
+    "load_before": [
+      3.06,
+      2.57,
+      2.66
+    ],
+    "mock": false,
+    "mode": "chain",
+    "ok": true,
+    "ok_report": true,
+    "ran": true,
+    "release_evidence": false,
+    "report": "/tmp/s33b/guarded/chain-report.json",
+    "result": "PASS",
+    "stderr_tail": "",
+    "stdout_tail": "tir-verify\": false\n          },\n          \"path_contains_forbidden_tools\": false,\n          \"path_entry_count\": 1,\n          \"path_is_empty_directory\": true\n        },\n        \"compile_args\": [],\n        \"compile_exit\": 0,\n        \"compiler\": \"C3.macho\",\n        \"errors\": [],\n        \"ok\": true,\n        \"source\": \"tests/selfcontained/option_a/args12.themis\",\n        \"stderr\": \"\",\n        \"stdout\": \"\",\n        \"timed_out\": false\n      },\n      \"step\": \"app:args12:c3\"\n    }\n  ],\n  \"warnings\": []\n}",
+    "stop_reasons": [],
+    "swap_after": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+    "swap_before": "vm.swapusage: total = 3072.00M  used = 1534.06M  free = 1537.94M  (encrypted)",
+    "swap_used_mb_after": 1534.06,
+    "swap_used_mb_before": 1534.06
+  },
+  "schema": "themis.option_a_s33b_guarded_results.v1",
+  "slice": "S33b guarded fixed point (C0'->C1 3072MiB, C1->C2/C2->C3 3072MiB), Tier A0 audits, real option-a candidate chain; 513..640 wide tier source; candidate/experimental subset only",
+  "source": {
+    "bytes": 135762,
+    "functions": 280,
+    "lines": 2338,
+    "path": "selfhost/selfcontained/option_a/compiler.themis",
+    "sha256": "fcc619676078cd70e641d4b720511f003c2c578ea6a43f9e49997b1cfcd28199"
+  },
+  "stop_reasons": [],
+  "stopped": false,
+  "tier_a0_audit": {
+    "artifacts": [
+      {
+        "artifact": "/tmp/s33b/guarded/C1.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33b/guarded/C1.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C1",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      },
+      {
+        "artifact": "/tmp/s33b/guarded/C2.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33b/guarded/C2.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C2",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      },
+      {
+        "artifact": "/tmp/s33b/guarded/C3.macho",
+        "artifact_ok": true,
+        "artifact_string_findings": [],
+        "audit_exit": 0,
+        "audit_overall_ok": true,
+        "codesign_status": "pass",
+        "command": "/usr/local/bin/python3 scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33b/guarded/C3.macho",
+        "dylibs": [],
+        "errors": [],
+        "geometry": {
+          "code_limit": 4718592,
+          "dataoff": 4718592,
+          "datasize": 49152,
+          "linkedit_fileoff": 4718592,
+          "linkedit_filesize": 49152,
+          "linkedit_vmaddr": 4299685888,
+          "linkedit_vmsize": 49152,
+          "n_code_slots": 1152,
+          "own_hashes_valid": true,
+          "text_filesize": 4718592,
+          "text_section_size": 4589584,
+          "text_vmsize": 4718592
+        },
+        "geometry_ok": true,
+        "label": "C3",
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538",
+        "size": 4767744,
+        "source_scan_findings": 0,
+        "source_scan_ok": true,
+        "tamper_exec_returncode": -9,
+        "tamper_status": "pass",
+        "tier_a0_ok": true,
+        "undefined_symbols": []
+      }
+    ],
+    "overall_ok": true,
+    "source_scan_findings": 0,
+    "source_scan_ok": true
+  }
+}

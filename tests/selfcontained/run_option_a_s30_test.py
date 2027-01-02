@@ -18,19 +18,21 @@ S31 escape conformance suite is tests/selfcontained/run_option_a_s31_test.py):
   ret42 d1ef766a..., hello_write 0b9da892..., argv_fs 695a235c...,
   text_concat 23c75066..., call_record_arg 60fc232b...
 - wide bump-heap exhaustion safety: the wide (widestride) target initialises a
-  2 GB bump heap in x20/x21 and every wide bump site (record literal, byte_text,
+  bump heap in x20/x21 and every wide bump site (record literal, byte_text,
   text_concat via rt_concat_code_wide) checks pointer+size <= heap end; on
   exhaustion it falls back to mmap page allocation, and if mmap fails it exits
-  cleanly with status 1 instead of writing past the mapping. Three synthetic
-  wide probes (250 dummy fns + rt_argc so widestride is selected) are compiled
-  with C0', then their two heap-size `movz x1,#0x8000,lsl #16` immediates
-  (mmap length and x21 heap end) are patched to 16 bytes and the target is
-  re-signed ad-hoc (`codesign --force --sign -`). With a 16-byte heap the first
-  allocation fits bump and the rest take the mmap fallback:
+  cleanly with status 1 instead of writing past the mapping. S33b maps a 4 GiB
+  reserve (`movz x1,#1,lsl#32`) for the 280-tier wide target (S30/S33a used
+  2 GiB, `movz x1,#0x8000,lsl #16`). Three synthetic wide probes (250 dummy
+  fns + rt_argc so widestride is selected -> 280 tier) are compiled with C0',
+  then their two heap-size `movz x1,#1,lsl #32` immediates (mmap length and
+  x21 heap end) are patched to 16 bytes and the target is re-signed ad-hoc
+  (`codesign --force --sign -`). With a 16-byte heap the first allocation fits
+  bump and the rest take the mmap fallback:
     * record probe: 1101 pair records (17,616 B requested) -> exit 77
     * byte_text probe: 1101 byte_text allocations (17,616 B) -> exit 77
     * concat probe: 129 concatenations (16,770 B) -> exit 2, len 258
-  The unpatched (2 GB heap) targets must produce the same exits.
+  The unpatched (4 GiB heap, S33b) targets must produce the same exits.
 This runner does not compile S; the C1=C2=C3 guarded fixed point and chain are
 validated separately (run_selfcontained_chain.py option-a). Candidate/experimental
 subset only; release_evidence remains false.
@@ -79,14 +81,14 @@ ESCAPES = {
 }
 
 WIDE_TARGET_BYTES = 4767744
-HEAP_MOVZ = 0xD2B00001  # movz x1, #0x8000, lsl #16 (2 GB)
+HEAP_MOVZ = 0xD2C00021  # movz x1, #1, lsl #32 (4 GiB; S33b 280-tier wide target)
 HEAP_SMALL = 16
 HEAP_SMALL_WORD = 0xD2800000 | (HEAP_SMALL << 5) | 1  # movz x1, #16
 INVALID_SYSCALL_WORD = 0xD2803210  # movz x16, #400 (no such syscall -> carry set)
 
 # Instruction prefixes (as 32-bit words) used to locate the wide helper
 # sequences inside a target; each must occur exactly once.
-INITW_PREFIX = [0xD2800000, 0xD2B00001, 0xD2800062, 0xD2820043,
+INITW_PREFIX = [0xD2800000, 0xD2C00021, 0xD2800062, 0xD2820043,
                 0x92800004, 0xD2800005, 0xD28018B0, 0xD4001001]
 ALLOC_PREFIX = [2853438432, 2332098562, 3944022111, 1409286441,
                 3531604066, 3531735107, 2457862148, 3531603973,
@@ -241,6 +243,8 @@ def main() -> int:
     parser.add_argument("--work-dir")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--write-results", action="store_true")
+    parser.add_argument("--results-file", default="OPTION-A-S30-RESULTS.json",
+                        help="results file under tests/selfcontained when --write-results is given")
     parser.add_argument("--c0", help="Use an existing C0' binary instead of rebuilding")
     args = parser.parse_args()
     work = Path(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix="themis-option-a-s30-"))
@@ -459,7 +463,7 @@ def main() -> int:
         "notes": "Synthetic heap probes are test-only targets whose heap-size movz immediates are patched to 16 B and re-signed ad-hoc; they are not evidence artifacts. The C1=C2=C3 fixed point and chain are validated separately.",
     }
     if args.write_results:
-        (HERE / "OPTION-A-S30-RESULTS.json").write_text(
+        (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for rec in records:
         print("%s %s%s" % ("PASS" if rec.get("ok") else "FAIL", rec["name"],

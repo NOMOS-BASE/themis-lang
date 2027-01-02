@@ -1,14 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Option A Slice S33a tests: derived wide geometry + 280/512 function tiers.
+"""Option A S33b revalidation of the S33a probes (300..512) and boundary.
 
-S33a restarts the S33 work safely after the large-target memory incident. It
-implements ONLY the derived wide-image geometry and the 280/512 function tiers,
-with a hard fail-closed boundary above 512 functions. The 513-900 tier, the
-900-function headroom, and rich-compiler compilation are NOT implemented here.
+S33a introduced the derived wide-image geometry and the 280/512 function tiers.
+S33b keeps the 300..512 probe pins byte-identical and moves the fail-closed
+boundary from >512 to >640 (new 513..640 tier in run_option_a_s33b_test.py;
+no 641-900 tier is implemented). This runner revalidates the S33a positive
+probes 300/400/450/500/512 against their recorded pins, walks the same
+geometry/audit/run checks, and checks the moved fail-closed boundary with a
+641-function source (exit 1, no artifact). The 513..640 probes are tested by
+run_option_a_s33b_test.py; this runner does not compile any target with more
+than 512 functions.
 
-Compiler changes (selfhost/selfcontained/option_a/compiler.themis, still 280
-functions; no new functions):
+S33b protocol: --compiler <C1> is the S33b candidate C1 (compiled from the
+S33b source); heavy compiles run serially through
+themis-run --memory-preflight refuse --memory-metric rss --memory-limit
+3072MiB --resource-report, after a host preflight of memory_pressure free%
+>= 55, swap used <= 2000 MB, load average (1 min) <= 4 and available memory
+>= limit + max(512 MiB, limit/4). Stop immediately (exit 2, no retry) on a
+child signal, a watchdog trigger, wrapper host-memory refusal, free% < 35, or
+swap used > 2400 MB.
+
+The S33a compiler changes (history; still the same functions, now 280):
+- emit_image_wide derives one geometry from code_size:
 - emit_image_wide derives one geometry from code_size:
     text_size = round_up_64KiB(1024 + code_size + 65536)
     pages     = text_size / 4096
@@ -25,10 +39,13 @@ functions; no new functions):
 - g_compile_source keeps narrow and big mode unchanged and keeps
   widestride = ext and ft.count > 250. On the wide path: <=280 functions keep
   maxf 280 / hbase 4,587,536; 281..512 functions use maxf 512 / hbase
-  8,388,624 (16 + 512*16384) / stride 16 KiB; more than 512 functions fail the
-  ft.count le maxf check, so the compiler exits 1 and writes no artifact.
-  Non-ext sources stay in big mode (maxf 478); sources above 512 functions
-  fail closed in every mode.
+  8,388,624 (16 + 512*16384) / stride 16 KiB; S33b adds 513..640 functions
+  with maxf 640 / hbase 10,485,776 (16 + 640*16384) / stride 16 KiB (target
+  10,715,136 B, geometry checked in run_option_a_s33b_test.py); more than 640
+  functions fail the ft.count le maxf check, so the compiler exits 1 and
+  writes no artifact. Non-ext sources stay in big mode (maxf 478); sources
+  above 640 functions fail closed in every mode. The 280-tier wide target
+  (C1/C2/C3) maps a 4 GiB bump reserve; 512/640-tier targets keep 2 GiB.
 
 This runner compiles synthetic probes with 300, 400, 450, 500 and 512 total
 functions (four rt_* ext stubs + dummy functions + a themis_main that calls
@@ -39,30 +56,36 @@ rt_write and returns 42 on success). Each probe must:
   (execution return code -9), no dylibs, no undefined symbols, no artifact
   string findings, expected __TEXT/__LINKEDIT/CD/SB geometry;
 - run standalone from a clean environment with exit 42 and stdout "s33".
-Synthetic negatives with 513 and 600 functions must fail closed: compiler
-exit 1, no artifact. Those negatives fail at the function-count check before
-codegen; this runner does not compile or run any >512-function target.
+The synthetic negative is now 641 functions (one above the moved 640
+boundary): it must fail closed with compiler exit 1 and no artifact. It fails
+at the function-count check before codegen (about 32 KB RSS, ~22 ms); no
+641-900 tier is implemented and this runner does not compile any target with
+more than 512 functions.
 
 Memory protocol (owner-directed; the host previously ran out of application
-memory during S33):
+memory during S33; S33b tightens the thresholds):
 - heavy compiles run strictly serially, one process at a time, no background
   jobs;
 - before EVERY heavy compile the host preflight must pass: memory_pressure
-  free >= 50%, swap used <= 2200 MB, load average (1 min) <= 6.0; otherwise
-  the runner refuses to run and exits 2 without invoking the compiler;
-- every probe compile goes through themis-run --memory-metric rss with a
-  3072 MiB cap (--memory-limit) and a --resource-report; free%, swap and load
-  are recorded before and after each heavy compile;
+  free >= 55%, swap used <= 2000 MB, load average (1 min) <= 4.0, and
+  available memory >= limit + max(512 MiB, limit/4); otherwise the runner
+  refuses to run and exits 2 without invoking the compiler;
+- every probe compile goes through themis-run --memory-preflight refuse
+  --memory-metric rss with a 3072 MiB cap (--memory-limit) and a
+  --resource-report; free%, swap and load are recorded before and after each
+  heavy compile;
 - the runner stops immediately (exit 2, no retry) on a child signal, a
-  watchdog trigger, free% < 35, or swap used > 2400 MB.
+  watchdog trigger, a wrapper host-memory refusal, free% < 35, or swap used
+  > 2400 MB.
 
-The S33a evidence run uses the candidate C1 compiler built from S (see
-run_option_a_s33_guarded.py and OPTION-A-S33-GUARDED-RESULTS.json) so probes
-are compiled by C1 under the 3072 MiB cap. Pass --compiler <C1>; when run
-without --compiler/--c0 the runner builds C0' (light) and uses it as the
-probe compiler, which is supported but was not used for the memory-sensitive
-evidence run. Candidate/experimental subset only; release_evidence remains
-false; R7/R8 remain pending.
+Pass --compiler <C1> with the S33b candidate C1 (the guarded C1 from
+run_option_a_s33b_guarded.py) so probes are compiled by C1 under the 3072 MiB
+cap. When run without --compiler/--c0 the runner builds C0' (light) and uses
+it as the probe compiler; C0' (stage0-built) is not used for the heavy
+memory-sensitive 513..640 evidence run. This runner revalidates the S33a
+300..512 pins; run_option_a_s33b_test.py covers the 513..640 probes.
+Candidate/experimental subset only; release_evidence remains false; R7/R8
+remain pending.
 """
 
 from __future__ import annotations
@@ -87,7 +110,7 @@ THEMIS_RUN = "compiler/target/release/themis-run"
 SOURCE = ROOT / "selfhost" / "selfcontained" / "option_a" / "compiler.themis"
 
 PROBES = [300, 400, 450, 500, 512]
-NEGATIVES = [513, 600]
+NEGATIVES = [641]
 
 EXPECTED_TARGET_BYTES = 8601600
 EXPECTED_512 = {
@@ -99,6 +122,18 @@ EXPECTED_512 = {
     "target_bytes": 8601600,
     "linkedit_vmaddr": 4294967296 + 8519680,
     "linkedit_fileoff": 8519680,
+    "text_section_size": 8390672,
+}
+EXPECTED_640 = {
+    "text_size": 10616832,
+    "pages": 2592,
+    "cdlen": 83043,
+    "sblen": 83063,
+    "sig_size": 98304,
+    "target_bytes": 10715136,
+    "linkedit_vmaddr": 4294967296 + 10616832,
+    "linkedit_fileoff": 10616832,
+    "text_section_size": 10487824,
 }
 EXPECTED_280 = {
     "text_size": 4718592,
@@ -110,14 +145,29 @@ EXPECTED_280 = {
     "linkedit_vmaddr": 4294967296 + 4718592,
     "linkedit_fileoff": 4718592,
 }
+# Recorded S33a probe pins (S33a OPTION-A-S33-RESULTS.json); S33b keeps the
+# <=512 tiers byte-identical, so the 300..512 targets must keep these hashes.
+EXPECTED_PROBE_PINS = {
+    300: "21180891c308aa26dac2de2a7a3651e975d46aefd3760df2d1f5986e4f408939",
+    400: "60cfdf380636193e4b86733d28749377b18d992ba6c7f91dc1ec4232efbd5c3e",
+    450: "ea37467f542ac9c2a5cd5483b06037385b4a5629c469a96fbd69a9d823301cbf",
+    500: "452a36b2e089bc044352cadcfca8a7f66f01e97ce276ba6f350d0f6d30fa76eb",
+    512: "4822610baa36f6b956323c21792f0007a6922dbc84dc0a950cc912bea951a3f7",
+}
 
 # Host preflight thresholds (refuse to start a heavy compile below them).
-DEFAULT_FREE_MIN = 50
-DEFAULT_SWAP_MAX_MB = 2200.0
-DEFAULT_LOAD_MAX = 6.0
+# S33b tightened these from S33a's 50% / 2200 MB / 6.0.
+DEFAULT_FREE_MIN = 55
+DEFAULT_SWAP_MAX_MB = 2000.0
+DEFAULT_LOAD_MAX = 4.0
 # Stop conditions after a heavy compile (abort, do not retry).
 STOP_FREE_MIN = 35
 STOP_SWAP_MAX_MB = 2400.0
+
+
+def required_available_bytes(cap_bytes: int) -> int:
+    """Mirror themis-run --memory-preflight refuse headroom for an explicit cap."""
+    return cap_bytes + max(512 * 1024 * 1024, cap_bytes // 4)
 
 EXPECTED_LOAD_COMMANDS = [
     "LC_SEGMENT_64", "LC_SEGMENT_64", "LC_BUILD_VERSION", "LC_LOAD_DYLINKER",
@@ -134,14 +184,34 @@ def sha256_file(path: Path) -> str:
 
 
 def host_state() -> dict:
-    """Measure host free%, swap usage (MB), and load averages."""
+    """Measure host free%, swap usage (MB), load averages and available bytes."""
     state = {"free_percent": None, "swap_used_mb": None, "swap": "",
-             "load1": None, "load5": None, "load15": None}
+             "load1": None, "load5": None, "load15": None,
+             "available_bytes": None, "total_bytes": None}
     try:
         mp = subprocess.run(["memory_pressure"], capture_output=True, text=True, timeout=30)
         m = re.search(r"System-wide memory free percentage:\s*(\d+)%", mp.stdout)
         if m:
             state["free_percent"] = int(m.group(1))
+    except Exception:  # noqa: BLE001
+        pass
+    # Mirror the wrapper's macOS available definition: (free + inactive +
+    # purgeable) * page_size, clamped to total; used to pre-check the wrapper
+    # explicit-limit headroom (limit + max(512 MiB, limit/4)) before spawning.
+    try:
+        vs = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=30).stdout
+        ps = subprocess.run(["sysctl", "-n", "hw.pagesize"], capture_output=True, text=True, timeout=30)
+        mem = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=30)
+        page = int(ps.stdout.strip())
+        total = int(mem.stdout.strip())
+
+        def pages(name: str) -> int:
+            mm = re.search(name + r":\s+(\d+)\.", vs)
+            return int(mm.group(1)) if mm else 0
+
+        avail = (pages("Pages free") + pages("Pages inactive") + pages("Pages purgeable")) * page
+        state["total_bytes"] = total
+        state["available_bytes"] = min(avail, total)
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -162,7 +232,8 @@ def host_state() -> dict:
     return state
 
 
-def preflight_failures(state: dict, free_min: float, swap_max_mb: float, load_max: float) -> list:
+def preflight_failures(state: dict, free_min: float, swap_max_mb: float, load_max: float,
+                       available_min: int | None = None) -> list:
     """Return the list of failed host-preflight criteria (empty = pass)."""
     reasons = []
     fp = state.get("free_percent")
@@ -180,25 +251,30 @@ def preflight_failures(state: dict, free_min: float, swap_max_mb: float, load_ma
         reasons.append("load average unavailable")
     elif l1 > load_max:
         reasons.append("load1 %s > %s" % (l1, load_max))
+    av = state.get("available_bytes")
+    if available_min is not None and av is not None and av < available_min:
+        reasons.append("available %s B < wrapper required %s B" % (av, available_min))
     return reasons
 
 
 def host_line(state: dict) -> str:
-    return "free=%s%% swap_used=%sMB load=%s/%s/%s" % (
+    avail = state.get("available_bytes")
+    av = (" avail=%.2fGB" % (avail / (1 << 30))) if avail is not None else ""
+    return "free=%s%% swap_used=%sMB load=%s/%s/%s%s" % (
         state.get("free_percent"), state.get("swap_used_mb"),
-        state.get("load1"), state.get("load5"), state.get("load15"))
+        state.get("load1"), state.get("load5"), state.get("load15"), av)
 
 
 def source_shape() -> dict:
-    """Static read-only shape check of the S33a compiler source."""
+    """Static read-only shape check of the S33b compiler source."""
     src = SOURCE.read_text(encoding="utf-8")
     fn_count = len(re.findall(r"(?m)^  (?:export version 1 )?fn ", src))
     lines = src.count("\n") + (0 if src.endswith("\n") else 1)
     old_constants = ["4718592", "36963", "36983", "49152", "4589584", "4299685888"]
     leftover = {tok: src.count(tok) for tok in old_constants if tok in src}
     markers = {tok: (tok in src) for tok in (
-        "tier512", "text_size", "cdlen", "sblen", "sig_size", "8388624",
-        "4587536", "65536", "16384")}
+        "tier512", "tier640", "text_size", "cdlen", "sblen", "sig_size", "8388624",
+        "10485776", "4587536", "65536", "16384", "3535798305")}
     return {
         "source": "selfhost/selfcontained/option_a/compiler.themis",
         "source_sha256": sha256_file(SOURCE),
@@ -208,12 +284,12 @@ def source_shape() -> dict:
         "functions_le_280": fn_count <= 280,
         "old_wide_constants_left": leftover,
         "derived_geometry_markers": markers,
-        "note": "S must stay <=280 functions so its own 280 tier and C1 target size are unchanged; no new compiler functions were added.",
+        "note": "S stays at 280 functions: only locals/expressions in existing functions were changed (S33b 640 tier in g_compile_source; 4 GiB wide bump reserve for the 280-tier target in g_fn_finish).",
     }
 
 
 def geometry_formulas() -> dict:
-    """Check the derived wide geometry reproduces the 280-tier constants and the predicted 512 tier."""
+    """Check the derived wide geometry reproduces the 280/512/640 tier constants."""
     def round_up(n: int, m: int) -> int:
         return ((n + m - 1) // m) * m
 
@@ -230,17 +306,21 @@ def geometry_formulas() -> dict:
             "target_bytes": text_size + sig_size,
             "linkedit_vmaddr": 4294967296 + text_size,
             "linkedit_fileoff": text_size,
+            "text_section_size": code_size,
         }
 
     t280 = geom(4587536)
     t512 = geom(8388624)
+    t640 = geom(10485776)
     t280_ok = all(t280[k] == EXPECTED_280[k] for k in EXPECTED_280)
     t512_ok = all(t512[k] == EXPECTED_512[k] for k in EXPECTED_512)
+    t640_ok = all(t640[k] == EXPECTED_640[k] for k in EXPECTED_640)
     return {
         "formula": "text_size=round_up_64KiB(1024+code_size+65536); pages=text_size/4096; cdlen=99+pages*32; sblen=20+cdlen; sig_size=round_up_16KiB(sblen); target=text_size+sig_size",
         "tier_280": t280, "expected_280": EXPECTED_280, "tier_280_ok": t280_ok,
         "tier_512": t512, "expected_512": EXPECTED_512, "tier_512_ok": t512_ok,
-        "ok": bool(t280_ok and t512_ok),
+        "tier_640": t640, "expected_640": EXPECTED_640, "tier_640_ok": t640_ok,
+        "ok": bool(t280_ok and t512_ok and t640_ok),
     }
 
 
@@ -291,7 +371,8 @@ def run_guarded_compile(compiler: Path, source: Path, out: Path, *,
     and `stop_reasons` (non-empty means abort immediately, do not retry).
     """
     before = host_state()
-    pre = preflight_failures(before, thresholds["free_min"], thresholds["swap_max_mb"], thresholds["load_max"])
+    pre = preflight_failures(before, thresholds["free_min"], thresholds["swap_max_mb"],
+                             thresholds["load_max"], thresholds.get("available_min"))
     rec = {
         "compiler": str(compiler), "source": str(source), "output": str(out),
         "cap_label": cap_label, "cap_bytes": cap_bytes,
@@ -306,9 +387,9 @@ def run_guarded_compile(compiler: Path, source: Path, out: Path, *,
         out.unlink()
     if report_path.exists():
         report_path.unlink()
-    cmd = [str(THEMIS_RUN), "--memory-metric", "rss", "--memory-limit", cap_label,
-           "--resource-report", str(report_path), str(compiler), "compile",
-           str(source), "-o", str(out)]
+    cmd = [str(THEMIS_RUN), "--memory-preflight", "refuse", "--memory-metric", "rss",
+           "--memory-limit", cap_label, "--resource-report", str(report_path),
+           str(compiler), "compile", str(source), "-o", str(out)]
     t0 = time.monotonic()
     timed_out = False
     try:
@@ -334,6 +415,8 @@ def run_guarded_compile(compiler: Path, source: Path, out: Path, *,
     watchdog = report.get("watchdog", {}) if isinstance(report, dict) else {}
     watchdog = watchdog or {}
     stops = []
+    if rc == 73:
+        stops.append("wrapper host-memory preflight refused (RES-E-HOST-MEMORY exit 73)")
     if timed_out:
         stops.append("compile timeout after %ss" % timeout)
     if rc is not None and rc < 0:
@@ -348,8 +431,10 @@ def run_guarded_compile(compiler: Path, source: Path, out: Path, *,
     sw_after = after.get("swap_used_mb")
     if sw_after is not None and sw_after > STOP_SWAP_MAX_MB:
         stops.append("swap used after %s MB > %s MB" % (sw_after, STOP_SWAP_MAX_MB))
+    requested = report.get("requested", {}) if isinstance(report, dict) else {}
     rec.update({
         "command": " ".join(str(c) for c in cmd),
+        "wrapper_host_memory_preflight": (requested or {}).get("host_memory_preflight"),
         "exit_status": rc,
         "stderr_tail": stderr_tail,
         "stdout_tail": stdout_tail,
@@ -377,8 +462,12 @@ def run_guarded_compile(compiler: Path, source: Path, out: Path, *,
     return rec
 
 
-def audit_target(artifact: Path, timeout: int = 300) -> dict:
-    """Tier A0 audit: codesign strict, tamper-exec (-9), no dylibs/undefined/tool strings."""
+def audit_target(artifact: Path, timeout: int = 300, expected: dict | None = None) -> dict:
+    """Tier A0 audit: codesign strict, tamper-exec (-9), no dylibs/undefined/tool strings.
+
+    `expected` selects the tier geometry (default: 512 tier, target 8,601,600 B).
+    """
+    exp = EXPECTED_512 if expected is None else expected
     proc = subprocess.run(
         [sys.executable, str(AUDIT), "audit", "--tamper-exec", "--scan-source",
          "selfhost/selfcontained/option_a", "--json", "--artifact", str(artifact)],
@@ -400,12 +489,17 @@ def audit_target(artifact: Path, timeout: int = 300) -> dict:
     cs = facts.get("code_signature", {})
     text = segs.get("__TEXT", {})
     link = segs.get("__LINKEDIT", {})
+    text_section = {}
+    for sec in text.get("sections", []):
+        if sec.get("name") == "__text":
+            text_section = sec
     tamper = a.get("tamper", {})
     codesign = a.get("codesign", {})
     scan = doc.get("source_scan", {})
     geom = {
         "text_vmsize": int(text.get("vmsize", "0"), 16),
         "text_filesize": text.get("filesize"),
+        "text_section_size": text_section.get("size"),
         "linkedit_vmaddr": int(link.get("vmaddr", "0"), 16),
         "linkedit_vmsize": int(link.get("vmsize", "0"), 16),
         "linkedit_filesize": link.get("filesize"),
@@ -434,16 +528,17 @@ def audit_target(artifact: Path, timeout: int = 300) -> dict:
         "sha256": a.get("sha256"),
     })
     geom_ok = (
-        geom["text_vmsize"] == EXPECTED_512["text_size"]
-        and geom["text_filesize"] == EXPECTED_512["text_size"]
-        and geom["linkedit_vmaddr"] == EXPECTED_512["linkedit_vmaddr"]
-        and geom["linkedit_vmsize"] == EXPECTED_512["sig_size"]
-        and geom["linkedit_filesize"] == EXPECTED_512["sig_size"]
-        and geom["linkedit_fileoff"] == EXPECTED_512["linkedit_fileoff"]
-        and geom["n_code_slots"] == EXPECTED_512["pages"]
-        and geom["code_limit"] == EXPECTED_512["text_size"]
-        and geom["dataoff"] == EXPECTED_512["text_size"]
-        and geom["datasize"] == EXPECTED_512["sig_size"]
+        geom["text_vmsize"] == exp["text_size"]
+        and geom["text_filesize"] == exp["text_size"]
+        and geom["text_section_size"] == exp["text_section_size"]
+        and geom["linkedit_vmaddr"] == exp["linkedit_vmaddr"]
+        and geom["linkedit_vmsize"] == exp["sig_size"]
+        and geom["linkedit_filesize"] == exp["sig_size"]
+        and geom["linkedit_fileoff"] == exp["linkedit_fileoff"]
+        and geom["n_code_slots"] == exp["pages"]
+        and geom["code_limit"] == exp["text_size"]
+        and geom["dataoff"] == exp["text_size"]
+        and geom["datasize"] == exp["sig_size"]
         and geom["own_hashes_valid"] is True
     )
     rec["tier_a0_ok"] = bool(
@@ -460,10 +555,12 @@ def audit_target(artifact: Path, timeout: int = 300) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Option A S33a derived wide geometry and 280/512 tiers")
+    parser = argparse.ArgumentParser(description="Option A S33b revalidation of S33a 300..512 probes and >640 fail-closed boundary")
     parser.add_argument("--work-dir")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--write-results", action="store_true")
+    parser.add_argument("--results-file", default="OPTION-A-S33-RESULTS.json",
+                        help="results file under tests/selfcontained when --write-results is given")
     parser.add_argument("--compiler", help="Compiler binary used for probes (validated evidence uses C1)")
     parser.add_argument("--c0", help="Use an existing C0' binary instead of rebuilding (also compiler when --compiler is absent)")
     parser.add_argument("--memory-limit", default="3072MiB",
@@ -475,10 +572,13 @@ def main() -> int:
     parser.add_argument("--preflight-only", action="store_true",
                         help="Check and print host preflight, then exit (0 pass, 2 refuse); no compile")
     args = parser.parse_args()
-    thresholds = {"free_min": args.free_min, "swap_max_mb": args.swap_max_mb, "load_max": args.load_max}
+    thresholds = {"free_min": args.free_min, "swap_max_mb": args.swap_max_mb,
+                  "load_max": args.load_max,
+                  "available_min": required_available_bytes(args.memory_limit_bytes)}
 
     host0 = host_state()
-    pre0 = preflight_failures(host0, args.free_min, args.swap_max_mb, args.load_max)
+    pre0 = preflight_failures(host0, args.free_min, args.swap_max_mb, args.load_max,
+                              thresholds["available_min"])
     print("HOST PREFLIGHT: %s" % host_line(host0))
     if pre0:
         print("HOST PREFLIGHT: REFUSE (%s)" % "; ".join(pre0), file=sys.stderr)
@@ -539,16 +639,17 @@ def main() -> int:
     compiler_sha = sha256_file(compiler)
     compiler_bytes = compiler.stat().st_size
     print("compiler: %s (%d B, sha256 %s) [%s]" % (compiler, compiler_bytes, compiler_sha, compiler_role))
-    print("memory protocol: cap=%s serial=yes free_min=%s swap_max_mb=%s load_max=%s" % (
-        args.memory_limit, args.free_min, args.swap_max_mb, args.load_max))
+    print("memory protocol: cap=%s serial=yes free_min=%s swap_max_mb=%s load_max=%s available_min=%s" % (
+        args.memory_limit, args.free_min, args.swap_max_mb, args.load_max, thresholds["available_min"]))
 
     # 2. Static geometry-formula and source-shape checks.
     gf = geometry_formulas()
     cases.append({"name": "wide_geometry_formulas", "kind": "static_formula_check", "ok": gf["ok"],
                   "tier_280_ok": gf["tier_280_ok"], "tier_512_ok": gf["tier_512_ok"],
-                  "tier_280": gf["tier_280"], "tier_512": gf["tier_512"]})
+                  "tier_640_ok": gf["tier_640_ok"],
+                  "tier_280": gf["tier_280"], "tier_512": gf["tier_512"], "tier_640": gf["tier_640"]})
     if not gf["ok"]:
-        fail("derived geometry formulas do not reproduce expected 280/512 tier values")
+        fail("derived geometry formulas do not reproduce expected 280/512/640 tier values")
     ss = source_shape()
     ss_ok = bool(ss["functions_le_280"] and not ss["old_wide_constants_left"]
                  and all(ss["derived_geometry_markers"].values()))
@@ -572,6 +673,7 @@ def main() -> int:
         rec = {"name": "probe_%d" % n, "kind": "positive_512_tier", "functions": n,
                "source_sha256": sha256_file(src), "source_bytes": src.stat().st_size,
                "expected_target_bytes": EXPECTED_TARGET_BYTES,
+               "expected_target_sha256": EXPECTED_PROBE_PINS.get(n),
                "expected_exit": 42, "expected_stdout": "s33", "ok": False}
         out1 = cw / "out1.macho"
         out2 = cw / "out2.macho"
@@ -638,18 +740,22 @@ def main() -> int:
                     "target_stdout_hex": run_stdout.hex(),
                     "target_stderr": run_stderr.decode("latin-1")[-200:]})
         rec["target_ok"] = (run_exit == 42 and run_stdout == b"s33" and not run_stderr)
+        rec["pin_ok"] = (EXPECTED_PROBE_PINS.get(n) is None
+                         or rec.get("target_sha256") == EXPECTED_PROBE_PINS.get(n))
         rec["ok"] = bool(c1_ok and deterministic and out1.stat().st_size == EXPECTED_TARGET_BYTES
-                         and audit.get("ok") and rec["target_ok"])
+                         and audit.get("ok") and rec["target_ok"] and rec["pin_ok"])
         if not rec["ok"]:
-            fail("probe_%d: deterministic=%r bytes=%r audit_ok=%r (details: %r)" % (
-                n, deterministic, rec.get("target_bytes"), audit.get("ok"),
+            fail("probe_%d: deterministic=%r bytes=%r pin_ok=%r audit_ok=%r (details: %r)" % (
+                n, deterministic, rec.get("target_bytes"), rec.get("pin_ok"), audit.get("ok"),
                 {k: audit.get(k) for k in ("audit_overall_ok", "codesign_status", "tamper_status",
                                            "tamper_exec_returncode", "dylibs", "undefined_symbols",
                                            "artifact_string_findings", "source_scan_findings",
                                            "errors", "geometry_ok", "audit_error")}))
         cases.append(rec)
 
-    # 4. Fail-closed negatives: 513 and 600 functions must exit 1 with no artifact.
+    # 4. Fail-closed negative: 641 functions (one above the moved 640 boundary)
+    # must exit 1 with no artifact. It fails at the count check before codegen;
+    # no 641-900 tier is implemented and no >640 target is compiled or run.
     if not stop_reasons:
         for n in NEGATIVES:
             cw = work / ("negative-%d" % n)
@@ -661,8 +767,8 @@ def main() -> int:
                                      cap_bytes=args.memory_limit_bytes,
                                      report_path=cw / "compile.resources.json",
                                      thresholds=thresholds)
-            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_512",
-                   "functions": n, "description": "%d functions exceed the 512-function wide tier and must fail closed" % n,
+            rec = {"name": "negative_%d" % n, "kind": "negative_fail_closed_above_640",
+                   "functions": n, "description": "%d functions exceed the 640-function wide tier and must fail closed (count-guard check only; exits before codegen)" % n,
                    "source_sha256": sha256_file(src), "source_bytes": src.stat().st_size,
                    "compile": rn, "ok": False}
             if rn["stop_reasons"]:
@@ -694,8 +800,8 @@ def main() -> int:
     host_end = host_state()
     ok = (not failures) and (not stop_reasons) and all(c.get("ok") for c in cases)
     record = {
-        "schema": "themis.option_a_s33_results.v1",
-        "slice": "S33a derived wide geometry (280/512 tiers), fail closed above 512 functions, synthetic probes 300/400/450/500/512 + negatives 513/600; candidate/experimental subset only",
+        "schema": "themis.option_a_s33b_revalidation_results.v1",
+        "slice": "S33b revalidation of the S33a derived wide geometry probes 300/400/450/500/512 (byte-identical pins, 512 tier) with the fail-closed boundary moved above 640 (negative 641); candidate/experimental subset only",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "compiler": {"path": str(compiler), "bytes": compiler_bytes, "sha256": compiler_sha,
                      "role": compiler_role},
@@ -706,19 +812,23 @@ def main() -> int:
             "preflight": {"free_percent_min": args.free_min,
                           "swap_used_mb_max": args.swap_max_mb,
                           "load1_max": args.load_max,
+                          "available_min_bytes": thresholds["available_min"],
+                          "wrapper_preflight": "themis-run --memory-preflight refuse (RES-E-HOST-MEMORY exit 73 => stop)",
                           "refuse_behavior": "exit 2, no heavy compile invoked"},
             "stop_conditions": {"free_percent_below": STOP_FREE_MIN,
                                 "swap_used_mb_above": STOP_SWAP_MAX_MB,
                                 "child_signal": "stop", "watchdog_trigger": "stop",
                                 "retry_on_stop": False},
-            "note": "Preflight and host state are measured before/after every heavy compile (memory_pressure free%, sysctl vm.swapusage used, os.getloadavg 1-min). Probe compiles run through themis-run --memory-metric rss with the cap above.",
+            "note": "Preflight and host state are measured before/after every heavy compile (memory_pressure free%, sysctl vm.swapusage used, os.getloadavg 1-min, vm_stat available bytes). Probe compiles run through themis-run --memory-preflight refuse --memory-metric rss with the cap above; available memory is pre-checked against limit + max(512 MiB, limit/4).",
         },
         "host_before_suite": host0,
         "host_after_suite": host_end,
         "geometry": {
             "expected_280_tier": EXPECTED_280,
             "expected_512_tier": EXPECTED_512,
+            "expected_640_tier": EXPECTED_640,
             "expected_target_bytes": EXPECTED_TARGET_BYTES,
+            "expected_probe_pins": {str(k): v for k, v in EXPECTED_PROBE_PINS.items()},
             "formula_check": gf,
         },
         "source_shape": ss,
@@ -728,11 +838,11 @@ def main() -> int:
         "failures": failures,
         "cases": cases,
         "probe_count": sum(1 for c in cases if c.get("kind") == "positive_512_tier"),
-        "protocol_note": "probes are compiled with --compiler (evidence run: C1); this runner itself does not run the C0'->C1/C1->C2/C2->C3 fixed point or the real option-a chain - see run_option_a_s33_guarded.py and OPTION-A-S33-GUARDED-RESULTS.json",
-        "notes": "S33a implements only the derived wide geometry and the 280/512 tiers. 513-900 tier is not implemented; >512 functions fail closed (exit 1, no artifact). Full S2-S8/S11 suite loop was intentionally skipped this slice for host safety (see OPTION-A.md S33a). Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled.",
+        "protocol_note": "probes are compiled with --compiler (the S33b guarded C1); this runner revalidates the S33a 300..512 pins and the moved >640 fail-closed boundary only. It does not run the C0'->C1/C1->C2/C2->C3 fixed point, the real option-a chain, or the 513..640 probes - see run_option_a_s33b_guarded.py, OPTION-A-S33B-GUARDED-RESULTS.json and OPTION-A-S33B-RESULTS.json",
+        "notes": "S33b revalidation: the S33a 300/400/450/500/512 targets keep their exact pins (byte-identical); the fail-closed boundary moved from >512 to >640 and is checked at 641 (count-guard check only: exit 1, no artifact, no codegen). The new 513..640 tier (maxf 640, hbase 10,485,776, target 10,715,136 B) is covered by run_option_a_s33b_test.py. No 641-900 tier is implemented. Full S2-S8/S11 suite loop was intentionally skipped this slice for host safety (see OPTION-A.md S33b). Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled.",
     }
     if args.write_results:
-        (HERE / "OPTION-A-S33-RESULTS.json").write_text(
+        (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for c in cases:
         extra = ""
@@ -747,7 +857,7 @@ def main() -> int:
     if stop_reasons:
         print("STOP: " + "; ".join(stop_reasons), file=sys.stderr)
     print("HOST after suite: %s" % host_line(host_end))
-    print("option A S33a: %s (%d cases, %d failures%s)" % (
+    print("option A S33b-S33 revalidation: %s (%d cases, %d failures%s)" % (
         "pass" if ok else "fail", len(cases), len(failures),
         (", stopped: " + "; ".join(stop_reasons)) if stop_reasons else ""))
     if args.work_dir is None and not args.keep_work:

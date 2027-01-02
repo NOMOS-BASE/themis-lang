@@ -2,6 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Option A S33a guarded fixed-point, Tier A0 audit and real-chain measurement.
 
+HISTORICAL S33a runner: kept for the S33a record (`OPTION-A-S33-GUARDED-RESULTS.json`).
+S33b uses `run_option_a_s33b_guarded.py`. This runner now imports the shared
+S33b helpers (default host preflight 55% / 2000 MB / 4.0 and themis-run
+--memory-preflight refuse); its 2560 MiB C0'->C1 cap is NOT appropriate for the
+S33b C0' seed, whose observed RSS peak is 2.62-3.46 GB. Do not use this runner
+for S33b evidence.
+
 This is the heavy measurement runner for S33a. It runs, strictly serially and
 one process at a time (no background jobs):
 

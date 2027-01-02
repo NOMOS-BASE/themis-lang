@@ -1,6 +1,93 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status (current, S33a candidate; post-0.9.0 safe restart):** the Option A C1
+**Status (current, S33b candidate; post-0.9.0 safe continuation after S33a):**
+the Option A C1 **subset** compiler remains **experimental / candidate**;
+`release_evidence` is **false**. S33b is the owner-directed safe continuation
+after S33a (`7fae0beb`) and the S33 large-target memory incident. It implements
+**only** the 513..640 function wide tier: narrow/big mode and the 280/512
+tiers are unchanged; `g_compile_source` adds `tier640 = widestride and
+ft.count > 512` with `maxf` 640 / `hbase` 16 + 640*16384 = 10,485,776 / stride
+16 KiB, and fails closed above 640 (exit 1, no artifact). No 641-900 tier is
+implemented and no >640 target is compiled or run; the only >640 invocation is
+the 641-function count-guard negative (exit 1, 32 KB RSS, no artifact).
+`emit_image_wide` already derives the geometry from `code_size`; for the 640
+tier (`code_size` 10,487,824) it produces `__TEXT` 10,616,832, 2,592 pages,
+CD 83,043, SB 83,063, sig 98,304, `__LINKEDIT` vmaddr 4,305,584,128 /
+fileoff 10,616,832, and target **10,715,136 B**. S stays at 280 functions:
+`135,762 B / 2,338 lines / 280 functions`, SHA-256
+`fcc619676078cd70e641d4b720511f003c2c578ea6a43f9e49997b1cfcd28199`; C0'
+`1,362,896 B`, SHA-256
+`d496818be262b4fe05e821791052455d942243d15046eb903456925b132dd1d1`; C1 = C2 = C3
+= **4,767,744 B**, SHA-256
+`f1260e4fb8e0abd030dfac6baaadc136b29dbb2542c40b35e6b7a8d128527538`.
+**Root cause of the 513+ failure (reproduced):** with the S33a 2 GiB wide bump
+reserve, the 513-function probe compiled by C1 hit the 3072 MiB RSS watchdog
+(RES-E-MEMORY-QUOTA, observed 3,650,371,584 B, 4.05 s; free 61->61%, swap
+unchanged). The compiler's page hashing allocates `sha_ring` (128 B) and
+`sha_state` (64 B) records per SHA step and never frees them (4,096 steps/page
+x 192 B = 786,432 B/page plus ~12 KB/page per-block temporaries; about 0.81 MB
+per hashed page). The 280/512 tiers' 2,080 pages fit the 2 GiB reserve almost
+exactly (2.15 GB RSS = bump 2.147 GB + 2.4 MB fallback); the 640 tier hashes
+2,592 pages (~2.07 GB), so the reserve runs out during hashing and the
+remaining 192-byte record allocations fall back to page-granular mmap (16 KiB
+page per record), making RSS jump to 3.65 GB. S33b's fix is a 4 GiB wide bump
+reserve (`movz x1,#1,lsl#32`) for the **280-tier wide target** (C1/C2/C3,
+which compiles the larger tiers), while 512/640-tier targets keep the 2 GiB
+reserve, so the S33a 300..512 probe pins stay byte-identical. This removes the
+mmap cliff but does not reduce the SHA record garbage (~2.07 GB at 640;
+~2.95 GB at 900).
+**Probes** (serial, C1 under `themis-run --memory-preflight refuse
+--memory-metric rss --memory-limit 3072MiB`; host preflight free >= 55%, swap
+<= 2000 MB, load1 <= 4, available >= limit + max(512 MiB, limit/4)):
+513/540/560/576/600/640 each compiled twice, deterministic **10,715,136 B**,
+Tier A0 audit clean (codesign pass, tamper -9, no dylibs/undefined/tool
+strings, 2,592 pages, codeLimit/dataoff 10,616,832, datasize 98,304, own hashes
+valid), standalone exit 42 / stdout `s33`. First-compile RSS/wall: 513
+2,511,683,584 B / 4.343 s; 540 2,631,892,992 B / 6.812 s; 560 2,642,149,376 B /
+7.645 s; 576 2,652,012,544 B / 7.825 s; 600 2,667,216,896 B / 8.374 s; 640
+2,692,481,024 B / 9.229 s. Host free 55-58%, swap 1534.06 MB unchanged, load1
+3.1-3.4. Pins: 513 `52d30b73...`, 540 `4c4575c5...`, 560 `f0583cf1...`, 576
+`fe0e28a1...`, 600 `f29a9a19...`, 640 `b4bbc1fc...` (full hashes in
+`OPTION-A-S33B-RESULTS.json`). Negative 641: exit 1, no artifact, 32,768 B
+RSS, 0.027 s. S33a probe pins revalidated byte-identically by the updated S33
+runner (8/8: 300/400/450/500/512 with the recorded pins + negative 641; RSS
+2.014-2.143 GB; 36.61 s).
+**Guarded fixed point and chain:** C0' rebuilt `d496818b...` (2.89 s, 243 MB
+RSS). C0'->C1 at 3072 MiB: exit 0, child peak **2,620,833,792 B / 8.586 s**,
+free 61->57%, swap 1534.06 MB unchanged, watchdog not triggered. An earlier
+S33b pre-fix C0'->C1 at the same cap observed **3,465,592,832 B** (~244 MB
+above the nominal 3072 MiB cap; watchdog sampled past it; free 64->60%, swap
+unchanged) - the C0' seed's stage0 allocator has a ~38.2 GB footprint and its
+resident peak varies with host reclaim, so 3072 MiB is not a guaranteed bound
+for C0'->C1; both runs completed exit 0 and no retry was made. C1->C2 at
+3072 MiB: exit 0, **1,235,484,672 B / 3.341 s**, free 57->57%, swap unchanged.
+C2->C3 at 3072 MiB: exit 0, **1,223,540,736 B / 3.403 s**, free 57->57%, swap
+unchanged. C1 = C2 = C3 = **4,767,744 B**, SHA-256 `f1260e4f...` (fixed
+point); Tier A0 audit of C1/C2/C3 ok (0 source findings, codesign pass, tamper
+-9, 280-tier geometry `__TEXT` 4,718,592, `__text` 4,589,584, `__LINKEDIT`
+vmaddr 4,299,685,888 / fileoff 4,718,592 / 49,152, 1,152 pages). Real
+`option-a` chain with `chain-fixtures-s32.json`: **RESULT: PASS**,
+`CHAIN: complete=True fixed_point=True`, `EVIDENCE: option-a-candidate-chain
+(mock=False, release_evidence=False)`, 40 fixture stage runs, 40 app audits,
+83 clean-env checks `all_path_isolated`, hashes match guarded C1/C2/C3, 42.49 s,
+free 57->57%, swap unchanged; outer `/usr/bin/time -l` max RSS across the
+guard incl. the chain's unguarded internal C0'->C1 was 2,895,396,864 B.
+**Other validation:** C0' rebuild as above; S32 runner **16/16** (9.45 s, 1.57
+GB max RSS) and S31 runner **34/34** (8.85 s, 1.25 GB) with the new C0': all
+existing fixture pins byte-identical. Full S2-S8/S11 suite loop was
+**intentionally skipped** for host safety (last green at S32:
+5/17/23/16/18/21/20/14). **Remaining:** 641-900 is not implemented and not
+probed; the 900 tier would hash 3,632 pages (~2.95 GB SHA garbage) plus
+function/image allocations (~0.8-0.9 GB) => ~3.8-3.9 GB, above the 3072 MiB
+cap; the SHA record garbage must be reduced (allocation-free or reused scratch
+ring/state, or stack temporaries) and a larger tested budget chosen before the
+900 tier. The rich `selfhost/compiler.themis` is still not compiled (858 `fn`s
+> 640; no `themis_main`/export output path; slot limits and unsupported
+constructs remain). R7/R8 remain pending; the S28 independent audits remain
+`7433c64f` / `60f0727a`. No 0.9.0 release docs were rewritten; S33b is a
+post-0.9.0 candidate slice.
+
+**Status (S33a candidate, previous slice - history; pins hash the old S):** the Option A C1
 **subset** compiler remains **experimental / candidate**; `release_evidence` is
 **false**. S33a is the owner-directed safe restart after the S33 large-target
 out-of-memory incident (the S33 WIP was reverted; HEAD before this slice was
@@ -103,29 +190,39 @@ records the S31 candidate; S32 is a post-0.9.0 candidate slice (no 0.9.0
 release docs were rewritten).
 
 **Subset and limits:** C1 is a **subset** compiler only (Option A source
-subset exercised by S2-S33a and the audit fixtures); it is not the full Themis
+subset exercised by S2-S33b and the audit fixtures); it is not the full Themis
 V1 language/toolchain and makes no full self-hosted V1 claim. The rich
 `selfhost/compiler.themis` (404,716 B / 6,242 lines / 858 `fn` declarations) is
 **not** compiled by C1 and no such claim is made: its function count exceeds
-both the 280 tier and the new 512 tier, it has no `themis_main`/export output
-path, and per-function slot limits and unsupported constructs remain for
-S33b+; see
+the 280, 512 and 640 tiers, it has no `themis_main`/export output path, and
+per-function slot limits and unsupported constructs remain; see
 [`option-a-full-compiler-gap.md`](../../docs/design/option-a-full-compiler-gap.md)
 for the gap analysis and S32-S36 roadmap. C0' is a stage0/clang seed allowed
-only to produce C1 and is non-gating (5 expected seed findings). S33a's
-513-900 tier is not implemented; 513+ functions fail closed; the S33 513+
-SIGKILL/SIGSEGV crashes remain unresolved and memory headroom is required
-before the 900 tier. C0'->C1 observed a 2.70 GB peak (near/above the nominal
-2560 MiB cap, no watchdog kill); the unguarded chain internally recompiles
-C0'->C1 (outer measurement 3.067 GB max RSS across the guarded script);
-unreclaimed fallback mmaps, unchecked narrow record/`byte_text`/`rt_alloc`
-inline mmap, clean-VM and external sign-off remain open; no clean-VM,
-production or stable release is claimed.
+only to produce C1 and is non-gating (5 expected seed findings). S33b
+implements the 513..640 tier only; 513+ functions no longer fail closed at
+512, and >640 functions fail closed (checked at 641). No 641-900 tier is
+implemented and no >640 target is compiled or run. The dominant compile-time
+memory cost is the SHA-256 page hashing, which allocates disposable
+`sha_ring`/`sha_state` records per step and never frees them (~0.81 MB per
+hashed page): 512 tier 2,080 pages ~1.66 GB (fits the 2 GiB bump reserve);
+640 tier 2,592 pages ~2.07 GB (needs the S33b 4 GiB reserve for the 280-tier
+C1 target); a 900 tier (3,632 pages, ~2.95 GB SHA garbage + ~0.8-0.9 GB
+function/image => ~3.8-3.9 GB) is above the 3072 MiB cap and needs an
+allocation reduction plus a larger tested budget. C0'->C1 peak RSS at the
+3072 MiB cap was 2,620,833,792 B in the guarded S33b run but 3,465,592,832 B
+in an earlier pre-fix run (the stage0 seed's ~38.2 GB footprint makes RSS
+reclaim-dependent); the chain's unguarded internal C0'->C1 gave an outer
+2,895,396,864 B max RSS; no retry was made after the above-cap observation.
+Unreclaimed fallback mmaps (page-granular for small records after bump
+exhaustion), unchecked narrow record/`byte_text`/`rt_alloc` inline mmap,
+clean-VM and external sign-off remain open; no clean-VM, production or stable
+release is claimed.
 
 **History:** S1-S25 slices are recorded in the sections below; early status
 paragraphs in those sections describe their slice state and are history. The
-S32 design notes are in section 35 and the S33a design notes are in section
-36; they record the current candidate state.
+S32 design notes are in section 35, the S33a design notes are in section 36
+and the S33b design notes are in section 37; they record the current candidate
+state.
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -1702,3 +1799,214 @@ Verified wide geometry (all offsets in code/file bytes):
   sign-off (R7) remain pending; `release_evidence` stays false; candidate/
   experimental subset only; S28 independent audits remain `7433c64f` /
   `60f0727a`.
+
+## 37. S33b design notes (513..640 wide tier; 4 GiB 280-tier reserve; root cause; 641-900 plan)
+
+- **Goal and scope.** Safe continuation after S33a and the S33 incident. S33b
+  implements **only** the 513..640 wide tier; no 641-900 tier is implemented
+  and no >640 target is compiled or run. S stays at 280 functions (only
+  locals/expressions inside existing functions changed). The `themis-run`
+  release binary in the workspace was rebuilt from the checked-in runner
+  source (`17f29734`; `cargo build --release -p themis-runner --bin themis-run`)
+  because the prebuilt binary predated `--memory-preflight` and returned
+  `RES-E-USAGE: unknown option --memory-preflight`; no runner source was
+  changed by this slice.
+- **Tier and geometry.** `g_compile_source` keeps narrow/big mode and
+  `widestride = ext and ft.count > 250` unchanged and keeps
+  `tier512 = widestride and ft.count > 280`. It adds
+  `tier640 = widestride and ft.count > 512`; `maxf` becomes 640 and `hbase`
+  becomes `16 + 640*16384 = 10,485,776` for 513..640 functions, stride 16 KiB.
+  `emit_image_wide` needed no new constants: its derived geometry for
+  `code_size = hbase + 2048 = 10,487,824` is `text_size`
+  `round_up_64KiB(1024 + code_size + 65536) = 10,616,832`, `pages` 2,592,
+  `cdlen` 83,043, `sblen` 83,063, `sig_size` `round_up_16KiB(sblen)` 98,304,
+  target **10,715,136 B**, `__LINKEDIT` vmaddr 4,294,967,296 + 10,616,832 =
+  4,305,584,128 and fileoff 10,616,832. `ft.count le maxf` fails closed for
+  >640 before codegen (exit 1, no artifact); the 641-function check exits at
+  32,768 B RSS / 27 ms. The 280/512 tiers, their target bytes and all S33a
+  probe pins are unchanged.
+- **Encoding/range static check (no blocker at 640).** `ADRP` reaches +/-4 GiB
+  (+/-2^20 pages); helper/alloc/pool at ~10.49 MB are ~2,560 pages from the
+  functions; `BL/B` reach +/-128 MiB (startup -> `themis_main` and function ->
+  helper/alloc are <= ~10.5 MB); `CBZ` +/-1 MiB is inside 16 KiB slots; frame
+  LDR/STR immediate slot <= 2047; pool cap 65,536 B is untouched; CodeDirectory
+  `nCodeSlots` 2,592 and `codeLimit`/`dataoff` 10,616,832 and `datasize`
+  98,304 all fit u32. The only fixed cap between 512 and 640 functions is
+  `maxf` itself. AUDIT of a 640-tier target was clean: `__TEXT` 10,616,832,
+  `__text` 10,487,824, `__LINKEDIT` vmaddr 4,305,584,128 / fileoff 10,616,832
+  / vmsize=filesize 98,304, 2,592 pages, codeLimit/dataoff 10,616,832,
+  datasize 98,304, own hashes valid, codesign strict pass, tamper -9, no
+  dylibs/undefined symbols/tool strings.
+- **Target stack static check (refutes the stack-overflow hypothesis at 640).**
+  Tier A0 targets use `LC_MAIN` stacksize 0, so the main thread gets the
+  default 8 MiB stack; nothing in S allocates a smaller target stack. Measured
+  C1 frame sizes (disassembly at `/tmp/s33a/C1.macho`, same code layout):
+  `g_prescan` 208 B, `g_prescan_line` 288 B, `g_prescan_hdr` 384 B,
+  `g_prescan_add` 512 B, `g_emit_chunk` 1,104 B, `g_emit_balanced` 592 B,
+  `g_emit_fn` 496 B, `g_fn_lines` 1,040 B, `g_hdr` 1,424 B, `g_pages` 256 B,
+  `sha_blocks` 256 B, `sha_block` 288 B, `sha_block_step` 832 B `zpad` 256 B.
+  `g_prescan` accumulates 4 frames on a function header line and 2 on each
+  `ret`/`end` line: ~2,384 B per synthetic dummy function, ~1.51 MiB at 640
+  (~2.1 MiB at 900). `g_emit_chunk` scans from line 0 for every 16-function
+  leaf: ~1,927 lines x 1,104 B = ~2.13 MiB at 640 (~2.99 MiB at 900).
+  `g_pages` recurses once per hashed page: 2,592 x 256 B = ~0.66 MiB at 640
+  (~0.93 MiB at 900). `sha_blocks`/`sha_block` recurse 64 deep (~16-18 KiB);
+  `zpad` reaches 64 deep for `zeros(4096)`. Peak target stack at 640 is
+  ~2.2-2.3 MiB, well below 8 MiB; it would approach 8 MiB only around 3,500+
+  functions. The per-line recursion in `g_prescan`/`g_emit_chunk` and the
+  per-page `g_pages` recursion remain real scalability debt (O(lines) stack
+  and O(n^2) scanning/accumulation) but are **not** the 513/640 failure.
+- **Root cause of the reproducible 513 failure: bump-reserve exhaustion and
+  page-granular mmap fallback amplification, not stack/geometry.** The S33a C1
+  (`ad335ab0...`, 2 GiB wide bump reserve) compiled the 513 probe under
+  `--memory-preflight refuse --memory-metric rss --memory-limit 3072MiB`; the
+  watchdog triggered `RES-E-MEMORY-QUOTA` at observed 3,650,371,584 B / 4.047 s
+  (child peak RSS 3,651,125,248 B, signal 15; host free 61->61%, swap
+  1542.06 MB unchanged, load 2.42->2.39; resource report
+  `OPTION-A-S33B-513-WATCHDOG-RESOURCES.json`). The 512 baseline with the same
+  C1 completed at 2,149,892,096 B / 3.54 s = the 2 GiB bump reserve
+  (2,147,483,648 B) + only 2.4 MB of fallback. `g_pages` hashes `text_size`
+  in 4 KiB pages; each page runs 64 SHA blocks x 64 `sha_block_step` calls and
+  each step allocates `sha_ring` (16 Int = 128 B) + `sha_state` (8 Int = 64 B)
+  records in the never-freeing bump heap; per block `sha_zero_ring` (128 B)
+  and `sha_finish` (64 B) add 192 B. That is 786,432 + 12,480 ~ 0.81 MB per
+  hashed page: 2,080 pages ~1.66 GB for the 512 tier (fits the bump), 2,592
+  pages ~2.07 GB for the 640 tier (plus ~0.6-0.7 GB function/image/hash
+  accumulation). At 513 the 2 GiB bump is exhausted during page hashing; the
+  helper `ablock` fallback does a fresh mmap of `rsize` (192 B) per record,
+  and each touched 16 KiB arm64 page becomes resident, so RSS climbs by
+  ~32 KiB per SHA step instead of 192 B. The watchdog saw 3.65 GB and killed
+  the compile. **Fix:** the 280-tier wide target (C1/C2/C3, which compiles
+  larger tiers) maps a 4 GiB wide bump reserve: `g_fn_finish` emits
+  `movz x1,#1,lsl#32` (`0xD2C00021`) instead of `mov x1,#0x80000000`;
+  the initw sequence stays 15 instructions / 60 B and `b0` is unchanged.
+  512/640-tier targets keep the 2 GiB reserve, so S33a's 300..512 target pins
+  are byte-identical. With the 4 GiB C1, 513 compiled in 4.25 s at
+  **2,629,730,304 B** (first later run 2,511,683,584 B) and the six-probe
+  suite peaked at **2,692,481,024 B**, all below the 3072 MiB cap. The fix
+  removes the cliff; it does not reduce the ~0.81 MB/page garbage (see the
+  641-900 plan).
+- **S33 evidence reinterpretation.** The S33 WIP was reverted, so its
+  `C1 540/550/560 SIGSEGV at 7-31 MB` and `C1 575/600/900 SIGSEGV at
+  32 KB/24 ms` entries cannot be re-derived from source. Two observations
+  bound them: (a) the current S33a count guard exits 1 at 32,768 B / 22-32 ms,
+  the same 32 KB / ~24 ms signature reported for 575/600/900, so those
+  entries may have been early fail-closed exits (or misattributed) rather
+  than codegen crashes; (b) the reproducible 513+ failure with the
+  reconstructed 640 tier is the memory cliff above, not a stack or geometry
+  bug. No stack-overflow, branch-range, ADRP-range or codesign-page limit
+  was found at 513..640; the S33 WIP's `maxf=900` geometry would have driven
+  C1's hashing garbage to ~2.95 GB and total allocations to ~3.8-3.9 GB,
+  consistent with the S33 host OOM/SIGKILL observations at 1.7-2 GB.
+- **Probes and runner.** `run_option_a_s33b_test.py` (new) generates 513,
+  540, 560, 576, 600 and 640 total functions (four `rt_*` ext stubs + dummy
+  functions + a `themis_main` that calls the two highest-numbered dummies,
+  calls `rt_argc(0)`, writes `s33` through `rt_write` and returns 42). Each
+  probe is compiled twice by the guarded C1 under 3072 MiB, through
+  `themis-run --memory-preflight refuse --memory-metric rss --resource-report`;
+  the runner preflights `memory_pressure` free >= 55%, swap used <= 2000 MB,
+  load1 <= 4.0 and available >= limit + max(512 MiB, limit/4), and stops
+  without retry on a child signal, watchdog trigger, wrapper exit 73, free%
+  < 35 or swap > 2400 MB. Result **9/9** (`OPTION-A-S33B-RESULTS.json`): each
+  probe deterministic **10,715,136 B**, Tier A0 audit clean, clean-env
+  standalone run exit 42 / stdout `s33`; 641 negative exit 1 / no artifact.
+  Probe pins: 513 `52d30b731ee15e165241c435865bee38dd7d769a4b36ca2ed954b409c739c9e9`;
+  540 `4c4575c5197184405ffb43411067af4c95ea2dfa2f8ef44f3298246b5e72bf9c`;
+  560 `f0583cf1ec3c677f773394b8e2eb2cb8bf68b469f7fadac093928f80b6402cff`;
+  576 `fe0e28a1de963ffb2d3af3e6b6bb7dd8084d4226d983970365e15824361e780c`;
+  600 `f29a9a191dc2e3346726f57a10045843e090f7a53fd1f998b8098bf5d48a1fa3`;
+  640 `b4bbc1fcfe1a371b10be0cfacf32ce9aea62ab72ed5333cd55ab9e1ed39093d0`.
+  First-compile RSS / wall: 513 2,511,683,584 B / 4.343 s; 540
+  2,631,892,992 B / 6.812 s; 560 2,642,149,376 B / 7.645 s; 576
+  2,652,012,544 B / 7.825 s; 600 2,667,216,896 B / 8.374 s; 640
+  2,692,481,024 B / 9.229 s (second-compile RSS 2,629,730,304 / 2,627,469,312 /
+  2,642,165,760 / 2,652,012,544 / 2,667,200,512 / 2,692,481,024 B, byte-identical
+  targets). Host during the suite: free 55-58%, swap 1534.06 MB unchanged,
+  load1 3.1-3.4, available 5.6-5.8 GB; runner wall 93.57 s.
+- **S33a pins revalidation.** `run_option_a_s33_test.py` was updated for the
+  S33b boundary (negative 641; expected S33a probe pins; `--memory-preflight
+  refuse`; S33b thresholds; `--results-file`). Result **8/8**
+  (`OPTION-A-S33B-S33-REVALIDATION.json`): 300/400/450/500/512 targets are
+  exactly the S33a pins and 8,601,600 B, RSS 2,014,412,800 / 2,064,973,824 /
+  2,107,850,752 / 2,141,716,480 / 2,142,437,376 B, walls 2.202 / 2.995 / 3.415
+  / 3.853 / 3.943 s, audits clean, exit 42 / stdout `s33`; negative 641 exit
+  1 / no artifact / 32,768 B RSS / 33 ms. Host free 58->58%, swap 1534.06 MB
+  unchanged, load1 3.11, available 5.71 GB; 36.61 s. The S33a historical
+  `OPTION-A-S33-RESULTS.json` is left untouched.
+- **Guarded fixed point, audit and chain.** `run_option_a_s33b_guarded.py`
+  (new; `OPTION-A-S33B-GUARDED-RESULTS.json`) rebuilt C0' from S'
+  (`d496818b...`; 2.89 s / 243 MB RSS), then ran exactly one guarded
+  C0'->C1 at 3072 MiB: exit 0, child peak **2,620,833,792 B / 8.586 s**, free
+  61->57%, swap 1534.06 MB unchanged, available 5.83->6.18 GB, watchdog not
+  triggered. A pre-fix S33b C0'->C1 at the same cap (old source S without the
+  4 GiB reserve; C0' `cc19efd8...`, C1 `ad335ab0...`) observed
+  **3,465,592,832 B / 8.13 s** (~244 MB above the nominal cap; watchdog
+  sampled past it; free 64->60%, swap 1542.06 MB unchanged; resource report
+  `OPTION-A-S33B-C0PREFIX-RESOURCES.json`). The C0' seed's stage0 allocator
+  footprint is ~38.2 GB in both runs; its resident peak varies with host
+  reclaim, so the 3072 MiB cap is not a hard bound on C0'->C1. Both runs
+  exited 0; no retry was made after the above-cap observation. C1->C2 at
+  3072 MiB: exit 0, **1,235,484,672 B / 3.341 s**, free 57->57%. C2->C3 at
+  3072 MiB: exit 0, **1,223,540,736 B / 3.403 s**, free 57->57%. Swap stayed
+  1534.06 MB. C1 = C2 = C3 = **4,767,744 B** `f1260e4f...` (fixed point; C1
+  matches the precomputed pin); Tier A0 audits of C1/C2/C3 ok (0 source
+  findings, codesign strict pass, tamper -9, no dylibs/undefined/strings,
+  geometry `__TEXT` 4,718,592 / `__text` 4,589,584 / `__LINKEDIT` vmaddr
+  4,299,685,888 / fileoff 4,718,592 / 49,152, 1,152 pages, codeLimit/dataoff
+  4,718,592, datasize 49,152). Real `option-a` chain with
+  `chain-fixtures-s32.json`: **RESULT: PASS**, `CHAIN: complete=True
+  fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
+  release_evidence=False)`, 40 fixture stage runs, 40 app audits, 83 clean-env
+  checks `all_path_isolated`, `forbidden_tools_resolvable: false`, hashes
+  match guarded C1/C2/C3, 42.49 s, free 57->57%, swap unchanged; outer
+  `/usr/bin/time -l` max RSS across the guard (including the chain's
+  unguarded internal C0'->C1/C1->C2/C2->C3) was **2,895,396,864 B**.
+- **Other validation.** C0' rebuild from S' is `1,362,896 B`
+  `d496818be262b4fe05e821791052455d942243d15046eb903456925b132dd1d1` (build
+  2.89 s / 243 MB RSS; same pin rebuilt by the S32/S31 runners). S32 runner
+  **16/16** (9.45 s, 1.57 GB max RSS) and S31 runner **34/34** (8.85 s, 1.25
+  GB) with the new C0': all existing pins byte-identical. S33 runner
+  revalidation **8/8** and S33b runner **9/9** as above. S30 runner was updated
+  for the S33b 4 GiB wide reserve (`HEAP_MOVZ`/`INITW_PREFIX` now
+  `0xD2C00021`; the 280-tier wide probe's two heap-size immediates are patched
+  to 16 B as before) and re-ran **13/13** with the new C0' (17.01 s; outer
+  `/usr/bin/time -l` max RSS 3,703,177,216 B across the three unguarded C0'
+  wide-probe compiles; host free 63->59%, swap 1534.06 MB unchanged, load
+  2.34->2.26; revalidation record `OPTION-A-S33B-S30-REVALIDATION.json`,
+  historical `OPTION-A-S30-RESULTS.json` untouched). The wide probe base
+  target hashes changed with the 4 GiB reserve (record `6a42c2be...`,
+  byte_text `db3a0f07...`, concat `5a97aef7...`); unpatched exits remain
+  77/77/2 and the patched 16-byte-heap variants 77/77/2 (alloc/concat failure
+  variants exit 1). The full S2-S8/S11 suite loop was **intentionally
+  skipped** for host safety (last green at S32: 5/17/23/16/18/21/20/14). The
+  `themis-run` release binary was rebuilt from source (no commit;
+  `--memory-preflight` support) before the heavy runs.
+- **641-900 plan (not implemented, not probed).** The 900-function tier would
+  use `maxf` 900 / `hbase` 16 + 900*16384 = 14,745,616 / stride 16 KiB /
+  `code_size` 14,747,664; derived geometry gives `__TEXT` 14,876,672, 3,632
+  pages, CD 116,323, SB 116,343, sig 131,072, target **15,007,744 B**
+  (`__LINKEDIT` vmaddr 4,294,967,296 + 14,876,672 = 4,309,843,968 / fileoff
+  14,876,672). C1 compile-time allocation at 900:
+  SHA record garbage 3,632 pages x ~0.81 MB ~ 2.95 GB + function/image/hash
+  accumulation ~0.8-0.9 GB => ~3.8-3.9 GB, above the 3072 MiB cap and above
+  the 4 GiB bump on some estimates. Required before any 900 probe: (1) reduce
+  or eliminate the SHA record garbage - make `sha_block_step`/`sha_block`
+  allocation-free or reuse one scratch ring+state record per block, or add a
+  stack/scratch allocation path for these temporaries; (2) reduce the
+  per-function/O(n^2) and whole-image-in-memory accumulation (stream the
+  image/hashes; reuse buffers) so RSS is not dominated by copies; (3) then
+  raise the tested budget deliberately (e.g. 4096 MiB) with the same serial
+  preflight/measurement protocol and probe 641/700/800/900 only after those
+  changes; (4) keep the C0' seed's ~38 GB stage0 footprint / variable RSS in
+  mind - C0' is only used to build C1 (S, 280 functions) and must not be used
+  to compile 900-function probes. The 641-900 tier remains fail-closed
+  (641 tested; `ft.count le maxf` arithmetic covers all >640).
+- **Limits / not claimed.** S33b is a tier/memory-fix slice only. The rich
+  `selfhost/compiler.themis` is still not compiled (858 `fn` declarations >
+  640; no `themis_main`/export output path; per-function slot limits and
+  unsupported constructs remain); no full-V1 or full self-hosted claim; no
+  clean-VM (R8) or external sign-off (R7); `release_evidence` stays false;
+  candidate/experimental subset only. The 513 positive evidence comes from
+  C1 built by C0' from the S33b source; no 641-900 target exists. S28
+  independent audits remain `7433c64f` / `60f0727a`; no 0.9.0 release docs
+  were rewritten.
