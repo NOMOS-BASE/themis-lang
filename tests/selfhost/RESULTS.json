@@ -1,33 +1,33 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c",
-      "size": 25657894
+      "sha256": "7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41",
+      "size": 25692732
     },
     "stage1_object": {
-      "sha256": "1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d"
+      "sha256": "dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf"
     },
     "stage1_self_tir": {
-      "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-      "size": 26397790
+      "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+      "size": 26433726
     },
     "stage1_span_table": {
-      "sha256": "e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c",
+      "sha256": "d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453",
       "size": 149416
     },
     "stage2_object": {
-      "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+      "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
     },
     "stage2_self_tir": {
-      "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-      "size": 26397790
+      "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+      "size": 26433726
     },
     "stage2_span_table": {
-      "sha256": "e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c",
+      "sha256": "d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453",
       "size": 149416
     },
     "stage3_object": {
-      "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+      "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
     }
   },
   "bootstrap_recursion_budget": 4000000,
@@ -40,7 +40,7 @@
       "ok": true
     },
     {
-      "detail": "build_selfhost: ok (check) bytes=404716 sha256=145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346 fragments=7",
+      "detail": "build_selfhost: ok (check) bytes=406185 sha256=c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679 fragments=7",
       "name": "selfhost_source_generation_check",
       "ok": true
     },
@@ -70,7 +70,7 @@
       "ok": true
     },
     {
-      "detail": "bytes=26397790",
+      "detail": "bytes=26433726",
       "name": "stage1_self_compile_produces_tir",
       "ok": true
     },
@@ -535,7 +535,7 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"df354ce4811b9f27a7d9342679e61f4065d3321f1a98e16457ba278eaa4abc0c\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"227ced8d3a6f392ac9a7dff58f489dfebbaea57e3415b47cf8bf3d075121063d\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage1_self_tir_tir_check",
       "ok": true
     },
@@ -550,12 +550,12 @@
       "ok": true
     },
     {
-      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"df354ce4811b9f27a7d9342679e61f4065d3321f1a98e16457ba278eaa4abc0c\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"227ced8d3a6f392ac9a7dff58f489dfebbaea57e3415b47cf8bf3d075121063d\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
       "name": "stage2_self_tir_check",
       "ok": true
     },
     {
-      "detail": "stage2=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f stage3=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f",
+      "detail": "stage2=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877 stage3=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877",
       "name": "stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -575,7 +575,7 @@
       "ok": true
     },
     {
-      "detail": "build_selfhost: ok (check) bytes=404716 sha256=145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346 fragments=7",
+      "detail": "build_selfhost: ok (check) bytes=406185 sha256=c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679 fragments=7",
       "name": "full::selfhost_source_generation_check",
       "ok": true
     },
@@ -2035,7 +2035,7 @@
       "ok": true
     },
     {
-      "detail": "stage2=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f stage3=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f",
+      "detail": "stage2=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877 stage3=437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877",
       "name": "full::stage2_stage3_object_byte_identical",
       "ok": true
     },
@@ -2895,25 +2895,25 @@
   "full_language_corpus": {
     "artifacts": {
       "stage1_lowered_tir": {
-        "sha256": "7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c",
-        "size": 25657894
+        "sha256": "7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41",
+        "size": 25692732
       },
       "stage1_object": {
-        "sha256": "1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d"
+        "sha256": "dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf"
       },
       "stage1_self_tir": {
-        "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-        "size": 26397790
+        "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+        "size": 26433726
       },
       "stage2_object": {
-        "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+        "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
       },
       "stage2_self_tir": {
-        "sha256": "aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2",
-        "size": 26397790
+        "sha256": "524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f",
+        "size": 26433726
       },
       "stage3_object": {
-        "sha256": "581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f"
+        "sha256": "437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877"
       }
     },
     "check_count": 340,
@@ -4100,7 +4100,7 @@
   },
   "passed_count": 447,
   "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
-  "repository_revision": "9830f5c543e49dfe1272edea46907fc02239dbc0",
+  "repository_revision": "8536f7a4a8938e895f3e9001cb9989f61b985b7b",
   "schema": "themis.selfhost_bootstrap_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/run_selfhost_suite.py",
