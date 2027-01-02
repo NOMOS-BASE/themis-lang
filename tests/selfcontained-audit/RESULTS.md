@@ -301,3 +301,30 @@ Recorded result:
 - Real `option-a --compile-only` with source S (`selfhost/selfcontained/option_a/compiler.themis`): **FAIL** at C0' -> C1; `compile S` exits **139 (SIGSEGV)** with no artifact (reported; S4's G cannot compile S because records/assignment/match/Text params-returns/argv+fs are unsupported). A clean exit 1 is preferable to the crash; this is an S5 gap, not a chain defect.
 - Full `option-a` with source `tests/selfcontained/programs/hello_write.themis`: C0' -> C1 compile exit 0; C1 1,064,960 B `0b9da892...` strict audit PASS; then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S4: pin `95cd0fd5...` (1,372,224 B); current driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S4 changes only the Option A compiler source. No C1/C2/C3 claim.
+
+
+## 14. 2279360 Option A S5 records/assignment and clean source-S failure (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s5_test.py --work-dir <s5-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <8 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s5-dir>/c0-seed/option-a-compiler --no-tamper --json
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/records_text.themis --fixture-manifest <manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/records_text.themis --fixture-manifest <manifest> --output-dir <dir>
+```
+
+Recorded result:
+
+- `run_option_a_s5_test.py`: **16/16 pass** (8 positive + 8 fail-closed negatives, including `neg_record_missing` and `self_source_clean_fail`); S4 **23/23**, S3 **17/17**, S2 **5/5** re-run with the S5 C0'.
+- Independent audit of the 8 S5 positive targets: **8/8 PASS**, 0 source findings, Tier A0, codesign strict, tamper execution killed (`-9`): records_simple, records_mut, records_text, records_nested, records_copy (all 1,064,960 B) plus ret42 (16,640 B), hello_write and text_concat (1,064,960 B).
+- New record target hashes: records_simple `6e6a30ce2380ae06...`, records_mut `c2e4743f0909bdf1...`, records_text `b639fb0d4b65e1a4...` (exit 42, stdout `ok!`), records_nested `16b8218e19ab27a4...`, records_copy `59ebf1fd4c96119a...`. S4 small/big hashes unchanged (ret42/hello `d1ef766a...`; hello_write `0b9da892...`, text_concat `23c75066...`).
+- C0' at S5: **814,400 B**, SHA-256 `c91e0db774da506fc1d4cf9c924dffa8c0b5e84d44828d2288f8b8a773d60ade`; source S `selfhost/selfcontained/option_a/compiler.themis` is 94,955 B / 1,770 lines / 238 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- Crash fix verified: `option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o <out>` exits **1** with **no artifact** (direct run and S5 `self_source_clean_fail`), replacing S4's 139 SIGSEGV. Chain `option-a --compile-only` with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S5 C0' and a manifest of records_text/hello_write/text_concat: **PASS**; C1 `b639fb0d...` (1,064,960 B) from records_text, unchanged `0b9da892...`/`23c75066...` from hello_write/text_concat; C0' apps audit PASS, exit 42/stdout `ok!`, exit 12/stdout `hello themis`, exit 4/stdout `abcd`; C0' audit non-gating; no C2/C3.
+- Full `option-a` with records_text source: C0' -> C1 compile exit 0; C1 `b639fb0d...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 42); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S5: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S5 changes only the Option A compiler source.
+- Remaining before C1 (reported and consistent with the above): match lowering for `text_byte_at`/`text_slice`/`byte_text`; Text content equality (currently pointer compare and not yet fail-closed); Text params/returns in local calls ABI; bitwise builtins `int_and/or/xor/shl/shr`; `rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file` plus text builtins; string escapes; nested field assignment; bump-heap record allocation (currently inline page mmap per record). No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
