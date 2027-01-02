@@ -336,3 +336,19 @@ C0' compile S still exits 1 cleanly inside emit_image16k after a statement
 sets state !ok; a first-failure marker is needed. Bump-heap allocation and
 string escapes remain. S2-S8 suites re-run green with unchanged hashes; no
 C1/C2/C3 claim.
+
+## S11: record-literal call args + first-failure marker (landed, partial)
+
+S source {sb} B / {ln} lines; C0' 1,113,408 B sha256
+`{c0}` (stage0/clang seed, non-gating). Per-failure files keyed by slot
+isolated emit_image16k's first failure: a record literal passed as a call
+argument (`seg("__PAGEZERO", {{ vmaddr: ... }}, ...)`); g_arg now sets
+`want` from the callee parameter types (sigtab) before parsing each argument,
+so record literals (and Text/if branches) work in call-argument position.
+ext wide stride raised to 3584 / max 273 (gated ext and count>250).
+`call_record_arg.themis` (sum({{x:20,y:22}}) -> 42) target 1,064,960 B sha256
+`60fc232b...`; run_option_a_s11_test.py 14/14; S2-S8 re-run green with all
+hashes unchanged. C0' compile S still exits 1 cleanly; after the arg-want fix
+no let/ret/assign failure remains in emit_image16k, so the next failure is a
+finish/stride/other-stage issue not yet isolated. Bump heap and string escapes
+remain; no C1/C2/C3 claim.

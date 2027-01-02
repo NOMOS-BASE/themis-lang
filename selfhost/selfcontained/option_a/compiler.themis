@@ -1788,7 +1788,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn g_arg (s: g_st, entry: Int, k: Int, acc: Text, types: Text, p: Int, allocator heap: Allocator) -> g_argres effects memory_mutate do
     region rb alloc heap do
-      let a: g_st = g_parse_expr(g_setpos(s, p), heap)
+      let mut es: g_st = g_setpos(s, p)
+      es.want = g_nth_type(types, k, heap)
+      let a: g_st = g_parse_expr(es, heap)
       let part: Text = c2(g_intstr(a.rv, heap), ";", heap)
       let nacc: Text = if k eq 0 then part else c2(acc, part, heap)
       let q: Int = g_skip(a.line, a.pos)
@@ -2053,8 +2055,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
-      let stride: Int = if widestride then 3072 else if big then 2048 else 1024
-      let maxf: Int = if widestride then 319 else if big then 478 else 14
+      let stride: Int = if widestride then 3584 else if big then 2048 else 1024
+      let maxf: Int = if widestride then 273 else if big then 478 else 14
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code

@@ -706,7 +706,34 @@ Must not be reused as-is:
   re-run green; all S2-S8 target hashes unchanged (argv_fs 33176c61...);
   results refreshed; check-docs 12/12. No C1/C2/C3 claim.
 
-## 17. Open questions / risks
+
+## 17. S11 design notes (landed, partial slice)
+
+- S source 116,678 B / 2,109 lines; C0' 1,113,408 B sha256 `f09372b0742d897ead9dbb5e8bb1f5e685fd77abc38b1b5674e617f65b5d2bdf`
+  (stage0/clang seed, non-gating). CLI unchanged.
+- First-failure marker method: per-failure files `/tmp/pa/fl_<nval>.txt` written
+  from g_fn_let/g_fn_ret_end/g_assign_stmt (plus dbg_fn.txt in g_emit_fn_at);
+  the smallest nval is the originating statement. It isolated emit_image16k's
+  first failure: `let pagezero: Text = seg("__PAGEZERO", { vmaddr: 0, ... },
+  0, 0, 0, heap)` -- a RECORD LITERAL as a call argument; g_arg left want
+  empty so g_record failed.
+- Fix: g_arg sets `want = g_nth_type(types, k)` (callee parameter types from
+  sigtab) before parsing each call argument, so record literals (and Text/if
+  branches) in call-argument position resolve. Existing fixtures unchanged
+  (no record literal call args before; argv_fs hash unchanged).
+- ext wide stride raised to 3584 / max 273 functions (gated `ext and
+  count>250`; 259 functions fit under the 980,992 helper offset), so full
+  emit_image16k body is attempted. C0' compile S still exits 1 cleanly (no
+  artifact); after the arg-want fix no let/ret/assign failure remains in
+  emit_image16k, so the next failure is a finish/stride/other-stage issue not
+  yet isolated. Bump-heap record allocation and string escapes remain.
+- New fixture `call_record_arg.themis`: `sum({ x: 20, y: 22 })` -> exit 42;
+  target 1,064,960 B sha256 `60fc232b...`. Tests:
+  `tests/selfcontained/run_option_a_s11_test.py` 14/14
+  (`OPTION-A-S11-RESULTS.json`); S2-S8 re-run green with all hashes unchanged;
+  results refreshed; check-docs 12/12. No C1/C2/C3 claim.
+
+## 18. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

@@ -1,0 +1,9 @@
+module m id "option_a.call_record_arg" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn sum (p: pt) -> Int effects none do
+    ret p.x add p.y
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum({ x: 20, y: 22 })
+  end
+end
