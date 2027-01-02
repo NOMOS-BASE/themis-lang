@@ -1,11 +1,12 @@
-# Option A probes and compiler slices (S1-S7)
+# Option A probes and compiler slices (S1-S8)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
 target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
 tiny-core codegen; S4 added Text/runtime support and the big layout; S5 added
 records, assignment and type tracking; S6 added Text content equality, Text
 params/returns ABI and bitwise builtins; S7 added `match` lowering for
-`text_byte_at`/`text_slice`/`byte_text`. Nothing here is a self-compiling
+`text_byte_at`/`text_slice`/`byte_text`; S8 added argv/fs runtime calls.
+Nothing here is a self-compiling
 compiler; no C1/C2/C3 claim.
 
 | Probe | What it proves | Expected |
@@ -271,3 +272,33 @@ Remaining before C1: argv/fs runtime calls (`rt_argc`/`rt_argv_into`/
 nested field assignment, bump-heap allocation (and text_byte_at/byte_text
 allocation), then the C0' -> C1 -> C2 -> C3 fixed point with Tier A0 audits.
 G still cannot compile S; no C1/C2/C3 claim.
+
+## S8: argv/fs runtime calls (landed, partial)
+
+`compiler.themis` is now 115,921 B (2,089 lines, 258 functions); C0' 1,113,328 B
+sha256 `9ac2ffd89b0ff10cb53ce5b8252ea5e4bb5c7e98173536a8ac8fcfb0ed5a5797`
+(stage0/clang seed, non-gating). CLI unchanged.
+
+- Extended mode (only when the source mentions `rt_argc`/`rt_argv_into`/
+  `rt_read_file`/`rt_write_file`) uses an ext startup (`x19 = argv` from
+  Darwin LC_MAIN x1; argc = `[x19-8]`) and four raw-syscall helpers at code
+  offset 982,016 (argc, argv_into, read_file, write_file; 97 words, 1024 B
+  after the concat helper). Existing targets are byte-identical.
+- Calls `rt_argc(x)`, `rt_argv_into(i, buf)`, `rt_read_file(path, buf)`,
+  `rt_write_file(path, data)` lower to those helpers; read/write use
+  NUL-terminated paths in a 272-byte stack scratch and keep fd/args/results
+  in stack slots across `svc`.
+- New fixture `argv_fs.themis` run as `<target> hello`: argc=2, argv_into
+  len 5, write_file 5, read_file 5, `match text_slice(buf,0,5)` -> `hello`
+  on stdout; exit 42. Target 1,064,960 B, audit PASS, tamper -9; sha256
+  `33176c61...`. `neg_unsupported.themis` now calls unknown `rt_unknown(0)`.
+
+Tests: `run_option_a_s8_test.py` 20/20 (`OPTION-A-S8-RESULTS.json`);
+S7 21/21, S6 18/18, S5 16/16, S4 23/23, S3 17/17, S2 5/5 re-run green;
+S2-S7 target hashes unchanged.
+
+First self-compile attempt: C0' compiling S exits 1 cleanly (~0.1 s, no
+artifact). Blockers: S helper functions added in S5-S7 exceed the 8-argument
+ABI (`g_assign_one` 12 params, `g_assign_rebuild` 13), then nested field
+assignment, bump-heap allocation and string escapes. G still cannot compile
+S; no C1/C2/C3 claim.

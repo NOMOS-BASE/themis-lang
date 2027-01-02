@@ -35,9 +35,16 @@ fields) and bitwise builtins (`int_and`/`int_or`/`int_xor`/`int_shl`/
 `text_byte_at`/`text_slice`/`byte_text` with inline ARM64 (optional `heap`
 arg ignored), in `let` and Text-returning `if` positions;
 `run_option_a_s7_test.py` 21/21 (`OPTION-A-S7-RESULTS.json`; C0' 1,013,824 B
-sha256 `cbe1f0e4...`). argv/fs runtime calls, string escapes, nested field
-assignment, bump-heap allocation and self-compilation remain. S1-S7 are not a
-self-compiling compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+sha256 `cbe1f0e4...`). Slice S8 added argv/fs runtime calls
+(`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`; ext startup with
+x19=argv and raw-syscall helpers at code offset 982,016, only for sources
+using those names so prior targets stay byte-identical);
+`run_option_a_s8_test.py` 20/20 (`OPTION-A-S8-RESULTS.json`; C0' 1,113,328 B
+sha256 `9ac2ffd8...`). C0' compiling S still exits 1 cleanly (~0.1 s):
+S helper functions with >8 parameters (`g_assign_one` 12, `g_assign_rebuild`
+13) exceed the 8-arg ABI; nested field assignment, bump-heap allocation,
+string escapes and self-compilation remain. S1-S8 are not a self-compiling
+compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
 source inputs above 128 KiB instead of crashing on much larger combined
 sources; Option A's C0' is the stage0-built compact compiler.
 

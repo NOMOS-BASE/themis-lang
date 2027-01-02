@@ -304,7 +304,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   // and call deltas are known while assembling because function slots are
   // fixed and if-branches are assembled after their piece lengths are known.
   record g_line { text: Text, next: Int, eof: Bool }
-  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text, tenv: Text, rtab: Text, sigtab: Text, ty: Text, want: Text, retty: Text, rtstub: Bool }
+  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text, tenv: Text, rtab: Text, sigtab: Text, ty: Text, want: Text, retty: Text, rtstub: Bool, ext: Bool }
   record g_hdr { name: Text, env: Text, count: Int, ok: Bool, tenv: Text, types: Text, retty: Text }
   record g_tabs { rtab: Text, sigtab: Text }
   record g_matchres { st: g_st, res: Int, cond: Int, mty: Text, ok: Bool }
@@ -313,7 +313,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   record g_fnres { code: Text, next: Int, ok: Bool }
   record g_strtab { pool: Text, ptab: Text, count: Int }
   record g_scanres { pool: Text, ptab: Text, count: Int, next: Int }
-  record g_ctx { stride: Int, big: Bool, pool: Text, ptab: Text, rtab: Text, sigtab: Text }
+  record g_ctx { stride: Int, big: Bool, pool: Text, ptab: Text, rtab: Text, sigtab: Text, ext: Bool }
   record g_out { code: Text, pool: Text, big: Bool }
 
   fn g_byte (t: Text, i: Int) -> Int effects none do
@@ -710,6 +710,43 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret x
     end
   end
+  fn g_ext_off (name: Text) -> Int effects none do
+    ret if name eq "rt_argc" then 982016 else if name eq "rt_argv_into" then 982024 else if name eq "rt_read_file" then 982088 else 982244
+  end
+  fn g_ext_args (s: g_st, name: Text, a0: Int, a1: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      x = if name eq "rt_argc" then x else if name eq "rt_argv_into" then g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr(1, a1, heap), heap), g_ldr8(2, a1, heap), heap) else g_emit(g_emit(g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr8(1, a0, heap), heap), g_ldr(2, a1, heap), heap), g_ldr8(3, a1, heap), heap)
+      ret x
+    end
+  end
+  fn g_ext_bl (s: g_st, name: Text, dst: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let target: Int = g_ext_off(name)
+      let delta: Int = target sub 16 sub (x.fid mul x.stride) sub x.base sub text_len(x.cur)
+      x = g_emit(x, u32le(g_blword(delta), heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x.rv = dst
+      x.ty = "Int"
+      ret x
+    end
+  end
+  fn g_call_ext (s: g_st, name: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", "", heap)
+      let a0: Int = g_take0(ap.slots)
+      let r1: Text = g_take_rest(ap.slots, heap)
+      let a1: Int = g_take0(r1)
+      let need: Int = if name eq "rt_argc" then 1 else 2
+      let okargs: Bool = ap.ok and (ap.n eq need) and s.ext
+      let mut x: g_st = ap.st
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      x = if okargs then g_ext_args(x, name, a0, a1, heap) else g_fail(x)
+      ret if x.ok then g_ext_bl(x, name, dst, heap) else g_fail(x)
+    end
+  end
   fn g_bit_word (name: Text) -> Int effects none do
     ret if name eq "int_and" then 2315321344 else if name eq "int_or" then 2852192256 else if name eq "int_xor" then 3389063168 else if name eq "int_shl" then 2596347904 else 2596348928
   end
@@ -1034,11 +1071,16 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if p ge n then "" else c2(sha_digest(sha_range(head, p mul 4096, 4096, heap), heap), g_pages(head, p add 1, n, heap), heap)
     end
   end
-  fn g_attach_helper (raw: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn rt_ext_code (allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c4(c4(c4(c4(u32le(4167008864, heap), u32le(3596551104, heap), "", "", heap), c4(u32le(4167008867, heap), u32le(3942842399, heap), "", "", heap), c4(u32le(1409286530, heap), u32le(4167072356, heap), "", "", heap), u32le(3531603973, heap), heap), c4(c4(u32le(3942777023, heap), u32le(1409286338, heap), "", "", heap), c4(u32le(946169990, heap), u32le(872415366, heap), "", "", heap), c4(u32le(941975590, heap), u32le(2432697509, heap), "", "", heap), u32le(402653178, heap), heap), c4(c4(u32le(2852455392, heap), u32le(3596551104, heap), "", "", heap), c4(u32le(2457862144, heap), u32le(3596551104, heap), "", "", heap), c4(u32le(3506717695, heap), u32le(4177560546, heap), "", "", heap), u32le(4177561571, heap), heap), c4(u32le(3531603972, heap), u32le(3942711455, heap), u32le(1409286378, heap), u32le(4043570335, heap), heap), heap), c4(c4(c4(u32le(1409286314, heap), u32le(946104325, heap), "", "", heap), c4(u32le(941911013, heap), u32le(2432697476, heap), "", "", heap), c4(u32le(402653177, heap), u32le(1384120325, heap), "", "", heap), u32le(941911013, heap), heap), c4(c4(u32le(2432697312, heap), u32le(3531603969, heap), "", "", heap), c4(u32le(3531604144, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(1409286722, heap), u32le(4177559520, heap), "", "", heap), u32le(4181753824, heap), heap), c4(c4(u32le(4181754849, heap), u32le(4181755874, heap), "", "", heap), c4(u32le(3531604080, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(1409286402, heap), u32le(4177558496, heap), "", "", heap), u32le(4181753824, heap), heap), c4(u32le(3531604176, heap), u32le(3556773889, heap), u32le(4181752800, heap), u32le(2432975871, heap), heap), heap), c4(c4(c4(u32le(3596551104, heap), u32le(4181753824, heap), "", "", heap), c4(u32le(3531604176, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(2457862144, heap), u32le(2432975871, heap), "", "", heap), u32le(3596551104, heap), heap), c4(c4(u32le(3506717695, heap), u32le(4177560546, heap), "", "", heap), c4(u32le(4177561571, heap), u32le(3531603972, heap), "", "", heap), c4(u32le(3942711455, heap), u32le(1409286378, heap), "", "", heap), u32le(4043570335, heap), heap), c4(c4(u32le(1409286314, heap), u32le(946104325, heap), "", "", heap), c4(u32le(941911013, heap), u32le(2432697476, heap), "", "", heap), c4(u32le(402653177, heap), u32le(1384120325, heap), "", "", heap), u32le(941911013, heap), heap), c4(u32le(2432697312, heap), u32le(3531653153, heap), u32le(3531617410, heap), u32le(3531604144, heap), heap), heap), c4(c4(c4(u32le(3556773889, heap), u32le(1409286722, heap), "", "", heap), c4(u32le(4177559520, heap), u32le(4181753824, heap), "", "", heap), c4(u32le(4181754849, heap), u32le(4181755874, heap), "", "", heap), "", heap), c4(c4(u32le(3531604112, heap), u32le(3556773889, heap), "", "", heap), c4(u32le(1409286402, heap), u32le(4177558496, heap), "", "", heap), c4(u32le(4181753824, heap), u32le(3531604176, heap), "", "", heap), "", heap), c4(c4(u32le(3556773889, heap), u32le(4181752800, heap), "", "", heap), c4(u32le(2432975871, heap), u32le(3596551104, heap), "", "", heap), c4(u32le(4181753824, heap), u32le(3531604176, heap), "", "", heap), "", heap), c4(u32le(3556773889, heap), u32le(2457862144, heap), u32le(2432975871, heap), u32le(3596551104, heap), heap), heap), heap)
+  end
+  fn g_attach_helper (raw: Text, ext: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let base: Int = 980992
       let rc: Text = rt_concat_code(heap)
-      ret if (text_len(raw) gt base) or (text_len(rc) gt 1024) then "" else c4(raw, g_zeros_fast(base sub text_len(raw), heap), rc, zeros(1024 sub text_len(rc), heap), heap)
+      let cpart: Text = c4(raw, g_zeros_fast(base sub text_len(raw), heap), rc, zeros(1024 sub text_len(rc), heap), heap)
+      let ec: Text = rt_ext_code(heap)
+      ret if (text_len(raw) gt base) or (text_len(rc) gt 1024) then "" else if ext then (if text_len(ec) gt 1024 then "" else c2(cpart, c2(ec, zeros(1024 sub text_len(ec), heap), heap), heap)) else cpart
     end
   end
   fn emit_image_big (code: Text, pool: Text, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -1587,7 +1629,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_call (s: g_st, name: Text, q: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let mut x: g_st = g_setpos(s, q add 1)
-      ret if name eq "text_len" then g_call_text_len(x, heap) else if name eq "text_concat" then g_call_text_concat(x, heap) else if name eq "rt_write" then g_call_rt_write(x, heap) else if name eq "rt_text_concat" then g_call_rt_concat(x, heap) else if name eq "rt_alloc" then g_call_rt_alloc(x, heap) else if (name eq "int_and") or (name eq "int_or") or (name eq "int_xor") or (name eq "int_shl") or (name eq "int_shr") then g_call_bit(x, name, heap) else g_call_local(x, name, heap)
+      ret if name eq "text_len" then g_call_text_len(x, heap) else if name eq "text_concat" then g_call_text_concat(x, heap) else if name eq "rt_write" then g_call_rt_write(x, heap) else if name eq "rt_text_concat" then g_call_rt_concat(x, heap) else if name eq "rt_alloc" then g_call_rt_alloc(x, heap) else if (name eq "rt_argc") or (name eq "rt_argv_into") or (name eq "rt_read_file") or (name eq "rt_write_file") then g_call_ext(x, name, heap) else if (name eq "int_and") or (name eq "int_or") or (name eq "int_xor") or (name eq "int_shl") or (name eq "int_shr") then g_call_bit(x, name, heap) else g_call_local(x, name, heap)
     end
   end
   fn g_call_local (s: g_st, name: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -1932,7 +1974,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let b0: Int = if ctx.big then 48 else 40
       let isrtstub: Bool = (text_len(h.name) ge 3) and (g_find_text(h.name, "rt_", 0) eq 0)
       let tprefix: Text = if isrtstub then "" else g_text_params_code(h.types, h.count, 0, heap)
-      let s0: g_st = { line: "", pos: 0, cur: tprefix, base: b0, env: h.env, nval: h.count, fid: fid, ftable: table, rv: 0, ok: true, stride: ctx.stride, big: ctx.big, pool: ctx.pool, ptab: ctx.ptab, tenv: h.tenv, rtab: ctx.rtab, sigtab: ctx.sigtab, ty: "", want: "", retty: h.retty, rtstub: isrtstub }
+      let s0: g_st = { line: "", pos: 0, cur: tprefix, base: b0, env: h.env, nval: h.count, fid: fid, ftable: table, rv: 0, ok: true, stride: ctx.stride, big: ctx.big, pool: ctx.pool, ptab: ctx.ptab, tenv: h.tenv, rtab: ctx.rtab, sigtab: ctx.sigtab, ty: "", want: "", retty: h.retty, rtstub: isrtstub, ext: ctx.ext }
       ret g_fn_lines(src, pos, s0, 0, heap)
     end
   end
@@ -1994,16 +2036,17 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let st: g_strtab = g_scan_strings(src, mnext, "", "", 0, heap)
       let hasrt: Bool = g_find_text(src, "rt_", 0) ge 0
       let hasrec: Bool = (text_len(tabs.rtab) gt 0) or (g_find_text(src, "record ", 0) ge 0)
-      let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec
+      let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
+      let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let stride: Int = if big then 2048 else 1024
       let maxf: Int = if big then 478 else 14
-      let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab }
+      let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code
-      let startup: Text = c4(u32le(g_blword(16 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), u32le(0, heap), heap)
+      let startup: Text = if ext then c4(u32le(g_movr(19, 1), heap), u32le(g_blword(12 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), heap) else c4(u32le(g_blword(16 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), u32le(0, heap), heap)
       let okcodes: Bool = r.ok and (text_len(funcs) eq (ft.count mul stride))
       let raw: Text = if okcodes then c2(startup, funcs, heap) else ""
-      let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, heap) else raw
+      let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, ext, heap) else raw
       let okall: Bool = (text_len(withhelp) gt 0) and okcodes
       ret if okall then { code: withhelp, pool: st.pool, big: big } else { code: "", pool: "", big: big }
     end

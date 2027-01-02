@@ -1,0 +1,29 @@
+module m id "option_a.argv_fs" generation 1 aliasing tree_borrows do
+  fn rt_argc (x: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_argv_into (i: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_read_file (path: Text, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_write_file (path: Text, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let b1: Text = text_concat(" ", " ")
+    let b2: Text = text_concat(b1, b1)
+    let b3: Text = text_concat(b2, b2)
+    let b4: Text = text_concat(b3, b3)
+    let b5: Text = text_concat(b4, b4)
+    let buf: Text = text_concat(b5, b5)
+    let ac: Int = rt_argc(0)
+    let al: Int = rt_argv_into(1, buf)
+    let w: Int = rt_write_file("oafile", "hello")
+    let n: Int = rt_read_file("oafile", buf)
+    let t: Text = match text_slice(buf, 0, 5) { some(x) -> x, none -> "" }
+    let ow: Int = rt_write(1, t)
+    ret if (ac eq 2) and (al eq 5) and (w eq 5) and (n eq 5) and (ow eq 5) then 42 else 0
+  end
+end

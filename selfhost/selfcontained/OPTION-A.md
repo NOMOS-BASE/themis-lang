@@ -10,9 +10,9 @@ params/returns, scalar and field assignment with type tracking, region lines
 in bodies, and a clean exit-1 fix for compiling the Option A source S) + **S6
 landed** (partial slice: Text content equality, Text params/returns ABI in
 local calls including Text-typed if and records, and bitwise builtins).
-`match` lowering (landed in S7), argv/fs runtime calls, string escapes,
-nested field assignment, bump-heap allocation and compiling S itself remain.
-**No C1/C2/C3 claim.**
+`match` lowering (S7) and argv/fs runtime calls (S8) landed; string escapes,
+nested field assignment, bump-heap allocation, >8-parameter helper ABI and
+compiling S itself remain. **No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -615,7 +615,43 @@ Must not be reused as-is:
   C1->C2->C3 fixed point plus Tier A0 audit via the option-a chain. G still
   cannot compile S; no C1/C2/C3 claim.
 
-## 14. Open questions / risks
+## 14. S8 design notes (landed, partial slice)
+
+- S source is now 115,921 B (2,089 lines, 258 functions); C0' 1,113,328 B sha256
+  `9ac2ffd89b0ff10cb53ce5b8252ea5e4bb5c7e98173536a8ac8fcfb0ed5a5797`
+  (stage0/clang seed, libSystem, non-gating). CLI unchanged.
+- Extended mode (`ext`) is selected only when the source mentions
+  `rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`; all S2-S7 targets
+  stay byte-identical. Ext startup is 4 words: `add x19, sp` equivalent
+  (`mov x19, x1`; Darwin LC_MAIN passes argc in x0 and argv in x1, so
+  argc = [x19-8]), BL main, exit. Ext helpers sit at code offset 982,016
+  (argc 982,016; argv_into 982,024; read_file 982,088; write_file 982,244;
+  97 words total, 1024 B area after the concat helper).
+- Runtime calls lowered: `rt_argc(x)`, `rt_argv_into(i, buf)`,
+  `rt_read_file(path, buf)`, `rt_write_file(path, data)` -> BL helper, x0
+  result stored as Int. Helpers use raw Darwin syscalls (open/read/write/
+  close) with NUL-terminated path copied to a 272-byte stack scratch; read/
+  write keep fd, args and result in stack slots (registers are not assumed
+  live across `svc`).
+- New fixture `argv_fs.themis`: run as `<target> hello`; checks argc=2,
+  argv_into(1) returns 5 and fills a 64-byte concat buffer, write_file writes
+  5 bytes, read_file reads 5 bytes, `match text_slice(buf,0,5)` -> Text,
+  rt_write prints `hello`; exit 42. Target 1,064,960 B, audit PASS, tamper -9,
+  codesign strict valid, deterministic compile x2; sha256 `33176c61...`.
+- `neg_unsupported.themis` now calls an unknown runtime name `rt_unknown(0)`
+  (`rt_argc` and match are supported).
+- Tests: `tests/selfcontained/run_option_a_s8_test.py` 20/20
+  (`OPTION-A-S8-RESULTS.json`); S7 21/21, S6 18/18, S5 16/16, S4 23/23,
+  S3 17/17, S2 5/5 re-run green; all S2-S7 target hashes unchanged.
+- First self-compile attempt: `C0' compile` on S now exits 1 cleanly in
+  ~0.1 s with no artifact. Remaining blockers: S helper functions added in
+  S5-S7 exceed the 8-argument ABI (`g_assign_one` 12 params,
+  `g_assign_rebuild` 13, `g_assign_done` 8, `g_match_branch` 5 -- first >8
+  check fails), so the 8-register big layout cannot call them; then nested
+  field assignment, >8-param ABI/packing, bump-heap record allocation (page
+  mmap per record / byte_text) and string escapes. No C1/C2/C3 claim.
+
+## 15. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
