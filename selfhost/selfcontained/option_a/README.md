@@ -409,3 +409,16 @@ sha256 `2874ed6c38fec1afa071f60507965eca94a610db25ace79461f145de33947ea5`
 failure after g_teq_emit not yet isolated. emit16k_cd/emit_big_cd sizes
 unmeasured; bump-heap and string escapes remain. S2-S11 suites green with
 unchanged hashes; no C1/C2/C3 claim.
+
+## S16: batch function-size measurement + g_binop_op split (landed, partial)
+
+Batch marker wrote each emitted function's size: with S15 emission stopped at
+fid 130 after 131 functions; fid130 = g_binop_num at 4816 B (next largest
+2984 B). Moved its opcode if-chain into g_binop_op(op, cmp, heap) (same
+emitted words). S 117,136 B / 2,118 lines / 263 fns; widestride max 263 at
+stride 3728 (16+263*3728=980,480 <= 980,992); C0' 1,113,728 B sha256
+`895e68f1e6317f1481cd87c2c1a1d71d837d099333800c6e31f7dd94996c2be4`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; sizes
+of functions after fid130 (emit16k_cd/emit_big_cd) not yet measured; next
+failure to isolate with the batch marker. Bump-heap and string escapes
+remain. S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.

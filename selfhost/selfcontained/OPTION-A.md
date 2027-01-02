@@ -830,7 +830,31 @@ Must not be reused as-is:
   argv_fs 33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3
   claim.
 
-## 22. Open questions / risks
+
+## 22. S16 design notes (landed, partial slice)
+
+- Batch size measurement: a marker C0' writes each emitted function's total
+  to `/tmp/pa/sz_<fid>.txt` plus last attempted name. With S15, emission
+  stopped at fid 130 after 131 functions; sizes of emitted functions were
+  recorded (top: fid130 4816 B = g_binop_num, then 2984, 2808, 2732, 2632,
+  2548, 2292, 1872, 1704, 1644, 1496, 1144 B; all others <=1048 B).
+- fid 130 = g_binop_num, oversized because of its long opcode if-chain.
+  Moved that chain into `g_binop_op(op, cmp, heap)` (identical emitted
+  words); g_binop_num shrinks below the limit. S now 117,136 B / 2,118
+  lines / 263 functions; widestride max raised to 263 at stride 3728
+  (16 + 263*3728 = 980,480 <= 980,992); C0' 1,113,728 B sha256
+  `895e68f1e6317f1481cd87c2c1a1d71d837d099333800c6e31f7dd94996c2be4`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); sizes of functions
+  after fid 130 (including emit16k_cd/emit_big_cd) are not yet measured;
+  next failure to be isolated by the same batch marker. Bump-heap record
+  allocation and string escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all target hashes unchanged (text_eq 71266e1d...,
+  argv_fs 33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3
+  claim.
+
+## 23. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

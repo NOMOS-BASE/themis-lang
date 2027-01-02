@@ -808,6 +808,11 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     end
   end
 
+  fn g_binop_op (op: Text, cmp: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if cmp then c2(u32le(3942711327, heap), u32le(g_csetword(op), heap), heap) else if op eq "add" then u32le(2332098560, heap) else if op eq "sub" then u32le(3405840384, heap) else if op eq "mul" then u32le(2600565760, heap) else if op eq "div" then u32le(2596342784, heap) else if op eq "rem" then c2(u32le(2596342786, heap), u32le(2600566848, heap), heap) else if op eq "and" then u32le(2315321344, heap) else u32le(2852192256, heap)
+    end
+  end
   fn g_binop (s: g_st, op: Text, lhs: Int, lty: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let rhs: Int = s.rv
@@ -822,7 +827,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let dst: Int = x.nval
       x.nval = dst add 1
       let cmp: Bool = (op eq "eq") or (op eq "ne") or (op eq "lt") or (op eq "le") or (op eq "gt") or (op eq "ge")
-      let opcode: Text = if cmp then c2(u32le(3942711327, heap), u32le(g_csetword(op), heap), heap) else if op eq "add" then u32le(2332098560, heap) else if op eq "sub" then u32le(3405840384, heap) else if op eq "mul" then u32le(2600565760, heap) else if op eq "div" then u32le(2596342784, heap) else if op eq "rem" then c2(u32le(2596342786, heap), u32le(2600566848, heap), heap) else if op eq "and" then u32le(2315321344, heap) else u32le(2852192256, heap)
+      let opcode: Text = g_binop_op(op, cmp, heap)
       x = g_emit(x, g_ldr(0, lhs, heap), heap)
       x = g_emit(x, g_ldr(1, rhs, heap), heap)
       x = g_emit(x, opcode, heap)
@@ -2059,8 +2064,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ext: Bool = (g_find_text(src, "rt_argc", 0) ge 0) or (g_find_text(src, "rt_argv_into", 0) ge 0) or (g_find_text(src, "rt_read_file", 0) ge 0) or (g_find_text(src, "rt_write_file", 0) ge 0)
       let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt or hasrec or ext
       let widestride: Bool = ext and (ft.count gt 250)
-      let stride: Int = if widestride then 3744 else if big then 2048 else 1024
-      let maxf: Int = if widestride then 262 else if big then 478 else 14
+      let stride: Int = if widestride then 3728 else if big then 2048 else 1024
+      let maxf: Int = if widestride then 263 else if big then 478 else 14
       let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab, rtab: tabs.rtab, sigtab: tabs.sigtab, ext: ext }
       let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code
