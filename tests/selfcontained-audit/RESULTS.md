@@ -250,3 +250,29 @@ Recorded result:
 - Driver guard: `scripts/build_backend_driver.py` builds driver 1,372,224 B, SHA-256 `95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b`; current combined source 179,320 B -> `compile-tir` exits **1** cleanly with no TIR (the 274f6d5 SIGSEGV is fixed by the >128 KiB guard); hello `compile-tir` still succeeds (364 B TIR). `run_source_test.py` 22/22 with 21 audited and source targets byte-identical to b15b8fd; `run_backend_subset.py` 13/13; `run_driver_test.py` 13/13; 12 driver outputs byte-identical to C-harness outputs.
 - Current S2 combined source gap figures: 179,320 B -> stage0 `themis-lower` 3,130,876 B TIR, 389 functions, 2,631 blocks, max 46 blocks/function, 14 record declarations, max 14 parameters. (The 274f6d5 pre-guard figures were 178,956 B / 3,129,770 B / 2,628 blocks; selfhost docs at S2 message used those.) Both far exceed the old 6-function/16-block caps; Option A S3 codegen is the next step.
 - S2 is the seed C0' + fixed minimal signed Mach-O CLI; it is not self-compile and no C1/C2/C3, fixed point, clean-env compiler compile path or clean VM exists. `option-a` mode needed no target-size or exit assumptions beyond the generic fixture expectations; the 16,640 B target passed.
+
+
+## 12. 58e59ed Option A S3 tiny-core codegen G and option-a compile-only (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 tests/selfcontained/run_option_a_s3_test.py --work-dir <s3-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <11 positive targets>
+python3 scripts/audit-selfcontained.py audit --artifact <s3-dir>/c0-seed/option-a-compiler --no-tamper --json
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source examples/hello.themis --fixture examples/hello.themis --output-dir <dir> --report option-a-s3-hello.json
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir> --report option-a-s3-source.json
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source examples/hello.themis --fixture examples/hello.themis --output-dir <dir> --report option-a-s3-full.json
+```
+
+Recorded result:
+
+- `run_option_a_s3_test.py`: **17/17 pass** (11 positive targets + 6 fail-closed negatives). Every positive target is 16,640 B, Tier A0 strict-audit PASS, `codesign --verify --strict` pass, tamper execution killed (`-9`), deterministic in stripped environments and runnable in stripped environments. Negatives (`neg_unsupported`, `neg_no_main`, `neg_bad_expr`, empty_source, missing_source, bad_args) exit 1 with no artifact; independent spot checks of missing/empty/Text/bad-args against C0' also exited 1 with no artifact.
+- Independent audit of the 11 positive targets: **11/11 PASS**, 0 source findings over `selfhost/selfcontained/option_a`.
+- S3 target hashes: hello and ret42 `d1ef766ab2c0c9aa...` (exit 42); ret7 `0f97c562f88afe8f...` (7); arith `bf00ec586f58e765...` (40); cmp `693a2f4e73fe9d74...` (42); if `dc33419a6d4f06d2...` (10); call2 `c15e4a3235f740e9...` (26); fib `14cd7b3404df540d...` (55); negative `eab333c806537128...` (251); divrem `c8b546c7273b7c06...` (42); bool_ops `12979d2663c6817e...` (42).
+- C0' at S3: **377,536 B**, SHA-256 `a174577b2a5f88c099e96bbfde312de46cc4cb13010149c3cd7ece5c81fa8e02`; source S `selfhost/selfcontained/option_a/compiler.themis` is 52,176 B. C0' audit is non-gating and reports the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes. C0' is a stage0/clang-built seed, not Tier A0.
+- Real `option-a --compile-only` with C0', source/fixture `examples/hello.themis`: **PASS**, `MODE: compile-only`, `BOOTSTRAP: option-a`, `EVIDENCE: option-a-c0-compile-only (mock=False, release_evidence=False)`, `CHAIN: complete=False fixed_point=None stop_reason=compile-only`; C0' -> C1 compile exit 0, C1 SHA-256 `d1ef766a...` strict audit PASS; C0' fixture app `d1ef766a...` audit PASS and exit 42; no C2/C3.
+- Real `option-a --compile-only` with source S (`compiler.themis`): **FAIL** at C0' -> C1 (`COMPILE-FAIL`, compiler exited 1, no artifact). S3's tiny-core G accepts only Int/Bool functions and does not accept records/Text/runtime calls; this is the S4 gap, not a chain defect.
+- Full `option-a` with source/fixture `examples/hello.themis`: exit 1 at C1 -> C2 (`COMPILE-FAIL`, C1 exits 42 because it is a hello target, not a compiler); C0' -> C1 compile and C1 strict audit pass; `chain.complete=false`, `chain.produced=["c1"]`; no C1/C2/C3 claim.
+- Old driver/emitter path unchanged: driver pin 1,372,224 B, SHA-256 `95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b`; legacy target suites were green at that pin and S3 changes only the Option A compiler source; source/backend/driver 13/13/22/22 status from S2 record remains. Current driver source figures remain 179,320 B / 3,130,876 B TIR / 389 functions / 2,631 blocks / max 46 / 14 records / 14 params.
+- S3 limits reported by the backend stream: G accepts only the Int/Bool tiny core; Text literals/ops, runtime calls (`rt_write`, `text_concat`, `alloc`), records, match, assignments, loops and imports fail closed. S4 must grow G and scale the layout beyond 14 functions / 1 KiB per function; S5 is C1/C2/C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists.
