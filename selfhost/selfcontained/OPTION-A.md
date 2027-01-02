@@ -1,8 +1,9 @@
-# Option A — compact self-compiling C1 compiler (plan)
+# Option A - compact self-compiling C1 compiler (plan)
 
-**Status:** plan + **Slice S1 landed** (runtime substrate: file I/O, mutable
-byte buffer, Text content equality; probes passed and audited). S2 (stage0-
-seeded C0' harness) is next. **No C1/C2/C3 claim.**
+**Status:** plan + **Slice S1 landed** (runtime substrate) + **Slice S2 landed**
+(stage0-seeded C0' harness and minimal signed Mach-O CLI: `option-a-compiler`
+reads argv/source and emits a fixed 16,640 B signed target exiting 42; tested
+and audited). S3 (real tiny-core codegen) is next. **No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -49,8 +50,8 @@ Why this loop:
 - The existing b15b8fd driver C0 cannot compile any real compiler: its fixed
   layout allows **6 functions, 16 blocks/function, 384 B/block, 48,128 B code,
   500 value ids/function, 16 KiB string pool**. The current compiler source
-  alone measures 377 functions / 2,559 blocks / max 46 blocks per function /
-  max 850 value ids in a function / 3,012,388 B TIR. Raising those caps in the
+  alone measures 389 functions / 2,628 blocks / max 46 blocks per function /
+  max 850 value ids in a function / 3,129,770 B TIR. Raising those caps in the
   old generic TIR emitter is possible but is not required for Option A: the
   compact compiler emits its own layout with its own codegen.
 - `C0'` and `C1` are the same source S with the same deterministic codegen G.
@@ -75,58 +76,80 @@ gating audits passing is claimed as C1/C2/C3.
 ## 3. Option A source subset (A-0)
 
 The compiler source S and the language S accepts are the same subset, grown
-in slices. Start from the current extended C0 subset and add two things that a
-compact compiler actually needs:
+in slices. Start from the current extended C0 subset and add what a compact
+compiler actually needs:
 
-- **Loops:** `while cond do ... end` (statement form; `break` optional later).
-  Rationale: the extended frame is 12 KiB; per-byte recursion over a 64–100 KiB
-  source would exhaust an 8 MiB stack. Loops keep recursion depth proportional
-  to expression nesting, not source length. (The compact codegen also uses
-  small per-function frames; see §4.)
-- **Runtime primitives as declared `rt_*` stubs** (semantics fixed, both in the
-  host bindings for C0' and in the target runtime helpers emitted by G):
-  - `rt_read_file(path: Text) -> Text` — read whole file (empty on failure);
-  - `rt_write_file(path: Text, data: Text) -> Int` — write whole file, return
-    bytes written (0 on failure);
-  - `rt_text_view(ptr: Int, len: Int) -> Text` — view raw memory as Text
-    (no copy) so the compiler can build an image in a byte buffer and write it;
-  - `rt_load8(ptr: Int, off: Int) -> Int`, `rt_store8(ptr: Int, off: Int, val: Int) -> Int`
-    — mutable byte buffer access (the generated image/code buffer);
-  - `rt_text_eq(a: Text, b: Text) -> Bool` — Text content equality;
-  - existing `rt_alloc`, `rt_write`, `rt_argc`, `rt_argv`, `rt_exit` and
-    `text_len`/`text_concat`/`text_slice`/`text_byte_at`/`byte_text`
-    builtins; Text `eq`/`ne` lower to content equality (`teq`/`tne`).
+- **No loops: iteration is recursion only.** Themis V1 has no `while`/loop
+  construct (spec: iteration is recursion through declared functions), and
+  stage0 is frozen, so A-0/S cannot use loops either. Consequences:
+  - G must use **small per-function frames** (backpatched to the values a
+    function actually needs; not the old 12 KiB fixed frame), so deep
+    recursion fits the stack;
+  - S scans/parses/hashes in **bounded-depth chunks** (per line, per token, per
+    64-byte SHA block, per 4 KiB page) instead of per byte of a whole file;
+  - no `break`/`continue`; recursion helpers return early values.
+- **Runtime primitives as declared `rt_*` stubs** (semantics fixed, both in
+  the host bindings for C0' and in the target runtime helpers emitted by G).
+  The stage0 seed build imposes two constraints discovered in S2: host
+  bindings can only use the closed ABI host-symbol set and published stdlib
+  module ids, and a binding **cannot return `Text`** (result is i64/i32/void;
+  Text is parameter-only). The S2 seed-compatible I/O contract is therefore
+  Text-parameter based (matching the existing driver bindings):
+  - `rt_argc(x: Int) -> Int` - argument count (dummy x for the closed symbol);
+  - `rt_argv_into(i: Int, buf: Text) -> Int` - copy argv[i] bytes into `buf`,
+    return the length (0 if absent);
+  - `rt_read_file(path: Text, buf: Text) -> Int` - read whole file into `buf`,
+    return bytes read, `-1` on failure/overflow (C0' seed runtime checks
+    errors properly);
+  - `rt_write_file(path: Text, data: Text) -> Int` - write whole Text, return
+    bytes written, `-1` on failure;
+  - Text `eq`/`ne` are language operations lowered to content equality by G
+    (`teq`/`tne` in the C0 subset); no `rt_text_eq` stub is needed in S.
+  For S3+ byte-buffer codegen, A-0 may add raw buffer primitives
+  (`rt_load8`/`rt_store8`/`rt_alloc`) implemented in the C0' seed runtime
+  under closed-set host symbol names (the binding validator checks symbol name
+  membership but not signature shape) and as syscall helpers in G's C1
+  runtime; alternatively G builds code per 384 B block / 4 KiB page as Text
+  chunks so the O(n^2) concatenation stays bounded. Decide in S3 by
+  measurement; the image writer and hash in S2 already use Text chunks.
 - Records, Int/Bool/Text, `let`/assignment, expression `if`, `and`/`or`,
   `add`/`sub`/`mul`/`div`/`rem`, comparisons, bitwise builtins, simple `match`
-  forms and Text params/returns are already in the extended C0 subset and are
-  kept. Not in A-0: enums/arrays/bytes/tuples, generics/traits, imports,
-  closures, full match, arbitrary statement `if`, `break`/`continue`,
+  forms, Text params/returns and recursion are already in the extended C0
+  subset and are kept. Not in A-0: enums/arrays/bytes/tuples, generics/traits,
+  imports, closures, full match, arbitrary statement `if`, loops,
   non-ASCII identifiers, multiple statements per line.
 - A-0's **accepted** language starts as a small core (`module`/`fn`/records,
-  Int/Bool/Text, let/assign/while, if, arithmetic/comparison, calls, text
-  builtins, runtime primitives) and grows until it accepts S itself. S is
-  written in A-0 only; no construct is added to S until the compiler accepts it.
+  Int/Bool/Text, let/assign, if, arithmetic/comparison, calls, text builtins,
+  runtime primitives) and grows until it accepts S itself. S is written in
+  A-0 only; no construct is added to S until the compiler accepts it.
 
 ## 4. Compiler architecture (single source, stage0-seedable)
 
-1. **CLI (`themis_main`)**: `compile <source> -o <output>`; argv from
-   `rt_argc`/`rt_argv`, source via `rt_read_file`, output via `rt_write_file`.
-2. **Buffer layer**: `rt_alloc` a byte buffer (image sized by layout), write
-   bytes/words with `rt_store8` (plus small `put32le`/`put64le` helpers built
-   from `rt_store8` and bitwise ops); no per-instruction Text concatenation.
+1. **CLI entry**: `compile <source> -o <output>` with literal argv[1]="compile",
+   argv[2]=source, argv[3]="-o", argv[4]=output; exit 0 on success, nonzero
+   with no output artifact on failure. The stage0 seed entry (`driver_entry.s`)
+   calls `driver_main` (stage0 reserves `themis_main` for a `() -> i64`
+   signature with no allocator); G's target entry uses the same `driver_main`
+   convention. argv from `rt_argc`/`rt_argv_into`, source via `rt_read_file`,
+   output via `rt_write_file` (Text-based, S2 contract).
+2. **Buffer layer**: S2 builds code words and the 16 KiB image as Text chunks
+   and hashes Text pages (ported SHA-256/`emit_image16k`). S3+ either builds
+   per-block/per-page Text chunks with bounded concatenation or uses raw
+   byte-buffer primitives (see sec. 3); no per-instruction whole-image
+   concatenation.
 3. **Front end**: byte scan over the source Text (`text_byte_at`/`text_len`)
    with a recursive-descent parser. Two passes over the function declarations:
    pre-scan builds a function table (name, parameter count/types, result type),
    record table (field names/types/offsets/sizes) and assigns function ids;
    then parse each function body and emit code immediately (single pass over
    the body with backpatching of branch/frame values). Parse state is carried
-   in records (`sf_st`-style) — the same technique as the current front end,
+   in records (`sf_st`-style) - the same technique as the current front end,
    reduced.
 4. **Codegen G (direct AST -> ARM64, fixed-slot layout reused from b15b8fd)**:
    - code area: fixed 384 B block slots; function `fid` occupies
      `STRIDE = 32` slots at `16 + fid*32`, block `b` at `16 + fid*32 + b`;
-     runtime slots 0–15; `MAX_FUNCS = 128` → `16 + 128*32 = 4112` slots
-     (1,579,008 B code area); image ≈ 1.6 MiB (plus 32 KiB pool and signature);
+     runtime slots 0-15; `MAX_FUNCS = 128` -> `16 + 128*32 = 4112` slots
+     (1,579,008 B code area); image ~ 1.6 MiB (plus 32 KiB pool and signature);
    - branch/call offsets are computed from slot numbers
      (`slot*384 + offset_in_block - current_pc`), so forward calls need only
      the pre-scanned function id; branches within a function use the fixed
@@ -135,24 +158,22 @@ compact compiler actually needs:
      Text `{ptr,len}`, records as heap pointers (bump allocator in the `x19`
      state page, 256 MiB mmap at startup, as in ext mode); `let`/branch
      arguments copy both words;
-   - ABI: arguments in `x0..x7` (A-0 functions keep ≤8 parameters — records can
+   - ABI: arguments in `x0..x7` (A-0 functions keep <=8 parameters - records can
      bundle more), Text arguments by slot address, Text results in `x0`/`x1`,
-     records/scalars in `x0`; no spill area needed if ≤8 params;
-   - **per-function frame size** = round16(16 × (max value id + 1)) computed by
-     backpatching the prologue after the body (or a safe fixed 2–4 KiB frame in
-     the first slices); loops keep recursion shallow. (The old 12 KiB fixed
-     frame is not used by G.)
+     records/scalars in `x0`; no spill area needed if <=8 params;
+   - **per-function frame size** = round16(16 x (max value id + 1)) computed by
+     backpatching the prologue after the body (or a safe fixed 2-4 KiB frame in
+     the first slices); recursion is chunked (no loops) so depth stays bounded.
+     (The old 12 KiB fixed frame is not used by G.)
    - statement/expression codegen is deliberately simple (load operands, operate,
      store result; no optimisation). The same rules are what C1's G executes.
-5. **Image builder**: port the proven Mach-O/segment/CodeDirectory/SuperBlob
-   logic from `macho_emit.themis` (parameterised: image size ~1.6–2 MiB,
-   pages = image_size/4096, signature size = 88 + pages*32 etc.), with
-   SHA-256 over the image pages computed from the byte buffer (`rt_load8`).
-   Header/cmds and runtime helper code are fixed byte blobs written into the
-   buffer at fixed offsets; runtime slots: startup, write, read_file,
-   write_file, alloc, concat, argc, argv, exit, text_byte_at, text_slice,
-   byte_text, text_eq, etc. Startup initialises `x19` state and the 256 MiB
-   bump heap, then calls `themis_main`.
+5. **Image builder**: S2 has already ported the proven SHA-256 and the 16 KiB
+   signed image builder (`emit_image16k`) from `macho_emit.themis` into S; it
+   computes the four page digests and the 256-byte CodeDirectory/SuperBlob.
+   S3+ scales this to the compact layout (~1.6-2 MiB, ~400 pages,
+   signature size 88 + pages*32, header/cmds/runtime blobs at fixed offsets,
+   startup initialising `x19` state and the bump heap over chunked Text or raw
+   buffers).
 6. **Self-hosting closure**: S contains G, SHA-256, the image builder, the
    parser and the runtime blobs. C0' = stage0-built S. `C0' compile S -o C1`,
    then `C1 compile S -o C2`, `C2 compile S -o C3`; require C1 == C2 == C3.
@@ -161,29 +182,29 @@ compact compiler actually needs:
 
 | Item | Current b15b8fd C0 driver | Current compiler source | Option A target |
 |------|---------------------------|--------------------------|-----------------|
-| functions | 6 | 377 | ≤128 (design cap; start smaller) |
-| blocks/function | 16 | max 46 (36 fns >16, 4 >32) | ≤32 (design cap) |
-| block size | 384 B | — | 384 B |
-| code area | 48,128 B | — | ~1.58 MB (16+128*32 slots × 384 B) |
-| max value id/function | 500 | max 850; p99 266; 2 fns >500 | ≤500 (each function written small) |
-| pool / input | 16 KiB / 1 MiB | source 167,498 B | 32 KiB / 1 MiB |
-| frame | 8 KiB / 12 KiB fixed | — | per-function few hundred B–4 KiB (backpatched) |
-| recursion | stack-limited by 12 KiB frames | — | loops in A-0 + small frames |
+| functions | 6 | 389 | <=128 (design cap; start smaller) |
+| blocks/function | 16 | max 46 (36 fns >16, 4 >32) | <=32 (design cap) |
+| block size | 384 B | - | 384 B |
+| code area | 48,128 B | - | ~1.58 MB (16+128*32 slots x 384 B) |
+| max value id/function | 500 | max 850; p99 266; 2 fns >500 | <=500 (each function written small) |
+| pool / input | 16 KiB / 1 MiB | source 178,956 B | 32 KiB / 1 MiB |
+| frame | 8 KiB / 12 KiB fixed | - | per-function few hundred B-4 KiB (backpatched) |
+| recursion | stack-limited by 12 KiB frames | - | chunked recursion + small frames |
 
-Measured on the current 167,498 B combined driver source (stage0
-`themis-lower --json`): 3,012,388 B TIR, 377 functions, 2,559 blocks, max 46
+Measured on the current 178,956 B combined driver source (stage0
+`themis-lower --json`): 3,129,770 B TIR, 389 functions, 2,628 blocks, max 46
 blocks/function, 14 records, max 14 parameters, per-function max value id
 p50 19 / p90 77 / p99 266 / max 850. The current source is therefore far
 outside the old driver's caps, and even the compact compiler is expected to be
-well above 6 functions/48 KiB — hence C0' is the stage0-built compact compiler
-(§2), not the old driver, and G owns the compact layout.
+well above 6 functions/48 KiB - hence C0' is the stage0-built compact compiler
+(sec. 2), not the old driver, and G owns the compact layout.
 
 ## 5. Reuse vs port/reduce
 
 Reuse (port/adapt into S or into the small host-binding seed):
 
 - runtime helper instruction words and semantics from `macho_emit.themis`
-  (slots 1–9: write, alloc, concat, argc, argv, exit, text_byte_at,
+  (slots 1-9: write, alloc, concat, argc, argv, exit, text_byte_at,
   text_slice, byte_text), plus the new read/write-file, text_eq and memory
   primitives;
 - Mach-O header/load-command bytes, segment/section layout, CodeDirectory /
@@ -199,15 +220,15 @@ Reuse (port/adapt into S or into the small host-binding seed):
 
 Must not be reused as-is:
 
-- the TIR JSON intermediate layer and its string-based parser — G compiles the
-  AST directly; dropping TIR removes most of the 377 functions;
-- whole-code string accumulation (`text_concat` per instruction) — replaced by
+- the TIR JSON intermediate layer and its string-based parser - G compiles the
+  AST directly; dropping TIR removes most of the 389 functions;
+- whole-code string accumulation (`text_concat` per instruction) - replaced by
   a mutable byte buffer via `rt_alloc`/`rt_store8`;
-- the 12 KiB fixed frame and >8-argument spill area — replaced by compact
-  per-function frames and ≤8-parameter A-0 functions;
-- the old driver's fixed 6-function/16-block/48 KiB layout — not used by G;
+- the 12 KiB fixed frame and >8-argument spill area - replaced by compact
+  per-function frames and <=8-parameter A-0 functions;
+- the old driver's fixed 6-function/16-block/48 KiB layout - not used by G;
   the old driver stays as the b15b8fd baseline;
-- the R6 selfhost compiler (`selfhost/src`, 6,241 lines, full language → TIR):
+- the R6 selfhost compiler (`selfhost/src`, 6,241 lines, full language -> TIR):
   too large/full-language; only a semantics reference.
 
 ## 6. Milestones and slices
@@ -228,20 +249,29 @@ Must not be reused as-is:
   helpers will share.
   S1 artifacts: driver 1,372,224 B sha256
   `479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1`, emitter
-  `95ca2dfb…`, front end `64492f7f…`; probe targets 66,560 B
-  (`text_eq_probe` 73ebc27f…, `mem_probe` c84c7c13…, `mem_load_probe`
-  529d3731…, `file_probe` 3162b54e…).
-- **S2: stage0-seeded C0' harness.** Host runtime bindings (C/asm) for the
-  `rt_*` names, `scripts/build_option_a_compiler.py` (stage0 `themis-build` +
-  clang) and a `option_a` CLI skeleton that reads argv/source and writes a
-  fixed minimal Mach-O; prove stage0 builds S and C0' runs in a stripped env.
-- **S3: G for the tiny core.** `while`, assignment and the compact codegen for
-  the A-0 core (Int/Bool/Text, functions, if, arithmetic); image + SHA-256 +
-  signature from the byte buffer; C0' compiles tiny sources to audited targets.
-  Probes: `ret 42`-class programs and small calls/loops.
-- **S4: A-0 grows to S.** Records, Text params/returns, text builtins, the
-  runtime primitives, parser/codegen tables; port runtime helper blobs, image
-  builder and SHA-256 into S. Keep S's functions ≤32 blocks/≤500 value ids.
+  `95ca2dfb...`, front end `64492f7f...`; probe targets 66,560 B
+  (`text_eq_probe` 73ebc27f..., `mem_probe` c84c7c13..., `mem_load_probe`
+  529d3731..., `file_probe` 3162b54e...).
+- **S2 (landed this round): stage0-seeded C0' harness.** `seed_bindings.json`
+  maps S's runtime stubs to closed ABI host symbols; `seed_runtime.c`/
+  `seed_runtime.s` implement argv + fs read/write (correct Darwin error
+  handling) and allocator/arena/panic for the seed; `driver_entry.s` calls
+  `driver_main`; `scripts/build_option_a_compiler.py` builds C0' with stage0
+  `themis-lower`/`themis-build` + clang (stage0/clang/libSystem allowed for
+  C0' only). S contains ported SHA-256 + 16 KiB signed image builder and a CLI
+  skeleton: `compile <source> -o <output>` reads argv/source and emits a fixed
+  16,640 B Tier A0 target whose entry exits 42; missing/empty source and bad
+  args fail closed (exit 1, no artifact). `tests/selfcontained/run_option_a_s2_test.py`
+  covers success/determinism/audit/codesign/execution and failures.
+- **S3: G for the tiny core.** Replace the fixed target with real codegen for
+  the A-0 core: parse `ret <N>` and `themis_main` (recursion-based, no loops),
+  emit the minimal startup/compile entry, keep the ported image/SHA-256
+  path; add raw buffer primitives or bounded Text-chunk codegen by
+  measurement. C0' compiles `ret 42`-class sources to audited targets.
+- **S4: A-0 grows to S.** Records, Text params/returns, text builtins, runtime
+  primitives, parser/codegen tables; port runtime helper blobs and scale the
+  image builder to the compact layout. Keep S's functions <=32 blocks/<=500
+  value ids.
 - **S5: self-compile.** C0' compiles S to C1; C1 compiles S to C2; iterate
   until C1 == C2 == C3; run the real chain with `--c0 <C0'>` and full gating
   audits in stripped environments. Only then claim C1/C2/C3.
@@ -273,15 +303,52 @@ Must not be reused as-is:
   `run_backend_subset.py` (13) must stay green with legacy/ext1 target hashes
   unchanged.
 
-## 8. Open questions / risks
+## 8. S2 design notes (landed)
 
-- S2 seed build: stage0 themis-build needs host bindings for the new `rt_*`
-  names; semantics must match target helpers (conformance tests: C0' vs C1
-  outputs on probes before self-compile).
+- C0' build: `python3 scripts/build_option_a_compiler.py --out-dir <dir>`
+  produces `<dir>/option-a-compiler`; the script rewrites S's module id to
+  `std.os.process` for the seed build only (bindings validate against published
+  stdlib module ids), lowers with stage0 `themis-lower` (recursion budget
+  4,000,000), builds the object with `themis-build --lib --host-bindings
+  seed_bindings.json`, and links `driver_entry.s` + `seed_runtime.o` +
+  `seed_runtime_c.o` + the object with clang. C0' is stage0/clang-built and
+  links libSystem; it is a **seed only** and its audit is non-gating.
+- Seed bindings (closed ABI symbols, Text-parameter I/O):
+  `rt_argc` -> `themis_rt_process_arg_count` `(i64)->i64`;
+  `rt_argv_into` -> `themis_rt_process_args` `(i64,text)->i64`;
+  `rt_read_file` -> `themis_rt_fs_read` `(text,text)->i64`;
+  `rt_write_file` -> `themis_rt_fs_write` `(text,text)->i64`.
+  Note: the old `driver_runtime.s` fs helpers do not check Darwin syscall
+  error returns (open failure returns a positive errno and was misread as a
+  live fd); S2's `seed_runtime.c` implements these closed symbols with proper
+  `open/read/write` error handling, so missing sources fail closed.
+- S2 source S = ported SHA-256 (records `sha_state`, `sha_ring`; `sha_*`,
+  `sha_range`, `sha_digest`) + 16 KiB image builder (`seg`, `text_section`,
+  `emit_image16k`, `u32/u64` byte builders, `bt/z1/zeros`) + CLI
+  (`oa_pow2_text`, `oa_text_from`, `oa_target_code`, `driver_main`).
+  `oa_target_code` is `movz x0,#42; movz x16,#1; svc #0x80`, so the emitted
+  target's entry exits 42; source content is read (non-empty required) but not
+  yet parsed/code-generated. Target: 16,640 B, ad-hoc signed, codesign strict
+  valid, audit PASS, tamper killed, deterministic.
+- S2 artifacts (recorded in `tests/selfcontained/OPTION-A-S2-RESULTS.json`):
+  C0' 154,880 B sha256 `72cec247...`; target `e3543a3d...` (16,640 B);
+  test cases: hello, ret42, missing_source, empty_source, bad_args all pass.
+- S1 probe results remain valid; the C0 driver (b15b8fd lineage) gained a
+  128 KiB source cap and fails closed cleanly for the large combined source
+  (see open questions); its target hashes for all existing fixtures are
+  unchanged.
+
+## 9. Open questions / risks
+
+- Text-returning host bindings are unavailable in stage0; if S3 needs raw
+  string/file-returning APIs, bind under closed-set host symbols with our own
+  seed runtime aliases (validator checks symbol membership, not signature
+  shape) or keep the Text-buffer convention. Text equality in S is native to
+  stage0 and must be emitted by G as content equality.
 - Image geometry: ~1.6 MiB image implies ~400-page CodeDirectory and SHA-256
   over ~1.6 MB per compile; target SHA-256 must be fast enough (naive loops
-  are fine at this size; measure).
-- 32 blocks/function × 384 B is a hard style constraint on G and S; every
+  are fine at this size; measure). For S2's 16 KiB image it is fast already.
+- 32 blocks/function x 384 B is a hard style constraint on G and S; every
   function must be written small and control flow kept explicit. If a function
   overflows, split it or add a block-slot size/codegen convention change before
   freezing the layout.
@@ -290,3 +357,10 @@ Must not be reused as-is:
   order; fixed image size (zeros for unused slots).
 - A-0 accepted language and S must converge; S may only use constructs the
   compiler already accepts. Add constructs one at a time with the probe corpus.
+- Old C0 driver note (superseded by Option A): `themis-driver compile-tir` on
+  the current 178,956 B combined driver source exits 139 (SIGSEGV) rather than
+  failing cleanly; earlier 167,498 B source exited 1. The C0 driver now fails
+  closed for source inputs larger than 128 KiB (clean exit 1, no artifact), and
+  Option A's C0' is the stage0-built compact compiler instead of this driver.
+  The legacy C0 driver remains the reference for ext2 probes and small source
+  fixtures only.

@@ -14,8 +14,15 @@ when extended features are used).
 [`OPTION-A.md`](OPTION-A.md); Slice S1 (runtime substrate: whole-file read/
 write, mutable byte buffer, Text content equality) landed with probes in
 [`option_a/`](option_a/README.md) and `tests/selfcontained/run_option_a_test.py`
-(4/4 pass, audited, deterministic; `OPTION-A-RESULTS.json`). S1 is not a
-compiler and no C1/C2/C3 claim is made.
+(4/4 pass, audited, deterministic; `OPTION-A-RESULTS.json`). Slice S2 landed:
+stage0-seeded C0' (`option-a-compiler`, built by
+`scripts/build_option_a_compiler.py`) and a minimal signed Mach-O CLI
+(`compile <source> -o <output>`) emitting a fixed 16,640 B Tier A0 target
+exiting 42; `tests/selfcontained/run_option_a_s2_test.py` 5/5 pass
+(`OPTION-A-S2-RESULTS.json`). S1/S2 are not a self-compiling compiler and no
+C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+source inputs above 128 KiB instead of crashing on much larger combined
+sources; Option A's C0' is the stage0-built compact compiler.
 
 ## Files
 
@@ -137,14 +144,15 @@ application in a stripped environment, audits all 21 target artifacts with
 selfhost/selfcontained --json`, and records `SOURCE-RESULTS.json`.
 
 - Driver: `themis-driver` 1,372,224 bytes sha256
-  `479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1`;
+  `95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b`;
   front end sha256
   `64492f7f474406733d2202357a5c8d80efa4cfe9d1d2a043cd93d941d4fd984e`;
   emitter sha256
   `95ca2dfb28b11df0be7ed0e873178022cbd46cf715b2051690bd89187b80847c`.
   (The 21 source target hashes below are unchanged from the previous driver;
   the driver gained the opt-in ext2 runtime helpers for the Option A Slice S1
-  probes, see `OPTION-A.md` and `option_a/README.md`.)
+  probes and a 128 KiB source-input cap so oversized legacy-front-end inputs
+  fail closed cleanly; see `OPTION-A.md` and `option_a/README.md`.)
 - All 21 source targets are 66,560 B; independent audit **PASS**, 0 source
   findings; all applications match expected exit/stdout. Legacy targets are
   byte-identical to the previous milestone:
@@ -191,6 +199,11 @@ slice:
 - Value slots: 500 x 16 B per frame (`x19+` state page plus 12 KiB frame).
 - Input buffer: 1 MiB source or TIR; string pool 16 KiB; no allocator free or
   reuse (records/interned Text use the bump allocator and are never reclaimed).
+- Source inputs above 128 KiB fail closed in the legacy C0 driver's source
+  front end (exit 1, no artifact); the current combined driver source is
+  178,956 B, so `compile-tir` on it now exits 1 cleanly instead of the
+  previous SIGSEGV. Option A's C0' is the stage0-built compact compiler rather
+  than this driver.
 - Front end/emitter string building is repeated `text_concat` (quadratic) and
   the bootstrap driver's `text_concat`/`rt_alloc` use mmap per result; compiling
   the compiler source at this size is not yet practical without buffer-based

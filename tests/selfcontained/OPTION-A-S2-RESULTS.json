@@ -1,0 +1,142 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 154880,
+      "compiler_sha256": "72cec2473279f1c6dc7205e4fa2688315cfe25bd1a22c2c3ef5bfdbde861fb7f",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 18712,
+      "source_sha256": "ecfdbb8b8f09406704bd1d7fd1038bae8baa7f671d2b97b7e736a6e58604f160"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "name": "hello",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "e3543a3d0dfa4bc796248fe2af21b7bb271c32fa0914aaf34f0ab8b3baec58e0",
+      "source": "examples/hello.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "147900bd924f70f88c372a358cc6262cfaa7768c2f2ff0a8071cafea41dc43cd",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "name": "ret42",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "e3543a3d0dfa4bc796248fe2af21b7bb271c32fa0914aaf34f0ab8b3baec58e0",
+      "source": "tests/selfcontained/option_a/ret42.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "483841854e5bb733fd067d43a8f98f2193fb6a3618d18038223405e88e9bcc9e",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "expected_failure": true,
+      "name": "missing_source",
+      "ok": true,
+      "source": "nope.themis"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "compile_stderr": "",
+      "expected_failure": true,
+      "name": "empty_source",
+      "ok": true,
+      "source": "empty_source.themis",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "compile_exit": 1,
+      "name": "bad_args",
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s2_results.v1",
+  "slice": "S2 stage0-seeded C0' harness + minimal signed Mach-O CLI (fixed ret 42 target); not a compiler codegen, no C1/C2/C3 claim"
+}

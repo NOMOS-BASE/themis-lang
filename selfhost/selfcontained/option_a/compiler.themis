@@ -1,0 +1,335 @@
+module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borrows do
+  // Option A compiler S — S2 skeleton.
+  // The seed C0' executable is this same source built by stage0 (themis-build +
+  // clang); C0' reads argv/source and emits a fixed minimal signed Mach-O
+  // (16,640 B) whose entry exits 42. Real codegen G comes in S3.
+  //
+  // Ported utility functions below are the proven SHA-256 and 16 KB signed
+  // image builder from selfhost/backend/macho_emit.themis (same semantics).
+  // A-0 uses recursion only (Themis has no loops); SHA-256 recurses per
+  // 64-byte block and per page, bounded for the 16 KB image.
+
+  record sha_state { h0: Int, h1: Int, h2: Int, h3: Int, h4: Int, h5: Int, h6: Int, h7: Int }
+  record sha_ring { w0: Int, w1: Int, w2: Int, w3: Int, w4: Int, w5: Int, w6: Int, w7: Int, w8: Int, w9: Int, w10: Int, w11: Int, w12: Int, w13: Int, w14: Int, w15: Int }
+
+  // ---- Option A runtime stubs (stage0 closed-ABI host bindings for seed C0';
+  //      G/C1 emit equivalent syscall-only runtime helpers) ----
+  // Text-based I/O contract (stage0 host bindings cannot return Text and only
+  // accept closed ABI host symbols). C0' seed links the syscall-only
+  // driver_runtime.s helpers; C1's G emits its own helpers with the same names.
+  fn rt_argc (x: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_argv_into (i: Int, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_read_file (path: Text, buf: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_write_file (path: Text, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+
+  // ---- ported SHA-256 and 16 KB signed Mach-O image builder ----
+
+  fn sha_mask (x: Int) -> Int effects none do
+    ret int_and(x, 4294967295)
+  end
+  fn sha_rotr (x: Int, n: Int) -> Int effects none do
+    ret sha_mask(int_or(int_shr(x, n), int_shl(x, 32 sub n)))
+  end
+  fn sha_xor3 (x: Int, y: Int, z: Int) -> Int effects none do
+    ret int_xor(int_xor(x, y), z)
+  end
+  fn sha_ch (x: Int, y: Int, z: Int) -> Int effects none do
+    ret int_xor(int_and(x, y), int_and(int_xor(x, 4294967295), z))
+  end
+  fn sha_maj (x: Int, y: Int, z: Int) -> Int effects none do
+    ret sha_xor3(int_and(x, y), int_and(x, z), int_and(y, z))
+  end
+  fn sha_s0 (x: Int) -> Int effects none do
+    ret sha_xor3(sha_rotr(x, 2), sha_rotr(x, 13), sha_rotr(x, 22))
+  end
+  fn sha_s1 (x: Int) -> Int effects none do
+    ret sha_xor3(sha_rotr(x, 6), sha_rotr(x, 11), sha_rotr(x, 25))
+  end
+  fn sha_l0 (x: Int) -> Int effects none do
+    ret sha_xor3(sha_rotr(x, 7), sha_rotr(x, 18), int_shr(x, 3))
+  end
+  fn sha_l1 (x: Int) -> Int effects none do
+    ret sha_xor3(sha_rotr(x, 17), sha_rotr(x, 19), int_shr(x, 10))
+  end
+  fn sha_k0 (t: Int) -> Int effects none do
+    ret if t eq 0 then 1116352408 else if t eq 1 then 1899447441 else if t eq 2 then 3049323471 else if t eq 3 then 3921009573 else if t eq 4 then 961987163 else if t eq 5 then 1508970993 else if t eq 6 then 2453635748 else if t eq 7 then 2870763221 else 0
+  end
+  fn sha_k1 (t: Int) -> Int effects none do
+    ret if t eq 8 then 3624381080 else if t eq 9 then 310598401 else if t eq 10 then 607225278 else if t eq 11 then 1426881987 else if t eq 12 then 1925078388 else if t eq 13 then 2162078206 else if t eq 14 then 2614888103 else if t eq 15 then 3248222580 else 0
+  end
+  fn sha_k2 (t: Int) -> Int effects none do
+    ret if t eq 16 then 3835390401 else if t eq 17 then 4022224774 else if t eq 18 then 264347078 else if t eq 19 then 604807628 else if t eq 20 then 770255983 else if t eq 21 then 1249150122 else if t eq 22 then 1555081692 else if t eq 23 then 1996064986 else 0
+  end
+  fn sha_k3 (t: Int) -> Int effects none do
+    ret if t eq 24 then 2554220882 else if t eq 25 then 2821834349 else if t eq 26 then 2952996808 else if t eq 27 then 3210313671 else if t eq 28 then 3336571891 else if t eq 29 then 3584528711 else if t eq 30 then 113926993 else if t eq 31 then 338241895 else 0
+  end
+  fn sha_k4 (t: Int) -> Int effects none do
+    ret if t eq 32 then 666307205 else if t eq 33 then 773529912 else if t eq 34 then 1294757372 else if t eq 35 then 1396182291 else if t eq 36 then 1695183700 else if t eq 37 then 1986661051 else if t eq 38 then 2177026350 else if t eq 39 then 2456956037 else 0
+  end
+  fn sha_k5 (t: Int) -> Int effects none do
+    ret if t eq 40 then 2730485921 else if t eq 41 then 2820302411 else if t eq 42 then 3259730800 else if t eq 43 then 3345764771 else if t eq 44 then 3516065817 else if t eq 45 then 3600352804 else if t eq 46 then 4094571909 else if t eq 47 then 275423344 else 0
+  end
+  fn sha_k6 (t: Int) -> Int effects none do
+    ret if t eq 48 then 430227734 else if t eq 49 then 506948616 else if t eq 50 then 659060556 else if t eq 51 then 883997877 else if t eq 52 then 958139571 else if t eq 53 then 1322822218 else if t eq 54 then 1537002063 else if t eq 55 then 1747873779 else 0
+  end
+  fn sha_k7 (t: Int) -> Int effects none do
+    ret if t eq 56 then 1955562222 else if t eq 57 then 2024104815 else if t eq 58 then 2227730452 else if t eq 59 then 2361852424 else if t eq 60 then 2428436474 else if t eq 61 then 2756734187 else if t eq 62 then 3204031479 else if t eq 63 then 3329325298 else 0
+  end
+  fn sha_k (t: Int) -> Int effects none do
+    ret if t lt 8 then sha_k0(t) else if t lt 16 then sha_k1(t) else if t lt 24 then sha_k2(t) else if t lt 32 then sha_k3(t) else if t lt 40 then sha_k4(t) else if t lt 48 then sha_k5(t) else if t lt 56 then sha_k6(t) else sha_k7(t)
+  end
+  fn sha_byte (text: Text, pos: Int) -> Int effects none do
+    ret match text_byte_at(text, pos) { some(b) -> b, none -> 0 }
+  end
+  fn sha_word_be (text: Text, pos: Int) -> Int effects none do
+    let b0: Int = sha_byte(text, pos)
+    let b1: Int = sha_byte(text, pos add 1)
+    let b2: Int = sha_byte(text, pos add 2)
+    let b3: Int = sha_byte(text, pos add 3)
+    ret int_or(int_or(int_shl(b0, 24), int_shl(b1, 16)), int_or(int_shl(b2, 8), b3))
+  end
+  fn sha_init () -> sha_state effects none do
+    ret { h0: 1779033703, h1: 3144134277, h2: 1013904242, h3: 2773480762, h4: 1359893119, h5: 2600822924, h6: 528734635, h7: 1541459225 }
+  end
+  fn sha_zero_ring () -> sha_ring effects none do
+    ret { w0: 0, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, w12: 0, w13: 0, w14: 0, w15: 0 }
+  end
+  fn sha_finish (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state) -> sha_state effects none do
+    ret { h0: sha_mask(st.h0 add a), h1: sha_mask(st.h1 add b), h2: sha_mask(st.h2 add c), h3: sha_mask(st.h3 add d), h4: sha_mask(st.h4 add e), h5: sha_mask(st.h5 add f), h6: sha_mask(st.h6 add g), h7: sha_mask(st.h7 add h) }
+  end
+  fn sha_next_w (ring: sha_ring) -> Int effects none do
+    ret sha_mask(sha_l1(ring.w14) add sha_l0(ring.w1) add ring.w0 add ring.w9)
+  end
+  fn sha_block_step (t: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text, pos: Int, w: Int) -> sha_state effects none do
+    let t1: Int = sha_mask(h add sha_s1(e) add sha_ch(e, f, g) add sha_k(t) add w)
+    let t2: Int = sha_mask(sha_s0(a) add sha_maj(a, b, c))
+    let na: Int = sha_mask(t1 add t2)
+    let nev: Int = sha_mask(d add t1)
+    let nring: sha_ring = { w0: ring.w1, w1: ring.w2, w2: ring.w3, w3: ring.w4, w4: ring.w5, w5: ring.w6, w6: ring.w7, w7: ring.w8, w8: ring.w9, w9: ring.w10, w10: ring.w11, w11: ring.w12, w12: ring.w13, w13: ring.w14, w14: ring.w15, w15: w }
+    ret sha_block(t add 1, nring, na, a, b, c, nev, e, f, g, st, text, pos)
+  end
+  fn sha_block (t: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text, pos: Int) -> sha_state effects none do
+    ret if t ge 64 then sha_finish(a, b, c, d, e, f, g, h, st) else sha_block_step(t, ring, a, b, c, d, e, f, g, h, st, text, pos, if t lt 16 then sha_word_be(text, pos add t mul 4) else sha_next_w(ring))
+  end
+  fn sha_blocks (blocks_left: Int, pos: Int, st: sha_state, text: Text) -> sha_state effects none do
+    ret if blocks_left le 0 then st else sha_blocks(blocks_left sub 1, pos add 64, sha_block(0, sha_zero_ring(), st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, text, pos), text)
+  end
+  fn sha_pad_text (length: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret c2(c3(bt(128, heap), zeros(55, heap), "", heap), u64be(length mul 8, heap), heap)
+    end
+  end
+  fn sha_range (text: Text, offset: Int, length: Int, allocator heap: Allocator) -> sha_state effects memory_mutate do
+    region rb alloc heap do
+      let st: sha_state = sha_blocks(length div 64, offset, sha_init(), text)
+      let pad: Text = sha_pad_text(length, heap)
+      ret sha_block(0, sha_zero_ring(), st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, pad, 0)
+    end
+  end
+  fn c2 (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(a, b, heap)
+    end
+  end
+  fn c3 (a: Text, b: Text, c: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(a, b, heap), c, heap)
+    end
+  end
+  fn c4 (a: Text, b: Text, c: Text, d: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap)
+    end
+  end
+  fn bt (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret match byte_text(int_and(n, 255), heap) { some(b) -> b, none -> "" }
+    end
+  end
+  fn z1 (allocator heap: Allocator) -> Text effects memory_mutate do
+    ret bt(0, heap)
+  end
+  fn u32le (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c4(bt(n, heap), bt(int_shr(n, 8), heap), bt(int_shr(n, 16), heap), bt(int_shr(n, 24), heap), heap)
+  end
+  fn u32be (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c4(bt(int_shr(n, 24), heap), bt(int_shr(n, 16), heap), bt(int_shr(n, 8), heap), bt(n, heap), heap)
+  end
+  fn u64le (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c2(u32le(n, heap), u32le(int_shr(n, 32), heap), heap)
+  end
+  fn u64be (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c2(u32be(int_shr(n, 32), heap), u32be(n, heap), heap)
+  end
+  fn z64 (allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = bt(0, heap)
+      let b: Text = c2(a, a, heap)
+      let c: Text = c2(b, b, heap)
+      let d: Text = c2(c, c, heap)
+      let e: Text = c2(d, d, heap)
+      let f: Text = c2(e, e, heap)
+      ret c2(f, f, heap)
+    end
+  end
+  fn zpad (n: Int, zz: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if n le 0 then "" else if n ge 64 then c2(zz, zpad(n sub 64, zz, heap), heap) else c2(bt(0, heap), zpad(n sub 1, zz, heap), heap)
+  end
+  fn zeros (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret zpad(n, z64(heap), heap)
+    end
+  end
+  fn pad16 (s: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c2(s, zeros(16 sub text_len(s), heap), heap)
+  end
+  fn be32 (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret u32be(n, heap)
+  end
+  fn sha_digest (st: sha_state, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let h0: Text = be32(st.h0, heap)
+      let h1: Text = be32(st.h1, heap)
+      let h2: Text = be32(st.h2, heap)
+      let h3: Text = be32(st.h3, heap)
+      let h4: Text = be32(st.h4, heap)
+      let h5: Text = be32(st.h5, heap)
+      let h6: Text = be32(st.h6, heap)
+      let h7: Text = be32(st.h7, heap)
+      ret c2(c2(c4(h0, h1, h2, h3, heap), c4(h4, h5, h6, h7, heap), heap), "", heap)
+    end
+  end
+  fn seg (name: Text, vmaddr: Int, vmsize: Int, fileoff: Int, filesize: Int, maxprot: Int, initprot: Int, nsects: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let mut out: Text = ""
+      out = c2(out, u32le(25, heap), heap)
+      out = c2(out, u32le(72 add nsects mul 80, heap), heap)
+      out = c2(out, pad16(name, heap), heap)
+      out = c2(out, u64le(vmaddr, heap), heap)
+      out = c2(out, u64le(vmsize, heap), heap)
+      out = c2(out, u64le(fileoff, heap), heap)
+      out = c2(out, u64le(filesize, heap), heap)
+      out = c2(out, u32le(maxprot, heap), heap)
+      out = c2(out, u32le(initprot, heap), heap)
+      out = c2(out, u32le(nsects, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      ret out
+    end
+  end
+  fn text_section (code_size: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let mut out: Text = ""
+      out = c2(out, pad16("__text", heap), heap)
+      out = c2(out, pad16("__TEXT", heap), heap)
+      out = c2(out, u64le(4294968320, heap), heap)
+      out = c2(out, u64le(code_size, heap), heap)
+      out = c2(out, u32le(1024, heap), heap)
+      out = c2(out, u32le(2, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      out = c2(out, u32le(2147484672, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      out = c2(out, u32le(0, heap), heap)
+      ret out
+    end
+  end
+  fn emit_image16k (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let code_size: Int = text_len(code)
+      let pagezero: Text = seg("__PAGEZERO", 0, 4294967296, 0, 0, 0, 0, 0, heap)
+      let textseg: Text = c2(seg("__TEXT", 4294967296, 16384, 0, 16384, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
+      let buildver2: Text = c2(buildver, u32le(0, heap), heap)
+      let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
+      let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
+      let linkedit: Text = seg("__LINKEDIT", 4294983680, 16384, 16384, 256, 1, 1, 0, heap)
+      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(16384, heap), u32le(256, heap), heap)
+      let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
+      let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
+      let h0: Text = c2(header, cmds, heap)
+      let h1: Text = c2(h0, zeros(1024 sub text_len(h0), heap), heap)
+      let h2: Text = c2(h1, code, heap)
+      let head: Text = c2(h2, zeros(16384 sub text_len(h2), heap), heap)
+      let d0: Text = sha_digest(sha_range(head, 0, 4096, heap), heap)
+      let d1: Text = sha_digest(sha_range(head, 4096, 4096, heap), heap)
+      let d2: Text = sha_digest(sha_range(head, 8192, 4096, heap), heap)
+      let d3: Text = sha_digest(sha_range(head, 12288, 4096, heap), heap)
+      let mut cd: Text = ""
+      cd = c2(cd, u32be(4208856066, heap), heap)
+      cd = c2(cd, u32be(227, heap), heap)
+      cd = c2(cd, u32be(132096, heap), heap)
+      cd = c2(cd, u32be(2, heap), heap)
+      cd = c2(cd, u32be(99, heap), heap)
+      cd = c2(cd, u32be(88, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(4, heap), heap)
+      cd = c2(cd, u32be(16384, heap), heap)
+      cd = c2(cd, c4(bt(32, heap), bt(2, heap), bt(0, heap), bt(12, heap), heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(16384, heap), heap)
+      cd = c2(cd, u64be(1, heap), heap)
+      cd = c2(cd, "themis_out", heap)
+      cd = c2(cd, z1(heap), heap)
+      cd = c2(cd, c4(d0, d1, d2, d3, heap), heap)
+      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(247, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
+      let sig: Text = c2(sb, zeros(256 sub text_len(sb), heap), heap)
+      ret c2(head, sig, heap)
+    end
+  end
+
+  // ---- S2 CLI helpers ----
+  fn oa_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let half: Text = oa_pow2_text(n sub 1, heap)
+      ret text_concat(half, half, heap)
+    end
+  end
+  fn oa_pow2_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if n le 0 then " " else oa_pow2_step(n, heap)
+  end
+  fn oa_text_from (buf: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if n le 0 then "" else match text_slice(buf, 0, n, heap) { some(t) -> t, none -> "" }
+    end
+  end
+  fn oa_target_code (allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      // entry: movz x0,#42 ; movz x16,#1 ; svc #0x80  (exit(42))
+      ret c3(u32le(3531605312, heap), u32le(3531604016, heap), u32le(3556773889, heap), heap)
+    end
+  end
+  export version 1 fn driver_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let argc: Int = rt_argc(0)
+      let abuf: Text = oa_pow2_text(10, heap)
+      let a1: Text = oa_text_from(abuf, rt_argv_into(1, abuf), heap)
+      let bbuf: Text = oa_pow2_text(10, heap)
+      let a2: Text = oa_text_from(bbuf, rt_argv_into(2, bbuf), heap)
+      let cbuf: Text = oa_pow2_text(10, heap)
+      let a3: Text = oa_text_from(cbuf, rt_argv_into(3, cbuf), heap)
+      let dbuf: Text = oa_pow2_text(10, heap)
+      let a4: Text = oa_text_from(dbuf, rt_argv_into(4, dbuf), heap)
+      let okargs: Bool = (argc eq 5) and (a1 eq "compile") and (a3 eq "-o") and (text_len(a2) gt 0) and (text_len(a4) gt 0)
+      let ibuf: Text = oa_pow2_text(20, heap)
+      let inlen: Int = rt_read_file(a2, ibuf)
+      let code: Text = if inlen gt 0 then oa_target_code(heap) else ""
+      let img: Text = if text_len(code) gt 0 then emit_image16k(code, heap) else ""
+      let n: Int = if (text_len(img) gt 0) and okargs then rt_write_file(a4, img) else 0
+      ret if okargs and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
+    end
+  end
+end

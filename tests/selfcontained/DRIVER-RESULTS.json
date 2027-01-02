@@ -291,9 +291,9 @@
     "driver_bindings_sha256": "8326145febaad58d668f7f579264ac9b634a02be9dcf2828010e77ae77f7bcb7",
     "driver_bytes": 1372224,
     "driver_entry_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
-    "driver_fragment_sha256": "9ca7534d0c4dd6f0b1cc0dc6676b245d78b6e096be70702e4e21a89abf0983c2",
+    "driver_fragment_sha256": "01b6b46bbd52264ade8349e3a671cb39299d0ca263503d2f49ba23d3b83f65f5",
     "driver_runtime_sha256": "0422cec80203d3c5be9b8ecc301f5454498a1e361c75e400d9c216167ee1d622",
-    "driver_sha256": "479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1",
+    "driver_sha256": "95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b",
     "emitter_sha256": "95ca2dfb28b11df0be7ed0e873178022cbd46cf715b2051690bd89187b80847c",
     "generator_dependencies": [
       "stage0 themis-lower (seed lowering)",

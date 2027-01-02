@@ -47,9 +47,13 @@
       let ibuf: Text = drv_pow2_text(20, heap)
       let inlen: Int = drv_read_into(inpath, ibuf)
       let input: Text = drv_text_from(ibuf, inlen, heap)
-      let tir: Text = if is_source or is_tirout then compile_source_program(input, heap) else input
+      // The C0 source front end is a legacy baseline superseded by Option A; it
+      // fails closed (exit 1, no artifact) for source inputs above 128 KiB
+      // instead of risking deep-recursion instability on much larger sources.
+      let size_ok: Bool = (not (is_source or is_tirout)) or (text_len(input) le 131072)
+      let tir: Text = if (is_source or is_tirout) then (if size_ok then compile_source_program(input, heap) else "") else input
       let img: Text = if is_tirout then tir else emit_tir_program(tir, heap)
       let n: Int = if (inlen gt 0) and (text_len(img) gt 0) then drv_write_file(outpath, img) else 0
-      ret if args_ok and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
+      ret if args_ok and size_ok and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
     end
   end

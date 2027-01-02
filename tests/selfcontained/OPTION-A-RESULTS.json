@@ -140,8 +140,8 @@
   "driver_build": {
     "bootstrap_recursion_budget": 4000000,
     "driver_bytes": 1372224,
-    "driver_fragment_sha256": "9ca7534d0c4dd6f0b1cc0dc6676b245d78b6e096be70702e4e21a89abf0983c2",
-    "driver_sha256": "479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1",
+    "driver_fragment_sha256": "01b6b46bbd52264ade8349e3a671cb39299d0ca263503d2f49ba23d3b83f65f5",
+    "driver_sha256": "95cd0fd5aba891329d11259984f52064d031e2c5f10f8917d8bca454ad34845b",
     "emitter_sha256": "95ca2dfb28b11df0be7ed0e873178022cbd46cf715b2051690bd89187b80847c",
     "source_frontend_sha256": "64492f7f474406733d2202357a5c8d80efa4cfe9d1d2a043cd93d941d4fd984e"
   },

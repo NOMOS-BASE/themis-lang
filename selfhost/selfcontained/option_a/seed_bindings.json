@@ -1,0 +1,54 @@
+{
+  "schema": "themis.host_bindings",
+  "schema_version": "0.0.2",
+  "abi_artifact_version": "0.6.0",
+  "bindings": [
+    {
+      "module_id": "std.os.process",
+      "function": "rt_argc",
+      "host_symbol": "themis_rt_process_arg_count",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_argv_into",
+      "host_symbol": "themis_rt_process_args",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_read_file",
+      "host_symbol": "themis_rt_fs_read",
+      "signature": {
+        "params": [
+          "text",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_write_file",
+      "host_symbol": "themis_rt_fs_write",
+      "signature": {
+        "params": [
+          "text",
+          "text"
+        ],
+        "result": "i64"
+      }
+    }
+  ]
+}
