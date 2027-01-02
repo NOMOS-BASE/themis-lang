@@ -6,7 +6,7 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `ab1bddbc80c4cc89e915989d0a61ec8bbf8b279c` (working tree dirty: False)
+- Repository revision: `9830f5c543e49dfe1272edea46907fc02239dbc0` (working tree dirty: False)
 - Suite status: **pass** -- 447 of 447 checks passed, 0 failed
 - Bootstrap tier: SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
@@ -30,12 +30,12 @@ files. Elapsed wall-clock time is printed to standard output only.
 
 | Artifact | Bytes | sha256 |
 |---|---:|---|
-| stage1_object |  | `b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6` |
-| stage1_lowered_tir | 24752691 | `d1b3398e79aa684a8ff21717044c9cb5fb702babb5df74f0871b801ba685130b` |
-| stage2_object |  | `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` |
-| stage3_object |  | `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` |
-| stage1_self_tir | 25480539 | `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` |
-| stage2_self_tir | 25480539 | `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` |
+| stage1_object |  | `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d` |
+| stage1_lowered_tir | 25657894 | `7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c` |
+| stage2_object |  | `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` |
+| stage3_object |  | `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` |
+| stage1_self_tir | 26397790 | `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` |
+| stage2_self_tir | 26397790 | `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` |
 
 `stage1_self_tir` and `stage2_self_tir` are the TIR emitted by stage1 and stage2 for
 `selfhost/compiler.themis`; they are byte-identical. The stage2 object is built from
@@ -119,13 +119,13 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | Check | Result | Detail |
 |---|---|---|
 | toolchain_binaries_present | pass | themis-lower, themis-build, tir-check |
-| selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=385620 sha256=368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a fragments=7 |
+| selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=404716 sha256=145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346 fragments=7 |
 | host_runtime_archive_built | pass |  |
 | stage1_lowered_by_stage0 | pass |  |
 | stage1_object_built | pass |  |
 | stage1_linked | pass | $WORK/stage1 |
-| stage1_self_compile | pass |  |
-| stage1_self_compile_produces_tir | pass | bytes=25480539 |
+| stage1_self_compile | pass | {"errors": [], "functions": 860, "module_id": "selfhost.compiler", "ok": true, "rows": 860} |
+| stage1_self_compile_produces_tir | pass | bytes=26397790 |
 | stage2_object_built | pass |  |
 | stage2_linked | pass | $WORK/stage2 |
 | examples/hello.themis :: stage0_lower | pass |  |
@@ -218,15 +218,15 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/mut_assign.themis :: stage2_compile | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_exit | pass | stage2 exit=42 expected=42 |
-| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"1dfed45416208006882ba57d33ef44919aafbdc0ee021de0e87d10c04d7e544e" |
-| stage2_self_compile | pass |  |
-| stage1_stage2_self_tir_byte_identical | pass |  |
-| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"1dfed45416208006882ba57d33ef44919aafbdc0ee021de0e87d10c04d7e544e" |
-| stage2_stage3_object_byte_identical | pass | stage2=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f stage3=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f |
+| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"df354ce4811b9f27a7d9342679e61f4065d3321f1a98e16457ba278eaa4abc0c" |
+| stage2_self_compile | pass | {"errors": [], "functions": 860, "module_id": "selfhost.compiler", "ok": true, "rows": 860} |
+| stage1_stage2_self_tir_byte_identical | pass | tir_identical=True span_table_identical=True |
+| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"df354ce4811b9f27a7d9342679e61f4065d3321f1a98e16457ba278eaa4abc0c" |
+| stage2_stage3_object_byte_identical | pass | stage2=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f stage3=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f |
 | negative_program_rejected | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146 |
 | full_language_corpus_suite | pass | checks=340/340 |
 | full::toolchain_binaries_present | pass | themis-lower, themis-build, tir-check, themis-check |
-| full::selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=385620 sha256=368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a fragments=7 |
+| full::selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=404716 sha256=145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346 fragments=7 |
 | full::host_runtime_archive_built | pass |  |
 | full::stage1_lowered_by_stage0 | pass |  |
 | full::stage1_object_built | pass |  |
@@ -518,7 +518,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | full::stage2_self_compile | pass |  |
 | full::stage1_stage2_self_tir_byte_identical | pass |  |
 | full::stage2_self_tir_check | pass | ok |
-| full::stage2_stage3_object_byte_identical | pass | stage2=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f stage3=d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f |
+| full::stage2_stage3_object_byte_identical | pass | stage2=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f stage3=581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f |
 | full::negative :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: array literal type or size mismatch |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_atomic_place.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown place |
@@ -580,7 +580,8 @@ host runtime archive: $HOME/.cargo/bin/rustc --crate-name themis_host_runtime --
 stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis
 stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1
-stage1 self compile: $WORK/stage1 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json
+stage1 self compile: $WORK/stage1 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json --span-table $WORK/stage1_self_out.spans.json
+stage1 span sidecar check: /usr/local/bin/python3 ./tests/selfhost/typecheck-corpus/check_span_sidecar.py --tir $WORK/stage1_self_out.tir.json --sidecar $WORK/stage1_self_out.spans.json --source ./selfhost/compiler.themis
 stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2
 stage0 lower examples/hello.themis: ./compiler/target/release/themis-lower --json ./examples/hello.themis
@@ -637,7 +638,8 @@ stage1 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage1 --jobs 2 
 stage1 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage1.tir.json -o $WORK/corpus_8_stage1_exe --source-root .
 stage2 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .
-stage2 self compile: $WORK/stage2 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json
+stage2 self compile: $WORK/stage2 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json --span-table $WORK/stage2_self_out.spans.json
+stage2 span sidecar check: /usr/local/bin/python3 ./tests/selfhost/typecheck-corpus/check_span_sidecar.py --tir $WORK/stage2_self_out.tir.json --sidecar $WORK/stage2_self_out.spans.json --source ./selfhost/compiler.themis
 stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root . --host-bindings ./std/host-bindings.json
 stage1 negative examples/invalid.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./examples/invalid.themis $WORK/negative_out.tir.json
 Full-language corpus suite (R1 + R2 + R3 + R4): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json
