@@ -307,6 +307,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text, tenv: Text, rtab: Text, sigtab: Text, ty: Text, want: Text, retty: Text, rtstub: Bool }
   record g_hdr { name: Text, env: Text, count: Int, ok: Bool, tenv: Text, types: Text, retty: Text }
   record g_tabs { rtab: Text, sigtab: Text }
+  record g_matchres { st: g_st, res: Int, cond: Int, mty: Text, ok: Bool }
   record g_argres { st: g_st, slots: Text, n: Int, ok: Bool }
   record g_ftab { table: Text, count: Int, mainfid: Int, ok: Bool, maxparams: Int }
   record g_fnres { code: Text, next: Int, ok: Bool }
@@ -1311,6 +1312,182 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if (eqp lt 0) or (text_len(lhs) eq 0) or (text_len(rhs) eq 0) then g_fail(s) else if dot lt 0 then g_assign_scalar(s, lhs, rhs, heap) else g_assign_field(s, lhs, dot, rhs, heap)
     end
   end
+  fn g_match_fail (s: g_st, allocator heap: Allocator) -> g_matchres effects memory_mutate do
+    region rb alloc heap do
+      ret { st: g_fail(s), res: 0, cond: 0, mty: "", ok: false }
+    end
+  end
+  fn g_match_scrut (s: g_st, name: Text, q: Int, allocator heap: Allocator) -> g_matchres effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(g_setpos(s, q add 1), 0 sub 1, 0, "", "", heap)
+      let a0: Int = g_take0(ap.slots)
+      let r1: Text = g_take_rest(ap.slots, heap)
+      let a1: Int = g_take0(r1)
+      let r2: Text = g_take_rest(r1, heap)
+      let a2: Int = g_take0(r2)
+      let x: g_st = ap.st
+      let res: Int = x.nval
+      let cnd: Int = res add 1
+      let isba: Bool = name eq "text_byte_at"
+      let issl: Bool = name eq "text_slice"
+      let isbt: Bool = name eq "byte_text"
+      let arity: Bool = (isba and (ap.n eq 2)) or (issl and ((ap.n eq 3) or (ap.n eq 4))) or (isbt and ((ap.n eq 1) or (ap.n eq 2)))
+      let okt: Bool = ap.ok and arity and (isba or issl or isbt)
+      let mut y: g_st = x
+      y.nval = res add 2
+      y = if not okt then g_fail(y) else if isba then g_match_ba(y, a0, a1, res, cnd, heap) else if issl then g_match_sl(y, a0, a1, a2, res, cnd, heap) else g_match_bt(y, a0, res, cnd, heap)
+      ret { st: y, res: res, cond: cnd, mty: (if isba then "Int" else "Text"), ok: okt }
+    end
+  end
+  fn g_match_ba (s: g_st, tslot: Int, islot: Int, res: Int, cnd: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      x = g_emit(x, g_ldr(0, tslot, heap), heap)
+      x = g_emit(x, g_ldr8(1, tslot, heap), heap)
+      x = g_emit(x, g_ldr(2, islot, heap), heap)
+      x = g_emit(x, u32le(3942711391, heap), heap)
+      x = g_emit(x, u32le(1409286242, heap), heap)
+      x = g_emit(x, u32le(945973248, heap), heap)
+      x = g_emit(x, u32le(335544322, heap), heap)
+      x = g_emit(x, u32le(2457862144, heap), heap)
+      x = g_emit(x, g_str(0, res, heap), heap)
+      x = g_emit(x, u32le(4043309087, heap), heap)
+      x = g_emit(x, u32le(2594158560, heap), heap)
+      x = g_emit(x, g_str(0, cnd, heap), heap)
+      ret x
+    end
+  end
+  fn g_match_sl (s: g_st, tslot: Int, aslot: Int, bslot: Int, res: Int, cnd: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      x = g_emit(x, g_ldr(0, tslot, heap), heap)
+      x = g_emit(x, g_ldr8(1, tslot, heap), heap)
+      x = g_emit(x, g_ldr(2, aslot, heap), heap)
+      x = g_emit(x, g_ldr(3, bslot, heap), heap)
+      x = g_emit(x, u32le(2332164100, heap), heap)
+      x = g_emit(x, u32le(3405906021, heap), heap)
+      x = g_emit(x, u32le(4043309151, heap), heap)
+      x = g_emit(x, u32le(2594158566, heap), heap)
+      x = g_emit(x, u32le(4043309183, heap), heap)
+      x = g_emit(x, u32le(2594158567, heap), heap)
+      x = g_emit(x, u32le(2315714758, heap), heap)
+      x = g_emit(x, u32le(3942842463, heap), heap)
+      x = g_emit(x, u32le(2594162663, heap), heap)
+      x = g_emit(x, u32le(2315714758, heap), heap)
+      x = g_emit(x, u32le(3942711423, heap), heap)
+      x = g_emit(x, u32le(2594162663, heap), heap)
+      x = g_emit(x, u32le(2315714758, heap), heap)
+      x = g_emit(x, u32le(3036676198, heap), heap)
+      x = g_emit(x, u32le(3531603972, heap), heap)
+      x = g_emit(x, u32le(2457862149, heap), heap)
+      x = g_emit(x, g_str(4, res, heap), heap)
+      x = g_emit(x, g_str8(5, res, heap), heap)
+      x = g_emit(x, g_str(6, cnd, heap), heap)
+      ret x
+    end
+  end
+  fn g_match_bt (s: g_st, nslot: Int, res: Int, cnd: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      x = g_emit(x, g_ldr(9, nslot, heap), heap)
+      x = g_emit(x, u32le(4043309375, heap), heap)
+      x = g_emit(x, u32le(2594158566, heap), heap)
+      x = g_emit(x, u32le(4043570495, heap), heap)
+      x = g_emit(x, u32le(2594162663, heap), heap)
+      x = g_emit(x, u32le(2315714758, heap), heap)
+      x = g_emit(x, g_str(6, cnd, heap), heap)
+      x = g_emit(x, u32le(3531603968, heap), heap)
+      x = g_emit(x, u32le(3531604001, heap), heap)
+      x = g_emit(x, u32le(3531604066, heap), heap)
+      x = g_emit(x, u32le(3531735107, heap), heap)
+      x = g_emit(x, u32le(2457862148, heap), heap)
+      x = g_emit(x, u32le(3531603973, heap), heap)
+      x = g_emit(x, u32le(3531610288, heap), heap)
+      x = g_emit(x, u32le(3556773889, heap), heap)
+      x = g_emit(x, g_ldr(9, nslot, heap), heap)
+      x = g_emit(x, u32le(956301321, heap), heap)
+      x = g_emit(x, u32le(3531604001, heap), heap)
+      x = g_emit(x, g_str(0, res, heap), heap)
+      x = g_emit(x, g_str8(1, res, heap), heap)
+      ret x
+    end
+  end
+  fn g_match_branch (cs: g_st, res: Int, cnd: Int, mty: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(cs.line)
+      let p: Int = g_skip(cs.line, cs.pos)
+      let q: Int = g_skip(cs.line, p add 1)
+      let ps: Int = g_kw(cs.line, q, "some")
+      let lp: Int = if ps lt 0 then 0 sub 1 else g_skip(cs.line, ps)
+      let vs: Int = g_skip(cs.line, lp add 1)
+      let ve: Int = if vs lt 0 then 0 sub 1 else g_ident_end(cs.line, vs, n)
+      let vname: Text = if (ve gt vs) and (vs ge 0) then g_slice(cs.line, vs, ve, heap) else ""
+      let rp: Int = if ve lt 0 then 0 sub 1 else g_skip(cs.line, ve)
+      let ar: Int = if rp lt 0 then 0 sub 1 else g_skip(cs.line, rp add 1)
+      let hasar: Bool = (ar ge 0) and (ar add 1 lt n) and (g_byte(cs.line, ar) eq 45) and (g_byte(cs.line, ar add 1) eq 62)
+      let goodhdr: Bool = (p lt n) and (g_byte(cs.line, p) eq 123) and (ps ge 0) and (lp ge 0) and (lp lt n) and (g_byte(cs.line, lp) eq 40) and (rp ge 0) and (rp lt n) and (g_byte(cs.line, rp) eq 41) and hasar and (text_len(vname) gt 0)
+      let jslot: Int = cs.nval
+      let cond_off: Int = cs.base add text_len(cs.cur) add 4
+      let mut ts: g_st = cs
+      ts.cur = ""
+      ts.base = cond_off add 4
+      ts.nval = jslot add 1
+      ts.pos = ar add 2
+      ts.env = g_env_add(cs.env, vname, res, heap)
+      ts.tenv = g_tenv_add(cs.tenv, vname, mty, heap)
+      ts.ty = ""
+      ts.want = cs.want
+      ts.ok = cs.ok and goodhdr
+      let te: g_st = g_parse_expr(ts, heap)
+      let cpos: Int = g_skip(te.line, te.pos)
+      let q3: Int = if cpos lt n then g_skip(te.line, cpos add 1) else 0 sub 1
+      let pn: Int = if q3 ge 0 then g_kw(te.line, q3, "none") else 0 sub 1
+      let q4: Int = if pn lt 0 then 0 sub 1 else g_skip(te.line, pn)
+      let hasar2: Bool = (q4 ge 0) and (q4 add 1 lt n) and (g_byte(te.line, q4) eq 45) and (g_byte(te.line, q4 add 1) eq 62)
+      let goodmid: Bool = (cpos lt n) and (g_byte(te.line, cpos) eq 44) and (q3 ge 0) and (pn ge 0) and hasar2
+      let ttail: Int = if te.ty eq "Text" then 16 else 8
+      let then_len: Int = text_len(te.cur) add ttail
+      let es_start: Int = cond_off add 4 add then_len add 4
+      let mut es: g_st = cs
+      es.cur = ""
+      es.base = es_start
+      es.nval = jslot add 1
+      es.pos = q4 add 2
+      es.ty = ""
+      es.ok = cs.ok and goodhdr and goodmid and te.ok
+      let ee: g_st = g_parse_expr(es, heap)
+      let ep: Int = g_skip(ee.line, ee.pos)
+      let goodend: Bool = (ep lt n) and (g_byte(ee.line, ep) eq 125)
+      let tload: Text = if te.ty eq "Text" then c2(g_ldr(0, te.rv, heap), g_ldr8(1, te.rv, heap), heap) else g_ldr(0, te.rv, heap)
+      let eload: Text = if ee.ty eq "Text" then c2(g_ldr(0, ee.rv, heap), g_ldr8(1, ee.rv, heap), heap) else g_ldr(0, ee.rv, heap)
+      let then_code: Text = c4(te.cur, tload, g_str(0, jslot, heap), (if te.ty eq "Text" then g_str8(1, jslot, heap) else ""), heap)
+      let else_code: Text = c4(ee.cur, eload, g_str(0, jslot, heap), (if ee.ty eq "Text" then g_str8(1, jslot, heap) else ""), heap)
+      let t_len: Int = text_len(then_code)
+      let e_len: Int = text_len(else_code)
+      let mut x: g_st = cs
+      x.cur = c2(c4(cs.cur, c2(g_ldr(0, cnd, heap), u32le(g_cbzword(t_len add 8), heap), heap), then_code, u32le(g_bword(e_len add 4), heap), heap), else_code, heap)
+      x.rv = jslot
+      x.nval = if te.nval gt ee.nval then te.nval else ee.nval
+      x.pos = ep add 1
+      x.ok = cs.ok and goodhdr and goodmid and goodend and te.ok and ee.ok
+      x.ty = te.ty
+      x.line = cs.line
+      x.want = cs.want
+      ret if x.ok then x else g_fail(x)
+    end
+  end
+  fn g_match (s: g_st, mi: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(s.line)
+      let p: Int = g_skip(s.line, mi)
+      let e: Int = g_ident_end(s.line, p, n)
+      let name: Text = if e gt p then g_slice(s.line, p, e, heap) else ""
+      let q: Int = g_skip(s.line, e)
+      let iscall: Bool = (e gt p) and (q lt n) and (g_byte(s.line, q) eq 40)
+      let mr: g_matchres = if iscall then g_match_scrut(s, name, q, heap) else g_match_fail(s, heap)
+      ret if (not mr.ok) or (not mr.st.ok) then g_fail(mr.st) else g_match_branch(mr.st, mr.res, mr.cond, mr.mty, heap)
+    end
+  end
   fn g_primary (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let p: Int = g_skip(s.line, s.pos)
@@ -1325,7 +1502,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let pt: Int = g_kw(s.line, p, "true")
       let pf: Int = g_kw(s.line, p, "false")
       let pi: Int = g_kw(s.line, p, "if")
-      ret if c eq 40 then g_paren(s, heap) else if c eq 123 then g_record(s, p, n, heap) else if c eq 34 then g_string(s, p, n, heap) else if g_is_digit(c) or ((c eq 45) and (p add 1 lt n) and g_is_digit(g_byte(s.line, p add 1))) then g_num(s, p, n, heap) else if pt ge 0 then g_blit(s, true, pt, heap) else if pf ge 0 then g_blit(s, false, pf, heap) else if pi ge 0 then g_if(s, pi, heap) else if g_is_alpha(c) then g_ident(s, heap) else g_fail(s)
+      let pm: Int = g_kw(s.line, p, "match")
+      ret if c eq 40 then g_paren(s, heap) else if c eq 123 then g_record(s, p, n, heap) else if c eq 34 then g_string(s, p, n, heap) else if g_is_digit(c) or ((c eq 45) and (p add 1 lt n) and g_is_digit(g_byte(s.line, p add 1))) then g_num(s, p, n, heap) else if pt ge 0 then g_blit(s, true, pt, heap) else if pf ge 0 then g_blit(s, false, pf, heap) else if pi ge 0 then g_if(s, pi, heap) else if pm ge 0 then g_match(s, pm, heap) else if g_is_alpha(c) then g_ident(s, heap) else g_fail(s)
     end
   end
   fn g_string (s: g_st, p: Int, n: Int, allocator heap: Allocator) -> g_st effects memory_mutate do

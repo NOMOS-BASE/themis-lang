@@ -1,0 +1,619 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 1013824,
+      "compiler_sha256": "cbe1f0e4aacac80dccba381ccdb52ea4b2f7fb574e324941872c308c614e1b98",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 109950,
+      "source_sha256": "d26b91fe4e57eca9fda58a901955c29aaefac87d0057c24720f5a52af99f5b68"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "match_byte_at",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "5a1a99074a0d208983701b0b0765657422ef166ae396260b1eaaee96b7a64246",
+      "source": "tests/selfcontained/option_a/match_byte_at.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "d38200fb4fc078fbce6c3cee3adf2cd76b22b24841416bd88b116e8379da966a",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "bcd",
+      "kind": "ok",
+      "name": "match_slice",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "f60fb13833c50c3f613cdda85d9f6ddf8938b51054efc2b5b43eb0f83469e774",
+      "source": "tests/selfcontained/option_a/match_slice.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "ffea42350c7b9a3ed2a9e0daff0947e9d81ae8ae46e8abbcb67a5749018d50b8",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "bcd"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "Aok",
+      "kind": "ok",
+      "name": "match_byte_text",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "bfd9297d27a3c3ced49fc06ce47872e95902f7d3dc5b30a89c96cd95b2388548",
+      "source": "tests/selfcontained/option_a/match_byte_text.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "a3f113af0ec2e77c56ec98989ff608910db484e33931091980ddde8078dd6de8",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "Aok"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "wx",
+      "kind": "ok",
+      "name": "match_if_expr",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "55ca71473f214472ec7bc43314c277b0f8973bd291feb82b0fb358ae6decd83b",
+      "source": "tests/selfcontained/option_a/match_if_expr.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "ebcfada87271c17bacdfc3e6669846ecfa5a39649eb7537bf1d2db9feeee12ad",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "wx"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "text_eq",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "71266e1dd6a80d2f79655d38dd1db5c80468c36b035e4d4b8d32175979931941",
+      "source": "tests/selfcontained/option_a/text_eq.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "aa6577fbc1d987d488a0daabf1a44f00a1c84ed2b0431255b0ee80b2c182314b",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "bitwise",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "b19c2a69b6766c11324ae2e8d1c2fe19a8dd7cb2c37e57078ec0cb9b00c6d136",
+      "source": "tests/selfcontained/option_a/bitwise.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "564fa6b3adb99485c60c5d727952823986bb5d24ebea969d356908c1eb1c625c",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "abcd",
+      "kind": "ok",
+      "name": "text_abi",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "64047c3e1a37c2334060a4cc02d25c22d97cf7590752936db70a8a1ac7fcba34",
+      "source": "tests/selfcontained/option_a/text_abi.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "f8c114db5e37abd7c7b7ebd4d1047ddab55d8b077f5f2d01306a96bbd2c9d9bc",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "abcd"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "ok!",
+      "kind": "ok",
+      "name": "text_record_abi",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "9f7a7bd3a5d80c09b80eeea1052403227aa9b17749039360ee7477f9e18c326b",
+      "source": "tests/selfcontained/option_a/text_record_abi.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "d03c67cf9578a5bc815f447cf4509c10dda91246146ccdf6969e73b024f1c5b7",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "ok!"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "ok!",
+      "kind": "ok",
+      "name": "records_text",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "b639fb0d4b65e1a497ffab90f78164f4a87b1788134f0a48acb4a0c614d256d7",
+      "source": "tests/selfcontained/option_a/records_text.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "0ebf458b9733503370ec9e9fdfbe12a0516b528efacfdb3d4a8e47904e83bec6",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "ok!"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 16640,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 42,
+      "expected_target_stdout": "",
+      "kind": "ok",
+      "name": "ret42",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "tests/selfcontained/option_a/ret42.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "483841854e5bb733fd067d43a8f98f2193fb6a3618d18038223405e88e9bcc9e",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 12,
+      "expected_target_stdout": "hello themis",
+      "kind": "ok",
+      "name": "hello_write",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "source": "tests/selfcontained/programs/hello_write.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 12,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "hello themis"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 1064960,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_target_exit": 4,
+      "expected_target_stdout": "abcd",
+      "kind": "ok",
+      "name": "text_concat",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "source": "tests/selfcontained/programs/text_concat.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 4,
+      "target_ok": true,
+      "target_stderr": "",
+      "target_stdout": "abcd"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_unsupported",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_unsupported.themis",
+      "source_sha256": "a48b5913904fb4500ecc3c3f7f3717d01135ed80bf539a3202d7e3f45423dc9b"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_text_order",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_text_order.themis",
+      "source_sha256": "3d7710d7724f5376f013eebf775c23c776fa6a3b91539e804b78481bb0401b89"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_record_missing",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_record_missing.themis",
+      "source_sha256": "7b7d163895a17ff9f55cb903df63f24c7351e1c425a1a6256fd58692a2e7f68f"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_no_main",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_no_main.themis",
+      "source_sha256": "376a5762b5355c1c23971b90dffc0d4eafb8a6d5e0126c77150497ebf3acad21"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "neg_bad_expr",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_bad_expr.themis",
+      "source_sha256": "3586defbf362d70fc02d8328d21908776517cb4f51f22ca6cac5a8ddba6a040e"
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "empty_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "missing_source",
+      "ok": true,
+      "source": null
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "kind": "fail",
+      "name": "bad_args",
+      "ok": true
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "expected": "exit 1, no artifact (no signal)",
+      "kind": "fail",
+      "name": "self_source_clean_fail",
+      "ok": true,
+      "source": "selfhost/selfcontained/option_a/compiler.themis",
+      "source_bytes": 109950,
+      "source_sha256": "d26b91fe4e57eca9fda58a901955c29aaefac87d0057c24720f5a52af99f5b68"
+    }
+  ],
+  "failures": [],
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s7_results.v1",
+  "slice": "S7 match lowering for text_byte_at/text_slice/byte_text (inline ARM64, optional heap arg) + regressions; not self-compiling, no C1/C2/C3 claim"
+}

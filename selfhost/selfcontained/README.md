@@ -31,10 +31,13 @@ added Text content equality (`eq`/`ne`, with Text ordering failing closed),
 Text params/returns ABI in local calls (including Text-typed `if` and record
 fields) and bitwise builtins (`int_and`/`int_or`/`int_xor`/`int_shl`/
 `int_shr`); `run_option_a_s6_test.py` 18/18 (`OPTION-A-S6-RESULTS.json`; C0'
-914,144 B sha256 `b1e5a98b...`). `match` lowering, argv/fs runtime calls,
-string escapes, nested field assignment, bump-heap allocation and
-self-compilation remain. S1-S6 are not a self-compiling compiler and no
-C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+914,144 B sha256 `b1e5a98b...`). Slice S7 added `match` lowering for
+`text_byte_at`/`text_slice`/`byte_text` with inline ARM64 (optional `heap`
+arg ignored), in `let` and Text-returning `if` positions;
+`run_option_a_s7_test.py` 21/21 (`OPTION-A-S7-RESULTS.json`; C0' 1,013,824 B
+sha256 `cbe1f0e4...`). argv/fs runtime calls, string escapes, nested field
+assignment, bump-heap allocation and self-compilation remain. S1-S7 are not a
+self-compiling compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
 source inputs above 128 KiB instead of crashing on much larger combined
 sources; Option A's C0' is the stage0-built compact compiler.
 

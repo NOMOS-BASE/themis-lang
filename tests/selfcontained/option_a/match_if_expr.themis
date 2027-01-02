@@ -1,0 +1,10 @@
+module m id "option_a.match_if_expr" generation 1 aliasing tree_borrows do
+  fn head (s: Text, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if n le 0 then "" else match text_slice(s, 0, n, heap) { some(t) -> t, none -> "" }
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    let t: Text = head("wxyz", 2, heap)
+    let w: Int = rt_write(1, t)
+    ret if w eq 2 then 42 else 0
+  end
+end

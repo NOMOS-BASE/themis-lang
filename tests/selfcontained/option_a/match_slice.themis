@@ -1,0 +1,12 @@
+module m id "option_a.match_slice" generation 1 aliasing tree_borrows do
+  fn cut (s: Text, a: Int, b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret match text_slice(s, a, b, heap) { some(x) -> x, none -> "" }
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    let t: Text = cut("abcdef", 1, 4, heap)
+    let w: Int = rt_write(1, t)
+    let bad: Text = cut("abc", 2, 9, heap)
+    let e: Bool = bad eq ""
+    ret if (w eq 3) and e then text_len(t) add 39 else 0
+  end
+end

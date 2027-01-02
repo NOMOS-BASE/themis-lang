@@ -8,10 +8,10 @@ Builds the stage0-seeded C0' (scripts/build_option_a_compiler.py) and checks:
   rebuild/copy semantics, recursive state threading;
 - scalar assignment/rebinding (x = expr) and field assignment (x.f = expr)
   with type tracking;
-- fail-closed negatives (missing record field, unsupported match, unknown
+- fail-closed negatives (missing record field, unsupported argv runtime call, unknown
   identifier, missing/empty source, bad args);
 - S5 crash regression: C0' compiling its own Option A source S (which uses
-  unsupported match/bitwise/argv runtime) must exit 1 cleanly with no artifact
+  unsupported argv runtime call/bitwise/argv runtime) must exit 1 cleanly with no artifact
   (previously SIGSEGV / exit 139 due to deep scanner recursion).
 Compiles run twice in stripped environments; targets are audited (codesign,
 tamper kill, source scan) and executed in stripped environments.

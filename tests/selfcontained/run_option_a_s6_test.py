@@ -11,7 +11,7 @@ Builds the stage0-seeded C0' (scripts/build_option_a_compiler.py) and checks:
   Text-returning `if` branches and Text values through records/fields;
 - bitwise builtins: int_and/int_or/int_xor/int_shl/int_shr (small layout);
 - fail-closed negatives: Text ordering (`lt` on Text), missing record field,
-  unsupported match, unknown identifier, missing/empty source, bad args;
+  unsupported argv runtime call, unknown identifier, missing/empty source, bad args;
 - self-source clean-failure regression (C0' compiling S exits 1, no artifact).
 Compiles run twice in stripped environments; targets are audited (codesign,
 tamper kill, source scan) and executed in stripped environments.

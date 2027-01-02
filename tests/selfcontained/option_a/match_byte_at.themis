@@ -1,0 +1,7 @@
+module m id "option_a.match_byte_at" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = match text_byte_at("abc", 1) { some(b) -> b, none -> 0 }
+    let c: Int = match text_byte_at("abc", 9) { some(b) -> 0, none -> 42 }
+    ret if (a eq 98) and (c eq 42) then 42 else 0
+  end
+end

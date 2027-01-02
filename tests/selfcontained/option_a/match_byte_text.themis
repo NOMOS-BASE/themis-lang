@@ -1,0 +1,10 @@
+module m id "option_a.match_byte_text" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    let a: Text = match byte_text(int_and(321, 255), heap) { some(x) -> x, none -> "" }
+    let n: Text = match byte_text(300, heap) { some(x) -> "bad", none -> "ok" }
+    let w1: Int = rt_write(1, a)
+    let w2: Int = rt_write(1, n)
+    let e: Bool = a eq "A"
+    ret if (w1 eq 1) and (w2 eq 2) and e then 42 else 0
+  end
+end

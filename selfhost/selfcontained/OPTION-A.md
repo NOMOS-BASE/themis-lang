@@ -10,9 +10,9 @@ params/returns, scalar and field assignment with type tracking, region lines
 in bodies, and a clean exit-1 fix for compiling the Option A source S) + **S6
 landed** (partial slice: Text content equality, Text params/returns ABI in
 local calls including Text-typed if and records, and bitwise builtins).
-`match` lowering, argv/fs runtime calls, string escapes, nested field
-assignment, bump-heap allocation and compiling S itself remain. **No
-C1/C2/C3 claim.**
+`match` lowering (landed in S7), argv/fs runtime calls, string escapes,
+nested field assignment, bump-heap allocation and compiling S itself remain.
+**No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -557,17 +557,65 @@ Must not be reused as-is:
   re-run green. `self_source_clean_fail` still passes: compiling S exits 1
   cleanly with no artifact (match is the first unsupported construct).
 - Remaining gaps before C1: `match` lowering for the six observed S forms
-  (`match text_byte_at(...) { some(x) -> ..., none -> ... }`, `text_slice`,
-  `byte_text`; inline ARM64 sequences designed but not landed); argv/fs
-  runtime calls `rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file` and
-  `text_slice`/`byte_text`/`text_byte_at` builtins; string escapes (S has no
+  (landed in S7, see section 13); argv/fs runtime calls `rt_argc`/
+  `rt_argv_into`/`rt_read_file`/`rt_write_file` and `text_slice`/`byte_text`/
+  `text_byte_at` builtins outside match; string escapes (S has no
   backslashes; one non-ASCII em dash only in a comment); nested field
   assignment (`x.p.y = ...`); bump-heap record allocation (inline page mmap
   per record is too heavy for S); then C0' compiling S to C1 and C1->C2->C3
   fixed point plus Tier A0 audit via the option-a chain. G still cannot
   compile S; no C1/C2/C3 claim.
 
-## 13. Open questions / risks
+## 13. S7 design notes (landed, partial slice)
+
+- S source is now 109,950 B (2,046 lines, 253 functions); C0' 1,013,824 B
+  sha256 `cbe1f0e4aacac80dccba381ccdb52ea4b2f7fb574e324941872c308c614e1b98`
+  (stage0/clang seed, libSystem, non-gating). CLI unchanged.
+- `match` lowering for the three observed Text builtins (inline ARM64, no
+  helper-area or layout changes):
+  * `match text_byte_at(t, i) { some(b) -> E1, none -> E2 }`: length-bounds
+    check (`cmp x2,x1; b.hs none`), `ldrb w0,[ptr,i]`, none yields -1; some
+    condition is result >= 0; `b` binds the Int byte.
+  * `match text_slice(t, a, b[, heap]) { some(x) -> E1, none -> E2 }`: view
+    slice `ptr+a`, `b-a`, valid iff `0 <= a <= b <= len`; invalid yields
+    len -1 and none; `x` binds a Text; optional 4th `heap` arg is ignored.
+  * `match byte_text(n[, heap]) { some(x) -> E1, none -> E2 }`: some iff
+    `0 <= n <= 255`; allocates a 1-byte Text via inline mmap and stores the
+    low byte; `x` binds a Text; optional 2nd `heap` arg is ignored.
+  * Branch lowering mirrors `if`: scrutinee code, `ldr x0,cond`, `cbz`,
+    then-code, `b`, else-code; the join slot carries both words for Text
+    branches; `some(var)` is bound in the then env/tenv only. Works in `let`
+    and inside Text-returning `if` branches (`match_if_expr.themis`).
+  * `match` with any other scrutinee/arity or malformed `{ some(x) -> ..,
+    none -> .. }` fails closed.
+- S7 negative change: `neg_unsupported.themis` now uses an unsupported argv
+  runtime call (`rt_argc(0)`), since `match` is supported; Text ordering,
+  missing record field etc. remain fail-closed negatives.
+- S7 targets (1,064,960 B, codesign strict valid, audit PASS, tamper -9,
+  stripped-env compile x2 deterministic + run): match_byte_at (exit 42)
+  `5a1a9907...`; match_slice (exit 42, stdout "bcd") `f60fb138...`;
+  match_byte_text (exit 42, stdout "Aok") `bfd9297d...`; match_if_expr
+  (exit 42, stdout "wx") `55ca7147...`. All S2-S6 targets byte-identical to
+  S6 (ret42/hello `d1ef766a...`, bitwise `b19c2a69...` (16,640 B),
+  text_abi `64047c3e...`, text_record_abi `9f7a7bd3...`, text_eq
+  `71266e1d...`, records_text `b639fb0d...`, hello_write `0b9da892...`,
+  text_concat `23c75066...`).
+- Tests: `tests/selfcontained/run_option_a_s7_test.py` 21/21
+  (`OPTION-A-S7-RESULTS.json`); S6 18/18, S5 16/16, S4 23/23, S3 17/17,
+  S2 5/5 all re-run green. `self_source_clean_fail` still passes: C0'
+  compiling S exits 1 cleanly with no artifact (now argv/fs runtime calls are
+  the first unsupported construct).
+- Remaining gaps before C1: argv/fs runtime calls `rt_argc`/`rt_argv_into`/
+  `rt_read_file`/`rt_write_file` and `text_slice`/`byte_text`/`text_byte_at`
+  builtins outside match; string escapes (S has no backslashes; one
+  non-ASCII em dash only in a comment); nested field assignment
+  (`x.p.y = ...`); bump-heap record allocation (inline page mmap per record
+  is too heavy for S's record volume, and inline mmap per record makes
+  byte_text allocations page-granular); then C0' compiling S to C1 and
+  C1->C2->C3 fixed point plus Tier A0 audit via the option-a chain. G still
+  cannot compile S; no C1/C2/C3 claim.
+
+## 14. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

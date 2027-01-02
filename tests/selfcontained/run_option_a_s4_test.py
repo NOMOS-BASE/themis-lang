@@ -7,7 +7,7 @@ Builds the stage0-seeded C0' (scripts/build_option_a_compiler.py) and checks:
 - big-layout targets (1,064,960 B = 1 MiB __TEXT + 16 KiB signature):
   many functions (17), a >1024 B function, 8 arguments, Text literals,
   text_len, text_concat/rt_text_concat and rt_write (stdout checks);
-- fail-closed negatives (unsupported match, unknown identifier, missing/empty source,
+- fail-closed negatives (unsupported argv runtime call, unknown identifier, missing/empty source,
   bad args).
 Compiles run twice in stripped environments; targets are audited (codesign,
 tamper kill, source scan) and executed in stripped environments.

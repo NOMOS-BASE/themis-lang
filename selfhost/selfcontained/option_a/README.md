@@ -1,10 +1,11 @@
-# Option A probes and compiler slices (S1-S6)
+# Option A probes and compiler slices (S1-S7)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan. The S1 probes validate the
 target-runtime primitives; S2/S3 added the stage0-seeded C0' and its real
 tiny-core codegen; S4 added Text/runtime support and the big layout; S5 added
 records, assignment and type tracking; S6 added Text content equality, Text
-params/returns ABI and bitwise builtins. Nothing here is a self-compiling
+params/returns ABI and bitwise builtins; S7 added `match` lowering for
+`text_byte_at`/`text_slice`/`byte_text`. Nothing here is a self-compiling
 compiler; no C1/C2/C3 claim.
 
 | Probe | What it proves | Expected |
@@ -232,3 +233,41 @@ argv/fs runtime calls, `text_slice`/`byte_text`/`text_byte_at` builtins,
 string escapes, nested field assignment, bump-heap allocation, and the
 C0' -> C1 -> C2 -> C3 fixed point with Tier A0 audits. G still cannot compile
 S; no C1/C2/C3 claim.
+
+## S7: match lowering for text_byte_at / text_slice / byte_text (landed, partial)
+
+`compiler.themis` is now 109,950 B (2,046 lines, 253 functions); C0' 1,013,824 B
+sha256 `cbe1f0e4aacac80dccba381ccdb52ea4b2f7fb574e324941872c308c614e1b98`
+(stage0/clang seed, non-gating). CLI unchanged.
+
+- `match` lowering for the three observed builtins with inline ARM64:
+  - `text_byte_at(t, i)`: bounds-checked byte load (none -> -1), `some(b)`
+    binds the Int byte;
+  - `text_slice(t, a, b[, heap])`: view slice `ptr+a`, `b-a`, valid iff
+    `0 <= a <= b <= len`; optional `heap` arg ignored; `some(x)` binds Text;
+  - `byte_text(n[, heap])`: some iff `0 <= n <= 255`; 1-byte Text allocated
+    with inline mmap; optional `heap` arg ignored; `some(x)` binds Text.
+  Branch lowering mirrors `if` (scrutinee, `ldr x0,cond`, `cbz`, then, `b`,
+  else; join slot stores both words for Text). Works in `let` and nested in
+  a Text-returning `if` branch. Other match forms/arities fail closed.
+- New fixtures: `match_byte_at.themis` (exit 42), `match_slice.themis` (exit
+  42, stdout `bcd`), `match_byte_text.themis` (exit 42, stdout `Aok`),
+  `match_if_expr.themis` (exit 42, stdout `wx`).
+- `neg_unsupported.themis` now uses an unsupported argv runtime call
+  (`rt_argc(0)`), since `match` is supported.
+
+Tests: `tests/selfcontained/run_option_a_s7_test.py` 21/21 pass
+(`OPTION-A-S7-RESULTS.json`); S6 18/18, S5 16/16, S4 23/23, S3 17/17 and
+S2 5/5 re-run green with all S2-S6 target hashes unchanged.
+`self_source_clean_fail` still passes (C0' compiling S exits 1 with no
+artifact; argv/fs runtime calls are the first unsupported construct).
+
+S7 artifacts (1,064,960 B; codesign strict valid, audit PASS, tamper -9):
+match_byte_at `5a1a9907...`; match_slice `f60fb138...`; match_byte_text
+`bfd9297d...`; match_if_expr `55ca7147...`.
+
+Remaining before C1: argv/fs runtime calls (`rt_argc`/`rt_argv_into`/
+`rt_read_file`/`rt_write_file`), text builtins outside match, string escapes,
+nested field assignment, bump-heap allocation (and text_byte_at/byte_text
+allocation), then the C0' -> C1 -> C2 -> C3 fixed point with Tier A0 audits.
+G still cannot compile S; no C1/C2/C3 claim.
