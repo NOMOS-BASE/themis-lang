@@ -172,7 +172,7 @@ slice:
 
 - 48,128 B code area with a fixed 384 B slot per block and 16 slots reserved
   per function → at most **6 functions** per target and **16 blocks per
-  function**; **384 B per basic block**. The compiler source has **273
+  function**; **384 B per basic block**. The compiler source has **377
   functions**, **2,559 blocks**, **46 blocks in one function**, **14 record
   declarations** and **max 14 parameters**, with 3,012,388 B of stage0 TIR
   (`themis-lower --json` on the current 167,498 B combined source; independently
