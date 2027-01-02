@@ -215,3 +215,104 @@ escapes; and (5) documented provenance/trust boundary for the stage0 seed
 - Auditor: `selfcontained-dev` (independent of `selfhost-dev`, who authored
   the S28 compiler changes); this is an in-project audit, not a third-party
   certification.
+
+## 9. Second independent reviewer audit (task-115, 2 January 2027)
+
+Reviewer: `reviewer-dev` (second independent reviewer, independent of both the
+S28 compiler author `selfhost-dev` and the first auditor `selfcontained-dev`).
+Scope: independent reproduction and review of the S28 Option A C1 candidate at
+code revision `01209e9a84f7b7bbc9a5ff0c0330423ec5246a64` and audit revision
+`7433c64fa88708b042e39270eb4fa4bd3fc35243` (clean tree), macOS 27.3.1 arm64.
+This section is the reviewer's record; it makes no full self-hosted V1 claim and
+does not change `release_evidence` (still `false`).
+
+### 9.1 Independent reproduction
+
+Fresh scratch directory `/tmp/task115` from the clean tree:
+
+- **C0' build:** `python3 scripts/build_option_a_compiler.py --out-dir
+  /tmp/task115/c0-build` produced `option-a-compiler` **1,180,544 bytes,
+  SHA-256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`**,
+  matching the recorded pin. Build report records source S 122,507 bytes
+  (`aae5cc83...`), entry asm `2a2e663c...`, seed runtime asm `2a79e0ee...` and
+  seed runtime C `c51d1442...`. C0' is stage0/clang-built and remains the
+  allowed non-gating seed.
+- **Real Option A full chain:** `scripts/run_selfcontained_chain.py option-a
+  --c0 /tmp/task115/c0-build/option-a-compiler --source
+  selfhost/selfcontained/option_a/compiler.themis --fixture-manifest
+  /tmp/task115/fixtures.json --output-dir /tmp/task115/chain --report
+  /tmp/task115/chain-report.json` reported `RESULT: PASS`, `MODE: chain`,
+  `BOOTSTRAP: option-a`, `EVIDENCE: option-a-candidate-chain (mock=False,
+  release_evidence=False)`, `CHAIN: complete=True fixed_point=True
+  stop_reason=None`. C0 `53a9a77d...`; C1/C2/C3 each **4,767,744 bytes,
+  SHA-256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`**.
+  The chain report records git revision `7433c64` with `working_tree_dirty:
+  false`.
+- **Independent Tier A0 audit:** `scripts/audit-selfcontained.py audit
+  --scan-source selfhost/selfcontained/option_a --tamper-exec --json
+  --artifact .../C1.macho --artifact .../C2.macho --artifact .../C3.macho`
+  returned exit 0, overall `ok: true`, 7 source files scanned and 0 source
+  findings. Each artifact is `ok: true` with 0 errors, `dylibs: []`,
+  `undefined_symbols: []`, `artifact_string_findings: []`; ad-hoc signature
+  identifier `themis_out`, 1,152 code slots, page size 4096, `dataoff` 4,718,592,
+  `datasize` 49,152; tamper rejected with execution return code `-9`.
+  `codesign --verify --strict --verbose=2` passes for C1/C2/C3; `otool -L`
+  shows no libraries and `nm -u` reports no symbols. A direct `strings -a`
+  scan of C1 found no clang/python/shell/usr-bin/themis-build/themis-lower/
+  ld64/codesign/tir-check strings.
+- **C0' expected seed findings:** an independent audit of C0' returned `ok:
+  false` with exactly 5 findings: 1 `LC_LOAD_DYLIB` (`/usr/lib/libSystem.B.dylib`),
+  3 artifact tool-string findings (`tool.clang`, `tool.libsystem`,
+  `tool.themis-build`) and 8 undefined seed symbols. This is the documented
+  non-gating C0' seed boundary, not a C1/C2/C3 defect.
+- **Fixture behavior:** all four fixtures (`hello_write` exit 12 stdout
+  `hello themis`; `text_concat` exit 4 stdout `abcd`; `call_record_arg` exit 42;
+  `argv_fs` arg `hello` exit 42 stdout `hello`) compiled and ran at all four
+  stages C0'/C1/C2/C3 with expected exit and stdout, matching `audit_ok: true`
+  and clean-env checks. Target SHA-256 was identical across all four stages:
+  `hello_write` `0b9da892...`, `text_concat` `23c75066...`, `call_record_arg`
+  `60fc232b...`, `argv_fs` `695a235c...`.
+- **Clean-env isolation:** the chain report records 35 clean-env checks,
+  `all_path_isolated: true` and `forbidden_tools_resolvable: false`. A separate
+  manual run from a fresh directory with `env -i`, empty PATH, isolated
+  HOME/TMPDIR and `LANG/LC_ALL/C/TZ` compiled S with C1 to `c2.macho`
+  (`c695bc46...`, 23.64 s, `maximum resident set size` 2,206,646,272 bytes)
+  with exit 0 and an unchanged empty bin. C1 compiled `hello_write.themis` in
+  the same stripped environment (`0b9da892...`); after marking the emitted file
+  executable (see §9.2), it ran with exit 12 and stdout `hello themis`. The
+  C1->C2 output hash equals C3's pinned hash.
+- **Memory:** the recorded audit peak for C1 compile-S was 2,618,523,648 bytes;
+  the reviewer's independent run peaked at 2,206,646,272 bytes (23.64 s vs the
+  recorded 21.59 s). Both are multi-GB O(n^2) footprints; the ~2.6 GB figure is
+  a recorded peak/conservative limit, not a fixed cross-run bound. The
+  memory/scalability limitation remains valid.
+
+### 9.2 Non-blocking observations for S29
+
+1. **Stale C0' build-report limits.** `scripts/build_option_a_compiler.py`
+   still writes `limits` strings from early slices ("S2 skeleton emits a fixed
+   minimal signed Mach-O (16,640 B)...", "no C1/C2/C3 fixed point or clean-env
+   self-compile claim (S5)"). These do not affect the C0' artifact, hash or
+   audit, but the build report is stale at S28 and should be updated for S29.
+2. **Emitted-target mode.** C1/C2/C3 write emitted targets with mode `0644`;
+   the chain runner applies `os.chmod(..., 0o755)` before executing apps. Direct
+   execution of a compiler output therefore requires `chmod 0755`. The chain's
+   clean-env fixture runs remain valid because the runner marks targets, but
+   this convenience behavior should be documented in the Option A notes (or the
+   compiler should set the mode if the subset permits it) so users do not
+   mistake it for a failed compile.
+
+### 9.3 Reviewer conclusion
+
+No blocking finding in the S28 Option A C1 candidate within the declared
+subset. The reviewer independently reproduced the C0' build, the complete
+C1==C2==C3 fixed point (`c695bc46...`), the Tier A0/codesign/tamper/source-scan
+results, fixture behavior across all four stages and stripped-environment
+compilation/execution. The claims and limits are consistent with the evidence:
+C0' is an allowed stage0/clang seed; C1/C2/C3 have no dylibs, undefined symbols
+or tool-string findings; `release_evidence` is false; the clean-VM/clean-machine
+residual and C0' seed trust boundary are real. Recommendation: **candidate /
+experimental only**, with the two non-blocking housekeeping items above noted
+for S29. This strengthens R7 to two independent in-project reviewers; external
+third-party sign-off and R8 clean-VM closure remain pending, and no full
+self-hosted V1 claim is made.
