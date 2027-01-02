@@ -629,3 +629,28 @@ Recorded result:
 - Real `option-a` full chain (C0' `53a9a77d...`, source S, fixtures hello_write/text_concat/call_record_arg/argv_fs): **`RESULT: PASS`**, `MODE: chain`, `BOOTSTRAP: option-a`, `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)`, **`CHAIN: complete=True fixed_point=True stop_reason=None`**, C0 `53a9a77d228991c4 size=1180544`, C1/C2/C3 `c695bc466ab57b6f size=4767744`; all fixtures pass with expected exits/stdout. This is candidate evidence only: C0' is stage0-built, `release_evidence` is false, and clean-VM plus independent release audit are still required.
 - Suites: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20, S11 14/14 (15 S11 cases incl. self_source_clean_fail).
 - Remaining limits: C1 compile-S peaks at ~2.5-2.7 GB RSS because code accumulation is still O(n^2); bump-heap record allocation and string escapes remain. No release-grade or clean-VM claim.
+
+
+
+## 30. S28 independent release-grade audit and clean-env qualification (candidate evidence only; release_evidence false)
+
+Audit revision: `01209e9a84f7b7bbc9a5ff0c0330423ec5246a64` (S28), clean tree, macOS 27.3.1 arm64; S29 was not present when this audit ran. Full record: docs/design/option-a-c1-audit.md.
+
+Commands (fresh /tmp/sc-rel-s28, outside chain-held artifacts):
+
+```sh
+python3 scripts/build_option_a_compiler.py --out-dir /tmp/sc-rel-s28/c0-build
+python3 scripts/run_selfcontained_chain.py option-a --c0 /tmp/sc-rel-s28/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest <manifest> --output-dir /tmp/sc-rel-s28/chain --report /tmp/sc-rel-s28/chain-report.json
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact <chain>/C1.macho --artifact <chain>/C2.macho --artifact <chain>/C3.macho
+codesign --verify --strict --verbose=2 <chain>/C1.macho
+env -i PATH=<empty-bin> HOME=<home> TMPDIR=<tmp> LANG=C LC_ALL=C TZ=UTC /usr/bin/time -l <C0'/C1/C2> compile source.themis -o <out>
+```
+
+Recorded result:
+
+- Fresh C0' build matches pin: **1,180,544 B SHA-256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`**; S 122,507 B / 2,203 lines / 272 functions, source SHA-256 `aae5cc83...`. Real `option-a` full chain: **PASS**, `CHAIN: complete=True fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)`, C1=C2=C3 **4,767,744 B SHA-256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`**, 0 errors/warnings.
+- Independent Tier A0 audit of C1/C2/C3 outside the chain: overall ok true, 7 source files scanned, 0 source findings; each artifact ok with 0 errors; codesign strict pass (valid on disk, satisfies Designated Requirement); tamper rejected, execution killed (-9); dylibs [], undefined symbols 0, artifact_string_findings []; load commands only LC_SEGMENT_64 x3, LC_BUILD_VERSION, LC_LOAD_DYLINKER, LC_MAIN, LC_CODE_SIGNATURE; code signature `themis_out`, adhoc, page 4096, n_code_slots 1152, code_limit 4,718,592, dataoff 4,718,592, datasize 49,152, own_hashes_valid true. C0' remains non-gating with 5 expected seed findings.
+- Fixtures at all four stages (C0', C1, C2, C3): hello_write exit 12 stdout `hello themis`, text_concat exit 4 stdout `abcd`, call_record_arg exit 42, argv_fs (arg hello) exit 42 stdout `hello`; audit ok and clean env on compile and run; target hashes identical across stages: hello_write `0b9da89265ad0be9...`, text_concat `23c750662a44724f...`, call_record_arg `60fc232bc978452d...`, argv_fs `695a235c02efd713...`.
+- Clean-env qualification: chain report 35 clean-env checks, `all_path_isolated: true`, `forbidden_tools_resolvable: false`; PATH is an empty directory and HOME/TMPDIR are under the fresh workdir for every C1/C2/C3 compile and app run; forbidden names (clang, clang++, ld, ld64, as, codesign, python3, python, themis-build, themis-lower, themis-llc, tir-check, tir-verify) resolve to nothing. Independent stripped-env reproduction outside the chain: C0'->C1 7.08 s / 2,079,113,216 B RSS; C1->C2 21.59 s / 2,618,523,648 B; C2->C3 21.43 s / 2,351,742,976 B; all outputs `c695bc46...`; fake-tool sentinel never invoked; empty bin stayed empty. C1 also compiled hello_write (0b9da892..., run 12 `hello themis`) and argv_fs (695a235c..., run 42 `hello`, oafile 5 bytes `hello`) in that stripped env, matching C0' targets.
+- Isolation residual: same macOS host/kernel/dyld (no clean VM or network/syscall sandbox); dyld maps shared-cache system libraries for any process (observed via DYLD_PRINT_LIBRARIES even for a zero-LC_LOAD_DYLIB app), but C1 has no linked dylib, no undefined symbol and no bindings to them; C0' build still depends on pinned stage0 binaries + clang/ld64 (allowed seed, not re-derived); audit toolkit/source scan are project-authored; C1 compile-S peaks ~2.6 GB RSS (O(n^2) accumulation; no bump heap); string escapes remain unsupported; external/third-party sign-off pending.
+- Release-evidence criteria (R1-R8) and status are in docs/design/option-a-c1-audit.md: R1-R6 PASS, R7 independent sign-off PARTIAL (in-project independent verifier; external sign-off pending), R8 clean-VM/hidden-dependency closure PENDING. Recommendation: **candidate/experimental** release of the C1 subset only; `release_evidence` remains **false**; not stable/production/full V1. Blockers to release_evidence true: clean-VM reproduction, external sign-off, memory/scalability (bump heap/O(n^2)/RSS), supported/unsupported construct matrix incl string escapes, stage0 seed provenance/trust boundary.
