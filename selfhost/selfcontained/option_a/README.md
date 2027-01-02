@@ -382,3 +382,18 @@ inside g_scan_tables' body/statement, not yet isolated). emit_big_cd/
 emit16k_cd sizes to measure; bump-heap allocation and string escapes remain.
 S2-S11 suites re-run green with all target hashes unchanged (argv_fs
 33176c61...); no C1/C2/C3 claim.
+
+## S14: record-typed if `want` restoration (landed, partial)
+
+First-failure marker on g_scan_tables isolated its ret with a record-typed
+`if` (`then { rtab: rtab, sigtab: sigtab } else <5-arg call>`). Probes showed
+`want` was lost for record-literal branches: g_if_else copied the else state
+from the then state (want reset/overwritten), and a builtin call in the
+condition reset cs.want. Fixed: g_if restores `cs.want = s.want`; g_if_else
+sets `es.want = cs.want`. w2/m probes now compile; existing targets
+unchanged. S 117,111 B / 2,121 lines / 261 fns; C0' 1,113,568 B sha256
+`c0e10de0b1432fa41c12beccf542f013f6a2c3a4f9bd4e785cde17a541f08355`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
+failure after g_scan_tables not yet isolated. emit16k_cd/emit_big_cd sizes
+unmeasured; bump-heap and string escapes remain. S2-S11 suites green with
+unchanged hashes; no C1/C2/C3 claim.

@@ -784,7 +784,33 @@ Must not be reused as-is:
   S11 14/14 re-run green; all S2-S11 target hashes unchanged (argv_fs
   33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3 claim.
 
-## 20. Open questions / risks
+
+## 20. S14 design notes (landed, partial slice)
+
+- First-failure marker on g_scan_tables isolated its only ret:
+  `ret if pos ge text_len(src) then { rtab: rtab, sigtab: sigtab } else
+  g_scan_tables_line(src, pos, rtab, sigtab, heap)`. Minimal probes showed
+  the failing pattern is a RECORD-TYPED `if` whose record-literal branch
+  lost the expected record type (`want`): (1) g_if_else copied the else
+  state from the then state, whose want was reset by a record literal or
+  overwritten by a call argument; (2) g_if parsed the condition through
+  g_parse_expr, and a builtin/argument call in the condition reset cs.want
+  before branches were parsed. Fixes: g_if saves s.want and restores it
+  onto the condition state (`cs.want = s.want`); g_if_else sets
+  `es.want = cs.want`. Probes v2/v3/w1/w2/m now compile (w2 is the
+  g_scan_tables pattern); existing targets unchanged.
+- S now 117,111 B / 2,121 lines / 261 functions; C0' 1,113,568 B sha256
+  `c0e10de0b1432fa41c12beccf542f013f6a2c3a4f9bd4e785cde17a541f08355`
+  (stage0/clang seed, non-gating). CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); the next failure after
+  g_scan_tables is not yet isolated (first-failure marker needs one more
+  run). emit16k_cd/emit_big_cd sizes still unmeasured; bump-heap record
+  allocation and string escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all S2-S11 target hashes unchanged (argv_fs
+  33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3 claim.
+
+## 21. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

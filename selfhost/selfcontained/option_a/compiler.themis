@@ -1854,7 +1854,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn g_if (s: g_st, pi: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
-      let cs: g_st = g_parse_expr(g_setpos(s, pi), heap)
+      let mut cs: g_st = g_parse_expr(g_setpos(s, pi), heap)
+      cs.want = s.want
       let pt: Int = g_kw(cs.line, cs.pos, "then")
       ret if (not cs.ok) or (pt lt 0) then g_fail(cs) else g_if_then(cs, pt, heap)
     end
@@ -1883,6 +1884,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       es.nval = jslot add 1
       es.pos = pe
       es.ok = true
+      es.want = cs.want
       let ee: g_st = g_parse_expr(es, heap)
       ret if not ee.ok then g_fail(ee) else g_if_build(cs, te, ee, jslot, heap)
     end
