@@ -1,0 +1,17 @@
+module m id "probe.records_rec" generation 1 aliasing tree_borrows do
+  record st { n: Int, acc: Int, label: Text }
+  fn step (s: st, d: Int) -> st effects none do
+    let mut x: st = s
+    x.acc = x.acc add x.n mul d
+    x.n = x.n sub 1
+    ret x
+  end
+  fn loop (s: st, d: Int) -> st effects none do
+    ret if s.n le 0 then s else loop(step(s, d), d)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let s: st = { n: 5, acc: 0, label: "x" }
+    let t: st = loop(s, 1)
+    ret t.acc add 27 add text_len(t.label) sub 1
+  end
+end

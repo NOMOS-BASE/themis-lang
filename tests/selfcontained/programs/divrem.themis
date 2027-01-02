@@ -1,0 +1,11 @@
+module m id "probe.divrem" generation 1 aliasing tree_borrows do
+  fn fq () -> Int effects none do
+    ret (90 div 2) sub 45
+  end
+  fn fr () -> Int effects none do
+    ret (48 rem 5) sub 3
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42 add fq() add fr()
+  end
+end

@@ -1,0 +1,9 @@
+module m id "probe.unsupported_while" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let mut i: Int = 0
+    while i lt 3 do
+      i = i add 1
+    end
+    ret i
+  end
+end

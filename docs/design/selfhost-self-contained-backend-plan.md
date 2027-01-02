@@ -1,6 +1,6 @@
 # Self-hosted compiler self-contained backend plan
 
-**Status:** Prototype implemented (S2/S3 spike) with a syscall-only target runtime, a Themis-owned bootstrap driver and a Themis source front end for a documented subset (C0 seed milestone); S1/S4/S5 and C1/C2/C3 remain open. **Date:** 2 January 2027.
+**Status:** Prototype implemented (S2/S3 spike) with a syscall-only target runtime, a Themis-owned bootstrap driver and a Themis source front end for a documented subset (now with records, bitwise/div-rem, Text byte/slice and extended ABI — C0 extended-subset milestone); S1/S4/S5 and C1/C2/C3 remain open. **Date:** 2 January 2027.
 Themis emitter `selfhost/backend/macho_emit.themis` emits signed arm64 Mach-O (`LC_MAIN` + ad-hoc signature, no `LC_LOAD_DYLIB`). Targets carry direct Darwin syscall helpers (write/exit/mmap + startup/argv + Text allocator/output) and the TIR subset includes text string pools, `text_len`, `text_concat`, `alloc`/`region_alloc`, `unreachable`, multi-region blocks, and runtime `rt_write`/`rt_alloc`/`rt_text_concat`/`rt_argc`/`rt_argv`/`rt_exit` calls. `scripts/build_backend_driver.py` builds a Themis-owned bootstrap driver linked against syscall-only runtime assembly; `selfhost/selfcontained/frontend.themis` adds a Themis source front end so the driver CLI `compile <source.themis> -o <output.macho>` compiles real `.themis` source in stripped environments to audited 66,560-byte targets. Clean-env chain progress: C0 -> C1 compiles and C1 passes the gating audit, but C1 -> C2 fails (`COMPILE-FAIL`) because the compiler source itself is not yet within the backend-compilable subset. Stage0 themis-lower/themis-build + clang still build the driver/emitter bootstrap objects and ld64 links libSystem into the bootstrap driver tool; targets remain clean. There is no `C1 -> C2 -> C3` fixed point; R9.1-R9.3 are not complete.
 **Related:** [selfhost bootstrap](selfhost-bootstrap.md),
 [module import resolution](module-import-resolution.md),
@@ -188,16 +188,34 @@ stage0 seed; driver CLI: `compile <source.themis> -o <out.macho>`,
 Tier A0 artifacts with no `LC_LOAD_DYLIB`/undefined symbols, valid ad-hoc
 signature and tamper kill.
 
-Recorded by `tests/selfcontained/run_source_test.py`: driver 751,328 B sha256
-`1f45392f024da798144571ab58bbf1205b893ac2ce151881b0d48a683be869bd`, front end
-sha256 `af1ffc5cd8ea84cab6175e97dfdd273c1cfaa7db8a70d76ccb76397187ba0e22`,
-emitter sha256 `c0bd2452…`; 15 cases (14 audited targets + fail-closed record)
-compile twice in stripped environments, run in stripped environments with
-expected exits/stdout, and pass independent audit with 0 source findings
-(`SOURCE-RESULTS.json`). Examples: `examples/hello.themis` -> 42 sha256
-`647353c1…`; `examples/add2.themis` -> 42 `a9fb8375…`; `hello_write` -> 12
-stdout `hello themis` `eafa4744…`; `text_concat`/`alloc_arena` -> 4 stdout
-`abcd`; `argv` -> 2 stdout `hello-arg`; `unsupported_record` fails closed.
+Recorded by `tests/selfcontained/run_source_test.py` (extended-subset
+milestone): driver 1,288,640 B sha256
+`b449acff0e134ee434353c1b8e929ae212939391af5201518a90b4199ea5c44d`, front end
+sha256 `bcefcbf201d6c113c939c78d44c46190540d6725bac9eb4ed493724128a0b8a5`,
+emitter sha256
+`368f8c86a50d5dde453cad3c26bc4ae18b54acf83e3a15046f6b69d7b2cd53e4`; 22 cases
+(21 audited targets + fail-closed `while`) compile twice in stripped
+environments, run in stripped environments with expected exits/stdout, and pass
+independent audit with 0 source findings (`SOURCE-RESULTS.json`). Legacy source
+targets are byte-identical to the previous milestone (`examples/hello.themis`
+-> 42 `647353c1…`; `examples/add2.themis` -> 42 `a9fb8375…`; `hello_write` ->
+12 stdout `hello themis` `eafa4744…`; `text_concat`/`alloc_arena` -> 4 stdout
+`abcd`; `argv` -> 2 stdout `hello-arg`). New extended targets (all 66,560 B,
+audited): `bitwise` 42 `fa5e2ade…`; `divrem` 42 `156df064…`; `text_bytes` 42
+stdout `hi bc!` `cbdfb58c…`; `text_abi` 42 stdout `ok!` `0dc93196…`;
+`records` 42 `2f392730…`; `records_text` 42 stdout `ok!` `3b563361…`;
+`records_rec` 42 `8e902fde…`; `unsupported_while` fails closed. The source
+subset v2 adds records (single-line declarations, literals, field access,
+field/scalar assignment, nested record fields, record params/returns), `div`/
+`rem`, boolean `and`/`or`, bitwise builtins `int_and`/`int_or`/`int_xor`/
+`int_shl`/`int_shr`, `text_slice`/`text_byte_at`/`byte_text` with simple
+`match { some(x) -> ..., none -> ... }`, Text parameters/returns and >8
+arguments. Extended source programs emit `{"ext":1,...}` and use the extended
+emitter (12,288 B frames, 16-byte branch parameter copy, Text argument slot
+addresses, Text results in `x0`/`x1`, argument spill area at `sp+8192`,
+bump-heap records in the `x19` state page with a 256 MiB startup mmap, runtime
+helper slots 7–9 for Text byte/slice/char). Legacy TIR and legacy source
+targets are unchanged.
 
 **Clean-env chain progress:** `run_selfcontained_chain.py` with the C0 driver
 and `examples/hello.themis` compiles C0 -> C1 in a stripped environment and C1
@@ -206,16 +224,39 @@ passes the gating audit (66,560 B sha256 `647353c1…`); C1 -> C2 fails
 audit is non-gating and fails as expected for the libSystem-linked bootstrap
 tool (`nm -u` empty). **No C1/C2/C3 fixed point is claimed.**
 
-**C1 blockers:** the compiler source (front end + emitter + driver) is stage0
-language code using records, `match`, `text_slice`/`text_byte_at`, recursive
-Text construction and arbitrary Text; the target backend's compiled subset does
-not cover those, and mutable variables/loops are not in the source front end.
-The next C1 step is to make the compiler source self-compilable by the C0
-compiler (port/restrict it to the target subset or grow the backend/TIR subset
-with records/match/text slicing/loops/bytes and loops in the front end), then
-compile C1 -> C2 -> C3 and run the clean-env chain with byte-identical outputs.
-Driver limits: 1 MiB source/TIR buffer, 48,128 B code, 16 KiB string pool,
-500 value slots, 16 blocks/function; no allocator free/reuse.
+**C1 blockers (updated after the extended-subset milestone):**
+
+1. The front end still rejects the current compiler source: `compile-tir` on
+   the combined emitter + front end + driver source (167,498 B) exits 1 with no
+   TIR. A failure-position diagnostic scan is the next slice; expected
+   remaining syntax gaps are additional `match`/Option shapes, `while`/loops,
+   and any record/`and`/`or` corner case the scan reports.
+2. Backend capacity/layout: the compiler source has 273 functions, 1,765
+   blocks, 36 blocks in one function and 1.59 MB of stage0 TIR. The current
+   fixed layout (48,128 B code, 384 B/slot, 16 slots per function, 16 blocks
+   per function, 500 value slots, 1 MiB input) allows at most 6 functions per
+   target. Dynamic/variable-size code layout, a larger code region, more
+   blocks/function and a larger input buffer are required.
+3. Text content equality: `eq`/`ne` on Text lower to the legacy word compare
+   (pointer identity), not content equality; the compiler source compares Text
+   heavily. A runtime content-compare helper and lowering are required.
+4. Target runtime I/O/entry: compiled targets provide only
+   write/exit/mmap/concat/argc/argv helpers. `drv_argc`/`drv_argv_into`/
+   `drv_read_into`/`drv_write_file` are placeholders bound only in the
+   bootstrap driver; C1 needs syscall-only file open/read/write/close helpers,
+   an argv-into-buffer helper, and a `themis_main` entry shim (the combined
+   driver source defines `driver_main`, not `themis_main`).
+5. Self-compilation performance/memory: the front end/emitter build strings by
+   repeated `text_concat` (quadratic) and the bootstrap `rt_alloc`/`text_concat`
+   mmap per allocation; compiling 167 KB of source (~1.6 MB TIR) needs
+   buffer-based building and a bump allocator for Text concatenation.
+6. `while`/loops, statement `if`, enums/arrays/bytes, full Option/`match`, and
+   allocator reuse remain outside the source subset; TIR-mode remains the
+   legacy subset (extended constructs are source-mode only).
+
+Driver limits: 1 MiB source/TIR buffer, 48,128 B code (max 6 functions at the
+current 16-slots-per-function layout), 384 B per basic block, 16 blocks per
+function, 16 KiB string pool, 500 value slots; no allocator free/reuse.
 
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:

@@ -1,0 +1,20 @@
+module m id "probe.text_abi" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn shout (s: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(s, "!", heap)
+    end
+  end
+  fn addlen (n: Int, s: Text) -> Int effects none do
+    ret n add text_len(s)
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let t: Text = shout("ok", heap)
+      let w: Int = rt_write(1, t)
+      ret addlen(39, t)
+    end
+  end
+end

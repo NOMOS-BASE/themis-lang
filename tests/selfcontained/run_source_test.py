@@ -3,9 +3,11 @@
 """Test the Themis-owned source compiler CLI (`compile <source> -o <output>`).
 
 Builds the stage0-seeded C0 driver, runs it in stripped environments to compile
-real `.themis` source fixtures from the documented subset, audits every target
-with the independent toolkit, runs the targets in stripped environments, checks
-determinism, and records the current C0->C1->C2 chain progress honestly.
+real `.themis` source fixtures from the documented subset (including records,
+bitwise/div-rem operators, Text byte/slice builtins and Text-parameter ABI),
+audits every target with the independent toolkit, runs the targets in stripped
+environments, checks determinism, and records the current C0->C1->C2 chain
+progress honestly.
 
 The driver front end is Themis source compiled by the stage0 seed; the emitted
 targets are standalone signed arm64 Mach-O with only Darwin syscalls + dyld.
@@ -63,11 +65,23 @@ def main() -> int:
     args = parser.parse_args()
 
     manifest = json.loads((HERE / "manifest.json").read_text())
-    cases = list(manifest["cases"])
-    # Add the repository examples as real-source cases.
+    # The TIR-mode backend subset still rejects records, so the manifest's
+    # unsupported_record entry applies to run_backend_subset.py/run_driver_test.py
+    # only. Source mode now supports records; its fail-closed cases cover
+    # constructs outside the documented source subset (e.g. while loops).
+    cases = [c for c in manifest["cases"] if c["name"] != "unsupported_record"]
     cases += [
         {"name": "example_hello", "source": "../../examples/hello.themis", "expected_exit": 42, "supported": True},
         {"name": "example_add2", "source": "../../examples/add2.themis", "expected_exit": 42, "supported": True},
+        {"name": "bitwise", "source": "programs/bitwise.themis", "expected_exit": 42, "supported": True},
+        {"name": "divrem", "source": "programs/divrem.themis", "expected_exit": 42, "supported": True},
+        {"name": "text_bytes", "source": "programs/text_bytes.themis", "expected_exit": 42, "expected_stdout": "hi bc!", "supported": True},
+        {"name": "text_abi", "source": "programs/text_abi.themis", "expected_exit": 42, "expected_stdout": "ok!", "supported": True},
+        {"name": "records", "source": "programs/records.themis", "expected_exit": 42, "supported": True},
+        {"name": "records_text", "source": "programs/records_text.themis", "expected_exit": 42, "expected_stdout": "ok!", "supported": True},
+        {"name": "records_rec", "source": "programs/records_rec.themis", "expected_exit": 42, "supported": True},
+        {"name": "unsupported_while", "source": "programs/unsupported_while.themis", "supported": False,
+         "note": "while/loops are outside the documented source subset; source compilation must fail closed without an artifact"},
     ]
     work = Path(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix="themis-source-test-"))
     work.mkdir(parents=True, exist_ok=True)

@@ -12,7 +12,11 @@ program uses only raw Darwin syscalls and the unavoidable OS loader
 bootstrap driver and a source front end for a documented subset now exist; the
 driver CLI `compile <source.themis> -o <output.macho>` compiles real `.themis`
 source in a stripped environment to audited standalone Mach-O targets (see
-`../selfcontained/README.md`). This is still **not** a self-contained compiler:
+`../selfcontained/README.md`). The source subset now includes records,
+bitwise/div-rem operators, Text byte/slice builtins, simple `match` forms, Text
+parameters/returns and more than eight arguments; these select an opt-in
+extended TIR/codegen mode while legacy TIR and legacy source targets remain
+byte-identical. This is still **not** a self-contained compiler:
 there is no `C1 -> C2 -> C3` fixed point and no clean-environment compiler
 self-compile path (stage0 still builds the bootstrap driver/emitter objects and
 clang links the bootstrap driver tool; the chain stops at `C1 -> C2`). R9.1-R9.3
@@ -81,7 +85,43 @@ Supported TIR instructions/terminators:
   `unreachable` (emits a trap word; used by region CFG blocks);
 - functions: multiple regions, blocks emitted in numeric `b0,b1,...` order,
   entry block `b0`, ≤16 blocks/function, ≤384 bytes code/block, ≤48,128 bytes
-  of code total, value ids ≤500.
+  of code total, value ids ≤500. Because every function reserves 16 slots
+  (6,144 B) and slot 0-15 are the runtime prefix, the current fixed layout
+  allows at most 6 functions per target; the compiler source (273 functions,
+  1,765 blocks, 36 blocks in one function) needs the dynamic layout listed as
+  remaining work in `../selfcontained/README.md`.
+
+### Extended mode (opt-in, `{"ext":1,...}`)
+
+When the front end uses records, `and`/`or`, `div`/`rem`, bitwise builtins,
+`text_byte_at`/`text_slice`/`byte_text`, `match`, Text parameters/returns or
+more than eight arguments, it emits `"ext":1` and the emitter switches to the
+extended dialect. Legacy TIR without the marker keeps the legacy encoding
+exactly (all legacy target hashes are unchanged).
+
+- New instructions: `int_bitwise` (`and`/`or`/`xor`/`shl`/`shr`), `binop`
+  `div`/`rem`/`and`/`or`/`shl`/`shr`, `text_byte_at` (returns `-1` on
+  out-of-range), `text_slice` (returns `{ptr,len}`, empty on failure),
+  `byte_text` (1-byte Text), `record_literal` (`rsize` plus fields with
+  `off`/`sz` annotations), `field` (`foff`/`fsz` annotations). The front end
+  computes record layouts; malformed/missing annotations fail closed.
+- Records are heap pointers from a bump allocator whose state lives in the
+  runtime state page at `x19` (bump pointer at `[x19+16]`). Field layout is
+  8 bytes for `Int`/`Bool`/record pointer, 16 bytes for `Text`; record literals
+  copy field words into a fresh block; field access reads at the annotated
+  offset; `let`/branch arguments copy both words (16 bytes) in ext mode.
+- Extended startup (slot 0) mmaps a 256 MiB heap and stores its base at
+  `[x19+16]` (slots 1-6 are the legacy helpers; slots 7-9 are
+  `text_byte_at`, `text_slice`, `byte_text`). Extended frames are 12,288 bytes:
+  value slots at `[sp+0..8000)`, argument spill area for arguments 9+ at
+  `[sp+8192 + (k-8)*16]` (callee reads `[x29+8208 + (k-8)*16]`).
+- Extended ABI: non-Text arguments pass by value/pointer in `x0..x7`; Text
+  arguments pass the address of the caller's 16-byte slot; Text results return
+  in `x0`/`x1`; records and scalars return in `x0`. Calls carry `atext`
+  (`t` for Text, `i` otherwise) and `rt:1` for Text results. Runtime `rt_*`
+  calls keep their special lowering from the legacy path.
+- Runtime helper slots 7–9 are assembled as static ARM64 words in
+  `macho_emit.themis` (source asm documented in the backend plan).
 
 Code/layout:
 

@@ -1,0 +1,22 @@
+module m id "probe.records" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  record st { p: pt, name: Text, n: Int, on: Bool }
+  fn mkpt (a: Int, b: Int) -> pt effects none do
+    ret { x: a, y: b }
+  end
+  fn psum (p: pt) -> Int effects none do
+    ret p.x add p.y
+  end
+  fn shift (s: st, d: Int) -> st effects none do
+    let mut x: st = s
+    x.n = x.n add d
+    x.on = x.n gt 5
+    ret x
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let p: pt = mkpt(20, 22)
+    let s: st = { p: p, name: "ok", n: 1, on: false }
+    let t: st = shift(s, 2)
+    ret if t.on then 0 else psum(t.p)
+  end
+end

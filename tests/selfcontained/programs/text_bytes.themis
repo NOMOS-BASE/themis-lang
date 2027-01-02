@@ -1,0 +1,24 @@
+module m id "probe.text_bytes" generation 1 aliasing tree_borrows do
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn fbyte () -> Int effects none do
+    ret match text_byte_at("themis", 4) { some(b) -> b, none -> 0 }
+  end
+  fn fbyte2 () -> Int effects none do
+    ret match text_byte_at("themis", 99) { some(b) -> b, none -> 0 }
+  end
+  fn mkout (allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat("hi ", match text_slice("abc", 1, 3) { some(t) -> t, none -> "" }, heap), match byte_text(int_and(33, 255), heap) { some(c) -> c, none -> "" }, heap)
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let out: Text = mkout(heap)
+      let w: Int = rt_write(1, out)
+      let n: Int = text_len(out)
+      ret if (w eq 6) and (n eq 6) then fbyte() add fbyte2() sub 63 else 0
+    end
+  end
+end

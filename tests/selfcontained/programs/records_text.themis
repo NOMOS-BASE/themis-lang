@@ -1,0 +1,21 @@
+module m id "probe.records_text" generation 1 aliasing tree_borrows do
+  record tagd { name: Text, n: Int }
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn tag (s: tagd, allocator heap: Allocator) -> tagd effects memory_mutate do
+    region rb alloc heap do
+      let mut x: tagd = s
+      x.name = text_concat(x.name, "!", heap)
+      ret x
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let s: tagd = { name: "ok", n: 1 }
+      let t: tagd = tag(s, heap)
+      let w: Int = rt_write(1, t.name)
+      ret if w eq 3 then text_len(t.name) add 39 else 0
+    end
+  end
+end

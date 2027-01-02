@@ -1,0 +1,20 @@
+module m id "probe.bitwise" generation 1 aliasing tree_borrows do
+  fn f1 () -> Int effects none do
+    ret int_and(63, 42)
+  end
+  fn f2 () -> Int effects none do
+    ret int_or(40, 2) sub 42
+  end
+  fn f3 () -> Int effects none do
+    ret int_xor(43, 1) sub 42
+  end
+  fn f4 () -> Int effects none do
+    ret int_shl(21, 1) sub 42
+  end
+  fn f5 () -> Int effects none do
+    ret int_shr(84, 1) sub 42
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret if (true and (false or true)) then f1() add f2() add f3() add f4() add f5() else 0
+  end
+end

@@ -1,18 +1,23 @@
 # Self-contained subset compiler and C0 bootstrap (R9 C1 milestone)
 
-**Status:** R9 C0 seed milestone landed; **not C1/C2/C3**. The stage0-built
-Themis driver now compiles a documented `.themis` source subset to standalone,
-audited arm64 Mach-O targets through the CLI contract `compile <source> -o
-<output>`. It does not yet compile its own source, so the chain stops at
-`C1 -> C2` (recorded honestly below).
+**Status:** R9 C0 extended-subset milestone landed; **not C1/C2/C3**. The
+stage0-built Themis driver compiles a documented `.themis` source subset —
+now including records, bitwise/div-rem operators, Text byte/slice builtins,
+simple `match` forms, Text parameters/returns and more than eight arguments —
+to standalone, audited arm64 Mach-O targets through `compile <source> -o
+<output>`. It still does not compile its own source, so the chain stops at
+`C1 -> C2` (recorded honestly below). Legacy source targets and the TIR-mode
+subset remain byte-identical (an opt-in extended program mode is selected only
+when extended features are used).
 
 ## Files
 
-- `frontend.themis` — Themis source front end (line-oriented parser, expression
-  parser, TIR JSON generator) appended to the driver module by
-  `scripts/build_backend_driver.py`.
-- `../backend/macho_emit.themis` — Themis emitter (TIR subset -> signed Mach-O
-  with syscall-only runtime helpers).
+- `frontend.themis` — Themis source front end (line-oriented parser, typed
+  expression parser with record layout table, TIR JSON generator) appended to
+  the driver module by `scripts/build_backend_driver.py`.
+- `../backend/macho_emit.themis` — Themis emitter (legacy TIR subset plus
+  opt-in extended TIR dialect -> signed Mach-O with syscall-only runtime and a
+  bump allocator).
 - `../backend/driver_fragment.themis` — Themis driver CLI (`compile`,
   `compile-tir` diagnostic, legacy TIR mode) and file/argv I/O.
 - `../backend/driver_runtime.s`, `driver_entry.s`, `driver_bindings.json` —
@@ -38,70 +43,101 @@ allocation/file/argv operations run on the syscall-only runtime assembly
 LC_MAIN + 16-page in-process ad-hoc signature, no `LC_LOAD_DYLIB`, no undefined
 symbols).
 
-## Supported source subset (`themis.selfcontained_source.v1`)
+## Supported source subset (`themis.selfcontained_source.v2`)
 
-The front end is line-oriented: one statement per line, function headers on one
-line, `end` on its own line.
+The front end is line-oriented: one statement per line, function headers and
+`record` declarations on one line, `end` on its own line.
 
-- Module header: any `module ... do` line is ignored (module identity is not
-  used by this subset compiler). Comments are `//` lines.
+- Module header: any `module ... do` line is ignored. Comments are `//` lines.
 - Functions: `[export version 1] fn name (params) -> Type effects ... do` ...
   `end`; forward and recursive calls are supported. Parameters:
-  `name: Int|Bool|Text` or `allocator name: Allocator`; `grant` parameters and
-  generic/record/enum types are unsupported.
-- Statements: `let [mut] name: Type = expr` (immutable binding; `mut` accepted
-  syntactically, reassignment is not supported), `ret expr`. `region ... do` /
-  `arena ... do` lines and their `end` are tracked as structural nesting; the
-  allocator/region lifetime is flat (allocations come from the runtime mmap
-  allocator), and `alloc` inside them uses that runtime allocator.
+  `name: Int|Bool|Text|RecordName` or `allocator name: Allocator`; `grant`
+  parameters are unsupported. Up to any practical number of parameters is
+  accepted (extended ABI spills arguments 9+).
+- Records: `record Name { f: Type, ... }` single-line declarations. Fields may
+  be `Int`/`Bool` (8 bytes), `Text` (16 bytes `{ptr,len}`) or another record
+  (8-byte pointer). Record values are immutable heap pointers; field access
+  `x.f`, chained `x.a.b`, record literals `{ f: expr, ... }` in `let`, `ret`,
+  call-argument and `if`/`match` branch positions (the expected type comes from
+  the binding/parameter/return type), field assignment `x.f = expr` (lowered to
+  field reads plus a fresh record literal, stage0-style), and copies
+  `let mut y: R = x` are supported. Records are never mutated in place.
+- Statements: `let [mut] name: Type = expr`, `ret expr`,
+  `name = expr` (scalar rebinding), `name.field = expr` (record field
+  assignment); `region ... do` / `arena ... do` lines and their `end` are
+  tracked as structural nesting.
 - Expressions:
-  - integer literals (including unary minus before digits), `true`, `false`,
-    string literals with `u{HEX}` escapes, identifiers, `(expr)`;
-  - `not`, `add`, `sub`, `mul`, and one comparison `eq`/`ne`/`lt`/`le`/`gt`/`ge`;
-  - `if cond then expr else expr` (expression form, yields a value through a
-    join block/param);
-  - calls `name(args...)`; local functions and runtime names declared as
-    stub functions in the module;
+  - integer literals, `true`, `false`, string literals with `u{HEX}` escapes,
+    identifiers, `(expr)`, record literals `{ ... }`;
+  - `not`, `add`, `sub`, `mul`, `div`, `rem`, comparisons
+    `eq`/`ne`/`lt`/`le`/`gt`/`ge`, and short-circuit-free boolean `and`/`or`
+    (`or` lower precedence than `and`, both lower than comparisons);
+  - bitwise builtins `int_and`, `int_or`, `int_xor`, `int_shl`, `int_shr`;
+  - `if cond then expr else expr` (expression form, join block/param);
+  - `match scrutinee { some(x) -> expr, none -> expr }` for the observed
+    `text_byte_at`/`text_slice`/`byte_text` result forms (failure sentinel:
+    `-1` for a byte, `""` for text; the `some` arm may use the bound name);
+  - calls `name(args...)`; local functions and runtime names declared as stub
+    functions in the module; Text arguments/returns and records use the
+    extended calling convention;
   - builtins `text_len(expr)`, `text_concat(a, b[, allocator])`,
-    `alloc <allocator> <Type>`;
+    `text_slice(t, start, end[, allocator])`, `text_byte_at(t, index)`,
+    `byte_text(n[, allocator])`, `alloc <allocator> <Type>`;
   - reserved runtime calls (declare stubs in source): `rt_write(fd, Text)`,
     `rt_alloc(size)`, `rt_text_concat(a, b)`, `rt_argc()`, `rt_argv(i)`,
     `rt_exit(code)`.
-- Values: `Int`/`Bool` as machine integers; `Text` as `{ptr,len}` via the
-  emitter's string pool/runtime helpers. Normal function arguments are
-  integer/allocator only; Text values flow through `text_len`/`text_concat`/
-  runtime calls (runtime stub declarations may have Text parameters).
+- Values: `Int`/`Bool` as machine integers; `Text` as `{ptr,len}`; records as
+  heap pointers allocated by the bump allocator (state page at `x19`, bump
+  pointer at `[x19+16]`; the extended startup mmaps 256 MiB). Text/records
+  copied by `let` and branch arguments carry both words.
 - Target semantics: process exit status is the low 8 bits of the returned
   `i64`; `themis_main` must return `Int`; `rt_write` uses Darwin write,
   `rt_alloc`/`rt_text_concat` use mmap-backed allocation, `rt_argc`/`rt_argv`
   use the startup-captured `argc`/`argv`.
 
+### Opt-in extended TIR mode
+
+Legacy source programs (and legacy TIR mode) compile exactly as before. When
+source uses records, `and`/`or`, `div`/`rem`, bitwise builtins, Text
+byte/slice builtins, `match`, Text parameters/returns or more than eight
+arguments, the front end emits `{"ext":1,...}` and the emitter selects the
+extended ABI: 12,288-byte frames, 16-byte branch parameter copy, Text
+arguments passed by slot address, Text results in `x0`/`x1`, arguments 9+ in a
+spill area at `[caller sp+8192]`/`[callee x29+8208]`, runtime helper slots 7–9
+(`text_byte_at`, `text_slice`, `byte_text`) and the heap-initialising startup
+slot 0. Record/field instructions carry front-end layout annotations (`rsize`,
+`foff`, `fsz`); calls carry `atext` (`t`/`i` per argument) and `rt:1` for Text
+results. The extended emitter fails closed on malformed annotations.
+
 ### Explicitly unsupported in this milestone
 
-`while`/loops and mutable reassignment; statement `if` with `end`; `and`/`or`;
-`div`/`rem`; records, enums, arrays, tuples, `match`, `switch`, payloads;
-closures/fn values; generics/traits/impls; `grant`/capabilities/effects beyond
-ignored syntax; imports and cross-module resolution (`dispatch_external`);
-`text_slice`/`text_byte_at`/bytes; non-ASCII string escapes beyond single-byte
-`u{HEX}`; multiple statements on one line; line continuations; allocator
-free/reuse. Unsupported source fails closed (compile exit 1, no artifact).
+`while`/loops; statement `if ... end`; enums, arrays, tuples, bytes, generic
+matches/switch/payloads; arbitrary `while`/assignment forms; other `match`
+shapes; closures/fn values; generics/traits/impls; `grant`/capabilities/effects
+beyond ignored syntax; imports and cross-module resolution; Text content
+equality (`eq`/`ne` on Text currently compile as the legacy word comparison —
+not content equality); non-ASCII escapes beyond single-byte `u{HEX}`; multiple
+statements per line; line continuations; allocator free/reuse; TIR-mode records
+(extended constructs are available through the source front end only).
+Unsupported source fails closed (compile exit 1, no artifact).
 
 ## Recorded source targets (2 January 2027)
 
 `tests/selfcontained/run_source_test.py` compiles every fixture **twice in
 stripped environments** (empty `PATH`, isolated HOME/TMPDIR), runs every
-application in a stripped environment, audits all 14 target artifacts with
+application in a stripped environment, audits all 21 target artifacts with
 `scripts/audit-selfcontained.py audit --tamper-exec --scan-source
 selfhost/selfcontained --json`, and records `SOURCE-RESULTS.json`.
 
-- Driver: `themis-driver` 751,328 bytes sha256
-  `1f45392f024da798144571ab58bbf1205b893ac2ce151881b0d48a683be869bd`;
+- Driver: `themis-driver` 1,288,640 bytes sha256
+  `b449acff0e134ee434353c1b8e929ae212939391af5201518a90b4199ea5c44d`;
   front end sha256
-  `af1ffc5cd8ea84cab6175e97dfdd273c1cfaa7db8a70d76ccb76397187ba0e22`;
+  `bcefcbf201d6c113c939c78d44c46190540d6725bac9eb4ed493724128a0b8a5`;
   emitter sha256
-  `c0bd2452e2690714d35ebdfc9ccff6cd7a8741ef5c0c7c16350f27ad915b1779`.
-- All 14 source targets are 66,560 B; independent audit **PASS**, 0 source
-  findings; all applications match expected exit/stdout:
+  `368f8c86a50d5dde453cad3c26bc4ae18b54acf83e3a15046f6b69d7b2cd53e4`.
+- All 21 source targets are 66,560 B; independent audit **PASS**, 0 source
+  findings; all applications match expected exit/stdout. Legacy targets are
+  byte-identical to the previous milestone:
   `ret42` 42 `647353c1…`; `arith` 40 `a24d730b…`; `cmp` 42 `fb573742…`;
   `if` 10 `daf9417c…`; `call2` 26 `0668d4cc…`; `fib` 55 `3f4dda39…`;
   `negative` 251 `8d1dfcc2…`; `text_len` 2 `32b578ce…`; `hello_write` 12
@@ -109,11 +145,43 @@ selfhost/selfcontained --json`, and records `SOURCE-RESULTS.json`.
   `alloc_arena` 4 stdout `abcd` `1d30cd3f…`; `argv` 2 stdout `hello-arg`
   `536347e7…`; `examples/hello.themis` 42 `647353c1…`; `examples/add2.themis`
   42 `a9fb8375…`.
-- `unsupported_record` fails closed (compile exit 1, no artifact).
-- Source targets for arith/cmp/if/calls/Text/runtime differ from the TIR-mode
+- New extended targets (`ext` mode): `bitwise` 42
+  `fa5e2ade81011f18cf859a16fb090e5703513d2a49aba3ae4d738a557c832c2e`;
+  `divrem` 42 `156df064189dc8c17ade6bfeb4902dcad4923ea2ad589e19871693920cbb380a`;
+  `text_bytes` 42 stdout `hi bc!`
+  `cbdfb58cc5f98e5a6abbb4cb1399ab515a8164d8538c4503b9d36c5675a43eb0`;
+  `text_abi` 42 stdout `ok!`
+  `0dc931960085da98b20a56053109674a7ed457c6cd4f11bfd01feb5d878a5957`;
+  `records` 42 `2f392730c9225b39ad8961b40797d5fd5229117e896d3a584920849c776b0f68`;
+  `records_text` 42 stdout `ok!`
+  `3b563361173013b5538e0434d662399d8e66ab7821f674e96d617fc8517af09c`;
+  `records_rec` 42 `8e902fde4442adb89d4c7727a81c42273e7fd5c36ddf194140bdaedbe091b28f`.
+- `unsupported_while` fails closed (compile exit 1, no artifact). The legacy
+  `unsupported_record` fixture is still unsupported in TIR mode
+  (`run_backend_subset.py`/`run_driver_test.py`) but records are supported in
+  source mode.
+- Source targets for arith/cmp/if/calls/Text/runtime differ from TIR-mode
   hashes because the front end binds `let` names directly to SSA values instead
-  of emitting `let` copy instructions (code bytes/slot layout differ, behavior
-  and audit are identical); `ret42` and `negative` happen to be byte-identical.
+  of emitting `let` copy instructions (code bytes/slot layout differ; behavior
+  and audit are identical); `ret42` and `negative` are byte-identical.
+
+## Compiler-size limits of the current backend
+
+These are measured against the current compiler source and drive the next C1
+slice:
+
+- 48,128 B code area with a fixed 384 B slot per block and 16 slots reserved
+  per function → at most **6 functions** per target and **16 blocks per
+  function**; **384 B per basic block**. The compiler source has **273
+  functions**, **1,765 blocks**, **36 blocks in one function**, and 1,594,142 B
+  of stage0 TIR (`/tmp` measurement on the combined source, 167,498 B).
+- Value slots: 500 x 16 B per frame (`x19+` state page plus 12 KiB frame).
+- Input buffer: 1 MiB source or TIR; string pool 16 KiB; no allocator free or
+  reuse (records/interned Text use the bump allocator and are never reclaimed).
+- Front end/emitter string building is repeated `text_concat` (quadratic) and
+  the bootstrap driver's `text_concat`/`rt_alloc` use mmap per result; compiling
+  the compiler source at this size is not yet practical without buffer-based
+  building and a bump allocator for Text concatenation.
 
 ## Clean-env chain progress (honest)
 
@@ -134,24 +202,38 @@ examples/hello.themis --fixture examples/hello.themis` records:
 
 ### What remains for C1/C2/C3
 
-1. **Self-compilable compiler source:** the compiler (front end + TIR codegen +
-   Mach-O writer/signer + syscall runtime) must itself be written in a subset
-   that the C0 compiler can compile. Today the driver/front end are stage0
-   language code using records, `match`, `text_slice`/`text_byte_at`, recursive
-   Text building and arbitrary-length Text — all outside the target backend's
-   compiled subset. Either port the front end/emitter into the compiled subset
-   (or extend the backend/TIR subset with records/match/text slicing/loops) so
-   that the compiler source is within the language the compiler accepts.
-2. **Themis source CLI without stage0/clang-built driver:** C1 must contain its
-   own front end/emitter/driver and write files through its own runtime; then
-   C1 compiles the compiler source to C2, C2 compiles to C3, with
-   byte-identical fixed point and clean-environment audit via
-   `scripts/run_selfcontained_chain.py` + `scripts/audit-selfcontained.py`.
-3. **Runtime/feature growth:** allocator reuse/quota, larger TIR/source limits
-   (current driver advisories: 1 MiB TIR/source buffer; 48,128 B code,
-   16 KiB string pool, 500 value slots, 16 blocks/function), text slicing/
-   byte access, bytes/records/enums/arrays/match, imports/TIR 0.0.10, loops and
-   assignment, and syscall error handling.
-4. Only claim C1/C2/C3 when the real chain reports `ok: true` with
+1. **Front end still rejects the compiler source.** Running
+   `compile-tir` over the combined compiler source (emitter + front end +
+   driver fragment, 167,498 B) exits 1 with no TIR; so the front end does not
+   yet accept everything that source uses (constructs or parsing limits). Next
+   slice: add failure-position diagnostics and close the first unsupported
+   construct(s); expect a short list, then iterate.
+2. **Backend capacity/layout.** The compiler source needs dynamic/variable-size
+   code layout (no fixed 384 B slot per block, no 16 slots per function), a
+   larger code region (the stage0 TIR alone is ~1.6 MB), more than 16 blocks
+   per function, a larger value-slot budget and an input buffer above 1 MiB.
+   The current fixed layout caps targets at 6 functions and is the immediate
+   blocker after the front end accepts the source.
+3. **Text content semantics.** `eq`/`ne` on `Text` currently compile as the
+   legacy word compare (pointer identity), not content equality; the compiler
+   source compares Text extensively (names, keys, syntax). A runtime
+   content-compare helper and front-end/backend lowering are required.
+4. **Target runtime I/O and entry.** Compiled targets provide only
+   write/exit/mmap/concat/argc/argv helpers. The compiler's `drv_argc`,
+   `drv_argv_into`, `drv_read_into`, `drv_write_file` are placeholders bound
+   only in the bootstrap driver; C1 needs syscall-only open/read/write/close
+   helpers in the target runtime, a `themis_main` entry shim (the combined
+   driver source defines `driver_main`, not `themis_main`), and argv-into-buffer
+   support.
+5. **Performance/memory of self-compilation.** Buffer-based TIR/code building
+   (or a bump allocator for Text concat) is needed before compiling a 167 KB
+   source (~1.6 MB TIR) is practical; the current emitter copies whole
+   accumulated code strings per instruction and the bootstrap runtime mmaps per
+   allocation.
+6. **Match/other syntax.** The front end supports only the observed
+   `some(x) -> x` / `none -> const` forms around the three Text builtins; any
+   other compiler-source `match`, Option use or `and`/`or`/record corner case
+   found by the diagnostic scan must be added.
+7. Only claim C1/C2/C3 when the real chain reports `ok: true` with
    byte-identical C1/C2/C3 and a clean-environment audit. This milestone does
    not.
