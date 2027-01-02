@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Themis Lang — Brand system</title>
+  <style>
+    :root {
+      --ink: #050505;
+      --muted: #7a7a7c;
+      --line: #e5e5e2;
+      --paper: #f3f3f0;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet { width: 1600px; padding: 42px 46px 32px; }
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 26px;
+    }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #6b6b6d;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-size: 44px;
+      font-weight: 760;
+      letter-spacing: -.035em;
+      line-height: 1.05;
+    }
+    .sub {
+      margin: 12px 0 0;
+      max-width: 1020px;
+      color: #5e5e60;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    .stamp {
+      padding-bottom: 4px;
+      color: #969698;
+      font-size: 11px;
+      line-height: 1.7;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #fff;
+      box-shadow: 0 18px 40px -34px rgba(5, 5, 5, .32);
+    }
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .label {
+      color: #6f6f71;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .label b { color: var(--ink); font-weight: 750; }
+    .note {
+      color: #969698;
+      font-size: 11px;
+      line-height: 1.35;
+      text-align: right;
+    }
+    .row-hero {
+      display: grid;
+      grid-template-columns: 990px 1fr;
+      gap: 20px;
+    }
+    .primary {
+      padding: 24px 28px 26px;
+    }
+    .primary img {
+      display: block;
+      width: 900px;
+      margin: 0 auto;
+    }
+    .icon-card {
+      display: flex;
+      flex-direction: column;
+      padding: 24px 26px 22px;
+      min-height: 712px;
+    }
+    .icon-pair {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 8px 20px;
+      flex: 1;
+    }
+    .icon-demo { text-align: center; }
+    .icon-demo img { display: block; }
+    .icon-badge-demo { width: 142px; height: 142px; }
+    .icon-transparent-demo { width: 132px; height: 132px; }
+    .icon-caption {
+      margin-top: 10px;
+      color: #8c8c8e;
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .favicon-panel {
+      padding-top: 16px;
+      border-top: 1px solid #efefed;
+    }
+    .favicon-label {
+      margin-bottom: 13px;
+      color: #a0a0a2;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .favicon-row {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      min-height: 54px;
+    }
+    .favicon-row img { display: block; }
+    .fav-48 { width: 46px; height: 46px; }
+    .fav-32 { width: 30px; height: 30px; }
+    .fav-16 { width: 17px; height: 17px; }
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      padding: 8px 12px 8px 9px;
+      border: 1px solid #e9e9e6;
+      border-radius: 10px 10px 0 0;
+      background: #fafaf8;
+      color: #5c5c5e;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .tab img { width: 16px; height: 16px; }
+    .row-small {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .small { padding: 18px 20px 18px; min-height: 350px; }
+    .small img {
+      display: block;
+      width: 100%;
+      margin: 4px auto 0;
+    }
+    .small .wordmark-img { width: 100%; margin-top: 48px; }
+    .small .small-note {
+      margin: 10px 0 0;
+      color: #777779;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .dark-card {
+      border-color: #171717;
+      background: #050505;
+      color: #f4f4f4;
+    }
+    .dark-card .label { color: #a0a0a2; }
+    .dark-card .label b { color: #f4f4f4; }
+    .dark-card .note, .dark-card .small-note { color: #8c8c8e; }
+    .dark-card img { width: 108%; margin-left: -4%; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 40px;
+      margin-top: 22px;
+      color: #88888a;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    footer strong { color: #4f4f51; font-weight: 650; }
+    footer .source { color: #a0a0a2; text-align: right; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <header>
+      <div>
+        <p class="eyebrow">Themis Lang · Brand system</p>
+        <h1>Stencil + orbit</h1>
+        <p class="sub">
+          Black Ops One wordmark, a thin orbit constellation and monochrome grays.
+          A core system with primary logo, compact header lockup, full-name lockup and icon/favicon.
+        </p>
+      </div>
+      <div class="stamp">Draft 04<br>02 Jan 2027</div>
+    </header>
+
+    <section class="row-hero">
+      <article class="card primary">
+        <div class="label-row">
+          <span class="label"><b>Primary logo</b> · orbit full</span>
+          <span class="note">hero · cover · social</span>
+        </div>
+        <img src="../logos/themis-orbit-primary.svg" alt="Themis Lang primary orbit logo">
+      </article>
+
+      <article class="card icon-card">
+        <div class="label-row">
+          <span class="label"><b>Icon</b> · favicon</span>
+          <span class="note">T + orbit</span>
+        </div>
+        <div class="icon-pair">
+          <div class="icon-demo">
+            <img class="icon-badge-demo" src="../icons/themis-orbit-icon-badge.svg" alt="Themis Lang icon badge">
+            <div class="icon-caption">Badge</div>
+          </div>
+          <div class="icon-demo">
+            <img class="icon-transparent-demo" src="../icons/themis-orbit-icon.svg" alt="Themis Lang transparent icon">
+            <div class="icon-caption">Transparent</div>
+          </div>
+        </div>
+        <div class="favicon-panel">
+          <div class="favicon-label">Favicon · actual size</div>
+          <div class="favicon-row">
+            <img class="fav-48" src="../icons/themis-orbit-icon-badge.svg" alt="Favicon 48px">
+            <img class="fav-32" src="../icons/themis-orbit-icon-badge.svg" alt="Favicon 32px">
+            <img class="fav-16" src="../icons/themis-orbit-icon-badge.svg" alt="Favicon 16px">
+            <div class="tab"><img src="../icons/themis-orbit-icon-badge.svg" alt=""><span>Themis Lang</span></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="row-small">
+      <article class="card small">
+        <div class="label-row">
+          <span class="label"><b>Compact</b></span>
+          <span class="note">header</span>
+        </div>
+        <img src="../logos/themis-orbit-compact.svg" alt="Themis Lang compact orbit wordmark">
+        <p class="small-note">One arc and fewer dots: header, documents and medium sizes.</p>
+      </article>
+
+      <article class="card small">
+        <div class="label-row">
+          <span class="label"><b>Lockup</b> · Themis Lang</span>
+          <span class="note">full name</span>
+        </div>
+        <img src="../logos/themis-orbit-lang.svg" alt="Themis Lang full lockup">
+        <p class="small-note">LANG sits below in the same stencil face for the full product name.</p>
+      </article>
+
+      <article class="card small">
+        <div class="label-row">
+          <span class="label"><b>Wordmark</b></span>
+          <span class="note">no orbit</span>
+        </div>
+        <img class="wordmark-img" src="../logos/themis-wordmark.svg" alt="Themis wordmark">
+        <p class="small-note">When the orbit is too busy or a compact one-colour wordmark is needed.</p>
+      </article>
+
+      <article class="card small dark-card">
+        <div class="label-row">
+          <span class="label"><b>Inverse</b></span>
+          <span class="note">dark</span>
+        </div>
+        <img src="../logos/themis-orbit-primary-inverse.svg" alt="Themis Lang inverse orbit logo">
+        <p class="small-note">Light wordmark and gray orbit for dark surfaces.</p>
+      </article>
+    </section>
+
+    <footer>
+      <div>
+        <strong>Recommendation.</strong> <strong>Primary</strong> for hero/cover, <strong>Compact</strong> for the header,
+        <strong>Icon badge</strong> for favicon and app icon. Wordmark set in Black Ops One (OFL); see brand/guidelines.md for rules.
+      </div>
+      <div class="source">Source: brand/assets/</div>
+    </footer>
+  </div>
+</body>
+</html>

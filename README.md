@@ -64,6 +64,7 @@ tests/       conformance suites under tests/, each with its RESULTS.md record (i
 examples/    hello, add2, counter and invalid source programs
 docs/        documentation hub, guidance, roadmaps, plans, design records and decisions
 policy/      ecosystem policies (IP, licensing, publishing, trademark, contribution, governance)
+brand/       visual identity assets, guidelines and the product-family lockup generator
 scripts/     check-docs.py (documentation consistency) and check-dco.py (sign-off)
 .github/     workflows: docs-check, pages, rust and dco
 ```
@@ -115,6 +116,7 @@ The table lists the core supporting documents; the complete list, including comp
 | Technical roadmap | Roadmap | [`docs/technical-roadmap.md`](docs/technical-roadmap.md) |
 | Build plan | Plan | [`docs/plan/build-plan.md`](docs/plan/build-plan.md) |
 | 0.8.0 release notes | Release notes | [`docs/releases/v0.8.0.md`](docs/releases/v0.8.0.md) |
+| Brand system | Guidance | [`brand/README.md`](brand/README.md) |
 
 Development checks: `python3 scripts/check-docs.py` (run by the `docs-check` workflow on every push) and `python3 scripts/check-dco.py` (run by the `dco` workflow on every pull request).
 

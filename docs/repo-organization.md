@@ -205,6 +205,7 @@ scripts/
 docs/plan/
 docs/design/
 docs/decisions/
+brand/
 .github/workflows/
 ```
 
@@ -240,6 +241,7 @@ The table records the purpose, the state and the owner of each path. `Status` is
 | `docs/repo-organization.md` | This document: repository layout, naming, companion artifacts and change workflow | exists | This document |
 | `docs/plan/` | Planning documents for delivery, verification, grammar experiments, open decisions and risks | exists | Planning documents; non-normative |
 | `docs/design/` | Design drafts that feed OPEN decisions, including the TIR schema draft and the claim and evidence schema draft | exists | Design drafts; non-normative |
+| `brand/` | Visual identity assets, brand guidelines and the product-family lockup generator | exists | [brand/README.md](../brand/README.md) |
 | `scripts/check-docs.py` | Mechanical documentation checker | exists | THEMIS-DOC-STYLE-001 §7; this document §8 |
 | `scripts/check-dco.py` | DCO 1.1 sign-off checker for a commit range | exists | [THEMIS-CONTRIBUTION-POLICY-001]; this document §8 |
 | `.github/workflows/` | Continuous integration workflows, including the `docs-check` and `dco` workflows | exists | This document §8 |

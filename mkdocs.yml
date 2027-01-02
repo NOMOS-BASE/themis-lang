@@ -4,6 +4,12 @@ docs_dir: _site_src
 
 theme:
   name: material
+  logo: brand/assets/icons/themis-orbit-icon-badge.svg
+  favicon: brand/assets/icons/favicon/favicon.ico
+  palette:
+    - scheme: default
+      primary: black
+      accent: indigo
   features:
     - navigation.sections
     - navigation.top

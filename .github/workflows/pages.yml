@@ -42,6 +42,7 @@ jobs:
           cp docs/landing.md _site_src/index.md
           sed -i \
             -e 's#](\.\./#](#g' \
+            -e 's#src="\.\./#src="#g' \
             -e 's#](decisions/#](docs/decisions/#g' \
             -e 's#](plan/#](docs/plan/#g' \
             -e 's#](feature-roadmap\.md)#](docs/feature-roadmap.md)#g' \
@@ -50,6 +51,8 @@ jobs:
           cp README.md _site_src/overview.md
           cp CHANGELOG.md CONTRIBUTING.md GOVERNANCE.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE _site_src/
           cp -r spec docs policy _site_src/
+          mkdir -p _site_src/brand/assets
+          cp -r brand/assets/logos brand/assets/icons _site_src/brand/assets/
           # The same landing content is now the site home; drop the duplicate
           # copy under docs/ so it is not published twice.
           rm _site_src/docs/landing.md

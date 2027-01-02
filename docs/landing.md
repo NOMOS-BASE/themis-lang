@@ -1,4 +1,4 @@
-# Themis Lang
+<h1 align="center" style="margin-bottom: 1rem;"><img src="../brand/assets/logos/themis-orbit-lang.svg" alt="Themis Lang" width="420"></h1>
 
 **Release set:** 0.8.0
 **Updated:** 2 January 2027

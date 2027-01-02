@@ -153,6 +153,17 @@ The decision register is [Documentation Index §3](../spec/documentation-index.m
 | Copyright, attribution and trademark notice | Everyone | Guidance | [`NOTICE`](../NOTICE) |
 | Ecosystem policy index (IP ownership, licensing, exclusive publishing, trademark, contribution and governance) | Everyone | Guidance | [`policy/README.md`](../policy/README.md) |
 
+## Brand
+
+The visual identity assets, guidelines and the product-family lockup generator are tracked under [`brand/`](../brand/README.md).
+
+| Document | Audience | Nature | Path |
+|---|---|---|---|
+| Brand system overview: asset map, website application and change process | Maintainers, designers, contributors | Guidance | [`brand/README.md`](../brand/README.md) |
+| Brand guidelines: mark anatomy, colour, clear space, icon and product-family rules | Maintainers, designers, contributors | Guidance | [`brand/guidelines.md`](../brand/guidelines.md) |
+| Extending the product family: generator, naming and shipping checklist | Maintainers, designers, contributors | Guidance | [`brand/extending.md`](../brand/extending.md) |
+| Generated product examples: THEMIS VCS and THEMIS DATABASE | Maintainers, designers, contributors | Guidance | [`brand/examples/README.md`](../brand/examples/README.md) |
+
 ## Conformance results
 
 The recorded results of the conformance suites under `tests/` are the evidence behind the gate records in the [build plan](plan/build-plan.md) §Gate records. At release set 0.8.0 this page records the **last full v0.7.0 suite results as historical** plus the **Option A C1 subset compiler candidate** evidence; no full conformance, cargo or E14 mutation rerun was performed for 0.8.0 after S28. The rows below carry the v0.7.0 figures (historical) unless marked as Option A candidate evidence; the earlier release baseline figures for suites each release changed are kept in the [CHANGELOG](../CHANGELOG.md) sections. Last full release-engine evidence at source revision `20decc6`: full conformance 39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`; E14 mutation campaign clean at `20decc6` (report commit `1c86268`: 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199; report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`). These are historical v0.7.0 records, not 0.8.0 measurements. `cargo fmt --all --check` is not clean on several files; this formatting residual is declared and no formatting-clean claim is made. The independent 0.7.0 audit addendum is recorded in section 13 of [post-v1-audit.md](design/post-v1-audit.md) (commit `6db4443`; audited release commit `d4730ea`; verification source `20decc6`; cargo `9830f5c`; mutation `20decc6`; no blocking finding; limits declared) and remains history; the independent 0.8.0 audit addendum is recorded in section 14 of [post-v1-audit.md](design/post-v1-audit.md) (commit `f98d4fa`; audited release commit `8b323e8`; code/source `01209e9`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); no pending audit addendum remains.
