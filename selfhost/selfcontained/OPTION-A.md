@@ -879,7 +879,50 @@ Must not be reused as-is:
   S11 14/14 re-run green; all target hashes unchanged; results refreshed;
   check-docs 12/12. No C1/C2/C3 claim.
 
-## 24. Open questions / risks
+
+## 24. S18 implementation plan (2 MiB wide layout; not yet coded)
+
+No code change in this entry; S/C0' state is S17 (117,591 B / 2,133 lines /
+267 fns; C0' 1,114,080 B sha256 `e688e7cc...`). The 2 MiB wide layout is the
+right fix: further 1 MiB splitting loses one stride per helper (267 fns
+already cap stride at 3664, and later functions are unmeasured).
+
+Verified wide geometry (all offsets in code/file bytes):
+- widestride gate = ext and count>250; stride 7168, maxf 280; functions at
+  16+fid*7168; last slot ends 16+280*7168 = 2,007,056 = H.
+- Helpers: concat at H (<=148 B, area 1024 B) and ext at H+1024 (<=392 B,
+  area 1024 B); H+1024 ext base = 2,008,080; H+2048 = 2,009,104 = pool base.
+- Code region: raw+padding to H + concat area + ext area = 2,009,104 B;
+  pool 64 KiB at code offset 2,009,104; head = 1024 + 2,009,104 + 65,536 =
+  2,075,664; pad __TEXT to 2,097,152 (2 MiB).
+- __LINKEDIT: vmaddr 4294967296+2097152 = 4297064448, vmsize 16384,
+  fileoff 2097152, filesize 32768; LC_CODE_SIGNATURE dataoff 2097152,
+  datasize 32768.
+- CodeDirectory: 99 + 512*32 = 16,483 B (nCodeSlots 512, codeLimit
+  2,097,152; execSegLimit 2,097,152); SuperBlob = 20 + 16,483 = 16,503 B;
+  sig padded to 32,768 B; SHA pages 512 (g_pages(head,0,512)).
+- NOTE inconsistency in the proposed numbers: 2,097,152 + 32,768 =
+  2,129,920 B target, not 2,113,536 (= 2 MiB + 16 KiB, which cannot hold a
+  16,503 B SuperBlob). Use target 2,129,920 with 32,768 sig (or a 16,896 B
+  sig if a smaller target is required; 16,503 <= 16,896).
+- Parameterize helper/pool base: add `helper: Int` to g_ctx/g_st (narrow
+  980992, wide 2007056; pool base = helper+2048). Replace codegen
+  constants: g_string_code delta = helper+2048+off-code_abs; g_concat_go
+  delta = helper-16-fid*stride-base-len; g_ext_bl target = g_ext_off(name) +
+  helper-980992; g_attach_helper(raw,ext,helper,heap) pads raw to helper,
+  concat 1024, ext 1024 (total helper+2048); emit_image_big unchanged
+  (pads zeros(983040-code_size)); new emit_image_wide with the geometry
+  above and zeros(pool_base-code_size) before pool; g_out gains wide:Bool;
+  driver_main picks emit_image_wide when out.wide. Existing small/big/ext
+  non-widestride targets stay byte-identical (helper=980992 path).
+- After layout: rerun batch marker; expected remaining blockers then are
+  bump-heap record allocation (replace page mmap per record/byte_text, still
+  needed for C1 runtime) and possibly more oversized helpers (measure, now
+  with 7168 B headroom); string escapes if needed; then emit C1 and test
+  C1->C2->C3 fixed point + Tier A0 audit via option-a chain. No C1/C2/C3
+  claim.
+
+## 25. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

@@ -437,3 +437,17 @@ x1; words identical. S 117,591 B / 2,133 lines / 267 fns; widestride 3664/267
 (stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
 functions beyond fid171 unmeasured; bump-heap and string escapes remain.
 S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.
+
+## S18: 2 MiB wide-layout implementation plan (no code change yet)
+
+S17 state unchanged (S 117,591 B / 2,133 lines / 267 fns; C0' 1,114,080 B
+sha256 `e688e7cc...`; compile S exit 1 cleanly). OPTION-A.md section 24
+records the exact 2 MiB wide geometry: H=2,007,056 (stride 7168/max 280),
+concat at H, ext at H+1024=2,008,080, pool at H+2048=2,009,104, head
+2,075,664 padded to 2,097,152, __LINKEDIT vmaddr 4297064448/fileoff 2097152/
+filesize 32768, CodeDirectory 16,483, SuperBlob 16,503, sig 32,768, 512 SHA
+pages; target 2,129,920 (2,097,152 + 32,768), noting the proposed 2,113,536
+cannot hold a 16,503 B SuperBlob. Parameterization map for helper/pool base
+(g_ctx/g_st helper; g_string_code/g_concat_go/g_ext_bl/g_attach_helper),
+emit_image_wide + g_out.wide + driver_main selection, then batch marker and
+bump-heap. No code changed this slice; no C1/C2/C3 claim.
