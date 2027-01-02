@@ -1157,6 +1157,17 @@ has 69 entries, `BINDINGS_ABI_ARTIFACT_VERSION` and
   THEMIS-STDLIB-001 0.0.9 and ABI 0.6.0 (69 published symbols); the four new
   fixtures account for the 363 -> 367 increase.
 
+## Network I/O performance evidence (task-67)
+
+Blocking network/TLS/HTTP measurements and the poll-based accept readiness
+optimization are recorded separately under
+[`network-perf/`](network-perf/README.md): the standalone host-runtime
+benchmark, runner, baseline comparison and non-normative results. The design,
+TLS session-reuse rejection and non-blocking readiness recommendation are in
+[`docs/design/network-io-performance.md`](../../docs/design/network-io-performance.md).
+This evidence directory does not add or change any of the 367 stdlib fixtures;
+the HTTP/TLS/socket module fixtures above remain the regression gate.
+
 ## Files
 
 - `run_stdlib_suite.py` -- runner (SPDX Apache-2.0).

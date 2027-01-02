@@ -463,26 +463,54 @@ Themis artifact bytes stay unchanged.
 
 Current host-runtime network and TLS calls are blocking syscalls with explicit
 timeouts and a bounded task scheduler; zero-copy direct-into reads eliminate
-host-buffer allocation and copies on the receive/read path. The measured
-baseline shows host-loopback TCP at ~9.6 GiB/s and TLS handshakes at ~438/s, with
-zero-copy file reads about 2.39x the fallback path in this capture.
+host-buffer allocation and copies on the receive/read path. Task-67 measured
+where blocking actually hurts and implemented the safe part of this section;
+the full evidence, trade-offs, TCB/ABI analysis and event-loop design are in
+[network-io-performance.md](network-io-performance.md) and
+`tests/stdlib/network-perf/RESULTS.md`.
 
-A non-blocking event-loop rewrite would touch host-runtime/standard-library I/O
-APIs (out of task-24 scope; host-runtime is under task-30 review changes) and
-change the blocking-operation cancellation semantics that the task scheduler and
-existing tests rely on. The expected gain is workload-dependent: only
-network-bound applications with many concurrent connections would benefit; the
-scheduler's worker pool already provides concurrency for blocking calls.
+Measured findings (loopback, 4 workers, baseline `d119ac1` versus task-67):
 
-Plan:
-- keep blocking calls + zero-copy for R1/R2;
-- first target measured hot spots: TLS session/handshake reuse for repeated
-  loopback/connection workloads, connection pooling, and avoiding redundant
-  copies in the HTTP/proto layers;
-- if a later workload profile shows worker threads blocked on I/O (not CPU),
-  evaluate an evented readiness path behind a separate host capability/ABI, not
-  a silent change to existing blocking calls; record it as a new design/TCB
-  increment with cancellation and timeout parity tests.
+- The largest avoidable blocking cost was **accept readiness**. `accept_one`
+  waited with a 2 ms sleep loop, adding up to 2 ms to every
+  connection-per-request exchange (`http-close-1` p50 2.94 ms, 100 requests in
+  0.300 s). It now uses `poll(2)` readiness in 2 ms slices (preserving timeout
+  `-3` and cancellation `-4` checks), and connected/accepted TCP streams set
+  `TCP_NODELAY` for request/response small-write latency. Result: `http-close-1`
+  0.300 s -> 0.0089 s (33.8x), `http-close-4` 0.079 s -> 0.0061 s (13.1x),
+  `tls-accept-1` 0.700 s -> 0.241 s (2.91x), `http-tls-close-1` 0.239 s ->
+  0.101 s (2.38x), with no ABI, capability or wire-format change.
+- Steady-state keep-alive was already fast: `http-keepalive-1` 400 requests in
+  0.0086 s (p50 11 us) and `http-tls-keepalive-1` 200 requests in 0.0121 s
+  (p50 16 us) after the change; HTTP parsing/serialization is not the dominant
+  cost in these fixtures.
+- Blocking calls scale with the bounded worker pool and then saturate:
+  `tls-loopback-1` ~498 handshakes/s, four tasks ~1,492/s, eight tasks on four
+  workers no better than four. With all four workers blocked in
+  `net_recv_into`, a submitted CPU task stayed queued for the 150 ms observation
+  window while the same task took ~154 us with idle workers.
+- **TLS session reuse was prototyped and rejected.** SecureTransport
+  `SSLSetPeerID` resumption cut 64 loopback handshakes from ~110 ms to ~17.5 ms,
+  but an in-process server session cache resumed an earlier session across a
+  server certificate change on the same endpoint: the rotation probe accepted an
+  untrusted certificate (`second=7` instead of `-7`). This would bypass
+  verification, so it is not enabled; `tls-rotate` stays in the bench as a
+  guard. Connection pooling/keep-alive and HTTP-proto copy reduction were
+  evaluated but not changed: `http_client_send` already accepts a reusable
+  connection handle, the stdlib server is one-request-per-connection, and the
+  HTTP parser already uses zero-copy `byte_view` records. TLS
+  connection-per-request remains ~2.0 ms/request versus ~60 us on a reused TLS
+  connection, so a server keep-alive/pooling loop is the safer next step if that
+  workload becomes representative.
+
+Recommendation: keep blocking calls, the bounded pool, zero-copy reads and the
+poll-based accept path; do not add a separate non-blocking capability/ABI now.
+An evented readiness path (poll/kqueue, non-blocking send/recv with would-block
+state, TLS callback state machine, timeout/cancellation parity) should be an
+additive host capability/ABI increment only if an application profile shows
+workers saturated by idle sockets, and must not silently change the blocking
+calls. See section 5 of [network-io-performance.md](network-io-performance.md)
+for the design sketch and recommendation.
 
 ### 5.2 Process-isolated executable bridge
 
@@ -582,10 +610,12 @@ change's write scope).
   digest or 0.5.0 runtime-perf 24/24 count remain owner refresh sites.
 - PGO/LTO/SIMD/target-feature changes are not adopted; the opt-in experiment
   and TCB/reproducibility requirements are documented above.
-- Async/non-blocking I/O remains investigated only; no host-runtime/std
-  source changed in task-24. The exec-bridge adaptive poll and executable-path
-  validation review landed separately (section 5.2) with no host-runtime or
-  standard-library change.
+- Task-24 left async/non-blocking I/O investigated only (no host-runtime/std
+  source changed then); task-67 later landed the poll-based accept readiness
+  and `TCP_NODELAY` in `host-runtime/src/macos.rs` and rejected TLS session
+  reuse on verification-safety grounds (section 5.1). The exec-bridge adaptive
+  poll and executable-path validation review landed separately (section 5.2)
+  with no host-runtime or standard-library change.
 - Baseline timings are single-host snapshots; a repeated/soak or cross-host
   matrix is future work.
 - Next measurable targets (in priority order): (a) stage0 `themis-build
@@ -593,7 +623,8 @@ change's write scope).
   build; both are required for the assembly sidecar/object pipeline, so further
   gains need a different artifact pipeline (or a compiler-binary LTO/PGO
   decision under section 4.2, with limited upside); (b) parallel `--separate`
-  with larger module graphs and memory admission; (c) TLS session
-  reuse/connection pooling if network-bound workloads become representative;
+  with larger module graphs and memory admission; (c) server-side keep-alive /
+  connection pooling for TLS connection-per-request workloads (TLS session
+  cache resumption is rejected for verification safety, section 5.1);
   (d) deterministic thin-LTO/PGO evaluation for the stage0 binary with
   TCB/reproducibility approval (candidate, not adopted).

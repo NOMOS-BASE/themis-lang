@@ -29,6 +29,16 @@ const MAX_ARGS: usize = 4096;
 const MAX_ARG_BYTES: usize = 1 << 20;
 const MAX_DIR_ENTRIES: usize = 65_536;
 
+#[repr(C)]
+struct PollFd {
+    fd: i32,
+    events: i16,
+    revents: i16,
+}
+
+const POLLIN: i16 = 0x0001;
+const EINTR: i32 = 4;
+
 extern "C" {
     fn getppid() -> i32;
     fn getpid() -> i32;
@@ -36,6 +46,7 @@ extern "C" {
     fn geteuid() -> u32;
     fn listen(fd: i32, backlog: i32) -> i32;
     fn kill(pid: i32, sig: i32) -> i32;
+    fn poll(fds: *mut PollFd, nfds: u32, timeout: i32) -> i32;
 }
 
 /// A path is valid when non-empty and free of NUL bytes (byte-opaque UTF-8
@@ -997,30 +1008,55 @@ fn accept_one(
     if listener.set_nonblocking(true).is_err() {
         return Err(-1);
     }
+    // Wait for readiness with poll(2) instead of a fixed 2 ms sleep loop. The
+    // sleep loop added up to 2 ms latency to every connection-establishment
+    // request/response workload (accept + immediate reply); poll returns as
+    // soon as the listener is readable. The wait is sliced at 2 ms so
+    // cancellation and the absolute deadline keep their previous
+    // responsiveness (a timed-out poll re-checks both before returning).
+    let fd = listener.as_raw_fd();
     loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            return Err(-4);
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => return Err(-3),
+        };
+        let mut pfd = PollFd {
+            fd,
+            events: POLLIN,
+            revents: 0,
+        };
+        let slice_ms = rem.as_millis().min(2) as i32;
+        let rc = unsafe { poll(&mut pfd, 1, slice_ms.max(1)) };
+        if rc < 0 {
+            if io::Error::last_os_error().raw_os_error().unwrap_or(0) == EINTR {
+                continue;
+            }
+            return Err(-1);
+        }
+        if rc == 0 {
+            // Slice elapsed: re-check cancellation and deadline.
+            if task_checkpoint(cancel_scope) == 1 {
+                return Err(-4);
+            }
+            if remaining(deadline).is_none() {
+                return Err(-3);
+            }
+            continue;
+        }
         match listener.accept() {
             Ok((stream, _)) => {
                 let _ = stream.set_nonblocking(false);
+                // Request/response workloads write small records alternately in
+                // both directions; disabling Nagle avoids the extra delayed-ACK
+                // latency on loopback. Bulk writers are unaffected.
+                let _ = stream.set_nodelay(true);
                 return Ok(stream);
             }
-            Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
-                if task_checkpoint(cancel_scope) == 1 {
-                    return Err(-4);
-                }
-                let rem = match remaining(deadline) {
-                    Some(rem) => rem,
-                    None => return Err(-3),
-                };
-                std::thread::sleep(rem.min(Duration::from_millis(2)));
-            }
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => {
-                if task_checkpoint(cancel_scope) == 1 {
-                    return Err(-4);
-                }
-                if remaining(deadline).is_none() {
-                    return Err(-3);
-                }
-            }
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => continue,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(_) => return Err(-1),
         }
     }
@@ -1048,7 +1084,10 @@ pub fn net_connect(cap: i64, host: &[u8], port: i64, timeout_ms: i64, cancel_sco
     let deadline = deadline_from(timeout_ms);
     let dur = remaining(deadline).unwrap_or(Duration::from_millis(1));
     match TcpStream::connect_timeout(&addr, dur) {
-        Ok(stream) => insert_net(NetData::TcpStream { stream }),
+        Ok(stream) => {
+            let _ = stream.set_nodelay(true);
+            insert_net(NetData::TcpStream { stream })
+        }
         Err(err)
             if matches!(
                 err.kind(),
