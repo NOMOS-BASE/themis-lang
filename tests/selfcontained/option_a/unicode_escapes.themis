@@ -1,0 +1,23 @@
+module m id "option_a.unicode_escapes" generation 1 aliasing tree_borrows do
+  fn bt (t: Text, k: Int) -> Int effects none do
+    ret match text_byte_at(t, k) { some(x) -> x, none -> 0 sub 1 }
+  end
+  fn chk (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let e: Text = "u{E9}"
+      let emoji: Text = "u{1F600}"
+      let mix: Text = "u{E9}u{1F600}"
+      ret if (text_len(e) eq 2) and (bt(e, 0) eq 195) and (bt(e, 1) eq 169) and (text_len(emoji) eq 4) and (bt(emoji, 0) eq 240) and (bt(emoji, 1) eq 159) and (bt(emoji, 2) eq 152) and (bt(emoji, 3) eq 128) and (text_len(mix) eq 6) and (bt(mix, 0) eq 195) and (bt(mix, 2) eq 240) and (bt(mix, 5) eq 128) then 1 else 0
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let e: Text = "u{E9}"
+      let emoji: Text = "u{1F600}"
+      let w1: Int = rt_write(1, e)
+      let w2: Int = rt_write(1, emoji)
+      let ok: Int = chk(heap)
+      ret if (w1 eq 2) and (w2 eq 4) and (ok eq 1) then 42 else 0
+    end
+  end
+end

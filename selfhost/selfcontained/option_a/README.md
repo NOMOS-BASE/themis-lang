@@ -1,36 +1,39 @@
-# Option A probes and C1 subset compiler slices (S1-S28)
+# Option A probes and C1 subset compiler slices (S1-S31)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S30 candidate/experimental):** the Option A C1 **subset**
+**Current status (S31 candidate/experimental):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
-S30 adds A-0 string escapes (`\n`, `\t`, `\r`, `\0`, `\"`, `\\`; unknown
-backslash pairs kept literal) and wide bump-heap exhaustion safety: wide record
-literals, `byte_text` and concat check `pointer+size <= x21`, fall back to mmap
-pages on overflow, and exit(1) cleanly if the fallback mmap fails (carry-flag
-check right after `svc`); the 2 GB reserve mmap is guarded too (failure sets
-x20=x21=0 so all allocations fall back). C0' is stage0/clang-built
-`1,313,360 B`, SHA-256
-`ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`;
-S is `131,313 B / 2,292 lines / 280 functions`, source SHA-256
-`3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`.
-C0' compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256
-`d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`**; the real
+S31 makes text-literal processing spec-conformant with DR-LDS-O03 /
+THEMIS-GRAMMAR-001: escapes are only `u{HEX}` (uppercase hex, 1 to 6 digits,
+no leading zeros, Unicode scalar 0..10FFFF non-surrogate) decoded to UTF-8
+bytes; printable ASCII 0x20..0x7E (backslash included) is literal; `u{22}` is
+a quote, `u{75}{{` is the literal `u{`; there are NO backslash escapes.
+S30's `\n`, `\t`, `\r`, `\0`, `\"`, `\\` form was non-conformant and is
+corrected (backslash is an ordinary byte; `"\u{22}"` -> 5C 22, `"\\"` ->
+5C 5C). Malformed/raw escapes and raw control/DEL/non-ASCII bytes inside a
+literal fail closed (exit 1, no artifact). The S30 wide bump-heap exhaustion
+fallback and narrow target bytes are unchanged. C0' is stage0/clang-built
+`1,329,872 B`, SHA-256 `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S is
+`133,096 B / 2,304 lines / 280 functions`, source SHA-256 `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`. C0'
+compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256 `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`**; the real
 `option-a` full chain reports `RESULT: PASS`, `CHAIN: complete=True
 fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
 release_evidence=False)`; C1/C2/C3 pass Tier A0 audit (0 findings, 0 dylibs,
 0 undefined symbols; codesign strict; tamper killed `-9`). Guarded RSS
-(`themis-run --memory-metric rss`): C0'->C1 cap 2560 MiB exit 0, child peak
-RSS **2,755,330,048 B / 8.34 s**, free 52->51% (peak ~2.6% over the nominal cap
-between watchdog samples; watchdog not triggered); C1->C2 cap 3072 MiB exit 0,
-RSS **1,236,156,416 B / 3.39 s**, free 57->57%; C2->C3 cap 3072 MiB exit 0,
-RSS **1,226,850,304 B / 2.98 s**, free 57->58%; swap unchanged at 2702.88 MB.
+(`themis-run --memory-metric rss`, serial): C0'->C1 cap 2560 MiB exit 0, child
+peak RSS **2,126,938,112 B / 7.95 s**, free 53->48%, swap 2414.88 MB unchanged
+(watchdog not triggered); C1->C2 cap 3072 MiB exit 0, RSS **1,210,499,072 B /
+3.37 s**, free 48->49%; C2->C3 cap 3072 MiB exit 0, RSS **1,237,286,912 B /
+3.16 s**, free 48->48%. Real chain: 7 fixtures x C0'/C1/C2/C3 = 28 fixture
+stage runs pass, 59 clean-env checks `all_path_isolated`. S31 runner 34/34;
 S30 runner 13/13; S2-S8/S11 suites green. S28 independent audits remain at
-`7433c64f` and `60f0727a`; S30 external sign-off (R7) and clean-VM closure
+`7433c64f` and `60f0727a`; S31 external sign-off (R7) and clean-VM closure
 (R8) are pending. Subset only: not full Themis V1 and not a full self-hosted
-compiler. No clean-VM, production or stable release claim.
+compiler; the rich `selfhost/compiler.themis` is not compiled by C1. No
+clean-VM, production or stable release claim.
 
-The S1-S8 probe and early-slice descriptions below are history; S9-S28 are
+The S1-S8 probe and early-slice descriptions below are history; S9-S31 are
 recorded in later sections and in `../OPTION-A.md`.
 
 | Probe | What it proves | Expected |
@@ -570,6 +573,12 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
 
 ## S30: string escapes + wide bump-heap exhaustion fallback (candidate)
 
+> **S31 correction (current behavior).** The S30 escape description in this
+> section (backslash escapes) was non-conformant with DR-LDS-O03 and is
+> superseded by S31 `u{HEX}` decoding; see the S31 section at the end and
+> `../OPTION-A.md` section 34. The S30 bullets and pins below are the
+> historical S30 record (commit d8a78702).
+
 - **Files.** `compiler.themis` adds `g_decode` (A-0 escapes in the scanner/pool
   and emitter; `g_find_char` quote scan skips backslash pairs), carry-safe wide
   alloc/concat helpers (alloc helper at helper+512; `b.cs` after `svc`, exit(1)
@@ -605,3 +614,45 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   allocator + O(n^2) emitter); fallback mmaps are not reclaimed; narrow
   record/byte_text and `rt_alloc` inline mmap remain unchecked; external
   sign-off (R7) and clean-VM closure (R8) pending; `release_evidence=false`.
+
+
+## S31: spec-conformant u{HEX} string escapes (candidate)
+
+- **Correction.** S30's backslash escapes (`\n \t \r \0 \" \\`) were
+  non-conformant with DR-LDS-O03 / THEMIS-GRAMMAR-001; S31 replaces them with
+  `u{HEX}` (uppercase hex, 1-6 digits, no leading zeros, scalar 0..10FFFF
+  non-surrogate) decoded to UTF-8 bytes. Printable ASCII 0x20..0x7E (backslash
+  included) is literal, `u{22}` is a quote, `u{75}{{` is `u{`, and there are
+  no backslash escapes. `selfhost/compiler.themis` relies on this for JSON
+  escaping (`"\u{22}"` -> backslash+quote, `"\\"` -> two backslashes) but is
+  not compiled by C1 (scale/exports/unsupported limits); no such claim is made.
+- **Implementation.** `g_decode` state machine in the scanner/pool and emitter,
+  UTF-8 encoding for 1/2/3/4-byte scalars, `g_find_char` quote scan skips
+  `u{...}` blocks, raw control/DEL/non-ASCII bytes and all malformed/raw
+  escapes fail closed (exit 1, no artifact; no diagnostics registry). 280
+  functions / `maxf` 280 unchanged. Escape-free targets byte-identical.
+- **Fixtures/runners.** `string_escapes.themis` (44-byte message incl. NUL,
+  boundaries `u{7F}`..`u{10FFFF}`, `"p\qx"`, `"U{22}"`; exit 42; SHA-256
+  `948db529...`), `backslash_literal.themis` (`"\u{22}"` -> 5C 22, `"\\"` ->
+  5C 5C, `u{5C}`; stdout `5C 22 5C 5C`; SHA-256 `4f4e1685...`),
+  `unicode_escapes.themis` (`u{E9}` -> C3 A9, `u{1F600}` -> F0 9F 98 80;
+  SHA-256 `feca7e5f...`). `run_option_a_s31_test.py` **34/34**
+  (`OPTION-A-S31-RESULTS.json`): 3 positives, 26 malformed/raw/unterminated
+  fail-closed negatives, 5 narrow hash pins unchanged. `run_option_a_s30_test.py`
+  updated and re-run **13/13** (heap fallback probes unchanged).
+- **Pins/guard/chain.** C0' `1,329,872 B` `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S `133,096 B /
+  2,304 lines / 280 functions` `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`; C1=C2=C3 `4,767,744 B`
+  `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`. Guarded RSS: C0'->C1 cap 2560 MiB exit 0 peak
+  2,126,938,112 B / 7.95 s free 53->48%; C1->C2 cap 3072 MiB exit 0
+  1,210,499,072 B / 3.37 s; C2->C3 cap 3072 MiB exit 0 1,237,286,912 B /
+  3.16 s; swap 2414.88 MB unchanged, watchdog not triggered. Tier A0 audit
+  C1/C2/C3 ok (0 findings/errors, dylibs [], undefined [], codesign pass,
+  tamper -9). Real `option-a` chain PASS: complete=True fixed_point=True,
+  `option-a-candidate-chain` (`release_evidence=False`), 28 fixture stage runs
+  (7 fixtures), 59 clean-env checks `all_path_isolated`. S2-S8/S11 green
+  (5/17/23/16/18/21/20/14). Evidence: `OPTION-A-S31-GUARDED-RESULTS.json`.
+- **Limits.** Fail-closed only (no `SYN-INVALID-ESCAPE` diagnostics); subset
+  only, rich compiler not compiled; C0'->C1 RSS 2.127 GB vs 2560 MiB cap (still
+  tight; allocator/emitter O(n^2)/page-granular); fallback mmaps not reclaimed;
+  narrow record/byte_text and `rt_alloc` inline mmap unchecked; R7/R8 pending;
+  `release_evidence=false`; S28 audits remain `7433c64f`/`60f0727a`.

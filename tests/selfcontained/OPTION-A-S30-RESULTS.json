@@ -2,14 +2,14 @@
   "c0_seed": {
     "build": {
       "bootstrap_recursion_budget": 4000000,
-      "compiler_bytes": 1313360,
-      "compiler_sha256": "ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e",
+      "compiler_bytes": 1329872,
+      "compiler_sha256": "3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e",
       "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
       "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
       "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
       "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
-      "source_bytes": 131313,
-      "source_sha256": "3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d"
+      "source_bytes": 133096,
+      "source_sha256": "52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed"
     },
     "gating": false,
     "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
@@ -26,21 +26,21 @@
       "compile_exit": 0,
       "deterministic": true,
       "expected_target_exit": 42,
-      "expected_target_stdout_hex": "6573630a6f6b092278225c79007a",
+      "expected_target_stdout_hex": "412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a",
       "kind": "ok",
       "name": "string_escapes",
       "ok": true,
       "second_compile_exit": 0,
-      "sha256": "61c817aad5a52c85a1313c09b8f1d44be1c7d624acef490afd696384b7a4b385",
+      "sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
       "source": "tests/selfcontained/option_a/string_escapes.themis",
       "source_scan_findings": 0,
-      "source_sha256": "5b3dccbe62b3bcd7e316496bedbeef86e620ea45a3e6f21535db28ef6450c2c9",
+      "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
       "tamper_exec_returncodes": [
         -9
       ],
       "target_exit": 42,
       "target_ok": true,
-      "target_stdout_hex": "6573630a6f6b092278225c79007a"
+      "target_stdout_hex": "412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a"
     },
     {
       "artifact_absent": true,
@@ -237,5 +237,5 @@
   "ok": true,
   "plan": "selfhost/selfcontained/OPTION-A.md",
   "schema": "themis.option_a_s30_results.v1",
-  "slice": "S30 string escapes (\n,\t,\r,\u0000,\",\\) + wide bump-heap exhaustion mmap fallback (record/byte_text/concat) + narrow byte-identity; candidate/experimental subset only"
+  "slice": "S30 wide bump-heap exhaustion mmap fallback (record/byte_text/concat) + narrow byte-identity, with the S31 spec-conformant u{HEX} string_escapes fixture; candidate/experimental subset only (S30 backslash escapes were non-conformant and are corrected in S31)"
 }

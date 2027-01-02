@@ -1,0 +1,602 @@
+{
+  "chain": {
+    "chain": {
+      "c1_sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+      "c2_sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+      "c3_sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+      "complete": true,
+      "fixed_point": true,
+      "produced": [
+        "c1",
+        "c2",
+        "c3"
+      ],
+      "stop_reason": null
+    },
+    "clean_env": {
+      "all_path_isolated": true,
+      "checks": 59,
+      "forbidden_tools_resolvable": false
+    },
+    "command": "python3 scripts/run_selfcontained_chain.py option-a --c0 /tmp/s31/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest /tmp/s31/fixtures.json --output-dir /tmp/s31/chain-final --report /tmp/s31/chain-report-final.json",
+    "errors": [],
+    "evidence_class": "option-a-candidate-chain",
+    "fixture_failures": 0,
+    "fixture_stage_runs": 28,
+    "fixtures": [
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "source_sha256": "b4c0abde73f8dda598db467a094d53c4cb6bb593d50ba576190aa547be836642",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "source_sha256": "25223c2a3b1daab9fa5e07a48724512630ece5f3d48e43e3ae1f7c1018f02d0d",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "8ee62c757d68f1382fac7c1a102f3e4a5501d578532cdab72e17ba931339337e",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "8ee62c757d68f1382fac7c1a102f3e4a5501d578532cdab72e17ba931339337e",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "8ee62c757d68f1382fac7c1a102f3e4a5501d578532cdab72e17ba931339337e",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "8ee62c757d68f1382fac7c1a102f3e4a5501d578532cdab72e17ba931339337e",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "97e2e2d2fea89ed99ff903ec9f913cc96ed7f5122a1711a636a4711acd2b330e",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "97e2e2d2fea89ed99ff903ec9f913cc96ed7f5122a1711a636a4711acd2b330e",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "97e2e2d2fea89ed99ff903ec9f913cc96ed7f5122a1711a636a4711acd2b330e",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "97e2e2d2fea89ed99ff903ec9f913cc96ed7f5122a1711a636a4711acd2b330e",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "586ac4c1f18b531f7e00965e484c9279f581ea6bb86794191b65405bbf0f6632",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "586ac4c1f18b531f7e00965e484c9279f581ea6bb86794191b65405bbf0f6632",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "586ac4c1f18b531f7e00965e484c9279f581ea6bb86794191b65405bbf0f6632",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "586ac4c1f18b531f7e00965e484c9279f581ea6bb86794191b65405bbf0f6632",
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "98eef371af0303ce670f56a86b66513aa20d55c9a8c8d903dbb7e1f781519346",
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "98eef371af0303ce670f56a86b66513aa20d55c9a8c8d903dbb7e1f781519346",
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "98eef371af0303ce670f56a86b66513aa20d55c9a8c8d903dbb7e1f781519346",
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "source_sha256": "98eef371af0303ce670f56a86b66513aa20d55c9a8c8d903dbb7e1f781519346",
+        "stage": "c3"
+      }
+    ],
+    "free_percent_after": 50,
+    "free_percent_before": 49,
+    "mock": false,
+    "ok": true,
+    "release_evidence": false,
+    "result": "PASS",
+    "source_scan_ok": true,
+    "swap_after": "total = 3072.00M  used = 2151.56M  free = 920.44M",
+    "swap_before": "total = 3072.00M  used = 2151.56M  free = 920.44M",
+    "warnings": []
+  },
+  "guarded_rss_runs": [
+    {
+      "cap_bytes": 2684354560,
+      "cap_label": "2560MiB",
+      "child": {
+        "cpu_us": 147187,
+        "exit_code": 0,
+        "footprint_bytes": 37477181888,
+        "peak_rss_bytes": 2126938112,
+        "resident_bytes": 2126938112,
+        "signal": null,
+        "wall_us": 7949062
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report <report> /tmp/s31/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s31/C1.macho",
+      "exit_status": 0,
+      "free_percent_after": 48,
+      "free_percent_before": 53,
+      "memory_metric": "rss",
+      "name": "c0_to_c1",
+      "resource_report": "/tmp/s31/c0-to-c1.resources.json",
+      "swap_after": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "swap_before": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 71019,
+        "exit_code": 0,
+        "footprint_bytes": 1206502528,
+        "peak_rss_bytes": 1210499072,
+        "resident_bytes": 1210499072,
+        "signal": null,
+        "wall_us": 3371057
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report <report> /tmp/s31/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s31/C2.macho",
+      "exit_status": 0,
+      "free_percent_after": 49,
+      "free_percent_before": 48,
+      "memory_metric": "rss",
+      "name": "c1_to_c2",
+      "resource_report": "/tmp/s31/c1-to-c2.resources.json",
+      "swap_after": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "swap_before": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 70811,
+        "exit_code": 0,
+        "footprint_bytes": 1233306776,
+        "peak_rss_bytes": 1237286912,
+        "resident_bytes": 1237286912,
+        "signal": null,
+        "wall_us": 3161198
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report <report> /tmp/s31/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s31/C3.macho",
+      "exit_status": 0,
+      "free_percent_after": 48,
+      "free_percent_before": 48,
+      "memory_metric": "rss",
+      "name": "c2_to_c3",
+      "resource_report": "/tmp/s31/c2-to-c3.resources.json",
+      "swap_after": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "swap_before": "total = 4096.00M  used = 2414.88M  free = 1681.12M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    }
+  ],
+  "notes": "Serial guarded runs only (one heavy run at a time). Swap size/usage is host state: the three guarded compile runs recorded total 4096.00M used 2414.88M; the later chain rerun recorded total 3072.00M used 2151.56M (host dynamic swap); swap did not change during any measured run. C0'->C1 2,126,938,112 B peak RSS is below the 2560 MiB cap this run (S30 measured 2,755,330,048 B, sampler-missed above-cap peak); watchdog not triggered in any run. Candidate/experimental subset only; release_evidence false; R7 external sign-off and R8 clean-VM closure pending.",
+  "pins": {
+    "build_source_sha256": "52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed",
+    "c0_prime": {
+      "bytes": 1329872,
+      "gating": false,
+      "sha256": "3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e",
+      "stage0_built": true
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db"
+    },
+    "c2": {
+      "bytes": 4767744,
+      "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db"
+    },
+    "c3": {
+      "bytes": 4767744,
+      "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db"
+    },
+    "fixed_point": true,
+    "source": {
+      "bytes": 133096,
+      "functions": 280,
+      "lines": 2304,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed"
+    }
+  },
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s31_guarded_results.v1",
+  "slice": "S31 spec-conformant u{HEX} escapes: guarded serial C0'->C1->C2->C3 fixed point, Tier A0 audit, real option-a chain (candidate/experimental; not release evidence)",
+  "tier_a0_audit": {
+    "artifacts": [
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      },
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      },
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      }
+    ],
+    "command": "python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact /tmp/s31/C1.macho --artifact /tmp/s31/C2.macho --artifact /tmp/s31/C3.macho",
+    "overall_ok": true,
+    "source_scan_findings": 0,
+    "source_scan_ok": true
+  }
+}

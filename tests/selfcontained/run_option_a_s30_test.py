@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Option A Slice S30 tests: string escapes and wide bump-heap exhaustion fallback.
+r"""Option A Slice S30 tests: wide bump-heap exhaustion fallback + corrected string escapes.
 
-Builds the stage0-seeded C0' (scripts/build_option_a_compiler.py) and checks:
-- string escapes: A-0 string literals decode `\\n`, `\\t`, `\\r`, `\\0`, `\\"`,
-  `\\\\` in the scanner/pool and emitter; an unrecognized backslash pair keeps
-  both bytes; source bytes without escapes compile to byte-identical targets.
-  `string_escapes.themis` exits 42 and writes exact bytes (incl. NUL) to
-  stdout; an unterminated string fails closed with exit 1 and no artifact.
+S31 corrected the S30 escape behavior: DR-LDS-O03 / THEMIS-GRAMMAR-001 define
+text literal escapes only as `u{HEX}` (uppercase hex, 1 to 6 digits, no
+leading zeros, Unicode scalar, non-surrogate); backslash is an ordinary
+content byte and there are no backslash escapes. S30's backslash-escape form
+was non-conformant. This runner keeps the S30 heap fallback + narrow target
+byte-identity checks and now checks the spec-conformant fixture (the broad
+S31 escape conformance suite is tests/selfcontained/run_option_a_s31_test.py):
+- string escapes (spec-conformant, S31): `string_escapes.themis` decodes
+  `u{22}`, `u{9}`, `u{A}`, `u{0}`, `u{75}{`, literal backslashes, `\u{22}`
+  (backslash+quote), `\\` (two backslashes), `u{E9}` and `u{1F600}` UTF-8; it
+  exits 42 and writes exact bytes (incl. NUL) to stdout; an unterminated
+  string fails closed with exit 1 and no artifact.
 - narrow target bytes must stay identical:
   ret42 d1ef766a..., hello_write 0b9da892..., argv_fs 695a235c...,
   text_concat 23c75066..., call_record_arg 60fc232b...
@@ -66,9 +72,10 @@ NARROW = [
 ESCAPES = {
     "source": "tests/selfcontained/option_a/string_escapes.themis",
     "bytes": 1064960,
-    "sha256": "61c817aad5a52c85a1313c09b8f1d44be1c7d624acef490afd696384b7a4b385",
+    "sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
     "exit": 42,
-    "stdout": b'esc\nok\t"x"\\y\x00z',
+    "stdout": bytes.fromhex(
+        "412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a"),
 }
 
 WIDE_TARGET_BYTES = 4767744
@@ -434,7 +441,7 @@ def main() -> int:
     ok = not failures
     record = {
         "schema": "themis.option_a_s30_results.v1",
-        "slice": "S30 string escapes (\n,\t,\r,\0,\",\\) + wide bump-heap exhaustion mmap fallback (record/byte_text/concat) + narrow byte-identity; candidate/experimental subset only",
+        "slice": "S30 wide bump-heap exhaustion mmap fallback (record/byte_text/concat) + narrow byte-identity, with the S31 spec-conformant u{HEX} string_escapes fixture; candidate/experimental subset only (S30 backslash escapes were non-conformant and are corrected in S31)",
         "plan": "selfhost/selfcontained/OPTION-A.md",
         "c0_seed": {
             "stage0_built": True,

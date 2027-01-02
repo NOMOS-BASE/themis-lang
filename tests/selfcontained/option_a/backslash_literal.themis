@@ -1,0 +1,33 @@
+module m id "option_a.backslash_literal" generation 1 aliasing tree_borrows do
+  fn bt (t: Text, k: Int) -> Int effects none do
+    ret match text_byte_at(t, k) { some(x) -> x, none -> 0 sub 1 }
+  end
+  fn chk (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = "\u{22}"
+      let b: Text = "\\"
+      let c: Text = "p\qx"
+      ret if (text_len(a) eq 2) and (bt(a, 0) eq 92) and (bt(a, 1) eq 34) and (text_len(b) eq 2) and (bt(b, 0) eq 92) and (bt(b, 1) eq 92) and (text_len(c) eq 4) and (bt(c, 1) eq 92) and (bt(c, 2) eq 113) and (a ne b) and (a ne "u{22}") then 1 else 0
+    end
+  end
+  fn chk2 (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = "\u{22}"
+      let d: Text = "u{5C}u{22}"
+      let e: Text = "u{5C}"
+      let q: Text = "u{22}"
+      ret if (text_len(d) eq 2) and (bt(d, 0) eq 92) and (bt(d, 1) eq 34) and (d eq a) and (text_len(e) eq 1) and (bt(e, 0) eq 92) and (e eq "u{5C}") and (text_len(q) eq 1) and (bt(q, 0) eq 34) and (q ne a) then 1 else 0
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = "\u{22}"
+      let b: Text = "\\"
+      let w1: Int = rt_write(1, a)
+      let w2: Int = rt_write(1, b)
+      let ok: Int = chk(heap)
+      let ok2: Int = chk2(heap)
+      ret if (w1 eq 2) and (w2 eq 2) and (ok eq 1) and (ok2 eq 1) then 42 else 0
+    end
+  end
+end

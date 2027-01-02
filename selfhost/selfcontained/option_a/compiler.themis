@@ -330,6 +330,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   record g_fnres { code: Text, next: Int, ok: Bool }
   record g_strtab { pool: Text, ptab: Text, count: Int }
   record g_scanres { pool: Text, ptab: Text, count: Int, next: Int }
+  record g_dec { ok: Bool, text: Text }
   record g_ctx { stride: Int, big: Bool, pool: Text, ptab: Text, rtab: Text, sigtab: Text, ext: Bool, helper: Int }
   record g_out { code: Text, pool: Text, big: Bool, wide: Bool }
 
@@ -374,7 +375,10 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn g_find_char (t: Text, ch: Int, i: Int) -> Int effects none do
     let n: Int = text_len(t)
-    ret if i ge n then 0 sub 1 else if (ch eq 34) and (g_byte(t, i) eq 92) then (if i add 1 ge n then 0 sub 1 else g_find_char(t, ch, i add 2)) else if g_byte(t, i) eq ch then i else g_find_char(t, ch, i add 1)
+    let b: Int = if i lt n then g_byte(t, i) else 0 sub 1
+    let nx: Int = if i add 1 lt n then g_byte(t, i add 1) else 0 sub 1
+    let e: Int = if (ch eq 34) and (b eq 117) and (nx eq 123) then g_find_char(t, 125, i add 2) else i
+    ret if i ge n then 0 sub 1 else if (ch eq 34) and (b eq 117) and (nx eq 123) then (if e lt 0 then 0 sub 1 else g_find_char(t, ch, e add 1)) else if b eq ch then i else g_find_char(t, ch, i add 1)
   end
   fn g_eq_range (t: Text, i: Int, lit: Text, k: Int, m: Int) -> Bool effects none do
     ret if k ge m then true else if (i add k ge text_len(t)) then false else if g_byte(t, i add k) eq g_byte(lit, k) then g_eq_range(t, i, lit, k add 1, m) else false
@@ -1061,7 +1065,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let n: Int = text_len(src)
       let c: Int = if i lt n then g_byte(src, i) else 0
-      ret if i ge lim then { pool: pool, ptab: ptab, count: count, next: i } else if (c eq 47) and (i add 1 lt n) and (g_byte(src, i add 1) eq 47) then g_scan_comment(src, i, lim, n, pool, ptab, count, heap) else if c eq 34 then g_scan_take(src, i, pool, ptab, count, heap) else g_scan_chunk(src, i add 1, lim, pool, ptab, count, heap)
+      ret if count lt 0 then { pool: pool, ptab: ptab, count: count, next: n } else if i ge lim then { pool: pool, ptab: ptab, count: count, next: i } else if (c eq 47) and (i add 1 lt n) and (g_byte(src, i add 1) eq 47) then g_scan_comment(src, i, lim, n, pool, ptab, count, heap) else if c eq 34 then g_scan_take(src, i, pool, ptab, count, heap) else g_scan_chunk(src, i add 1, lim, pool, ptab, count, heap)
     end
   end
   fn g_scan_comment (src: Text, i: Int, lim: Int, n: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_scanres effects memory_mutate do
@@ -1077,24 +1081,32 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if e lt 0 then { pool: pool, ptab: ptab, count: count, next: n } else g_scan_add(src, e add 1, i add 1, e, pool, ptab, count, heap)
     end
   end
-  // Decode A-0 string escapes into pool bytes: n/t/r/0/quote/backslash map
-  // to 10/9/13/0/34/92; an unrecognized backslash pair keeps both bytes.
-  fn g_decode (raw: Text, i: Int, n: Int, acc: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+  // Decode and validate a TEXT literal body per DR-LDS-O03 (THEMIS-GRAMMAR-001):
+  // `u{HEX}` (uppercase hex, 1 to 6 digits, no leading zeros, Unicode scalar
+  // 0..10FFFF non-surrogate) decodes to its UTF-8 bytes; printable ASCII
+  // 0x20..0x7E is literal; backslash is ordinary; a raw `u{`, malformed
+  // escape, raw control/DEL/non-ASCII byte fails closed. hc=0 scans normally,
+  // hc=-1 is just past `u{`, hc>0 counts the hex digits accumulated in hv.
+  fn g_decode (raw: Text, i: Int, n: Int, acc: Text, hv: Int, hc: Int, allocator heap: Allocator) -> g_dec effects memory_mutate do
     region rb alloc heap do
-      let b: Int = g_byte(raw, i)
-      let c: Int = if i add 1 lt n then g_byte(raw, i add 1) else 0 sub 1
-      ret if i ge n then acc else if b ne 92 then g_decode(raw, i add 1, n, c2(acc, g_bt(b, heap), heap), heap) else if c lt 0 then g_decode(raw, i add 1, n, c2(acc, g_bt(92, heap), heap), heap) else g_decode(raw, i add 2, n, (if c eq 110 then c2(acc, g_bt(10, heap), heap) else if c eq 116 then c2(acc, g_bt(9, heap), heap) else if c eq 114 then c2(acc, g_bt(13, heap), heap) else if c eq 48 then c2(acc, g_bt(0, heap), heap) else if c eq 34 then c2(acc, g_bt(34, heap), heap) else if c eq 92 then c2(acc, g_bt(92, heap), heap) else c2(c2(acc, g_bt(92, heap), heap), g_bt(c, heap), heap)), heap)
+      let b: Int = if i lt n then g_byte(raw, i) else 0 sub 1
+      let nx: Int = if i add 1 lt n then g_byte(raw, i add 1) else 0 sub 1
+      let ishex: Bool = ((b ge 48) and (b le 57)) or ((b ge 65) and (b le 70))
+      let dv: Int = if b le 57 then b sub 48 else b sub 55
+      let v: Int = if hc gt 0 then hv mul 16 add dv else dv
+      let okclose: Bool = (hv le 1114111) and ((hv lt 55296) or (hv gt 57343))
+      ret if hc eq 0 then (if i ge n then { ok: true, text: acc } else if (b eq 117) and (nx eq 123) then g_decode(raw, i add 2, n, acc, 0, 0 sub 1, heap) else if (b ge 32) and (b le 126) then g_decode(raw, i add 1, n, c2(acc, g_bt(b, heap), heap), 0, 0, heap) else { ok: false, text: acc }) else if hc lt 0 then (if b eq 48 then (if nx eq 125 then g_decode(raw, i add 2, n, c2(acc, g_bt(0, heap), heap), 0, 0, heap) else { ok: false, text: acc }) else if (b ge 49) and ishex then g_decode(raw, i add 1, n, acc, dv, 1, heap) else { ok: false, text: acc }) else (if b eq 125 then (if okclose then g_decode(raw, i add 1, n, c2(acc, (if hv le 127 then g_bt(hv, heap) else if hv le 2047 then c2(g_bt(192 add int_shr(hv, 6), heap), g_bt(128 add int_and(hv, 63), heap), heap) else if hv le 65535 then c3(g_bt(224 add int_shr(hv, 12), heap), g_bt(128 add int_and(int_shr(hv, 6), 63), heap), g_bt(128 add int_and(hv, 63), heap), heap) else c4(g_bt(240 add int_shr(hv, 18), heap), g_bt(128 add int_and(int_shr(hv, 12), 63), heap), g_bt(128 add int_and(int_shr(hv, 6), 63), heap), g_bt(128 add int_and(hv, 63), heap), heap)), heap), 0, 0, heap) else { ok: false, text: acc }) else if ishex and (hc lt 6) then g_decode(raw, i add 1, n, acc, v, hc add 1, heap) else { ok: false, text: acc })
     end
   end
   fn g_scan_add (src: Text, next: Int, a: Int, b: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_scanres effects memory_mutate do
     region rb alloc heap do
       let raw: Text = g_slice(src, a, b, heap)
-      let lit: Text = if g_find_char(raw, 92, 0) lt 0 then raw else g_decode(raw, 0, text_len(raw), "", heap)
-      let existing: Int = g_str_off(ptab, raw, heap)
-      let ntab: Text = if existing ge 0 then ptab else g_ptab_add(ptab, raw, text_len(pool), heap)
-      let npool: Text = if existing ge 0 then pool else c2(pool, lit, heap)
-      let ncount: Int = if existing ge 0 then count else count add 1
-      ret { pool: npool, ptab: ntab, count: ncount, next: next }
+      let dec: g_dec = g_decode(raw, 0, text_len(raw), "", 0, 0, heap)
+      let existing: Int = if dec.ok then g_str_off(ptab, raw, heap) else 0 sub 1
+      let ntab: Text = if dec.ok and (existing lt 0) then g_ptab_add(ptab, raw, text_len(pool), heap) else ptab
+      let npool: Text = if dec.ok and (existing lt 0) then c2(pool, dec.text, heap) else pool
+      let ncount: Int = if dec.ok then (if existing ge 0 then count else count add 1) else 0 sub 1
+      ret if dec.ok then { pool: npool, ptab: ntab, count: ncount, next: next } else { pool: pool, ptab: ptab, count: 0 sub 1, next: next }
     end
   end
   fn g_rep (block: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -1714,9 +1726,9 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_string_emit (s: g_st, p: Int, e: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let raw: Text = g_slice(s.line, p add 1, e, heap)
-      let dlen: Int = if g_find_char(raw, 92, 0) lt 0 then text_len(raw) else text_len(g_decode(raw, 0, text_len(raw), "", heap))
-      let off: Int = g_str_off(s.ptab, raw, heap)
-      ret if off lt 0 then g_fail(s) else g_string_code(s, dlen, off, e, heap)
+      let dec: g_dec = g_decode(raw, 0, text_len(raw), "", 0, 0, heap)
+      let off: Int = if dec.ok then g_str_off(s.ptab, raw, heap) else 0 sub 1
+      ret if off lt 0 then g_fail(s) else g_string_code(s, text_len(dec.text), off, e, heap)
     end
   end
   fn g_string_code (s: g_st, dlen: Int, off: Int, e: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -2247,7 +2259,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let okcodes: Bool = r.ok and (text_len(funcs) eq (ft.count mul stride))
       let raw: Text = if okcodes then c2(startup, funcs, heap) else ""
       let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, ext, hbase, heap) else raw
-      let okall: Bool = (text_len(withhelp) gt 0) and okcodes
+      let okall: Bool = (st.count ge 0) and (text_len(withhelp) gt 0) and okcodes
       ret if okall then { code: withhelp, pool: st.pool, big: big, wide: widestride } else { code: "", pool: "", big: big, wide: widestride }
     end
   end

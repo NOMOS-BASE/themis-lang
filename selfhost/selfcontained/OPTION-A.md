@@ -1165,6 +1165,14 @@ Verified wide geometry (all offsets in code/file bytes):
 
 ## 33. S30 design notes (string escapes, carry-safe bump fallback, guarded fixed point)
 
+> **S31 correction (current behavior).** The S30 backslash-escape decoding
+> described in this section was non-conformant with DR-LDS-O03 /
+> THEMIS-GRAMMAR-001 and has been replaced in S31 (section 34) by
+> spec-conformant `u{HEX}` decoding: backslash is an ordinary literal byte
+> and there are no backslash escapes. The bullets below are the historical
+> S30 record (commit d8a78702) and are not current behavior. Current pins
+> are in section 34.
+
 - **String escapes (A-0 extension).** G's string scanner and emitter now decode
   the six backslash escapes in A-0 string literals: `\n` (10), `\t` (9), `\r`
   (13), `\0` (0), `\"` (34), `\\` (92). An unrecognized backslash pair is kept
@@ -1236,3 +1244,100 @@ Verified wide geometry (all offsets in code/file bytes):
   mmap (unchanged from S29; mmap failure there is not carry-checked). External
   sign-off (R7) and clean-VM closure (R8) remain pending; `release_evidence`
   stays false; candidate/experimental subset only.
+
+
+## 34. S31 design notes (spec-conformant u{HEX} escapes; S30 backslash escapes corrected)
+
+- **Correction.** DR-LDS-O03 / THEMIS-GRAMMAR-001 define text literal escapes
+  only as `u{HEX}`: uppercase hex, 1 to 6 digits, no leading zeros, Unicode
+  scalar 0..10FFFF non-surrogate. Printable ASCII 0x20..0x7E except the double
+  quote and the trigger `u{` is literal; literal `u{` is `u{75}{`; a literal
+  quote is `u{22}`; backslash is an ordinary content byte and there are NO
+  backslash escapes. S30's `\n`, `\t`, `\r`, `\0`, `\"`, `\\` decoding was
+  therefore non-conformant and could miscompile real V1 sources:
+  `selfhost/compiler.themis` relies on `"\u{22}"` decoding to backslash+quote
+  (`\"`), `"\\"` to two backslashes, `"\n"` to backslash+n and bare `u{22}`
+  to a quote for JSON escaping. S31 replaces the escape behavior; the S30
+  section 33 text below is kept as the historical record of the superseded
+  implementation (commit `d8a78702`).
+- **Implementation (280 functions, `maxf` unchanged).** `g_decode` is a single
+  state machine `(raw, i, n, acc, hv, hc, heap) -> g_dec { ok, text }`. Normal
+  mode copies printable ASCII 0x20..0x7E (backslash included) and starts a
+  `u{` block; the block requires 1..6 uppercase hex digits (first digit
+  `1`-`9`/`A`-`F`, or a lone `0` immediately followed by `}`), then `}`; the
+  scalar is checked against 0..0x10FFFF and non-surrogate and encoded as
+  1/2/3/4 UTF-8 bytes into the pool. Lowercase hex, leading zeros, more than 6
+  digits, empty/raw `u{`, missing `}`, invalid digits, spaces, surrogates
+  D800..DFFF, >0x10FFFF, and raw control/DEL/non-ASCII bytes all return
+  `ok: false`. The scanner then marks the string table failed (`count = -1`),
+  `g_scan_chunk` stops, and `g_compile_source` fails closed: exit 1, no
+  artifact. `g_find_char` quote searches (`ch == 34`) skip a `u{...}` block as
+  a unit, so `u{22}` never terminates and bare `"` does; backslash is no longer
+  special. `g_scan_add` and `g_string_emit` always run the decoder, so raw
+  control bytes are validated; the pool stores decoded bytes keyed by the raw
+  slice in `ptab`, and `g_string_code` emits the decoded length. Escape-free
+  sources decode to the same bytes they contain, so their targets stay
+  byte-identical. No function was added.
+- **Fixtures.** `tests/selfcontained/option_a/string_escapes.themis` rewritten
+  to the spec form: one 44-byte message
+  `A u{22} B u{9} C u{A} D u{0} E u{75}{ F \u{22} G \\ H u{E9} I u{1F600} J`
+  (stdout hex
+  `412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a`,
+  includes NUL), boundary literal
+  `u{7F}u{80}u{7FF}u{800}u{FFFF}u{10000}u{10FFFF}u{0}`,
+  `"p\qx"` (backslash literal, 4 bytes), `"u{75}{"`, `"U{22}"` (only
+  lowercase `u{` triggers), plain ASCII and empty; exit 42, 1,064,960 B,
+  SHA-256 `948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7`.
+  New `backslash_literal.themis`: `"\u{22}"` -> 5C 22, `"\\"` -> 5C 5C,
+  `"u{5C}u{22}"` == `"\u{22}"`, `"u{5C}"` -> 5C, `"u{22}"` -> 22;
+  stdout `5C 22 5C 5C`, exit 42, SHA-256 `4f4e1685...`. New
+  `unicode_escapes.themis`: `u{E9}` -> C3 A9, `u{1F600}` -> F0 9F 98 80;
+  stdout `C3 A9 F0 9F 98 80`, exit 42, SHA-256 `feca7e5f...`.
+- **Runners.** `tests/selfcontained/run_option_a_s31_test.py`: **34/34**
+  (`OPTION-A-S31-RESULTS.json`): 3 positives (compile x2 deterministic, Tier A0
+  audit + source scan, clean-env run, exact bytes/SHA-256/exit/stdout), 26
+  fail-closed negatives (25 generated literals: lowercase hex, leading zeros,
+  >6 digits, empty, raw `u{`, missing `}`, spaces/invalid digits, D800/DFFF,
+  110000/FFFFFF/1F6000, raw tab/DEL/non-ASCII/newline/CR; plus checked-in
+  `neg_string_unterminated.themis`) all exit 1 with no artifact, and 5 narrow
+  hash pins unchanged (ret42 `d1ef766a...`, hello_write `0b9da892...`, argv_fs
+  `695a235c...`, text_concat `23c75066...`, call_record_arg `60fc232b...`).
+  `run_option_a_s30_test.py` updated to the spec fixture and re-run **13/13**
+  (`OPTION-A-S30-RESULTS.json` regenerated; S30 heap fallback probes unchanged).
+- **Pins.** C0' **1,329,872 B**, SHA-256 `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S **133,096 B / 2,304
+  lines / 280 functions**, SHA-256 `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`; C1 = C2 = C3 = **4,767,744 B**,
+  SHA-256 `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`; geometry unchanged (16 KiB stride / maxf 280 / hbase
+  4,587,536).
+- **Guarded evidence (serial, one heavy run at a time; `OPTION-A-S31-GUARDED-RESULTS.json`).**
+  C0'->C1 at `--memory-metric rss --memory-limit 2560MiB`: exit 0, child peak
+  RSS **2,126,938,112 B / 7.95 s**, free 53->48%, swap total 4096.00M used
+  2414.88M unchanged, watchdog not triggered. C1->C2 at 3072MiB: exit 0, peak
+  **1,210,499,072 B / 3.37 s**, free 48->49%; C2->C3 at 3072MiB: exit 0, peak
+  **1,237,286,912 B / 3.16 s**, free 48->48%; swap unchanged 2414.88M.
+  (C0'->C1 peak is lower than S30's sampler-missed 2,755,330,048 B; it is under
+  the cap in this run. Host swap total later read 3072.00M at the chain rerun;
+  swap usage did not change during any measured run.) Audit of C1/C2/C3:
+  overall ok, 0 source findings, each ok with 0 errors, codesign pass, tamper
+  -9, dylibs [], undefined [], artifact_string_findings [], load commands
+  LC_SEGMENT_64 x3 + LC_BUILD_VERSION + LC_LOAD_DYLINKER + LC_MAIN +
+  LC_CODE_SIGNATURE. Real `option-a` chain (fixtures hello_write, text_concat,
+  call_record_arg, argv_fs, string_escapes, backslash_literal,
+  unicode_escapes): **RESULT: PASS**, `CHAIN: complete=True fixed_point=True`,
+  `EVIDENCE: option-a-candidate-chain (mock=False, release_evidence=False)`,
+  28 fixture stage runs (7 fixtures x C0'/C1/C2/C3) all pass, 59 clean-env
+  checks with `all_path_isolated: true`, `forbidden_tools_resolvable: false`.
+- **Suites.** S31 34/34, S30 13/13, S2 5/5, S3 17/17, S4 23/23, S5 16/16,
+  S6 18/18, S7 21/21, S8 20/20, S11 14/14.
+- **Limits / not claimed.** Option A still does not compile the rich
+  `selfhost/compiler.themis` (404,716 B / 6,242 lines / 858 `fn` declarations);
+  that full compiler source needs scale/export/unsupported-construct work
+  beyond C1's current subset, so it is not compiled or claimed here. It only
+  motivates the escape form (JSON `u{22}` / `u{5C}` escaping with literal
+  backslash). Fail-closed means exit 1 and no artifact; there is no diagnostics
+  registry, so no `SYN-INVALID-ESCAPE` message is emitted. C0'->C1 RSS remains
+  tight-ish (2.127 GB this run against the 2560 MiB cap; page-granular seed
+  allocator + O(n^2) emitter); fallback mmaps are not reclaimed; narrow
+  record/`byte_text` and `rt_alloc` inline mmap remain unchecked. External
+  sign-off (R7) and clean-VM closure (R8) remain pending; `release_evidence`
+  stays false; candidate/experimental subset only; S28 audits remain
+  `7433c64f` / `60f0727a`.

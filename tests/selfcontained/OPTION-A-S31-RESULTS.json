@@ -1,0 +1,446 @@
+{
+  "c0_seed": {
+    "build": {
+      "bootstrap_recursion_budget": 4000000,
+      "compiler_bytes": 1329872,
+      "compiler_sha256": "3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e",
+      "entry_asm_sha256": "2a2e663cd282f6144ee1f3657dff9e3f79d32df84abf899b3d91876a576bb7d0",
+      "seed_bindings_sha256": "d1366699a8486cbc072aeea98dc67f0598e07458b643ccb45515c86f475a33c6",
+      "seed_runtime_asm_sha256": "2a79e0eed43e6a1db2ec3c0ef6f4abd3b9821ee58bd654bba53dc78685d3fa72",
+      "seed_runtime_c_sha256": "c51d1442cd896daf2413071932a6a5297a4437a8634125d818ff868280b400fa",
+      "source_bytes": 133096,
+      "source_sha256": "52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed"
+    },
+    "gating": false,
+    "note": "C0' is built with stage0 themis-build + clang and links libSystem; its audit is non-gating. Targets emitted by C0' are Tier A0 audited.",
+    "stage0_built": true
+  },
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
+      "expected_target_exit": 42,
+      "expected_target_stdout_hex": "412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a",
+      "kind": "positive_escape",
+      "name": "string_escapes",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
+      "source": "tests/selfcontained/option_a/string_escapes.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "5c48586bb889b83be1487f397c29574069dc03b1f9945cadedfb76d1ad0a3ee8",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stdout_hex": "412022204220092043200a20442000204520757b2046205c222047205c5c204820c3a9204920f09f9880204a"
+    },
+    {
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea",
+      "expected_target_exit": 42,
+      "expected_target_stdout_hex": "5c225c5c",
+      "kind": "positive_escape",
+      "name": "backslash_literal",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea",
+      "source": "tests/selfcontained/option_a/backslash_literal.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "586ac4c1f18b531f7e00965e484c9279f581ea6bb86794191b65405bbf0f6632",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stdout_hex": "5c225c5c"
+    },
+    {
+      "audit_ok": true,
+      "bytes": 1064960,
+      "codesign_status": [
+        "pass"
+      ],
+      "compile_exit": 0,
+      "deterministic": true,
+      "expected_bytes": 1064960,
+      "expected_sha256": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4",
+      "expected_target_exit": 42,
+      "expected_target_stdout_hex": "c3a9f09f9880",
+      "kind": "positive_escape",
+      "name": "unicode_escapes",
+      "ok": true,
+      "second_compile_exit": 0,
+      "sha256": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4",
+      "source": "tests/selfcontained/option_a/unicode_escapes.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "98eef371af0303ce670f56a86b66513aa20d55c9a8c8d903dbb7e1f781519346",
+      "tamper_exec_returncodes": [
+        -9
+      ],
+      "target_exit": 42,
+      "target_ok": true,
+      "target_stdout_hex": "c3a9f09f9880"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "kind": "negative_fail_closed",
+      "name": "neg_string_unterminated",
+      "ok": true,
+      "source": "tests/selfcontained/option_a/neg_string_unterminated.themis"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "lowercase hex digit a (uppercase A-F only)",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b32617d22",
+      "literal_utf8": "\"u{2a}\"",
+      "name": "neg_escape_lowercase_hex",
+      "ok": true,
+      "source_sha256": "185fccd82c3c293d7ec26374ab961ecab02ecc8ccab8cfd0798fff4c84d8dac0"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "lowercase hex digits e9",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b65397d22",
+      "literal_utf8": "\"u{e9}\"",
+      "name": "neg_escape_lowercase_e9",
+      "ok": true,
+      "source_sha256": "a9508106493ef8efba9f9f5ebca7c9e55d0f80d186d969cec478e269ed808ee9"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "lowercase hex digits 1f600",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b31663630307d22",
+      "literal_utf8": "\"u{1f600}\"",
+      "name": "neg_escape_lowercase_emoji",
+      "ok": true,
+      "source_sha256": "a2eff6c842e02f0f20c0ce68e1e345b56f37ccf22822c6045c710cfdfa6d15fc"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "leading zero 022",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b3032327d22",
+      "literal_utf8": "\"u{022}\"",
+      "name": "neg_escape_leading_zero_022",
+      "ok": true,
+      "source_sha256": "8ce72f9606f3ecd274305b598ad831d4521d65951a10bc2f099e74bc33cb130b"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "leading zero 00",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b30307d22",
+      "literal_utf8": "\"u{00}\"",
+      "name": "neg_escape_leading_zero_00",
+      "ok": true,
+      "source_sha256": "177fb33dfb387db6acdb6cacdf736303b2553b988365328f03aeb88c25375aa7"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "leading zero 0A",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b30417d22",
+      "literal_utf8": "\"u{0A}\"",
+      "name": "neg_escape_leading_zero_0A",
+      "ok": true,
+      "source_sha256": "b5ca373050a63c5ba1bc85f379ca2f9e13c4a06cfb8e4590ff329d06306e78a6"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "leading zero 0041",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b303034317d22",
+      "literal_utf8": "\"u{0041}\"",
+      "name": "neg_escape_leading_zero_0041",
+      "ok": true,
+      "source_sha256": "131d0228855beefe122017d777ac5f9fa3e9a2918897ae98bc045f411d77aca5"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "seven hex digits (max six)",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b313030303030307d22",
+      "literal_utf8": "\"u{1000000}\"",
+      "name": "neg_escape_too_many_digits",
+      "ok": true,
+      "source_sha256": "50b816c8e5983dc237b87b088c1f11b12554f65f2de6b96c2c3688ed965482a3"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "empty escape u{}",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b7d22",
+      "literal_utf8": "\"u{}\"",
+      "name": "neg_escape_empty_escape",
+      "ok": true,
+      "source_sha256": "98d32f7732f4c9701269f66b42e61a1f24e13fcf53501d39d5abc84c9a1b361d"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw u{ with no body or close",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b22",
+      "literal_utf8": "\"u{\"",
+      "name": "neg_escape_raw_trigger",
+      "ok": true,
+      "source_sha256": "5e616ae274b50d3ba48a689bbd8596ab6cc247389192e845a1ffe687f74bc5e3"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "missing } before the closing quote",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b323222",
+      "literal_utf8": "\"u{22\"",
+      "name": "neg_escape_missing_close",
+      "ok": true,
+      "source_sha256": "54139d9689e0df10fb9be2f6b5ae4d98610f724aabe3392614ff8dd56d3c88c1"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "missing } inside surrounding text",
+      "kind": "negative_fail_closed",
+      "literal_hex": "226120757b3232206222",
+      "literal_utf8": "\"a u{22 b\"",
+      "name": "neg_escape_missing_close_text",
+      "ok": true,
+      "source_sha256": "417084d191c8ca32fa20623bc8ebd8e49c544fc09574cacb490d622aece4c612"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "space before }",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b3232207d22",
+      "literal_utf8": "\"u{22 }\"",
+      "name": "neg_escape_space_in_hex",
+      "ok": true,
+      "source_sha256": "b2bfbf36641c2814c49f75a2767e86252a7ff87f7554f4aa3686f067476278a7"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "non-hex digit G",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b477d22",
+      "literal_utf8": "\"u{G}\"",
+      "name": "neg_escape_invalid_hex_G",
+      "ok": true,
+      "source_sha256": "bc0aac3ac6b4c6b06d1055230d49225529384ba39abac44579a0b2218873aa6f"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "non-hex digit z after a valid digit",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b327a7d22",
+      "literal_utf8": "\"u{2z}\"",
+      "name": "neg_escape_invalid_hex_z",
+      "ok": true,
+      "source_sha256": "14589931932e6ee9b4fae5a7ffb0c0249bc7dbad770650f998089a65388e5a5a"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "UTF-16 surrogate U+D800",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b443830307d22",
+      "literal_utf8": "\"u{D800}\"",
+      "name": "neg_escape_surrogate_D800",
+      "ok": true,
+      "source_sha256": "44af300d632a8e428b698c0e1dd3bc773b305d2ba589be742bdd268b5e101e1d"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "UTF-16 surrogate U+DFFF",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b444646467d22",
+      "literal_utf8": "\"u{DFFF}\"",
+      "name": "neg_escape_surrogate_DFFF",
+      "ok": true,
+      "source_sha256": "ec671990c6f84d07b68527f3aa86a3f809347d59e7fdf7736e185ef8afd7ac62"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "scalar 0x110000 above 0x10FFFF",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b3131303030307d22",
+      "literal_utf8": "\"u{110000}\"",
+      "name": "neg_escape_out_of_range_110000",
+      "ok": true,
+      "source_sha256": "16c87210de8d248c94ff308c7ddd6512f881c9ba9663f8f18ab3de9e9c7e0699"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "six digits above 0x10FFFF",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b4646464646467d22",
+      "literal_utf8": "\"u{FFFFFF}\"",
+      "name": "neg_escape_out_of_range_FFFFFF",
+      "ok": true,
+      "source_sha256": "f3b355ed609f1b7b2a2f1e022b0d984a0191e545ae2457984e6c78aa332b1b4e"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "five digits above 0x10FFFF",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22757b3146363030307d22",
+      "literal_utf8": "\"u{1F6000}\"",
+      "name": "neg_escape_out_of_range_1F6000",
+      "ok": true,
+      "source_sha256": "854ef702980e0d5a28481e88c0d4fbdf511c8fd2494f2400c8e089d1511727a0"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw tab 0x09 inside a literal",
+      "kind": "negative_fail_closed",
+      "literal_hex": "2261096222",
+      "literal_utf8": "\"a\tb\"",
+      "name": "neg_escape_raw_tab",
+      "ok": true,
+      "source_sha256": "9334da928139aea55dfeaa49e541ad3e7c75754d24fbc711f95a676c4dc022e6"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw DEL 0x7F inside a literal",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22617f6222",
+      "literal_utf8": "\"a\u007fb\"",
+      "name": "neg_escape_raw_del",
+      "ok": true,
+      "source_sha256": "95269a5f681b39e5b61f345cd4abe2997961a50866c953622ebc10e66b25b883"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw non-ASCII UTF-8 bytes inside a literal",
+      "kind": "negative_fail_closed",
+      "literal_hex": "2261c3a96222",
+      "literal_utf8": "\"a\u00e9b\"",
+      "name": "neg_escape_raw_non_ascii",
+      "ok": true,
+      "source_sha256": "6c7e0b9cd5f38fb140fab977c8cfb8ee6d4b0f55404f76a63dda4f295ffd49f2"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw newline inside a literal",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22610a6222",
+      "literal_utf8": "\"a\nb\"",
+      "name": "neg_escape_raw_newline",
+      "ok": true,
+      "source_sha256": "2b21c37b07896246661786f851c7284c35ed417dbe0e5e0e93ecca2ea7af0224"
+    },
+    {
+      "artifact_absent": true,
+      "compile_exit": 1,
+      "description": "raw carriage return inside a literal",
+      "kind": "negative_fail_closed",
+      "literal_hex": "22610d6222",
+      "literal_utf8": "\"a\rb\"",
+      "name": "neg_escape_raw_cr",
+      "ok": true,
+      "source_sha256": "1104b9bf82db9ea220560b81b76b946a8d7e1c348c3393e787836ce3fb360aa3"
+    },
+    {
+      "bytes": 16640,
+      "compile_exit": 0,
+      "expected_bytes": 16640,
+      "expected_sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "kind": "narrow_byte_identity",
+      "name": "ret42",
+      "ok": true,
+      "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "source": "tests/selfcontained/option_a/ret42.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "kind": "narrow_byte_identity",
+      "name": "hello_write",
+      "ok": true,
+      "sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "source": "tests/selfcontained/programs/hello_write.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1",
+      "kind": "narrow_byte_identity",
+      "name": "argv_fs",
+      "ok": true,
+      "sha256": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1",
+      "source": "tests/selfcontained/option_a/argv_fs.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "kind": "narrow_byte_identity",
+      "name": "text_concat",
+      "ok": true,
+      "sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e",
+      "source": "tests/selfcontained/programs/text_concat.themis"
+    },
+    {
+      "bytes": 1064960,
+      "compile_exit": 0,
+      "expected_bytes": 1064960,
+      "expected_sha256": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83",
+      "kind": "narrow_byte_identity",
+      "name": "call_record_arg",
+      "ok": true,
+      "sha256": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83",
+      "source": "tests/selfcontained/option_a/call_record_arg.themis"
+    }
+  ],
+  "failures": [],
+  "notes": "Malformed-escape negatives are generated in the work dir (one literal per source) and must fail closed with exit 1 and no artifact; the checked-in unterminated fixture is neg_string_unterminated.themis. The C1=C2=C3 fixed point, guarded RSS and the real option-a chain are validated separately (OPTION-A.md section 34). Candidate/experimental subset only; release_evidence remains false.",
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.option_a_s31_results.v1",
+  "slice": "S31 spec-conformant u{HEX} text literal escapes (DR-LDS-O03: uppercase hex, 1-6 digits, no leading zeros, scalar 0..10FFFF non-surrogate, UTF-8 bytes; backslash literal, no backslash escapes; malformed/raw -> fail closed) + narrow byte-identity; candidate/experimental subset only"
+}

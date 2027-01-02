@@ -151,10 +151,10 @@ def main() -> int:
         ],
         "limits": [
             "C0' is a stage0/clang-built seed executable, linked with libSystem; it is not a Tier A0 artifact and its chain audit is non-gating",
-            "C0' is the allowed seed only to produce C1; C1/C2/C3 are the self-contained S30 candidate artifacts (C1 = C2 = C3 = 4,767,744 B, SHA-256 d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0; real option-a full chain PASS, evidence option-a-candidate-chain, release_evidence=false)",
-            "C1 is an Option A subset compiler only: not the full Themis V1 language or toolchain; A-0 string escapes are now supported, and some constructs remain out of scope; C0' emits Tier A0 targets with no LC_LOAD_DYLIB and no undefined symbols",
-            "S30 guarded RSS: C0'->C1 cap 2560 MiB exit 0 peak 2,755,330,048 B/8.34 s (tight; ~2.6% over nominal cap between watchdog samples, no cap kill), C1->C2 cap 3072 MiB exit 0 1,236,156,416 B/3.39 s, C2->C3 cap 3072 MiB exit 0 1,226,850,304 B/2.98 s; wide bump heap reserves 2 GB and now falls back to mmap pages on exhaustion, exiting 1 cleanly if the fallback mmap fails",
-            "release_evidence is false: S30 external/third-party sign-off (R7) and clean-VM/hidden-dependency closure (R8) remain pending; default hardware policy is 85% but actual usage must stay far lower",
+            "C0' is the allowed seed only to produce C1; C1/C2/C3 are the self-contained S31 candidate artifacts (C1 = C2 = C3 = 4,767,744 B, SHA-256 ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db; real option-a full chain PASS, evidence option-a-candidate-chain, release_evidence=false)",
+            "C1 is an Option A subset compiler only: not the full Themis V1 language or toolchain; S31 text-literal escapes are spec-conformant u{HEX} (DR-LDS-O03: uppercase hex, 1-6 digits, no leading zeros, scalar 0..10FFFF non-surrogate, UTF-8; backslash is an ordinary byte, no backslash escapes; malformed/raw escapes and raw control/DEL/non-ASCII bytes fail closed with exit 1 and no artifact, no diagnostics registry), and some constructs remain out of scope; the rich selfhost/compiler.themis is not compiled by C1; C0' emits Tier A0 targets with no LC_LOAD_DYLIB and no undefined symbols",
+            "S31 guarded RSS: C0'->C1 cap 2560 MiB exit 0 peak 2,126,938,112 B/7.95 s (under the cap this run; S30 measured a sampler-missed 2,755,330,048 B over-cap peak, so keep margin), C1->C2 cap 3072 MiB exit 0 1,210,499,072 B/3.37 s, C2->C3 cap 3072 MiB exit 0 1,237,286,912 B/3.16 s; wide bump heap reserves 2 GB and falls back to mmap pages on exhaustion, exiting 1 cleanly if the fallback mmap fails; swap unchanged during measured runs",
+            "release_evidence is false: S31 external/third-party sign-off (R7) and clean-VM/hidden-dependency closure (R8) remain pending; default hardware policy is 85% but actual usage must stay far lower",
         ],
         "steps": steps,
     }
