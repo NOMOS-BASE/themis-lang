@@ -4,6 +4,7 @@ docs_dir: _site_src
 
 theme:
   name: material
+  custom_dir: overrides
   logo: brand/assets/icons/themis-orbit-icon-badge.svg
   favicon: brand/assets/icons/favicon/favicon.ico
   palette:

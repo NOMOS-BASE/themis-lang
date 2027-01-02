@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{#
+  Cloudflare AI Search widgets backed by the public endpoint
+  https://ai.themislang.dev/ (see AI Search > Settings > Public Endpoint).
+
+  - search-modal-snippet opens with Ctrl/Cmd+K and searches the indexed site.
+  - chat-bubble-snippet answers questions from the indexed site content.
+
+  Material's built-in offline search (F, S, /) stays enabled.
+#}
+{% block scripts %}
+  {{ super() }}
+  <script type="module"
+    src="https://ai.themislang.dev/assets/v0.0.43/search-snippet.es.js"></script>
+  <search-modal-snippet
+    api-url="https://ai.themislang.dev/"
+    shortcut="k"
+    placeholder="Search the Themis documentation..."
+    theme="light"
+    style="--search-snippet-primary-color: #4051b5;"
+  ></search-modal-snippet>
+  <chat-bubble-snippet
+    api-url="https://ai.themislang.dev/"
+    theme="light"
+    style="--search-snippet-primary-color: #4051b5;"
+  ></chat-bubble-snippet>
+{% endblock %}
