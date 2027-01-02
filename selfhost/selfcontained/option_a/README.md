@@ -422,3 +422,18 @@ stride 3728 (16+263*3728=980,480 <= 980,992); C0' 1,113,728 B sha256
 of functions after fid130 (emit16k_cd/emit_big_cd) not yet measured; next
 failure to isolate with the batch marker. Bump-heap and string escapes
 remain. S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.
+
+## S17: ext helper table split + batch sizes (landed, partial)
+
+Batch marker after S16: emission stopped at fid171 after 172/263 functions;
+fid171 rt_ext_code = 7172 B (blocker), then g_binop_num 3544, g_call_bit
+2984, emit_image16k 2808, g_teq_emit 2732, g_hdr_param 2632, g_not 2612,
+g_hdr 2548, emit16k_cd 2292, g_ext_bl 1872, g_const 1704, g_rtab_parse 1644,
+rest <=1644. Split rt_ext_code's 97-word table into g_ext_c0..c3 (~24 words
+each) + g_ext_words (c4 of the four), renamed off rt_ so Text return loads
+x1; words identical. S 117,591 B / 2,133 lines / 267 fns; widestride 3664/267
+(16+267*3664=978,304 <= 980,992); C0' 1,114,080 B sha256
+`e688e7cca2b19abb713884d64422e61957ed4469f87ab439b726f98dc86aa2f1`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
+functions beyond fid171 unmeasured; bump-heap and string escapes remain.
+S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.

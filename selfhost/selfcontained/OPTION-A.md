@@ -854,7 +854,32 @@ Must not be reused as-is:
   argv_fs 33176c61...); results refreshed; check-docs 12/12. No C1/C2/C3
   claim.
 
-## 23. Open questions / risks
+
+## 23. S17 design notes (landed, partial slice)
+
+- Batch marker after S16: emission stopped at fid 171 after 172/263
+  functions. Measured sizes: fid171 rt_ext_code = 7172 B (blocker), then
+  fid131 g_binop_num 3544, fid126 g_call_bit 2984, fid50 emit_image16k 2808,
+  fid127 g_teq_emit 2732, fid103 g_hdr_param 2632, fid149 g_not 2612,
+  fid101 g_hdr 2548, fid51 emit16k_cd 2292, fid123 g_ext_bl 1872, fid120
+  g_const 1704, fid88 g_rtab_parse 1644 B; all <=1644 B otherwise.
+- Split rt_ext_code (97-word helper table) into four chunk helpers
+  g_ext_c0..c3 (~24 words each) plus g_ext_words calling c4 of them;
+  renamed off the rt_ prefix so the Text return loads x1 correctly (rt_*
+  stubs skip x1). Emitted words identical. S 117,591 B / 2,133 lines / 267
+  functions; widestride max 267 at stride 3664 (16+267*3664=978,304 <=
+  980,992). C0' 1,114,080 B sha256
+  `e688e7cca2b19abb713884d64422e61957ed4469f87ab439b726f98dc86aa2f1`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); sizes of functions after
+  fid171 are not yet measured; next batch marker run should show whether more
+  >3664 helpers or a construct fails. Bump-heap record allocation and string
+  escapes remain.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all target hashes unchanged; results refreshed;
+  check-docs 12/12. No C1/C2/C3 claim.
+
+## 24. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own
