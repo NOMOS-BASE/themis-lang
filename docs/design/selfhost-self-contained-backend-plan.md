@@ -231,8 +231,10 @@ tool (`nm -u` empty). **No C1/C2/C3 fixed point is claimed.**
    TIR. A failure-position diagnostic scan is the next slice; expected
    remaining syntax gaps are additional `match`/Option shapes, `while`/loops,
    and any record/`and`/`or` corner case the scan reports.
-2. Backend capacity/layout: the compiler source has 273 functions, 1,765
-   blocks, 36 blocks in one function and 1.59 MB of stage0 TIR. The current
+2. Backend capacity/layout: the current compiler source (167,498 B combined
+   source) has 377 functions, 2,559 blocks, 46 blocks in one function, 14 record
+   declarations, max 14 parameters and 3,012,388 B of stage0 TIR (independently
+   reproduced by the audit stream). The current
    fixed layout (48,128 B code, 384 B/slot, 16 slots per function, 16 blocks
    per function, 500 value slots, 1 MiB input) allows at most 6 functions per
    target. Dynamic/variable-size code layout, a larger code region, more

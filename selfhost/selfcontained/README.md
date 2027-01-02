@@ -173,8 +173,11 @@ slice:
 - 48,128 B code area with a fixed 384 B slot per block and 16 slots reserved
   per function → at most **6 functions** per target and **16 blocks per
   function**; **384 B per basic block**. The compiler source has **273
-  functions**, **1,765 blocks**, **36 blocks in one function**, and 1,594,142 B
-  of stage0 TIR (`/tmp` measurement on the combined source, 167,498 B).
+  functions**, **2,559 blocks**, **46 blocks in one function**, **14 record
+  declarations** and **max 14 parameters**, with 3,012,388 B of stage0 TIR
+  (`themis-lower --json` on the current 167,498 B combined source; independently
+  reproduced by the audit stream). An earlier pre-records snapshot measured
+  fewer functions/blocks; these are the current-source figures.
 - Value slots: 500 x 16 B per frame (`x19+` state page plus 12 KiB frame).
 - Input buffer: 1 MiB source or TIR; string pool 16 KiB; no allocator free or
   reuse (records/interned Text use the bump allocator and are never reclaimed).
