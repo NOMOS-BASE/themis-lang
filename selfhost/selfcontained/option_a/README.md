@@ -8,7 +8,7 @@ S31 makes text-literal processing spec-conformant with DR-LDS-O03 /
 THEMIS-GRAMMAR-001: escapes are only `u{HEX}` (uppercase hex, 1 to 6 digits,
 no leading zeros, Unicode scalar 0..10FFFF non-surrogate) decoded to UTF-8
 bytes; printable ASCII 0x20..0x7E (backslash included) is literal; `u{22}` is
-a quote, `u{75}{{` is the literal `u{`; there are NO backslash escapes.
+a quote, `u{75}{` is the literal `u{`; there are NO backslash escapes.
 S30's `\n`, `\t`, `\r`, `\0`, `\"`, `\\` form was non-conformant and is
 corrected (backslash is an ordinary byte; `"\u{22}"` -> 5C 22, `"\\"` ->
 5C 5C). Malformed/raw escapes and raw control/DEL/non-ASCII bytes inside a
@@ -622,7 +622,7 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   non-conformant with DR-LDS-O03 / THEMIS-GRAMMAR-001; S31 replaces them with
   `u{HEX}` (uppercase hex, 1-6 digits, no leading zeros, scalar 0..10FFFF
   non-surrogate) decoded to UTF-8 bytes. Printable ASCII 0x20..0x7E (backslash
-  included) is literal, `u{22}` is a quote, `u{75}{{` is `u{`, and there are
+  included) is literal, `u{22}` is a quote, `u{75}{` is `u{`, and there are
   no backslash escapes. `selfhost/compiler.themis` relies on this for JSON
   escaping (`"\u{22}"` -> backslash+quote, `"\\"` -> two backslashes) but is
   not compiled by C1 (scale/exports/unsupported limits); no such claim is made.

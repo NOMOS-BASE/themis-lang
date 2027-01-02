@@ -1,48 +1,61 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
-**Status (current, S30 candidate):** the **Option A C1 subset compiler** is an
-**experimental / candidate** artifact; `release_evidence` is **false**. S30 adds
-A-0 string escapes (`\n`, `\t`, `\r`, `\0`, `\"`, `\\`) in the G
-scanner/pool and emitter (unrecognized backslash pairs stay literal; sources
-without escapes keep byte-identical targets) and wide bump-heap exhaustion
-safety: every wide bump site (record literal, `byte_text`, `rt_concat_code_wide`)
+**Status (current, S31 candidate):** the **Option A C1 subset compiler** is an
+**experimental / candidate** artifact; `release_evidence` is **false**. S31
+makes text-literal escapes conform to DR-LDS-O03 / THEMIS-GRAMMAR-001:
+`u{HEX}` (uppercase hex, 1-6 digits, no leading zeros, Unicode scalar
+0..10FFFF non-surrogate) decodes to 1-4 UTF-8 bytes; printable ASCII
+0x20..0x7E is literal, `u{22}` is a quote, `u{75}{` is `u{`; **backslash is an
+ordinary content byte and there are no backslash escapes** (S30's initial
+`\n`/`\t`/`\r`/`\0`/`\"`/`\\` form was non-conformant and is corrected; see
+§33 banner and §34). Raw `u{`, malformed escapes and raw control/DEL/non-ASCII
+bytes fail closed (exit 1, no artifact; no diagnostics registry). Escape-free
+targets are byte-identical. S30's wide bump-heap exhaustion safety remains:
+every wide bump site (record literal, `byte_text`, `rt_concat_code_wide`)
 checks `pointer+size <= x21` before committing x20, falls back to per-allocation
 mmap pages on overflow, and fails closed with `exit(1)` when the fallback mmap
 fails (raw Darwin syscalls signal errors with the carry flag, so helpers branch
 `b.cs` immediately after `svc`); the 2 GB heap-reserve mmap is guarded the same
-way (failure sets x20=x21=0 so all allocations fall back). Function padding now
+way (failure sets x20=x21=0 so all allocations fall back). Function padding
 uses `g_zeros_fast` (same zero bytes, fewer seed-allocator pages). C0' is
-stage0/clang-built `1,313,360 B`, SHA-256
-`ec5aa3d4543afab9b86d1a2034419e4f33512c548d6793c105e8f2ad898fe78e`;
-S is `131,313 B / 2,292 lines / 280 functions`, source SHA-256
-`3630eb67950918032364e718d87a360cfca1930b04bc3b502e63184621595a6d`.
+stage0/clang-built `1,329,872 B`, SHA-256
+`3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`;
+S is `133,096 B / 2,304 lines / 280 functions`, source SHA-256
+`52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`.
 C0' compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256
-`d93eb97f4f70ae57a3d4267883120aa2443da1e444922df806261e93472f54e0`**;
+`ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`**;
 the real `option-a` full chain reports `RESULT: PASS`, `CHAIN: complete=True
 fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
 release_evidence=False)`; C1/C2/C3 pass Tier A0 audit (0 findings, 0 dylibs,
 0 undefined symbols, 0 errors, codesign strict, tamper killed `-9`). Guarded
-RSS (`themis-run --memory-metric rss`): C0'->C1 cap 2560 MiB, exit 0, child
-peak RSS **2,755,330,048 B / 8.34 s**, free 52->51%, watchdog not triggered
-(peak is ~2.6% above the nominal cap between watchdog samples; the O(n^2)
-page-granular seed allocator keeps C0'->C1 tight); C1->C2 cap 3072 MiB, exit 0,
-RSS **1,236,156,416 B / 3.39 s**, free 57->57%; C2->C3 cap 3072 MiB, exit 0,
-RSS **1,226,850,304 B / 2.98 s**, free 57->58%; swap unchanged at 2702.88 MB
-across the measured runs. S30 runner 13/13 (escapes + narrow byte-identity +
-synthetic 16-byte-heap record/byte_text/concat probes + init/alloc/concat
-mmap-failure fail-closed probes); S2-S8/S11 suites green
-(5/17/23/16/18/21/20/14). The S28 independent audits remain at commits
-`7433c64f` and `60f0727a`; S30 has not yet had external/third-party sign-off
-(R7 partial) and clean-VM/hidden-dependency closure (R8) remains pending.
-Release set 0.8.0 (`8b323e84`) records the S28 candidate; this S30 work is a
-post-0.8.0 candidate slice.
+RSS (`themis-run --memory-metric rss`, serial, `--resource-report`):
+C0'->C1 cap 2560 MiB, exit 0, child peak RSS **2,126,938,112 B / 7.95 s**,
+free 53->48%, watchdog not triggered; C1->C2 cap 3072 MiB, exit 0, RSS
+**1,210,499,072 B / 3.37 s**, free 48->49%; C2->C3 cap 3072 MiB, exit 0, RSS
+**1,237,286,912 B / 3.16 s**, free 48->48%; swap unchanged across the runs.
+The C0'->C1 RSS margin is still tight (S30 observed a 2,755,330,048 B natural
+peak between watchdog samples with the 2560 MiB cap; no cap kill there, but
+the sampler missed it). S31 runner 34/34 (3 positives, 26 fail-closed
+negatives, 5 narrow hash pins); S30 runner 13/13 (16-byte-heap
+record/byte_text/concat probes + init/alloc/concat mmap-failure probes);
+S2-S8/S11 suites green (5/17/23/16/18/21/20/14). The S28 independent audits
+remain at commits `7433c64f` and `60f0727a`; S31 has not yet had
+external/third-party sign-off (R7 partial) and clean-VM/hidden-dependency
+closure (R8) remains pending. Release set 0.8.0 (`8b323e84`) records the S28
+candidate; S29/S30/S31 work is a post-0.8.0 candidate series. Release set
+0.9.0 records the S31 candidate.
 
 **Subset and limits:** C1 is a **subset** compiler only (Option A source
-subset exercised by S2-S28 and the audit fixtures); it is not the full Themis
-V1 language/toolchain and makes no full self-hosted V1 claim. C0' is a
-stage0/clang seed allowed only to produce C1 and is non-gating (5 expected seed
-findings). Clean-VM, external sign-off, bump-heap fallback and string escapes
-remain open; no clean-VM, production or stable release is claimed.
+subset exercised by S2-S31 and the audit fixtures); it is not the full Themis
+V1 language/toolchain and makes no full self-hosted V1 claim. The rich
+`selfhost/compiler.themis` (404,716 B / 6,242 lines / 858 `fn` declarations) is
+**not** compiled by C1 and no such claim is made; see
+[`option-a-full-compiler-gap.md`](../../docs/design/option-a-full-compiler-gap.md)
+for the gap analysis and S32-S36 roadmap. C0' is a stage0/clang seed allowed
+only to produce C1 and is non-gating (5 expected seed findings). C0'->C1 RSS
+margin, unreclaimed fallback mmaps, unchecked narrow record/`byte_text`/`rt_alloc`
+inline mmap, clean-VM and external sign-off remain open; no clean-VM, production
+or stable release is claimed.
 
 **History:** S1-S25 slices are recorded in the sections below; early status
 paragraphs in those sections describe their slice state and are history. The
