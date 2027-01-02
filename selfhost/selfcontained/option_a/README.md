@@ -533,3 +533,12 @@ segfault is in the text_concat/concat-helper path. No code change this
 slice; S/C0'/C1 unchanged from S24. Next: compare rt_text_concat vs
 text_concat, inspect g_concat_go BL delta and concat-helper placement at
 hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
+
+
+## S28 status (candidate chain PASS)
+
+- C0' 1,180,544 B sha256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`; S 122,507 B / 2,203 lines / 272 functions.
+- Fixes: `g_if_build` loads a bare Bool condition before `cbz` (branch bases shifted +4); `g_emit_arg` large-slot Text fallback uses `add xk, sp, xk`; wide stride 16384/maxf 280, H=4,587,536, `__TEXT` 4,718,592, `__LINKEDIT` 49,152, target 4,767,744; `g_match_branch` split into two helpers.
+- C0' compiles S -> C1 4,767,744 B sha256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`; C1 -> C2 -> C3 byte-identical; Tier A0 audit PASS on C1/C2/C3; real `option-a` full chain PASS (`complete=True`, `fixed_point=True`, `option-a-candidate-chain`, `release_evidence: false`).
+- C1 compiles ret42/hello_write/text_concat in a stripped env to audited targets. ret42/hello_write/text_concat/call_record_arg targets unchanged; Bool-variable-if targets changed (argv_fs 695a235c..., match_slice 4294649e..., text_abi 42a6b34d..., match_if_expr 83a73311...).
+- Remaining: C1 compile-S peak RSS ~2.5-2.7 GB (O(n^2) code accumulation); bump-heap record allocation and string escapes; clean-VM and independent release audit. Candidate evidence only; C0' non-gating seed.

@@ -1118,3 +1118,12 @@ Verified wide geometry (all offsets in code/file bytes):
   Option A's C0' is the stage0-built compact compiler instead of this driver.
   The legacy C0 driver remains the reference for ext2 probes and small source
   fixtures only.
+
+
+## 31. S28 design notes (g_if/g_emit_arg fixes, 16 KiB wide geometry, chain PASS)
+
+- `g_if_build` now loads the Bool condition slot (`ldr x0,[cs.rv]`) before `cbz`; bare Bool variable conditions previously tested stale `x0`. `g_if_then` base = cond_off+8 and `g_if_else` es_start = cond_off+8+then_len+4 because the condition load adds 4 bytes before the cbz.
+- `g_emit_arg` large-slot Text fallback now emits `movz xk,#imm` + `add xk, sp, xk` (encoding 0x8B2063E0+k*0x10001), not `add xk, xzr, xk`; `g_match_branch`'s 0x3360-byte frame had Text arg slots beyond the 4094 ADD immediate range.
+- Wide geometry: stride 16384 / maxf 280; hbase 4,587,536; `__TEXT` 4,718,592; `__LINKEDIT` vmaddr 4,299,685,888 fileoff 4,718,592 vmsize/filesize 49,152; CD 36,963; SB 36,983; sig 49,152; 1,152 SHA pages; target 4,767,744. `__LINKEDIT` vmsize/filesize must be a multiple of 0x4000 (host page). `g_match_branch` split into `g_match_branch` + `g_match_branch_mid` to fit 16 KiB slots (g_fn_let 9,384 B fits).
+- C0' 1,180,544 B sha256 `53a9a77d228991c4cea07f91ee2b757f429b368e116061137a0f92ff91f2ad77`; S 122,507 B / 2,203 lines / 272 functions. C0' compile S -> C1 4,767,744 B sha256 `c695bc466ab57b6fd6eb513a447bc05ba18b2b492c7483952a846211e5f01613`; C1 -> C2 -> C3 byte-identical; Tier A0 audit PASS; real `option-a` full chain PASS (`option-a-candidate-chain`, `release_evidence: false`, `complete=True`, `fixed_point=True`). C1 emits ret42/hello_write/text_concat byte-identically to C0' in a stripped env; Bool-variable-if target bytes changed (argv_fs 695a235c..., match_slice 4294649e..., text_abi 42a6b34d..., match_if_expr 83a73311..., text_eq 27e52b88...).
+- Remaining: C1 compile-S peak RSS ~2.5-2.7 GB (O(n^2) code accumulation), bump-heap record allocation, string escapes; clean-VM and independent release audit still required. Candidate evidence only.
