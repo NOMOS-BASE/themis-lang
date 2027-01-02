@@ -39,8 +39,12 @@ registered diagnostics with spans. R6 supplies that layer.
 
 Non-claims:
 
-- R6.0-R6.5 and the bounded R6.6 slice below are implemented for the acceptance
-  corpus, not for the full V1 language. Passing the corpus with stage0 or with
+- R6.0-R6.5, the bounded R6.6 slices and the R6.7 slice below are implemented for
+  the acceptance corpus, not for the full V1 language. R6.7 is published in
+  THEMIS-SELFHOST-001 0.8.0; the clean canonical/workspace/corpus release records
+  are canonical 447/447 at `9830f5c` (`RESULTS` `6c64aa8`), workspace 16/16 at
+  `6c64aa8` (`RESULTS` `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS`
+  `20decc6`). Passing the corpus with stage0 or with
   the selfhost checker does not show full borrow, lifetime, effect, trait or
   coherence parity.
 - This note does not claim full V1 diagnostic parity. It defines the R6

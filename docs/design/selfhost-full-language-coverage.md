@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.7 checker acceptance, published in THEMIS-SELFHOST-001 version 0.7.0 (R1-R4 were 0.4.0 working records; R6.7 is a post-0.7.0 working slice). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2, including R6.7 exact parity on the marked 19-fixture subset and multi-module span parity (see §11A-§11D); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.7 checker acceptance, published in THEMIS-SELFHOST-001 version 0.8.0 (R1-R4 were 0.4.0 working records; R6.7 is published in 0.8.0). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2, including R6.7 exact parity on the marked 19-fixture subset and multi-module span parity (see §11A-§11D); clean records: canonical 447/447 at `9830f5c` (`RESULTS` `6c64aa8`), workspace 16/16 at `6c64aa8` (`RESULTS` `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS` `20decc6`). This is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
 **Date:** 2 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -699,9 +699,9 @@ section 6, but emitting a second artifact needs a launcher/driver change outside
 this task's scope). The stage0 Rust checker remains the oracle; no full V1
 self-hosting or full checker claim is made.
 
-## 11D. R6.7 slice: diagnostic parity, per-file spans and TIR span-table sidecar (post-0.7.0 working record, 2 January 2027)
+## 11D. R6.7 slice: diagnostic parity, per-file spans and TIR span-table sidecar (published in 0.8.0, 2 January 2027)
 
-**Scope landed (bounded slice after the published 0.7.0 content; version bump/release cut deferred to release docs):**
+**Scope landed and published in THEMIS-SELFHOST-001 0.8.0 (bounded R6.7 slice):**
 
 - **Stage0-shaped diagnostics.** `ck_diag_add` and `ck7_diag_rich` emit the
   stage0 fields `actual`, `category`, `code`, `constraints`, `expected`,
@@ -747,7 +747,7 @@ self-hosting or full checker claim is made.
   sidecars inside the existing self-compile/byte-identity checks (canonical
   count stays 447).
 
-**Evidence (dirty working tree; 2 January 2027):** typecheck corpus **81/81**
+**Evidence (R6.7 working-tree capture; 2 January 2027):** typecheck corpus **81/81**
 on stage0, stage1 and stage2 (16 positive, 65 negative; 5 built and ran, 11
 check-only; 19 exact-parity + 5 span-parity cases); full-language corpus
 **340/340**; canonical suite **447/447** (105 SB-0.1 + 340 corpus + 1 generator
@@ -768,10 +768,12 @@ stage1==stage2 TIR sha256
 `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`;
 self-compile sidecar 860 rows, 149,416 bytes sha256
 `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`
-(stage1==stage2 byte-identical). Tracked `tests/selfhost/RESULTS.*` and
-`tests/selfhost/corpus/RESULTS.*` retain the clean 0.6.0-release-set records;
-canonical/corpus were re-verified with `--no-write`. Generated binaries and
-sidecars are not committed.
+(stage1==stage2 byte-identical). Clean release records: canonical 447/447 at
+`9830f5c` (`RESULTS` committed `6c64aa8`), workspace 16/16 at `6c64aa8` (`RESULTS`
+committed `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS` committed
+`20decc6`); the tracked canonical/workspace/corpus records are those clean runs,
+while the R6.7 typecheck and sidecar runs remain a working-tree capture. Generated
+binaries and sidecars are not committed.
 
 **Declared limits of the R6.7 slice:** exact field/text/span parity covers the
 19 marked fixtures (10 codes) and exact span parity the 5 multi-module

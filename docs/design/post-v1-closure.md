@@ -968,3 +968,107 @@ gate, work package or decision record is created.
   `43649f0`; verification source `a46ea4c`; mutation `a46ea4c`; no blocking finding;
   limits declared); no pending audit addendum remains. No new release version
   beyond 0.6.0 is set; the next release version remains undecided.
+
+## 14. Post-0.6.0 release-set 0.7.0 status
+
+Release set 0.7.0 (2 January 2027) is a MINOR release-set milestone under
+[THEMIS-VERSION-001 §5.1](../../spec/compatibility/versioning-policy.md) and adds
+no gate, work package or decision record. The capability descriptions above remain
+the V1, post-V1 and earlier release-set record; this section is the bounded 0.7.0
+status and does not replace the 0.6.0 record in section 13 or the audit addenda.
+
+- **Selfhost 0.8.0 — R6.7 diagnostic parity and spans.** THEMIS-SELFHOST-001 moves
+  from 0.7.0 to 0.8.0 (`cb43d78`; spec `b08b89e`). Diagnostics carry stage0-shaped
+  fields and rendered text; exact diagnostic parity covers 19 marked fixtures
+  across 10 codes, and per-file multi-module spans are verified against stage0 for
+  5 span-parity negatives; the return-position match-arm mismatch code gap is
+  closed. The launcher adds `--span-table PATH` and the
+  `themis.selfhost_span_table.v1` function-span sidecar (860 rows, 149,416 bytes,
+  SHA-256 `e356442d...`; stage1==stage2; TIR unchanged); the worker stack is
+  128 MiB. Typecheck corpus 81/81 (16 positive, 65 negative; 37 codes; 7
+  multi-module; 5 built+ran, 11 check-only); Option A 7 fragments, 404,716 bytes,
+  SHA-256 `145363b0...`; fixed point TIR `aea6d736...` (26,397,790 bytes) and
+  object `581d83e0...` (15,025,832 bytes). Clean records: canonical 447/447 at
+  `9830f5c` (`RESULTS` `6c64aa8`), workspace 16/16 at `6c64aa8` (`RESULTS`
+  `1daf7a2`), corpus 340/340 at `1daf7a2` (`RESULTS` `20decc6`). Limits: exact
+  parity is scoped to the 19 marked fixtures/10 codes and the remaining 62 cases
+  keep default fields/code/category/registry/span-presence checks; diagnostic
+  order is not sorted; the sidecar maps functions only (`fn`..`end`), not blocks,
+  instructions, declarations, exports, runtime checks, ECMA-426 lines or DWARF.
+  `COH-GEN-OVERLAP`, mono caps/const budgets, forward nominal declarations,
+  multi-module interface/import resolution and full checker acceptance on the
+  compiler source remain open; no full V1 self-hosting claim; stage0 is the seed.
+- **R9 C0 extended source-subset compiler.** `b15b8fd` adds an opt-in extended
+  TIR/codegen subset for records, `div`/`rem`, boolean and bitwise operators,
+  `Text` byte/slice operations and observed `Option` match forms, with 12,288-byte
+  frames and extended argument/result ABI. `run_source_test.py` records 22 cases
+  (21 audited targets + fail-closed `unsupported_while`), 22 audited artifacts
+  including chain C1, and 0 source findings; C0→C1 compile/audit passes (C1 is the
+  hello app), `--compile-only` is partial (`complete=false`) and the full chain
+  exits 1 at C1→C2 `COMPILE-FAIL`. The current compiler source (377 functions,
+  2,559 blocks, max 46 blocks, 3,012,388 bytes TIR, 167,498 bytes combined source)
+  exceeds the front-end and 6-function/16-block backend caps. No C1/C2/C3 fixed
+  point, clean-env compiler self-compile or clean VM; R9.0–R9.7 unimplemented.
+- **THEMIS-PKG-001 0.2.1 and consumer build-record verification.** `ded2715`
+  publishes the PATCH: `themis-pkg verify-build-record` recomputes `record_hash`,
+  manifest/lock, module table, graph/interfaces, plan, TIR hashes and hashes
+  existing artifact/object/plan/TIR evidence without rebuilding or network; new
+  `PKG-ERR-BUILD-RECORD` and `PKG-VERIFY-01`; the TIR hash record correction
+  distinguishes TIR canonical-form 0.0.9/0.0.10 SHA-256 records from D-01 digest
+  records. Packages 81/81 (7 build-record + 8 verification cases), `themis-pkg`
+  59 crate tests, 12 seed records/68 probes; manifest 1.0/1.1 and module-table and
+  build-record record kinds unchanged. Limits: the verifier hashes existing
+  artifacts only, does not rebuild or attest toolchain identity, and two-build
+  reproducibility is a consumer procedure; the record is an unsigned sidecar.
+- **Import external enum references and layout witnesses.** `948885d` uses the real
+  external `module_id` enum type form when the imported enum name is unique and
+  collision-free, with a validated local layout witness and prefixed fallback on
+  collision; tampered/removed witnesses are rejected and hand-written external
+  enum TIR without a witness fails `LLVM-E-ABI`. Imports 54/54 (13 positive, 37
+  negative, 1 TIR-build, 3 legacy); `themis-modules` 32 tests, `themis-llvm` lib
+  132 tests. Limits: external record-alias `module_id`, enum/record layout in
+  `module.imports`, third-module provider types, cross-module function values,
+  generic exports, traits/impls, `--lib --separate` and runtime loading remain
+  unimplemented; default merged, TIR 0.0.10/ABI 0.6.0 unchanged.
+- **Compiler build memory admission — task-66.** `b03468f`/`3cddde1` add
+  conservative parallel `--separate` admission (`32 MiB + 80*TIR bytes + 32*source
+  bytes` per module; capacity `memory_limit - driver_reserve`), deterministic
+  `RES-W-MEMORY-PRESSURE` on reduced concurrency and pre-clang
+  `RES-E-UNIT-TOO-LARGE` refusal. Runtime-perf 28/28; clean capture at `f83bf78`:
+  stage0 `--lib --tir` 22.307 s / 1,899,266,048 B RSS with unchanged outputs;
+  3-module jobs3/64MiB serializes with warning and identical outputs; 10-module
+  chain jobs8/256MiB 0.480 s vs 0.201 s (2.38x) with identical objects/executable;
+  2000-function module refused at 256MiB. Limits: link step and clang/linker
+  children are not sampled; RLIMIT/measured feedback remain R2/R3; timings are
+  non-normative.
+- **Network/TLS readiness — task-67.** `8faff0c`/`f83bf78` add `poll(2)` accept
+  readiness in 2 ms slices and `TCP_NODELAY` without ABI change (69 symbols) or
+  new capability. Network-perf 13/13: HTTP connection-per-request close
+  0.299→0.0142 s (21.0x; p50 2.95 ms→39 µs), TLS accept 0.632→0.270 s (2.34x),
+  TLS connection-per-request 0.235→0.120 s (1.95x), keep-alive 400 HTTP in
+  0.0138 s, four-worker TLS 1,075 handshakes/s. TLS session reuse is rejected and
+  disabled after a resumed session crossed a certificate rotation (`tls-rotate`:
+  first=5, second=-7); worker-blocking records a CPU task queued behind four
+  blocking workers. Host-runtime 152, `host_bindings` 13/13 tests, stdlib 367; the new design
+  record is [network-io-performance.md](network-io-performance.md). Limits:
+  blocking calls remain; TLS reuse disabled; non-blocking event loop design-only;
+  loopback timings non-normative.
+- **TCB, mutation and final verification.** TCB scope: the three design manifests
+  carry both refreshed LLVM `43d86024...` and TIR-OPT `e3dd3eaa...` (8-file)
+  digests; `spec/preservation/tcb-manifest.development.json` carries the refreshed
+  LLVM digest but keeps `TCB-TIR-OPT` pending/uncovered with no digest, and the spec
+  seed staging/production manifests omit the bound entries; preservation 22/22;
+  native 147/147 with 65 executable pins refreshed at `654a271` and non-executable
+  hashes unchanged. E14 mutation is clean at measured revision `20decc6`
+  (report commit `1c86268`): 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199, report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`.
+  Final release-engine evidence at `20decc6`: conformance
+  39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace --no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`;
+  `cargo fmt --all --check` is not clean on several new files (formatting residual
+  declared; no formatting-clean claim). Release set 0.7.0 is finalized; the
+  annotated tag `v0.7.0` and GitHub release are created by the maintainer after the
+  independent 0.7.0 audit addendum is appended. The independent 0.4.0, 0.5.0 and
+  0.6.0 audit addenda remain recorded in sections 10, 11 and 12 of
+  [post-v1-audit.md](post-v1-audit.md); the independent 0.7.0 audit addendum is
+  pending reviewer and is not claimed recorded at this commit; reviewer-dev appends
+  it after this release commit per the build-plan lead-update item. No new release
+  version beyond 0.7.0 is set; the next release version remains undecided.

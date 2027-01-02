@@ -5,6 +5,29 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
+Post-0.6.0 / release 0.7.0 note: this document remains the historical independent
+audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
+addendum in section 10, the independent 0.5.0 audit addendum in section 11 and the
+independent 0.6.0 audit addendum in section 12 (all recorded; no blocking finding;
+limits declared). Release set 0.7.0 (2 January 2027) is a MINOR release-set milestone
+that adds no gate; its increments are recorded in [CHANGELOG 0.7.0](../../CHANGELOG.md#070---2027-01-02),
+the [build plan](../plan/build-plan.md) 0.7.0 record and the [release notes](../releases/v0.7.0.md):
+selfhost 0.8.0 R6.7 diagnostic parity and function-span sidecar, R9 C0 extended
+source-subset compiler, THEMIS-PKG-001 0.2.1 consumer build-record verification,
+external enum references and layout witnesses in separate compilation, task-66
+compiler build memory admission, task-67 network/TLS readiness optimization and the
+TCB design-manifest refresh (LLVM digest `43d86024...`; TIR-OPT `e3dd3eaa...`). The
+earlier audit addenda do not cover those 0.7.0 increments. Release set 0.7.0 is final
+at this commit; the annotated tag `v0.7.0` and GitHub release are created by the
+maintainer after the independent 0.7.0 audit addendum is appended. The independent
+0.7.0 audit addendum is pending reviewer and is not yet recorded at this commit:
+reviewer-dev appends it to this file after the release commit and the lead replaces
+the build-plan lead-update line with the recorded confirmation. Final release-engine
+evidence at source revision `20decc6`: conformance 39 of 39 suites passed, 0 failed, 1054.1 s total; `cargo test --workspace
+--no-fail-fast` 2253 passed, 0 failed, 0 ignored across 176 test binaries at `9830f5c`; E14 mutation clean at `20decc6` (report
+commit `1c86268`; 129 generated, 129 killed, 0 survived, 0 equivalent; 125/125 declared rules; 278008 ms: verifier 109994, TCTL 99783, claim mapping 68199; report SHA-256 `9c3769698672474f5a7e0d36e9e1b36087550af0e3f1e48da37ff078f0102256`); `cargo fmt --all
+--check` is not clean on several new files (formatting residual declared).
+
 Post-0.5.0 / release 0.6.0 note: this document remains the historical independent
 audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
 addendum in section 10 and the independent 0.5.0 audit addendum in section 11 (both

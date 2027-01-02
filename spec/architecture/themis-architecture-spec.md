@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1
 **Date:** 29 December 2026
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -841,3 +841,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.4.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.4.0; version header aligned to 0.4.0; the additive post-0.3.0 increments (ABI 0.6.0 with 69 host runtime symbols, TIR schema 0.0.10 published (54 instruction kinds; 50 positive + 46 negative = 96 fixture files; no-import V1 emission stays 0.0.9), registry 0.1.2 and distributed 0.1.3, selfhost 0.5.0 working record) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
 | 0.5.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; the additive post-0.4.0 increments (package-aware build driver and `themis.build_plan.v2`, R9 syscall target runtime and Themis-owned driver, runtime R3 memory accounting, optimized host-runtime archive, selfhost 0.6.0 with R6.6 and refreshed TCB manifests) are recorded without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
 | 0.6.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.6.0; version header aligned to 0.6.0; records the additive post-0.5.0 increments (selfhost 0.7.0 R6.6 continuation, R9 C0 source-subset compiler CLI and compile-only chain, Stage A report-only auto-parallel analysis, `themis.package_build_record.v1` and THEMIS-PKG-001 0.2.0, THEMIS-DIST-001 0.1.4 adaptive exec poll, task-56 compiler build performance and refreshed TCB manifests) without changing any V1 architecture rule, decision value or gate condition. | THEMIS-ARCH-LANG-001 |
+| 0.7.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.7.0; version header aligned to 0.7.0; records the additive post-0.6.0 increments (selfhost 0.8.0 R6.7 diagnostic parity and function-span sidecar, R9 C0 extended source-subset compiler, THEMIS-PKG-001 0.2.1 consumer build-record verification and TIR hash record correction, external enum references/layout witnesses, task-66 parallel build memory admission, task-67 network/TLS readiness optimization and refreshed TCB manifests) without changing any V1 architecture rule, decision value or gate condition; the independent 0.7.0 audit addendum is pending reviewer at this commit. | THEMIS-ARCH-LANG-001 |
