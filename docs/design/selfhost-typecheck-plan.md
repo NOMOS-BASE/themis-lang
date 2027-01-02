@@ -9,7 +9,14 @@ diagnostic parity for 19 marked fixtures covering 10 codes, per-file multi-modul
 span mapping, and a selfhost TIR function-span sidecar) are implemented in
 `selfhost/compiler.themis` (sources under `selfhost/src`, fragment
 `55_r66_traits.themis`) and pass the 81-case typecheck corpus (81/81 on stage0 and
-on stage1/stage2 selfhost checkers) plus the R6+Option A fixed point. This is not a
+on stage1/stage2 selfhost checkers) plus the R6+Option A fixed point. S38 Patch A
+(commit `8536f7a4`, `selfhost/src/50_checker.themis`) fixes rich `check_program`
+safety on malformed input: `examples/invalid.themis` ->
+`SYN-EXPECTED-TOKEN`, `neg_string_unterminated.themis` ->
+`SYN-UNTERMINATED-STRING`, `ret @` -> `SYN-DISALLOWED-TOKEN`, `ret =` ->
+`SYN-EXPECTED-EXPR`, with clean JSON exit 0 and no SIGSEGV; `compile_program` and
+valid-module TIR are unchanged and the 81/81 corpus expectations are unchanged.
+This is not a
 full checker claim: `COH-GEN-OVERLAP` (generation reload), monomorphization caps,
 const-evaluation diagnostics, forward declaration order for nominal types, full
 diagnostic-text/exact-span parity for the remaining diagnostics, and
@@ -41,10 +48,15 @@ Non-claims:
 
 - R6.0-R6.5, the bounded R6.6 slices and the R6.7 slice below are implemented for
   the acceptance corpus, not for the full V1 language. R6.7 is published in
-  THEMIS-SELFHOST-001 0.8.0; the clean canonical/workspace/corpus release records
-  are canonical 447/447 at `9830f5c` (`RESULTS` `6c64aa8`), workspace 16/16 at
-  `6c64aa8` (`RESULTS` `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS`
-  `20decc6`). Passing the corpus with stage0 or with
+  THEMIS-SELFHOST-001 0.8.0; the current S38 Patch A clean records are canonical
+  447/447 at `8536f7a4` (`RESULTS` `27b7f361`), workspace 16/16 at `400394e4`
+  (`RESULTS` `c06713de`) and corpus 340/340 at `3fe125aa` (`RESULTS` `0afbae6f`);
+  the pre-Patch-A 0.7.0 records (canonical `9830f5c`/`6c64aa8`, workspace
+  `6c64aa8`/`1daf7a2`, corpus `1daf7a2`/`20decc6`) remain history. S38's
+  typecheck-corpus rerun with the new stage1 (sha256 `7c512a9c...`) and stage2
+  (sha256 `a58cb30b...`) checkers stays 81/81 on both with no manifest or
+  expectation change; the stage0 oracle record is byte-identical. Passing the
+  corpus with stage0 or with
   the selfhost checker does not show full borrow, lifetime, effect, trait or
   coherence parity.
 - This note does not claim full V1 diagnostic parity. It defines the R6
@@ -1217,3 +1229,4 @@ build design if adopted.
 | 0.2.0 | 2 January 2027 | R6.0-R6.5 implementation status recorded; R6.6 bounded slice added: generic function parameters/inference, trait/impl prescan, impl signature conformance, trait-bound checks, same-module overlap coherence with strict `impl special` ordering, multi-diagnostic accumulation; corpus extended from 40 to 59 cases (9 positive, 50 negative, 36 distinct codes); selfhost checker 59/59 on stage1 and stage2; `COH-ORPHAN`/`COH-GEN-OVERLAP`, method bodies, generic record/enum types, monomorphization/const budgets and TIR spans/source maps recorded as limits. |
 | 0.3.0 | 2 January 2027 | R6.6 continuation slice: multi-module source bundle mode with `COH-ORPHAN` and cross-module coherence/signature checks; trait/impl method-body checking; generic record/enum declarations, generic nominal type arguments, generic variant inference/pattern payload instantiation, generic impl bound matching; structural record field-unification fix; forced pattern/exhaustiveness accumulation matching stage0 on wrong-enum patterns. Corpus extended from 59 to 81 cases (16 positive, 65 negative, 37 distinct codes; 7 multi-module, 11 check-only positives); selfhost checker 81/81 on stage1 and stage2; `COH-GEN-OVERLAP`, monomorphization/const budgets, forward type declarations, match-arm diagnostic-code context gap, diagnostic-text/exact-span parity and TIR spans/source maps remain open. |
 | 0.4.0 | 2 January 2027 | R6.7 slice: stage0-shaped diagnostic fields/rendered text for all emitted diagnostics; exact diagnostic parity (fields, rendered text, seven-field spans) for 19 marked fixtures covering 10 codes; per-file `// @themis-file` marker bundle mapping giving exact spans for 5 multi-module negatives and runner-relative paths; duplicate bound-diagnostic fix and return-position match-arm mismatch code fix; selfhost `--span-table PATH` launcher flag with `themis.selfhost_span_table.v1` function-span sidecar (860 rows for compiler source, stage1==stage2, TIR byte-identical with/without flag), validator tool and suite validation; launcher worker stack 64→128 MiB. 81/81 typecheck corpus, 447/447 canonical and 340/340 corpus remain green; remaining limits: parity for other 62 cases, multi-diagnostic ordering, block/instruction/ECMA-426/DWARF source maps, `COH-GEN-OVERLAP`, mono/const budgets. |
+| 0.4.1 | 2 January 2027 | S38 Patch A checker-safety re-record (no plan or corpus-contract change): rich `check_program` now terminates on malformed input with clean SYN diagnostics (`examples/invalid.themis` -> `SYN-EXPECTED-TOKEN`, `neg_string_unterminated.themis` -> `SYN-UNTERMINATED-STRING`, `ret @` -> `SYN-DISALLOWED-TOKEN`, `ret =` -> `SYN-EXPECTED-EXPR`) instead of recursing; `compile_program` and valid-module TIR unchanged. Aggregate 406,185 B / 6,257 lines / 860 declarations sha256 `c2f1f595...`; current fixed point TIR `52484409...` (26,433,726 bytes) / object `437bbb17...` (15,058,168 bytes) / sidecar `d0d68caf...` (860 rows, 149,416 bytes); clean records canonical 447/447 at `8536f7a4` (`RESULTS` `27b7f361`), corpus 340/340 at `3fe125aa` (`RESULTS` `0afbae6f`), workspace 16/16 at `400394e4` (`RESULTS` `c06713de`); typecheck corpus remains 81/81 on stage0 and stage1/stage2. Pre-Patch-A legacy values (aggregate `145363b0...`, TIR `aea6d736...`, object `581d83e0...`, sidecar `e356442d...`) reproduce only the old source and remain history. |

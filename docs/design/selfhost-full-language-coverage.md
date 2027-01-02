@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.7 checker acceptance, published in THEMIS-SELFHOST-001 version 0.8.0 (R1-R4 were 0.4.0 working records; R6.7 is published in 0.8.0). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2, including R6.7 exact parity on the marked 19-fixture subset and multi-module span parity (see §11A-§11D); clean records: canonical 447/447 at `9830f5c` (`RESULTS` `6c64aa8`), workspace 16/16 at `6c64aa8` (`RESULTS` `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS` `20decc6`). This is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.7 checker acceptance, published in THEMIS-SELFHOST-001 version 0.8.0 (R1-R4 were 0.4.0 working records; R6.7 is published in 0.8.0). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2, including R6.7 exact parity on the marked 19-fixture subset and multi-module span parity (see §11A-§11D). Current S38 Patch A clean records: canonical 447/447 at `8536f7a4` (`RESULTS` `27b7f361`), workspace 16/16 at `400394e4` (`RESULTS` `c06713de`) and corpus 340/340 at `3fe125aa` (`RESULTS` `0afbae6f`); the pre-Patch-A 0.7.0 records (canonical `9830f5c`/`6c64aa8`, workspace `6c64aa8`/`1daf7a2`, corpus `1daf7a2`/`20decc6`) remain history in §11D and the release notes. This is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
 **Date:** 2 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -747,11 +747,52 @@ self-hosting or full checker claim is made.
   sidecars inside the existing self-compile/byte-identity checks (canonical
   count stays 447).
 
-**Evidence (R6.7 working-tree capture; 2 January 2027):** typecheck corpus **81/81**
-on stage0, stage1 and stage2 (16 positive, 65 negative; 5 built and ran, 11
-check-only; 19 exact-parity + 5 span-parity cases); full-language corpus
-**340/340**; canonical suite **447/447** (105 SB-0.1 + 340 corpus + 1 generator
-check + 1 gate) with `--memory-limit 3072 --jobs 2`; `check-docs` 12/12.
+**Evidence (S38 Patch A clean re-record; current, 2 January 2027):** S38 Patch A
+(commit `8536f7a4`, `selfhost/src/50_checker.themis` 113,621 B sha256
+`80c96fab...`) fixed rich `check_program` safety: `ck_stmts` progress guard,
+`ck_string` unterminated-string diagnostic without rewind, `ck_atom`
+unknown-token diagnostic plus advance 1, and `ck_let` missing-`=` diagnostic.
+`examples/invalid.themis` -> clean JSON `ok:false` `SYN-EXPECTED-TOKEN`;
+`tests/selfcontained/option_a/neg_string_unterminated.themis` ->
+`SYN-UNTERMINATED-STRING`; generated `ret @` -> `SYN-DISALLOWED-TOKEN`; `ret =` ->
+`SYN-EXPECTED-EXPR` (exit 0, no SIGSEGV). `compile_program` is unchanged
+(`ERROR: SYN`, exit 1, no output) and valid-module TIR is unchanged. Typecheck
+corpus **81/81** on stage0, stage1 and stage2 (16 positive, 65 negative; 5 built
+and ran, 11 check-only; 19 exact-parity + 5 span-parity cases; no manifest or
+expectation change); full-language corpus **340/340**; canonical suite
+**447/447** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate) with
+`--memory-limit 3072 --jobs 2`; `check-docs` 12/12. Option A aggregate
+`selfhost/compiler.themis` sha256
+`c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679` (406,185
+bytes / 6,257 lines / 860 declarations; seven fragments); stage1 binary sha256
+`7c512a9c4fea374ee2f0351fefc38ad1d3ab5103c2d4ab544096376718d49793`; stage2
+binary sha256
+`a58cb30b2413a99b5707ce586530dc2f8f8ca2aba4a4a96db88930e165568b83`;
+stage1==stage2 TIR sha256
+`524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f`
+(26,433,726 bytes; `tir-check` digest `227ced8d...`); stage2==stage3 object
+sha256 `437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877`
+(15,058,168 bytes); stage1 lowered TIR
+`7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41`
+(25,692,732 bytes); stage1 object
+`dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf`;
+self-compile sidecar 860 rows, 149,416 bytes sha256
+`d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453`
+(stage1==stage2 byte-identical; `check_span_sidecar.py` `ok: true`, 860 rows on
+both). Clean records: canonical 447/447 at `8536f7a4` (`RESULTS` committed
+`27b7f361`), workspace 16/16 at `400394e4` (`RESULTS` committed `c06713de`) and
+corpus 340/340 at `3fe125aa` (`RESULTS` committed `0afbae6f`). Clean S38 run
+conditions: canonical 358.54 s, stage1 self-compile peak RSS 1,913,847,808 B /
+29.627 s, runner max RSS 2,477,031,424 B, preflight free 62% / swap 1,414.06 MB
+/ load1 2.71; corpus 197.66 s, stage1 self-compile peak RSS 2,477,080,576 B /
+28.728 s, runner max RSS 2,477,096,960 B, preflight free 57% / swap 1,390.06 MB
+/ load1 3.14; workspace 77.25 s, max RSS 2,475,425,792 B, preflight free 59% /
+swap 1,390.06 MB / load1 3.51; swap never grew and no child was killed by a
+signal. The typecheck selfhost evidence was measured with the S38 stage1/stage2
+binaries built from the `8536f7a4` source (stage1 run at clean `c06713de`,
+stage2 at clean `3fe125aa`). Generated binaries and sidecars are not committed.
+
+**Pre-Patch-A 0.8.0 published evidence (history; old 404,716-byte source):**
 Option A aggregate `selfhost/compiler.themis` sha256
 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346` (404,716
 bytes; seven fragments); stage1 binary sha256
@@ -768,12 +809,11 @@ stage1==stage2 TIR sha256
 `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`;
 self-compile sidecar 860 rows, 149,416 bytes sha256
 `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`
-(stage1==stage2 byte-identical). Clean release records: canonical 447/447 at
+(stage1==stage2 byte-identical). Clean 0.7.0 records: canonical 447/447 at
 `9830f5c` (`RESULTS` committed `6c64aa8`), workspace 16/16 at `6c64aa8` (`RESULTS`
 committed `1daf7a2`) and corpus 340/340 at `1daf7a2` (`RESULTS` committed
-`20decc6`); the tracked canonical/workspace/corpus records are those clean runs,
-while the R6.7 typecheck and sidecar runs remain a working-tree capture. Generated
-binaries and sidecars are not committed.
+`20decc6`). The pre-Patch-A TIR `aea6d736...` reproduces only the old source;
+the S38 values above are the current measured records.
 
 **Declared limits of the R6.7 slice:** exact field/text/span parity covers the
 19 marked fixtures (10 codes) and exact span parity the 5 multi-module

@@ -50,6 +50,22 @@ exact parity for 19 marked fixtures covering 10 codes plus 5 multi-module span p
 function-span sidecar (`themis.selfhost_span_table.v1`; 860 rows for the compiler
 source, stage1==stage2, validated by `check_span_sidecar.py`); typecheck corpus
 **81/81**, canonical **447/447** and full-language corpus **340/340** remain green.
+S38 Patch A (`8536f7a4`) is a checker-safety fix recorded within version 0.8.0 (no
+version bump): rich `check_program` now terminates on malformed input with clean SYN
+diagnostics (`examples/invalid.themis` -> `SYN-EXPECTED-TOKEN`,
+`neg_string_unterminated.themis` -> `SYN-UNTERMINATED-STRING`, `ret @` ->
+`SYN-DISALLOWED-TOKEN`, `ret =` -> `SYN-EXPECTED-EXPR`; JSON exit 0, no SIGSEGV)
+instead of recursing; `compile_program` (`ERROR: SYN`, exit 1) and valid-module TIR
+are unchanged. The aggregate is now 406,185 bytes / 6,257 lines / 860 declarations
+sha256 `c2f1f595...`. Current clean records: canonical 447/447 at `8536f7a4`
+(`RESULTS` `27b7f361`), full-language corpus 340/340 at `3fe125aa` (`RESULTS`
+`0afbae6f`), workspace 16/16 at `400394e4` (`RESULTS` `c06713de`) and typecheck
+81/81 on stage0/stage1/stage2; current fixed point TIR `52484409...` (26,433,726
+bytes), object `437bbb17...` (15,058,168 bytes), sidecar `d0d68caf...` (149,416
+bytes, 860 rows). The pre-Patch-A 0.8.0 measurements (aggregate `145363b0...`,
+404,716 bytes; TIR `aea6d736...`, 26,397,790 bytes; object `581d83e0...`,
+15,025,832 bytes; sidecar `e356442d...`) remain the published R6.7 history and
+reproduce only the old source.
 Full V1 self-hosting, a full borrow/lifetime/effect/coherence checker, full
 diagnostic-text/exact-span parity for the remaining cases, and complete source maps
 remain outside this version (section 8 declared gaps). The plain-language
@@ -735,9 +751,9 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Bootstrap recursion budget | 4,000,000 frames in the compiler's own TIR metadata; default 1024 for emitted programs |
 | Stage tools | `themis-lower`, `themis-build`, `tir-check` (Rust, stage0) and `/usr/bin/clang` (macOS ARM64 link) |
 | Corpus | 9 SB-0.1 programs under `examples/` and `tests/selfhost/programs/` plus 31 positive (28 native executables + 3 libraries), 16 negative and 4 `negative_postv1` R1-R5 programs under `tests/selfhost/corpus/` (340 corpus checks); 81-case R6 typecheck corpus (16 positive, 65 negative; 37 distinct codes; 7 multi-module; 5 built+ran, 11 check-only positives; R6.7 adds 19 `parity: exact` fixtures covering 10 codes and 5 `span_parity` multi-module negatives); negative `examples/invalid.themis` |
-| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; canonical suite also validates stage1/stage2 `--span-table` sidecars inside the existing self-compile checks); full-language corpus **340/340**; workspace bridge **16/16**; R6 checker **81/81** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`; 19 exact-parity + 5 span-parity cases; 0.7.0 continuation evidence at `79a8e95`, R6.7 evidence at `cb43d78`). Clean 0.7.0 records: canonical 447/447 at `9830f5c543e49dfe1272edea46907fc02239dbc0` (`RESULTS` committed `6c64aa8`), workspace bridge 16/16 at `6c64aa8508908ef05c6eef267df72c22612d3807` (`RESULTS` committed `1daf7a2`), full-language corpus 340/340 at `1daf7a299bf9af43d373a4963581f7795c9cc732` (`RESULTS` committed `20decc6`) |
-| Option A aggregate | `selfhost/compiler.themis` generated from 7 `selfhost/src/` fragments (including `55_r66_traits.themis`) + `ORDER.txt` + `_template.themis`; `scripts/build_selfhost.py --check` ok; 404,716 bytes, sha256 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`; the 0.7.0 aggregate was 385,620 bytes sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`; the 0.6.0 aggregate was 369,295 bytes sha256 `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`; the pre-R6.6 aggregate was 321,855 bytes sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` |
-| Fixed point (current) | stage1==stage2 TIR sha256 `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` (26,397,790 bytes); stage2==stage3 object sha256 `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` (15,025,832 bytes); stage1 lowered TIR `7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c` (25,657,894 bytes); stage1 object `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`; R6.7 self-compile span sidecar 860 rows, 149,416 bytes sha256 `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c` (stage1==stage2 byte-identical); the 0.7.0 fixed point was TIR `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes) and object `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` (14,476,520 bytes); the 0.6.0 fixed point was TIR `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and object `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8` |
+| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; canonical suite also validates stage1/stage2 `--span-table` sidecars inside the existing self-compile checks); full-language corpus **340/340**; workspace bridge **16/16**; R6 checker **81/81** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`; 19 exact-parity + 5 span-parity cases; S38 stage1 binary sha256 `7c512a9c...`, stage2 `a58cb30b...`; 0.7.0 continuation evidence at `79a8e95`, R6.7 evidence at `cb43d78`). Current S38 Patch A clean records: canonical 447/447 at `8536f7a4a8938e895f3e9001cb9989f61b985b7b` (`RESULTS` committed `27b7f361`; 358.54 s; stage1 self-compile peak RSS 1,913,847,808 B / 29.627 s; runner max RSS 2,477,031,424 B; preflight free 62% / swap 1,414.06 MB / load1 2.71), workspace bridge 16/16 at `400394e4f70f82c59fadaff389039630ec464a55` (`RESULTS` committed `c06713de`; 77.25 s; max RSS 2,475,425,792 B; preflight free 59% / swap 1,390.06 MB / load1 3.51), full-language corpus 340/340 at `3fe125aad4cbd4e00e85a6f23886b7925b0afe6d` (`RESULTS` committed `0afbae6f`; 197.66 s; stage1 self-compile peak RSS 2,477,080,576 B / 28.728 s; runner max RSS 2,477,096,960 B; preflight free 57% / swap 1,390.06 MB / load1 3.14); swap never grew and no child was killed by a signal; the pre-Patch-A 0.7.0 records (canonical `9830f5c`/`RESULTS` `6c64aa8`, workspace `6c64aa8`/`RESULTS` `1daf7a2`, corpus `1daf7a2`/`RESULTS` `20decc6`) remain history |
+| Option A aggregate | `selfhost/compiler.themis` generated from 7 `selfhost/src/` fragments (including `55_r66_traits.themis`) + `ORDER.txt` + `_template.themis`; `scripts/build_selfhost.py --check` ok; current S38 Patch A aggregate 406,185 bytes / 6,257 lines / 860 declarations, sha256 `c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679`; the pre-Patch-A 0.8.0 aggregate was 404,716 bytes sha256 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`; the 0.7.0 aggregate was 385,620 bytes sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`; the 0.6.0 aggregate was 369,295 bytes sha256 `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`; the pre-R6.6 aggregate was 321,855 bytes sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` |
+| Fixed point (current) | S38 Patch A: stage1==stage2 TIR sha256 `524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f` (26,433,726 bytes; `tir-check` digest `227ced8d3a6f392ac9a7dff58f489dfebbaea57e3415b47cf8bf3d075121063d`); stage2==stage3 object sha256 `437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877` (15,058,168 bytes); stage1 lowered TIR `7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41` (25,692,732 bytes); stage1 object `dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf`; self-compile span sidecar 860 rows, 149,416 bytes sha256 `d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453` (stage1==stage2 byte-identical; `check_span_sidecar.py` `ok: true`, 860 rows on both); the pre-Patch-A 0.8.0 fixed point was TIR `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` (26,397,790 bytes), object `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f` (15,025,832 bytes), lowered TIR `7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1581c` (25,657,894 bytes), stage1 object `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`, sidecar `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c` (860 rows, 149,416 bytes), which reproduce only the old 404,716-byte aggregate; the 0.7.0 fixed point was TIR `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes) and object `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` (14,476,520 bytes); the 0.6.0 fixed point was TIR `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and object `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8` |
 | Design record | [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md) |
 | Coverage matrix | [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md) |
 | Decision records | DR-IDX-D34, DR-ARCH-D11 |
@@ -779,6 +795,15 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | 0.6.0 | 2 January 2027 | MINOR additive R6.6 slice and clean evidence record for release set 0.5.0: traits/impls/coherence and generic-inference acceptance (`55_r66_traits.themis`) with `COH-*`/`TYP-*` diagnostics; typecheck corpus grows from 40 to **59/59** (9 positive, 50 negative; 36 distinct codes; 5 built+run, 4 check-only) on stage1 and stage2; clean canonical **447/447** at `f9b935e` (`RESULTS` committed `0ae29f0`), full-language corpus **340/340** at `b4e198f` (`RESULTS` committed `87dc24e`) and workspace bridge **16/16** at `0ae29f0` (`RESULTS` committed `b4e198f`); 7-fragment Option A aggregate 369,295 bytes sha256 `7f3dba60...`; fixed point TIR `af024902...` (24,810,615 bytes) and object `dcbc015e...`; declared R6 limits (`COH-ORPHAN`, `COH-GEN-OVERLAP`, trait/impl method bodies, generic record/enum types, diagnostic-text/span parity and compiler-source checker acceptance remain open); no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 | 0.7.0 | 2 January 2027 | MINOR additive R6.6 continuation slice for the post-0.5.0 workstream (commit `79a8e95`): multi-module source bundle mode and `COH-ORPHAN`, cross-module `COH-OVERLAP` and `TYP-IMPL-SIGNATURE-MISMATCH`, trait/impl method-body checks, generic record/enum declarations and nominal type arguments with arity/instantiation, structural record field-unification fix, and force-appended pattern/exhaustiveness accumulation; typecheck corpus **81/81** (16 positive, 65 negative; 37 distinct codes; 7 multi-module; 5 built+run, 11 check-only) on stage0 and selfhost stage1 and stage2; 7-fragment Option A aggregate 385,620 bytes sha256 `368c66d8...`; fixed point stage1==stage2 TIR sha256 `4b6c87a6...` (25,480,539 bytes) and stage2==stage3 object sha256 `d14f5702...` (14,476,520 bytes); clean records: canonical **447/447** at `ab1bddb` (`RESULTS` committed `8c9c584`), full-language corpus **340/340** at `97067b4` (`RESULTS` committed `c9c4770`), workspace bridge **16/16** at `8c9c584` (`RESULTS` committed `97067b4`); declared limits (`COH-GEN-OVERLAP`, monomorphization caps and const-evaluation budgets, diagnostic text/exact spans, TIR spans/source maps, cross-module duplicate names/imports/interface tables, forward nominal declarations, match-arm context-dependent codes); 0.6.0 history retained; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 | 0.8.0 | 2 January 2027 | MINOR additive R6.7 slice (commit `cb43d78`): stage0-shaped diagnostic fields/rendered text; exact diagnostic parity for 19 marked fixtures covering 10 codes (all fields, related/remediation/subject, rendered text, seven-field spans) and seven-field span parity for the 5 multi-module negatives via `// @themis-file` marker spans; duplicate bound-diagnostic fix and return-position match-arm mismatch code fix; `--span-table PATH` compile-mode launcher option and `themis.selfhost_span_table.v1` function-span sidecar (860 rows for compiler source, 149,416 bytes sha256 `e356442d...`, stage1==stage2, TIR bytes unchanged; validator `check_span_sidecar.py` and canonical self-compile validation); worker stack 64→128 MiB; typecheck corpus **81/81** (16 positive, 65 negative; 37 codes; 7 multi-module; 5 built+ran, 11 check-only; 19 exact + 5 span parity), canonical **447/447**, full-language corpus **340/340** (clean 0.7.0 records: canonical at `9830f5c`/`RESULTS` `6c64aa8`, workspace at `6c64aa8`/`1daf7a2`, corpus at `1daf7a2`/`20decc6`); 7-fragment Option A aggregate 404,716 bytes sha256 `145363b0...`; fixed point stage1==stage2 TIR `aea6d736...` (26,397,790 bytes) and stage2==stage3 object `581d83e0...` (15,025,832 bytes); declared limits (parity fields default for remaining 62 cases, diagnostic array ordering, function-only sidecar not ABI `themis.span_table.v1`/no ECMA-426/DWARF/stage0 integration, `COH-GEN-OVERLAP`, monomorphization caps/const budgets, forward nominal declarations, multi-module duplicate names/imports/interface tables, full checker acceptance on compiler source); 0.7.0 and earlier history retained; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
+
+
+**Working re-record note (no version change):** S38 Patch A (`8536f7a4`) is recorded
+within version 0.8.0 as a checker-safety fix and clean re-record. It does not change
+the declared language, subset, stage protocol or corpus contract; it fixes rich
+`check_program` termination/diagnostics on malformed input and re-anchors the current
+evidence after the aggregate grew from 404,716 to 406,185 bytes. The pre-Patch-A 0.8.0
+measurements in the 0.8.0 row above remain the published R6.7 history; the current
+measured records are in section 7.1 and section 8.6.
 
 
 ## 8. R1, R2 and R3 full-language extension (published in versions 0.2.0 and 0.3.0)
@@ -1285,11 +1310,59 @@ record with the R6.7 slice. Section 8.5 retains the published 0.7.0 history and 
   and stage2 self-compiles and validates both sidecars inside the existing self-compile
   and TIR byte-identity checks (canonical check count stays 447).
 
-**Evidence (published in version 0.8.0; 2 January 2027; clean 0.7.0 records):** typecheck corpus **81/81** on stage0,
-stage1 and stage2 (16 positive, 65 negative; 5 built and ran, 11 check-only; 19 exact
-parity + 5 span parity); full-language corpus **340/340**; canonical suite **447/447**
-(105 SB-0.1 + 340 corpus + 1 generator check + 1 gate) with `--memory-limit 3072 --jobs 2`.
-Option A aggregate `selfhost/compiler.themis` sha256
+**Evidence (S38 Patch A clean re-record; current, 2 January 2027):** S38 Patch A
+(commit `8536f7a4`, `selfhost/src/50_checker.themis` 113,621 B sha256 `80c96fab...`)
+fixed rich `check_program` safety on malformed input: a `ck_stmts` progress guard,
+`ck_string` unterminated-string diagnostic plus advance past the line (no rewind),
+`ck_atom` unknown-token diagnostic plus advance 1, and `ck_let` missing-`=` diagnostic.
+`examples/invalid.themis` -> clean JSON `ok:false` `SYN-EXPECTED-TOKEN`;
+`tests/selfcontained/option_a/neg_string_unterminated.themis` ->
+`SYN-UNTERMINATED-STRING`; generated `ret @` -> `SYN-DISALLOWED-TOKEN`; `ret =` ->
+`SYN-EXPECTED-EXPR` (exit 0, no SIGSEGV). The S37 root cause was infinite `ck_stmts`
+recursion on the 8 MiB stack, not codegen. `compile_program` is unchanged
+(`ERROR: SYN`, exit 1, no output) and valid-module TIR is unchanged. Typecheck corpus
+**81/81** on stage0, stage1 and stage2 (16 positive, 65 negative; 5 built and ran, 11
+check-only; 19 exact parity + 5 span parity; no manifest or expectation change);
+full-language corpus **340/340**; canonical suite **447/447** (105 SB-0.1 + 340 corpus
++ 1 generator check + 1 gate) with `--memory-limit 3072 --jobs 2`. Current S38
+artifacts: Option A aggregate `selfhost/compiler.themis` sha256
+`c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679` (406,185 bytes /
+6,257 lines / 860 declarations; seven fragments); stage1 binary sha256
+`7c512a9c4fea374ee2f0351fefc38ad1d3ab5103c2d4ab544096376718d49793`; stage2 binary
+sha256 `a58cb30b2413a99b5707ce586530dc2f8f8ca2aba4a4a96db88930e165568b83`;
+stage1==stage2 TIR sha256
+`524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f` (26,433,726
+bytes; `tir-check` digest
+`227ced8d3a6f392ac9a7dff58f489dfebbaea57e3415b47cf8bf3d075121063d`);
+stage2==stage3 object sha256
+`437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877` (15,058,168
+bytes); stage1 lowered TIR
+`7989b7989d6f858f0cb605a1e79b28a9d0d553de52bafad069f845719c296b41` (25,692,732
+bytes); stage1 object
+`dda1c8a7f7e856f7c4859c2d2b8935ad37b142a1ef74fa9572eca7290d62dbdf`; self-compile
+span sidecar 860 rows, 149,416 bytes sha256
+`d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453`
+(stage1==stage2 byte-identical; `check_span_sidecar.py` `ok: true`, 860 rows on both).
+Clean records: canonical **447/447** at `8536f7a4` (`RESULTS` committed `27b7f361`),
+workspace bridge **16/16** at `400394e4` (`RESULTS` committed `c06713de`) and
+full-language corpus **340/340** at `3fe125aa` (`RESULTS` committed `0afbae6f`); the
+canonical/corpus/workspace records are clean-tree runs and the typecheck selfhost
+evidence was measured with the S38 stage1/stage2 binaries built from the `8536f7a4`
+source (stage1 run at clean `c06713de`, stage2 at clean `3fe125aa`). Clean S38 run
+conditions: canonical 358.54 s, stage1 self-compile peak RSS 1,913,847,808 B / 29.627 s,
+runner max RSS 2,477,031,424 B, preflight free 62% / swap 1,414.06 MB / load1 2.71;
+corpus 197.66 s, stage1 self-compile peak RSS 2,477,080,576 B / 28.728 s, runner max
+RSS 2,477,096,960 B, preflight free 57% / swap 1,390.06 MB / load1 3.14; workspace
+77.25 s, max RSS 2,475,425,792 B, preflight free 59% / swap 1,390.06 MB / load1 3.51;
+swap never grew and no child was killed by a signal. Generated binaries and sidecars
+are not committed; hashes identify the evidence run and are not a reproducible-build
+promise.
+
+**Pre-Patch-A 0.8.0 published evidence (history; old 404,716-byte source):** typecheck
+corpus **81/81** on stage0, stage1 and stage2 (16 positive, 65 negative; 5 built and
+ran, 11 check-only; 19 exact parity + 5 span parity); full-language corpus **340/340**;
+canonical suite **447/447** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate) with
+`--memory-limit 3072 --jobs 2`. Option A aggregate `selfhost/compiler.themis` sha256
 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346` (404,716 bytes; seven
 fragments); stage1 binary sha256
 `2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`; stage2 binary sha256
@@ -1302,15 +1375,13 @@ stage1 lowered TIR `7af9345881335be0864597cc256a8c9ebe0c5366d9eb8f76abf2a7a032c1
 `1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d`; self-compile span
 sidecar 860 rows, 149,416 bytes sha256
 `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`
-(stage1==stage2 byte-identical). The tracked `tests/selfhost/RESULTS.*`,
-`tests/selfhost/corpus/RESULTS.*` and `tests/selfhost/workspace/RESULTS.*` records now
-contain the clean 0.7.0 records: canonical **447/447** at
+(stage1==stage2 byte-identical). Clean 0.7.0 records: canonical **447/447** at
 `9830f5c543e49dfe1272edea46907fc02239dbc0` (`RESULTS` committed `6c64aa8`), workspace
 bridge **16/16** at `6c64aa8508908ef05c6eef267df72c22612d3807` (`RESULTS` committed
 `1daf7a2`), and full-language corpus **340/340** at
-`1daf7a299bf9af43d373a4963581f7795c9cc732` (`RESULTS` committed `20decc6`). Generated
-binaries and sidecars are not committed; hashes identify the evidence run and are not a
-reproducible-build promise.
+`1daf7a299bf9af43d373a4963581f7795c9cc732` (`RESULTS` committed `20decc6`). The
+pre-Patch-A TIR `aea6d736...` reproduces only the old 404,716-byte source; the S38
+values above are the current measured records.
 
 **Declared gaps of the R6.7 slice:** exact diagnostic parity covers the 19 marked
 fixtures/10 codes and exact span parity the 5 multi-module negatives; the remaining 62

@@ -139,40 +139,74 @@ CancelToken`); the seven R6.6 declaration/generic/orphan positives are check-onl
 acceptance fixtures without a `themis_main` entry. The manifest records each
 reason.
 
-## Recorded selfhost-check evidence (2 January 2027, R6.7 span/parity slice)
+## Recorded selfhost-check evidence (2 January 2027, S38 Patch A re-record)
 
 - Selfhost source: `selfhost/compiler.themis` aggregate sha256
-  `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`
-  (404,716 bytes; `scripts/build_selfhost.py --check` ok, 7 fragments).
-- Stage1 checker (`/tmp/r66build/stage1`, sha256
-  `2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`):
+  `c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679`
+  (406,185 bytes / 6,257 lines / 860 declarations; `scripts/build_selfhost.py
+  --check` ok, 7 fragments). S38 Patch A (commit `8536f7a4`) is in
+  `selfhost/src/50_checker.themis` (113,621 B, sha256 `80c96fab...`).
+- Stage1 checker (the S38 build from the canonical suite's kept work directory,
+  sha256 `7c512a9c4fea374ee2f0351fefc38ad1d3ab5103c2d4ab544096376718d49793`):
   `RESULTS-selfhost.json` / `.md` — **81 passed, 0 failed** (16 positive,
   65 negative; 5 built and ran, 11 check-only; 19 exact-parity cases and 5
-  multi-module span-parity cases included).
-- Stage2 fixed-point checker (`/tmp/r66build/stage2`, sha256
-  `c1e2c57dbdf3165ded3c54248a11b710ade52663ee0eb578fa178e245aee6dd2`):
-  same runner with `--themis-check /tmp/r66build/stage2 --no-build --no-write`
+  multi-module span-parity cases included) in 2.36 s, max RSS 60,342,272 B.
+- Stage2 fixed-point checker (sha256
+  `a58cb30b2413a99b5707ce586530dc2f8f8ca2aba4a4a96db88930e165568b83`):
+  same runner with `--themis-check <stage2> --no-build --no-write
+  --checker-kind selfhost --results-basename RESULTS-selfhost`
   — **81 passed, 0 failed** (16 positive, 65 negative; 5 built and ran, 11
-  check-only). Stage2 was built from stage1's TIR for the updated compiler
-  source; stage1==stage2 TIR (26,397,790 bytes, sha256
-  `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2`) and
-  stage2==stage3 object (15,025,832 bytes, sha256
-  `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f`) are
+  check-only) in 2.40 s, max RSS 60,522,496 B. Stage2 was built from stage1's
+  TIR for the S38 compiler source; stage1==stage2 TIR (26,433,726 bytes, sha256
+  `524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f`, `tir-check`
+  digest `227ced8d3a6f392ac9a7dff58f489dfebbaea57e3415b47cf8bf3d075121063d`) and
+  stage2==stage3 object (15,058,168 bytes, sha256
+  `437bbb179380908f2791bdc435b0c956f98e229c1a7dcf5e444de34beffe7877`) are
   byte-identical.
+- S38 Patch A safety behavior: `check_program` on malformed input now returns
+  clean JSON exit 0 with `SYN-EXPECTED-TOKEN` (`examples/invalid.themis`),
+  `SYN-UNTERMINATED-STRING`
+  (`tests/selfcontained/option_a/neg_string_unterminated.themis`) and
+  `SYN-DISALLOWED-TOKEN` (generated `ret @`); `ret =` gives `SYN-EXPECTED-EXPR`;
+  no case SIGSEGVs. `compile_program` is unchanged (`ERROR: SYN`, exit 1, no
+  output) and valid-module TIR is unchanged. The 81-case manifest and all
+  expectations are unchanged: no fixture pins a pre-Patch-A SYN diagnostic, so
+  no expectation was edited or weakened. The stage0-oracle record
+  `RESULTS.{json,md}` remains byte-identical **81 passed, 0 failed**.
 - Self-compile span sidecar (`--span-table`): 860 function rows for
   `selfhost/compiler.themis`; stage1==stage2 sidecar byte-identical (149,416
   bytes, sha256
-  `e356442d9fb465a5e2b12832179eae14264d6ce1cb1568bd86c5ade0d008e81c`); TIR
-  output is byte-identical with and without `--span-table`.
-- The selfhost checker and sidecar runs are on a dirty working tree; the
-  compiler source is the seven-fragment Option A aggregate above. Generated
-  binaries/sidecars are not committed; hashes identify the evidence run and are
-  not reproducible-build promises.
-- The stage0-oracle record `RESULTS.{json,md}` reports **81 passed, 0 failed**
-  (5 built and ran, 11 check-only); `tests/selfhost/corpus` reports **340/340**
-  and the canonical selfhost suite **447/447** with `--no-write` (the canonical
-  suite now also validates stage1/stage2 `--span-table` sidecars inside its
-  self-compile checks); see the R6 plan and coverage 11C-11D.
+  `d0d68caf35a0f3ffc2ecf69093ece1d619970bc47cb4920fa8025e7343cb6453`); both
+  sidecars validate with `check_span_sidecar.py` (`ok: true`, 860 rows) against
+  their TIR and source; TIR output is byte-identical with and without
+  `--span-table`.
+- The selfhost stage1/stage2 checker runs are clean-tree measurements (stage1
+  at clean `c06713de`, stage2 at clean `3fe125aa`; the binaries were built from
+  the `8536f7a4` source); the compiler source is the seven-fragment Option A
+  aggregate above.
+  Generated binaries/sidecars are not committed; hashes identify the evidence
+  run and are not reproducible-build promises.
+- Clean S38 records: canonical suite **447/447** at `8536f7a4` (`RESULTS`
+  committed `27b7f361`; 358.54 s, stage1 self-compile peak RSS
+  1,913,847,808 B / 29.627 s, runner max RSS 2,477,031,424 B; preflight free 62%
+  / swap 1,414.06 MB / load1 2.71), full-language corpus **340/340** at
+  `3fe125aa` (`RESULTS` committed `0afbae6f`; 197.66 s, stage1 self-compile peak
+  RSS 2,477,080,576 B / 28.728 s, runner max RSS 2,477,096,960 B; preflight
+  free 57% / swap 1,390.06 MB / load1 3.14) and workspace bridge **16/16** at
+  `400394e4` (`RESULTS` committed `c06713de`; 77.25 s, max RSS 2,475,425,792 B;
+  preflight free 59% / swap 1,390.06 MB / load1 3.51; workspace TIR unchanged
+  9,238 B sha256 `1931b3dd...`). Swap did not grow during any run and no child
+  was killed by a signal.
+- Pre-Patch-A evidence (history, old 404,716-byte source aggregate
+  `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`): stage1
+  binary `2c683d29...`, stage2 binary `c1e2c57d...`, TIR
+  `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2`
+  (26,397,790 bytes), object
+  `581d83e0719f5a0058998e9ff9d69d6c730c111ddd2957a8374f27e0f9432e1f`
+  (15,025,832 bytes), sidecar `e356442d...` (149,416 bytes), canonical
+  `9830f5c`/`RESULTS` `6c64aa8`, corpus `1daf7a2`/`RESULTS` `20decc6`,
+  workspace `6c64aa8`/`RESULTS` `1daf7a2`. The pre-Patch-A TIR reproduces only
+  the old source; the S38 values above are the current measured records.
 - `tests/selfhost/launcher-regression/run_launcher_regression.py` passes 5/5:
   `--json --check` is length-bounded (non-NUL-terminated false envelope with an
   out-of-bounds `"ok":true` tail exits 1; in-bounds `"ok":true` exits 0), and
