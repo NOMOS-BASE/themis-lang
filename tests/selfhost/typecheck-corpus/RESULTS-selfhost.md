@@ -14,8 +14,8 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 - Passed: 81
 - Failed: 0
 - Positive build/run: 5 built and ran, 11 check-only
-- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `2c683d29dc16886c73b89079ed2b3cc08456df92d6f6b8b9e0ff5dcc6c5e8346`)
-- Selfhost source: `selfhost/compiler.themis` (sha256 `145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346`)
+- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `7c512a9c4fea374ee2f0351fefc38ad1d3ab5103c2d4ab544096376718d49793`)
+- Selfhost source: `selfhost/compiler.themis` (sha256 `c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679`)
 - Stage0 reference contract: `themis-check` (themis-typeck schema 1.2), registry version 0.0.8
 
 ## Positive cases
