@@ -945,7 +945,29 @@ Verified wide geometry (all offsets in code/file bytes):
   adding wide layout is unmeasured (batch marker needs a rerun). Bump-heap
   record allocation and string escapes remain. No C1/C2/C3 claim.
 
-## 26. Open questions / risks
+
+## 26. S20 design notes (landed, partial slice)
+
+- Batch marker with wide layout: emission stopped at fid 202 after 203/268
+  functions. Only one function exceeded 7168 B: fid202 g_assign_scalar at
+  8436 B. Next sizes: emit_image_wide 5168, g_assign_done 4124, g_binop_num
+  3616, g_assign_field 3244, g_rec_alloc_store 3096, g_call_bit 3056,
+  g_field_emit 2988, emit_image_big 2948, emit_image16k 2808, g_teq_emit
+  2804, g_not 2684; rest smaller.
+- Split g_assign_scalar into g_assign_scalar_parse (parse RHS with
+  want=oldty) + g_assign_scalar_done (env/tenv rebind + ok) + thin
+  g_assign_scalar. S 121,660 B / 2,190 lines / 270 functions; widestride
+  max 280/stride 7168 still fits. C0' 1,163,872 B sha256
+  `70524232d2dd3157b778e1aa5ca68dabb921368a7c78aff2c911312a77190c2b`
+  (stage0/clang seed, non-gating); CLI unchanged.
+- C0' compile S still exits 1 cleanly (no artifact); next blocker after
+  fid202 not yet measured (batch marker rerun). Bump-heap record allocation
+  and string escapes remain. No C1/C2/C3 claim.
+- Tests: S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20,
+  S11 14/14 re-run green; all target hashes unchanged (argv_fs 33176c61...);
+  results refreshed; check-docs 12/12.
+
+## 27. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

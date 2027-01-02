@@ -466,3 +466,15 @@ S 121,194 B / 2,179 lines / 268 fns; C0' 1,163,696 B sha256
 (stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
 blocker after wide layout unmeasured (rerun batch marker). Bump-heap and
 string escapes remain; no C1/C2/C3 claim.
+
+## S20: batch marker wide; g_assign_scalar split (landed, partial)
+
+Batch marker with wide layout: 203/268 functions emitted; only fid202
+g_assign_scalar (8436 B) exceeded 7168 B; next sizes emit_image_wide 5168,
+g_assign_done 4124, g_binop_num 3616, g_assign_field 3244, rest smaller.
+Split g_assign_scalar into g_assign_scalar_parse + g_assign_scalar_done +
+thin wrapper. S 121,660 B / 2,190 lines / 270 fns; C0' 1,163,872 B sha256
+`70524232d2dd3157b778e1aa5ca68dabb921368a7c78aff2c911312a77190c2b`
+(stage0/clang seed, non-gating). C0' compile S still exits 1 cleanly; next
+blocker after fid202 unmeasured; bump-heap and string escapes remain.
+S2-S11 suites green with unchanged hashes; no C1/C2/C3 claim.

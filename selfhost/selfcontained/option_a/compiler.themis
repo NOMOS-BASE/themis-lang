@@ -1403,16 +1403,17 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if (bslot lt 0) or (text_len(btype) eq 0) or (text_len(ftype) eq 0) or (not er.ok) then g_fail(s) else g_assign_rebuild(er, rc, fields, 0, nf, "", heap)
     end
   end
-  fn g_assign_scalar (s: g_st, lhs: Text, rhs: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+  fn g_assign_scalar_parse (s: g_st, rhs: Text, oldty: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
-      let nm: Text = g_trim(lhs, heap)
-      let oldslot: Int = g_lookup(s.env, nm, heap)
-      let oldty: Text = g_lookup_text(s.tenv, nm, heap)
       let mut es: g_st = s
       es.line = rhs
       es.pos = 0
       es.want = oldty
-      let er: g_st = g_parse_expr(es, heap)
+      ret g_parse_expr(es, heap)
+    end
+  end
+  fn g_assign_scalar_done (s: g_st, er: g_st, nm: Text, oldty: Text, oldslot: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
       let mut out: g_st = er
       let nty: Text = if text_len(er.ty) gt 0 then er.ty else oldty
       out.env = if er.ok then g_env_add(er.env, nm, er.rv, heap) else er.env
@@ -1425,6 +1426,16 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret out
     end
   end
+  fn g_assign_scalar (s: g_st, lhs: Text, rhs: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let nm: Text = g_trim(lhs, heap)
+      let oldslot: Int = g_lookup(s.env, nm, heap)
+      let oldty: Text = g_lookup_text(s.tenv, nm, heap)
+      let er: g_st = g_assign_scalar_parse(s, rhs, oldty, heap)
+      ret g_assign_scalar_done(s, er, nm, oldty, oldslot, heap)
+    end
+  end
+
   fn g_assign_stmt (s: g_st, t: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(t)
