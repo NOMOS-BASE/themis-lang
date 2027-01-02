@@ -746,6 +746,9 @@
   fn sf_is_rt (name: Text) -> Bool effects none do
     ret sf_find_text(name, "rt_", 0) eq 0
   end
+  fn sf_is_newrt (name: Text) -> Bool effects none do
+    ret (name eq "rt_read_file") or (name eq "rt_write_file") or (name eq "rt_text_eq") or (name eq "rt_load8") or (name eq "rt_store8") or (name eq "rt_text_view")
+  end
   fn sf_find_char (t: Text, ch: Int, i: Int) -> Int effects none do
     ret if i ge sf_len(t) then 0 sub 1 else if sf_byte(t, i) eq ch then i else sf_find_char(t, ch, i add 1)
   end
@@ -916,7 +919,7 @@
       let rty: Text = sf_sig_ret(entry, heap)
       let rtext: Bool = rty eq "Text"
       let ap: sf_ap = sf_parse_args(sf_setpos(s, q add 1), entry, heap)
-      let needext: Bool = (not (sf_is_rt(name))) and (rtext or (sf_find_text(ats, "t", 0) ge 0) or (text_len(ats) gt 8))
+      let needext: Bool = (sf_is_newrt(name)) or ((not (sf_is_rt(name))) and (rtext or (sf_find_text(ats, "t", 0) ge 0) or (text_len(ats) gt 8)))
       let out0: sf_st = sf_emit_call(ap.st, fid, ap.args, ats, rtext, needext, heap)
       let mut out: sf_st = out0
       out.ty = if sf_len(rty) gt 0 then rty else "Int"
@@ -1188,8 +1191,13 @@
     region rb alloc heap do
       let endp: Int = sf_kw_at(s.line, s.pos, op)
       let lhs: Int = s.rv
+      let lty: Text = s.ty
       let r: sf_st = sf_parse_add(sf_setpos(s, endp), heap)
-      let out: sf_st = sf_emit_binop(r, op, lhs, r.rv, "bool", heap)
+      let istext: Bool = ((op eq "eq") or (op eq "ne")) and ((lty eq "Text") or (r.ty eq "Text"))
+      let bop: Text = if istext then (if op eq "eq" then "teq" else "tne") else op
+      let out0: sf_st = sf_emit_binop(r, bop, lhs, r.rv, "bool", heap)
+      let mut out: sf_st = out0
+      out.ext = out0.ext or istext
       ret if r.ok then out else r
     end
   end
@@ -1594,7 +1602,9 @@
       let rtab: Text = sf_build_rtable(src, 0, "", heap)
       let ft: sf_ftab = sf_build_ftable(src, 0, ";", 0, ";", rtab, heap)
       let res: sf_mres = sf_compile_functions(src, 0, ft.table, ft.sigs, rtab, "", false, heap)
-      let ext: Bool = res.ext or (sf_len(rtab) gt 0)
-      ret if res.ok and (sf_len(res.fns) gt 0) then (if ext then sf_c3("{u{22}extu{22}:1,u{22}functionsu{22}:[", res.fns, "]}", heap) else sf_c3("{u{22}functionsu{22}:[", res.fns, "]}", heap)) else ""
+      let f: Text = res.fns
+      let ext2: Bool = (sf_find_text(f, "u{22}opu{22}:u{22}tequ{22}", 0) ge 0) or (sf_find_text(f, "u{22}opu{22}:u{22}tneu{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_read_fileu{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_write_fileu{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_text_equ{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_load8u{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_store8u{22}", 0) ge 0) or (sf_find_text(f, "u{22}display_nameu{22}:u{22}rt_text_viewu{22}", 0) ge 0)
+      let ext: Bool = res.ext or (sf_len(rtab) gt 0) or ext2
+      ret if res.ok and (sf_len(res.fns) gt 0) then (if ext2 then sf_c3("{u{22}extu{22}:2,u{22}functionsu{22}:[", res.fns, "]}", heap) else if ext then sf_c3("{u{22}extu{22}:1,u{22}functionsu{22}:[", res.fns, "]}", heap) else sf_c3("{u{22}functionsu{22}:[", res.fns, "]}", heap)) else ""
     end
   end

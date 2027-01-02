@@ -10,6 +10,13 @@ to standalone, audited arm64 Mach-O targets through `compile <source> -o
 subset remain byte-identical (an opt-in extended program mode is selected only
 when extended features are used).
 
+**Option A (compact self-compiling C1 compiler):** plan in
+[`OPTION-A.md`](OPTION-A.md); Slice S1 (runtime substrate: whole-file read/
+write, mutable byte buffer, Text content equality) landed with probes in
+[`option_a/`](option_a/README.md) and `tests/selfcontained/run_option_a_test.py`
+(4/4 pass, audited, deterministic; `OPTION-A-RESULTS.json`). S1 is not a
+compiler and no C1/C2/C3 claim is made.
+
 ## Files
 
 - `frontend.themis` — Themis source front end (line-oriented parser, typed
@@ -129,12 +136,15 @@ application in a stripped environment, audits all 21 target artifacts with
 `scripts/audit-selfcontained.py audit --tamper-exec --scan-source
 selfhost/selfcontained --json`, and records `SOURCE-RESULTS.json`.
 
-- Driver: `themis-driver` 1,288,640 bytes sha256
-  `b449acff0e134ee434353c1b8e929ae212939391af5201518a90b4199ea5c44d`;
+- Driver: `themis-driver` 1,372,224 bytes sha256
+  `479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1`;
   front end sha256
-  `bcefcbf201d6c113c939c78d44c46190540d6725bac9eb4ed493724128a0b8a5`;
+  `64492f7f474406733d2202357a5c8d80efa4cfe9d1d2a043cd93d941d4fd984e`;
   emitter sha256
-  `368f8c86a50d5dde453cad3c26bc4ae18b54acf83e3a15046f6b69d7b2cd53e4`.
+  `95ca2dfb28b11df0be7ed0e873178022cbd46cf715b2051690bd89187b80847c`.
+  (The 21 source target hashes below are unchanged from the previous driver;
+  the driver gained the opt-in ext2 runtime helpers for the Option A Slice S1
+  probes, see `OPTION-A.md` and `option_a/README.md`.)
 - All 21 source targets are 66,560 B; independent audit **PASS**, 0 source
   findings; all applications match expected exit/stdout. Legacy targets are
   byte-identical to the previous milestone:

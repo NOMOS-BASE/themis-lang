@@ -1,0 +1,26 @@
+module m id "option_a.mem_probe" generation 1 aliasing tree_borrows do
+  // Option A Slice 1 probe: mutable byte buffer + text view + stdout write.
+  fn rt_alloc (size: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_store8 (p: Int, o: Int, v: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_text_view (p: Int, n: Int) -> Text effects memory_mutate do
+    ret ""
+  end
+  fn rt_write (fd: Int, data: Text) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn fill (p: Int) -> Int effects memory_mutate do
+    let a: Int = rt_store8(p, 0, 104)
+    ret rt_store8(p, 1, 105)
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let p: Int = rt_alloc(16)
+    let f: Int = fill(p)
+    let t: Text = rt_text_view(p, 2)
+    let w: Int = rt_write(1, t)
+    ret if w eq 2 then 42 else 0
+  end
+end

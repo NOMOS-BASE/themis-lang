@@ -1,0 +1,17 @@
+module m id "option_a.mem_load_probe" generation 1 aliasing tree_borrows do
+  // Option A Slice 1 probe: mutable byte buffer store/load round trip.
+  fn rt_alloc (size: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_store8 (p: Int, o: Int, v: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_load8 (p: Int, o: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let p: Int = rt_alloc(8)
+    let s: Int = rt_store8(p, 3, 200)
+    ret if rt_load8(p, 3) eq 200 then 42 else 0
+  end
+end

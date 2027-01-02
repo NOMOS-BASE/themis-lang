@@ -1,0 +1,29 @@
+module m id "option_a.text_eq_probe" generation 1 aliasing tree_borrows do
+  // Option A Slice 1 probe: Text eq/ne compare contents, not pointers.
+  fn eq_same (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = text_concat("a", "b", heap)
+      let b: Text = "ab"
+      ret if a eq b then 0 else 1
+    end
+  end
+  fn ne_diff (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = text_concat("a", "b", heap)
+      let c: Text = "ac"
+      ret if a ne c then 0 else 1
+    end
+  end
+  fn ne_len (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = text_concat("a", "b", heap)
+      let d: Text = "abc"
+      ret if a ne d then 0 else 1
+    end
+  end
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      ret 42 add eq_same(heap) add ne_diff(heap) add ne_len(heap)
+    end
+  end
+end

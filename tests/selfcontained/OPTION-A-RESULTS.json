@@ -1,0 +1,153 @@
+{
+  "audit_ok": true,
+  "c1_claim": false,
+  "cases": [
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 66560,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "compile_stdout": "",
+      "deterministic": true,
+      "expected_exit": 42,
+      "expected_stdout": "",
+      "files": {},
+      "files_ok": true,
+      "name": "text_eq_probe",
+      "ok": true,
+      "run_exit": 42,
+      "run_ok": true,
+      "sha256": "73ebc27f29f1ba37235cb44f84e58ac7b47104eb8b592cbd8196910295fe1086",
+      "source": "selfhost/selfcontained/option_a/text_eq_probe.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "30ecadc469fe64ef29a7c06e74d3681cf0a90718fb7e289d9e03c5d748a17431",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 66560,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "compile_stdout": "",
+      "deterministic": true,
+      "expected_exit": 42,
+      "expected_stdout": "hi",
+      "files": {},
+      "files_ok": true,
+      "name": "mem_probe",
+      "ok": true,
+      "run_exit": 42,
+      "run_ok": true,
+      "sha256": "c84c7c133c36c57d79d51bf19161221cb7d0509fb16b04ea2c46b87fe7c8ef09",
+      "source": "selfhost/selfcontained/option_a/mem_probe.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "27066046ccb86d2c07ac5e924cd1c050921ef5657fe3ac787f8037055f323187",
+      "stderr": "",
+      "stdout": "hi"
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 66560,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "compile_stdout": "",
+      "deterministic": true,
+      "expected_exit": 42,
+      "expected_stdout": "",
+      "files": {},
+      "files_ok": true,
+      "name": "mem_load_probe",
+      "ok": true,
+      "run_exit": 42,
+      "run_ok": true,
+      "sha256": "529d3731e00189cca88f5f6450bb01b807eb159abaab2f5dc9518f5913e119d2",
+      "source": "selfhost/selfcontained/option_a/mem_load_probe.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "dcdee54854ac8ec39e3865c62348fd83a8a38fc2218dfc0ecba1ab80ad75134b",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "audit_artifact_count": 1,
+      "audit_ok": true,
+      "bytes": 66560,
+      "clean_env": {
+        "forbidden_tools_resolvable": {
+          "clang": false,
+          "codesign": false,
+          "ld": false,
+          "python3": false,
+          "themis-build": false
+        },
+        "path_entry_count": 1
+      },
+      "compile_exit": 0,
+      "compile_stderr": "",
+      "compile_stdout": "",
+      "deterministic": true,
+      "expected_exit": 42,
+      "expected_stdout": "",
+      "files": {
+        "out.bin": "hdr:hello-oa\n"
+      },
+      "files_ok": true,
+      "name": "file_probe",
+      "ok": true,
+      "run_exit": 42,
+      "run_ok": true,
+      "sha256": "3162b54e540510b4798e487a0b60d2d89c249edea76729945736093944326c0b",
+      "source": "selfhost/selfcontained/option_a/file_probe.themis",
+      "source_scan_findings": 0,
+      "source_sha256": "0ad8750e094872a206de99723144475ec22ff837bfed0f0d82c3cc2ff01e597e",
+      "stderr": "",
+      "stdout": ""
+    }
+  ],
+  "driver_build": {
+    "bootstrap_recursion_budget": 4000000,
+    "driver_bytes": 1372224,
+    "driver_fragment_sha256": "9ca7534d0c4dd6f0b1cc0dc6676b245d78b6e096be70702e4e21a89abf0983c2",
+    "driver_sha256": "479345e6314638b54a6146e22c4cc26f4b9edfe927f945ed713b91ab25a40dd1",
+    "emitter_sha256": "95ca2dfb28b11df0be7ed0e873178022cbd46cf715b2051690bd89187b80847c",
+    "source_frontend_sha256": "64492f7f474406733d2202357a5c8d80efa4cfe9d1d2a043cd93d941d4fd984e"
+  },
+  "failures": [],
+  "ok": true,
+  "plan": "selfhost/selfcontained/OPTION-A.md",
+  "schema": "themis.selfcontained_option_a_results.v1",
+  "slice": "S1 runtime substrate (option_a probes); not a compiler, no C1/C2/C3 claim"
+}
