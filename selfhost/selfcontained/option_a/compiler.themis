@@ -318,7 +318,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   // and call deltas are known while assembling because function slots are
   // fixed and if-branches are assembled after their piece lengths are known.
   record g_line { text: Text, next: Int, eof: Bool }
-  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text, tenv: Text, rtab: Text, sigtab: Text, ty: Text, want: Text, retty: Text, rtstub: Bool, ext: Bool, helper: Int, heapinit: Bool, pend: Text }
+  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, nparams: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text, tenv: Text, rtab: Text, sigtab: Text, ty: Text, want: Text, retty: Text, rtstub: Bool, ext: Bool, helper: Int, heapinit: Bool, pend: Text }
   record g_hdr { name: Text, env: Text, count: Int, ok: Bool, tenv: Text, types: Text, retty: Text }
   record g_tabs { rtab: Text, sigtab: Text }
   record g_matchres { st: g_st, res: Int, cond: Int, mty: Text, ok: Bool }
@@ -670,10 +670,15 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret c4(u32le(w0, heap), u32le(w1, heap), u32le(w2, heap), u32le(w3, heap), heap)
     end
   end
-  fn g_prologue (frame: Int, big: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn g_prologue (frame: Int, big: Bool, nparams: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
-      let mz: Int = int_or(3531603968, int_or(int_shl(int_and(frame, 65535), 5), 9))
-      let head: Text = c4(u32le(2847898621, heap), u32le(2432697341, heap), u32le(mz, heap), u32le(3408487423, heap), heap)
+      // The frame-size scratch must not be an argument register. For <=8
+      // parameters keep x9 (existing bytes); for 9-12 parameters x9 carries
+      // argument 9, so use x12 (caller-saved, otherwise unused) instead.
+      let scratch: Int = if nparams gt 8 then 12 else 9
+      let mz: Int = int_or(3531603968, int_or(int_shl(int_and(frame, 65535), 5), scratch))
+      let subx: Int = if nparams gt 8 then 3408684031 else 3408487423
+      let head: Text = c4(u32le(2847898621, heap), u32le(2432697341, heap), u32le(mz, heap), u32le(subx, heap), heap)
       ret c4(head, g_str(0, 0, heap), g_str(1, 1, heap), g_str(2, 2, heap), heap)
     end
   end
@@ -1940,7 +1945,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let p: Int = g_skip(s.line, s.pos)
       let n: Int = text_len(s.line)
-      let maxk: Int = if s.big then 8 else 6
+      let maxk: Int = if s.big then 12 else 6
       ret if p ge n then { st: g_fail(s), slots: acc, n: k, ok: false } else if g_byte(s.line, p) eq 41 then { st: g_setpos(s, p add 1), slots: acc, n: k, ok: ((entry lt 0) or (k eq (entry rem 16))) } else if k ge maxk then { st: g_fail(s), slots: acc, n: k, ok: false } else g_arg(s, entry, k, acc, types, p, heap)
     end
   end
@@ -2141,7 +2146,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
     region rb alloc heap do
       let frame: Int = g_frame(s.nval, s.big)
       let initw: Text = if s.heapinit then c4(c4(c4(u32le(3531603968, heap), u32le(3534749697, heap), u32le(3531604066, heap), u32le(3531735107, heap), heap), c4(u32le(2457862148, heap), u32le(3531603973, heap), u32le(3531610288, heap), u32le(3556773889, heap), heap), "", "", heap), c4(c4(u32le(1409286306, heap), u32le(2852127732, heap), u32le(3534749697, heap), u32le(2332098581, heap), heap), c4(u32le(335544323, heap), u32le(3531603988, heap), u32le(3531603989, heap), "", heap), "", "", heap), "", "", heap) else ""
-      let pro: Text = c2(c2(g_prologue(frame, s.big, heap), g_prologue2(s.big, heap), heap), initw, heap)
+      let pro: Text = c2(c2(g_prologue(frame, s.big, s.nparams, heap), g_prologue2(s.big, heap), heap), initw, heap)
       let b0: Int = (if s.big then 48 else 40) add (if s.heapinit then 60 else 0)
       let total: Int = b0 add g_clen(s)
       let body: Text = if text_len(s.pend) gt 0 then c2(s.cur, s.pend, heap) else s.cur
@@ -2159,7 +2164,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let b0: Int = (if ctx.big then 48 else 40) add (if heapinit then 60 else 0)
       let isrtstub: Bool = (text_len(h.name) ge 3) and (g_find_text(h.name, "rt_", 0) eq 0)
       let tprefix: Text = if isrtstub then "" else g_text_params_code(h.types, h.count, 0, heap)
-      let s0: g_st = { line: "", pos: 0, cur: tprefix, base: b0, env: h.env, nval: h.count, fid: fid, ftable: table, rv: 0, ok: true, stride: ctx.stride, big: ctx.big, pool: ctx.pool, ptab: ctx.ptab, tenv: h.tenv, rtab: ctx.rtab, sigtab: ctx.sigtab, ty: "", want: "", retty: h.retty, rtstub: isrtstub, ext: ctx.ext, helper: ctx.helper, heapinit: heapinit, pend: "" }
+      let extra: Text = if h.count gt 8 then c4(g_str(8, 8, heap), g_str(9, 9, heap), g_str(10, 10, heap), g_str(11, 11, heap), heap) else ""
+      let s0: g_st = { line: "", pos: 0, cur: c2(extra, tprefix, heap), base: b0, env: h.env, nval: h.count, nparams: h.count, fid: fid, ftable: table, rv: 0, ok: true, stride: ctx.stride, big: ctx.big, pool: ctx.pool, ptab: ctx.ptab, tenv: h.tenv, rtab: ctx.rtab, sigtab: ctx.sigtab, ty: "", want: "", retty: h.retty, rtstub: isrtstub, ext: ctx.ext, helper: ctx.helper, heapinit: heapinit, pend: "" }
       ret g_fn_lines(src, pos, s0, 0, heap)
     end
   end
@@ -2201,7 +2207,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn g_prescan_hdr (src: Text, l: g_line, t: Text, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
     region rb alloc heap do
       let h: g_hdr = g_hdr(t, heap)
-      ret if (not h.ok) or (text_len(h.name) eq 0) then { table: table, count: count, mainfid: mainfid, ok: false, maxparams: maxp } else g_prescan_add(src, l.next, h, table, count, mainfid, maxp, heap)
+      ret if (not h.ok) or (text_len(h.name) eq 0) or (h.count gt 12) then { table: table, count: count, mainfid: mainfid, ok: false, maxparams: maxp } else g_prescan_add(src, l.next, h, table, count, mainfid, maxp, heap)
     end
   end
   fn g_prescan_add (src: Text, next: Int, h: g_hdr, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do

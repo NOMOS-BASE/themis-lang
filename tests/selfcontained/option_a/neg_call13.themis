@@ -1,0 +1,11 @@
+module m id "option_a.neg_call13" generation 1 aliasing tree_borrows do
+  // The callee has 12 parameters (valid), but the call passes 13 arguments:
+  // g_args must reject the 13th argument and fail closed (exit 1, no
+  // artifact).
+  fn twelve (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int, l: Int) -> Int effects none do
+    ret a add b add c add d add e add f add g add h add i add j add k add l
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret twelve(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+  end
+end

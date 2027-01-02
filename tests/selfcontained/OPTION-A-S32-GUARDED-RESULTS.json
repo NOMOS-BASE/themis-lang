@@ -1,0 +1,1117 @@
+{
+  "fixture_byte_identity": {
+    "both_fail_on_both": [
+      "alloc_arena.themis",
+      "argv.themis",
+      "text_bytes.themis",
+      "unsupported_while.themis"
+    ],
+    "description": "Old (pre-S32 C0' 3ae1d5f5...) vs new (S32 C0' 259e7f6e...) target bytes for every existing positive fixture (option_a/*.themis excluding neg_* and new args9/args12, plus tests/selfcontained/programs/*.themis).",
+    "differing": 0,
+    "diffs": [],
+    "fixtures_compared": 41,
+    "identical": 41,
+    "identical_list": [
+      {
+        "bytes": 1064960,
+        "fixture": "args8.themis",
+        "sha256": "cd2cf1bb3b22a39a3b4fcd10d6af6e7f889597a9204163b4832891907e9dd2de"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "argv_fs.themis",
+        "sha256": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "backslash_literal.themis",
+        "sha256": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "big_fn.themis",
+        "sha256": "1dba5b8ef4dba266e3737c4f0d6f499dc9aecbe91816089c310defe2371a5a3c"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "bitwise.themis",
+        "sha256": "bebbe20dbbd9039c8543e58edf4d028bf7677a0be42bbd1725c7c3ad10c8c8e7"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "bool_ops.themis",
+        "sha256": "c5159026ea012d79a12fb6be6f778411bd8a36071d542e0341f80aca293dfac7"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "call_record_arg.themis",
+        "sha256": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "many_fns.themis",
+        "sha256": "d572d544a7f9845b8a78363ef6a6e68a5e4ea2da3f0f51e230f6c1f28c2ae3d5"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "match_byte_at.themis",
+        "sha256": "4b9eff8b115cf0282ad7291c5a3088edd534ce6fd40d8eff762e087ab9654f6f"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "match_byte_text.themis",
+        "sha256": "52d639bd4a123e5636d6085cc00b5057f1b4f153eee2a6745bfdb4672d6a4393"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "match_if_expr.themis",
+        "sha256": "83a73311f44e2fac469e2808a2acebb6f92eb9295a4ca4b0adcad4ecd4c270ef"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "match_slice.themis",
+        "sha256": "4294649e9e78a2b6cde19f6c1871d6bd40d42f9e9f8bd3f5275f012b03f377a1"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_copy.themis",
+        "sha256": "8c53bfdad5a29b465b2864a126208bacd22268796b0597d637e6eb4e2d8e407c"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_mut.themis",
+        "sha256": "afef9c6b56b4a0cfcf9e98653e8239ac6c78420630991fd12aabca49177490ff"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_nested.themis",
+        "sha256": "16b8218e19ab27a4e6da291308992d948b7acffcac82411068139639981c642b"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_simple.themis",
+        "sha256": "6e6a30ce2380ae06afaf26ff8d6a45f628ad07d9ccb6037952a08cad5c2461da"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_text.themis",
+        "sha256": "7f5de2696420faa3f892dfc7da336005ee63bce5434d2209d3b11462331dfd04"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "ret42.themis",
+        "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "ret7.themis",
+        "sha256": "0f97c562f88afe8ffc5688c5465e3ca0290e4e29379e1039e94a10adfa8727c9"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "string_escapes.themis",
+        "sha256": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_abi.themis",
+        "sha256": "42a6b34d956fbf1dc42528ddaf41c987d054ede469dd5beb23ef1dcd5228a51c"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_eq.themis",
+        "sha256": "27e52b883915e7dcfe94d8a69143f8e77eba7f9ebff884874aeb37c7c91897d7"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_record_abi.themis",
+        "sha256": "cb5b5fd8df985798aebe02ae27e939946302f0e884793fa162783f7b5eeb3031"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "unicode_escapes.themis",
+        "sha256": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "arith.themis",
+        "sha256": "bf00ec586f58e76502bcbddc9128c506aac6b4b0d47716b55a0930a4672e29c4"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "bitwise.themis",
+        "sha256": "03d6bebede78908b6b2832dfd3f520bd302c10bca1a5f149efa0c78a8517293f"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "call2.themis",
+        "sha256": "716a911a51d275b2e082a3359fe6ee3e0cfadb909a92c1275f80d6692a6821c9"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "cmp.themis",
+        "sha256": "693a2f4e73fe9d742792c6982f65ff22083d258c1fa3ba590b1210264c5e08a1"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "divrem.themis",
+        "sha256": "c8b546c7273b7c065915af6b51f517675b50e5f140502843132022fcd306d8b3"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "fib.themis",
+        "sha256": "fad93becfe5b7416e8a21f182e07f384475af350ec4b5b779c3803407e64e03a"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "hello_write.themis",
+        "sha256": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "if.themis",
+        "sha256": "1cd968db9f23b0be26d232297f4063bc37964916c27fe282c76f605f161e7921"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "negative.themis",
+        "sha256": "eab333c8065371282aaef85a200b52b810c566dc5725413d87c8e9ac5d30019b"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records.themis",
+        "sha256": "c8110ce523817ded4ffcbfd3a85d029db9d63859de9e48d416ca6640667010f7"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_rec.themis",
+        "sha256": "beb8cb5bc3997dfbf44ca52b271ba42f92245e5c5280cd6315c5556407047265"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "records_text.themis",
+        "sha256": "88bb3a6cc4123bcc2da04e20b0ca930a46cb6eba20559ded3c06d6bda3946e24"
+      },
+      {
+        "bytes": 16640,
+        "fixture": "ret42.themis",
+        "sha256": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_abi.themis",
+        "sha256": "2b310b73b657e4127f5bb8bd1d6054a58bcd99f9a3dca08067b3e79934b3568d"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_concat.themis",
+        "sha256": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "text_len.themis",
+        "sha256": "60be8c764252176f4b616dd812c14e4e729f5c737f512ba49c9b00acb19bc0b5"
+      },
+      {
+        "bytes": 1064960,
+        "fixture": "unsupported_record.themis",
+        "sha256": "ee642f64a8dffd8f21bdd77da9537d89653367748049edc4bb80a9a3012f8f45"
+      }
+    ],
+    "new_only": {
+      "args12.themis": {
+        "new_c0": [
+          "55051662948dbf1a1f76ab9d261601aa7df098c4b4794bf215769dec91b59acc",
+          1064960
+        ],
+        "old_c0": null
+      },
+      "args9.themis": {
+        "new_c0": [
+          "2d8f3d862375051008e7e08fcf3cc75a26a1f260950469144aeca21a1518f626",
+          1064960
+        ],
+        "old_c0": null
+      }
+    },
+    "note": "args9/args12 compile with the S32 C0' and fail closed with the pre-S32 C0' (9/12 arguments exceed the old 8-register limit). alloc_arena/argv/text_bytes/unsupported_while fail on both compilers (pre-existing unsupported fixtures)."
+  },
+  "guarded_rss_runs": [
+    {
+      "cap_bytes": 2684354560,
+      "cap_label": "2560MiB",
+      "child": {
+        "cpu_us": 170089,
+        "exit_code": 0,
+        "footprint_bytes": 38172486584,
+        "peak_rss_bytes": 2117763072,
+        "resident_bytes": 2117763072,
+        "signal": null,
+        "wall_us": 8272904
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report /tmp/s32/c0-to-c1.resources.json /tmp/s32/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s32/C1.macho",
+      "exit_status": 0,
+      "free_percent_after": 36,
+      "free_percent_before": 41,
+      "memory_metric": "rss",
+      "name": "c0_to_c1",
+      "resource_report": "/tmp/s32/c0-to-c1.resources.json",
+      "swap_after": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "swap_before": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 78025,
+        "exit_code": 0,
+        "footprint_bytes": 1235485824,
+        "peak_rss_bytes": 1239482368,
+        "resident_bytes": 1239482368,
+        "signal": null,
+        "wall_us": 3683572
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s32/c1-to-c2.resources.json /tmp/s32/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s32/C2.macho",
+      "exit_status": 0,
+      "free_percent_after": 43,
+      "free_percent_before": 37,
+      "memory_metric": "rss",
+      "name": "c1_to_c2",
+      "resource_report": "/tmp/s32/c1-to-c2.resources.json",
+      "swap_after": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "swap_before": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    },
+    {
+      "cap_bytes": 3221225472,
+      "cap_label": "3072MiB",
+      "child": {
+        "cpu_us": 77039,
+        "exit_code": 0,
+        "footprint_bytes": 1204864128,
+        "peak_rss_bytes": 1239547904,
+        "resident_bytes": 1239547904,
+        "signal": null,
+        "wall_us": 3411241
+      },
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s32/c2-to-c3.resources.json /tmp/s32/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s32/C3.macho",
+      "exit_status": 0,
+      "free_percent_after": 42,
+      "free_percent_before": 44,
+      "memory_metric": "rss",
+      "name": "c2_to_c3",
+      "resource_report": "/tmp/s32/c2-to-c3.resources.json",
+      "swap_after": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "swap_before": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+      "watchdog": {
+        "footprint_bytes": null,
+        "kind": "",
+        "memory_metric": "rss",
+        "observed_bytes": null,
+        "observed_cpu_us": null,
+        "resident_bytes": null,
+        "triggered": false
+      }
+    }
+  ],
+  "notes": "Serial guarded runs only (one heavy run at a time). C0'->C1 2,117,763,072 B peak RSS is below the 2560 MiB cap this run (watchdog not triggered); C1->C2 1,239,482,368 B / 3.68 s, C2->C3 1,239,547,904 B / 3.41 s below 3072 MiB. free% remained >=35% at every measured point (minimum observed 35% after the S30/S31/S32 suite sweep); swap usage did not change during the three guarded fixed-point runs (2248.00M used). The pre-S32 C0' cross-check peak was 2,001,321,984 B / 8.42 s. S32 is candidate/experimental only; release_evidence remains false; R7 external sign-off and R8 clean-VM closure remain pending; the rich selfhost/compiler.themis is still not compiled (860 fn declarations > maxf 280; no themis_main; scale/export/unsupported-construct work remains S33+).",
+  "pins": {
+    "big_pins_unchanged": {
+      "args8": "cd2cf1bb3b22a39a3b4fcd10d6af6e7f889597a9204163b4832891907e9dd2de",
+      "backslash_literal": "4f4e1685d96418535720a832304a663791def5f809f9d90a2e5e69449aa861ea",
+      "big_fn": "1dba5b8ef4dba266e3737c4f0d6f499dc9aecbe91816089c310defe2371a5a3c",
+      "many_fns": "d572d544a7f9845b8a78363ef6a6e68a5e4ea2da3f0f51e230f6c1f28c2ae3d5",
+      "string_escapes": "948db5293fe01eb7d12c10cdb9bade76f940db0ebef94a38268a666f5c5570f7",
+      "unicode_escapes": "feca7e5fb54a1983bb9f6946026419e7705cf5e2432c48981719d81843838db4"
+    },
+    "c0_prime": {
+      "bytes": 1362896,
+      "gating": false,
+      "sha256": "259e7f6e823d6c8ba44b2a7c5bd95625e487ecfea55764f0923ab9e4049357f2",
+      "stage0_built": true
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f"
+    },
+    "c2": {
+      "bytes": 4767744,
+      "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f"
+    },
+    "c3": {
+      "bytes": 4767744,
+      "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f"
+    },
+    "fixed_point": true,
+    "geometry": {
+      "hbase": 4587536,
+      "maxf": 280,
+      "stride": 16384,
+      "target_bytes": 4767744,
+      "tier": "widestride"
+    },
+    "narrow_pins_unchanged": {
+      "argv_fs": "695a235c02efd713dfd1a0e759a61b4ba30b0ebdddf1e17e9f6f255485d875f1",
+      "call_record_arg": "60fc232bc978452dcc16fc781f556aa35eb54c8d5264b2224d432a1bbbc91a83",
+      "hello_write": "0b9da89265ad0be9ceb3edc0ddf6a5491b9f7aca1db24fb1ce048d3243f7cb6e",
+      "ret42": "d1ef766ab2c0c9aa69d24a76e6d49242952d9dc5c14e286c050ebd8cd9e14423",
+      "text_concat": "23c750662a44724f39a5c97ef606f27acfaf4c9d9a0115405d912fe31cee519e"
+    },
+    "pre_s32_c0_prime": {
+      "bytes": 1329872,
+      "note": "rebuilt byte-identically from v0.9.0 HEAD 8dcd7aa9 in a temp tree",
+      "sha256": "3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e",
+      "source_sha256": "52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed"
+    },
+    "s32_targets": {
+      "args12": {
+        "bytes": 1064960,
+        "exit": 42,
+        "sha256": "55051662948dbf1a1f76ab9d261601aa7df098c4b4794bf215769dec91b59acc",
+        "stdout": "ABCDEFGHIJK"
+      },
+      "args9": {
+        "bytes": 1064960,
+        "exit": 42,
+        "sha256": "2d8f3d862375051008e7e08fcf3cc75a26a1f260950469144aeca21a1518f626",
+        "stdout": ""
+      }
+    },
+    "source": {
+      "bytes": 133683,
+      "functions": 280,
+      "lines": 2310,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "23983760cb8d0a62682103e47b23ea23c1512ee468422cc8b476880c593122c2"
+    }
+  },
+  "plan": "selfhost/selfcontained/OPTION-A.md section 35",
+  "pre_s32_crosscheck": {
+    "child": {
+      "cpu_us": 166929,
+      "exit_code": 0,
+      "footprint_bytes": 38173043640,
+      "peak_rss_bytes": 2001321984,
+      "resident_bytes": 2001321984,
+      "signal": null,
+      "wall_us": 8416312
+    },
+    "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report /tmp/s32/oldseed-to-c1.resources.json /tmp/s32/old-c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s32/C1-oldseed.macho",
+    "description": "The pre-S32 stage0-built C0' (3ae1d5f5..., rebuilt from v0.9.0 HEAD) compiles the new S to the same C1 as the S32 C0' (259e7f6e...), confirming that <=8-parameter codegen and the 280-function table are unchanged for S itself.",
+    "equals_new_c0_c1": true,
+    "exit_status": 0,
+    "free_percent_after": 40,
+    "free_percent_before": 45,
+    "output_sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+    "swap_after": "total = 3072.00M  used = 2248.00M  free = 824.00M",
+    "swap_before": "total = 3072.00M  used = 2248.00M  free = 824.00M"
+  },
+  "real_chain": {
+    "apps_all_ok": true,
+    "apps_audited": 40,
+    "chain": {
+      "c1_sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+      "c2_sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+      "c3_sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+      "complete": true,
+      "fixed_point": true,
+      "produced": [
+        "c1",
+        "c2",
+        "c3"
+      ],
+      "stop_reason": null
+    },
+    "clean_env": {
+      "all_path_isolated": true,
+      "checks": 83,
+      "forbidden_tools_resolvable": false
+    },
+    "command": "python3 scripts/run_selfcontained_chain.py option-a --c0 /tmp/s32/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest tests/selfcontained/option_a/chain-fixtures-s32.json --output-dir /tmp/s32/chain-final3 --report /tmp/s32/chain-report-final3.json --json",
+    "duration_s": 34.75,
+    "errors": [],
+    "evidence_class": "option-a-candidate-chain",
+    "fixture_failures": 0,
+    "fixture_stage_runs": 40,
+    "fixtures": [
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "hello_write",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 12,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "text_concat",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 4,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "call_record_arg",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "argv_fs",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "string_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "backslash_literal",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "unicode_escapes",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args8",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 36,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args8",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 36,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args8",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 36,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args8",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 36,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args9",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args9",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args9",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args9",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args12",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c0"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args12",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c1"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args12",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c2"
+      },
+      {
+        "compile_exit": 0,
+        "compile_ok": true,
+        "fixture": "args12",
+        "matches": {
+          "exit": true,
+          "stderr": true,
+          "stdout": true
+        },
+        "run_exit": 42,
+        "stage": "c3"
+      }
+    ],
+    "free_percent_after": 39,
+    "free_percent_before": 38,
+    "mock": false,
+    "note": "The swap usage rose from 2240.00M to 2315.44M around this run while free% stayed 38-39%; swap is host state and changed between runs earlier too (S31 recorded the same). The chain compiles 10 fixtures (hello_write, text_concat, call_record_arg, argv_fs, string_escapes, backslash_literal, unicode_escapes, args8, args9, args12) at each of C0'/C1/C2/C3; C1/C2/C3 compile args12/args9 and produce the same targets as C0'.",
+    "ok": true,
+    "release_evidence": false,
+    "result": "PASS",
+    "source_scan_ok": true,
+    "swap_after": "total = 3072.00M  used = 2315.44M  free = 756.56M",
+    "swap_before": "total = 3072.00M  used = 2240.00M  free = 832.00M"
+  },
+  "rich_source_shape": {
+    "arity_distribution": {
+      "10": 5,
+      "11": 5,
+      "12": 1,
+      "9": 3
+    },
+    "bad_call_args": [],
+    "call_arg_distribution": {
+      "10": 26,
+      "11": 23,
+      "12": 8,
+      "9": 10
+    },
+    "call_sites_total": 67,
+    "expected_arities": {
+      "c10": 11,
+      "c11": 12,
+      "c8": 9,
+      "c9": 10,
+      "ck66_conform_tmethod": 10,
+      "ck66_conform_tmethods": 10,
+      "ck66_tunify_fields_typ": 9,
+      "ck7_diag_build": 11,
+      "ck7_diag_rich": 11,
+      "gm_arm": 11,
+      "gm_arm_body": 11,
+      "gm_finish": 9,
+      "rebuild_record": 10,
+      "rebuild_record_item": 10
+    },
+    "expected_call_sites": {
+      "c10": 3,
+      "c11": 8,
+      "c8": 8,
+      "c9": 20,
+      "ck66_conform_tmethod": 1,
+      "ck66_conform_tmethods": 2,
+      "ck66_tunify_fields_typ": 1,
+      "ck7_diag_build": 1,
+      "ck7_diag_rich": 15,
+      "gm_arm": 3,
+      "gm_arm_body": 1,
+      "gm_finish": 1,
+      "rebuild_record": 2,
+      "rebuild_record_item": 1
+    },
+    "functions_9_12": 14,
+    "note": "Read-only static shape check of the compatibility target; the rich source is not compiled by A-0/S32.",
+    "observed_arities": {
+      "c10": 11,
+      "c11": 12,
+      "c8": 9,
+      "c9": 10,
+      "ck66_conform_tmethod": 10,
+      "ck66_conform_tmethods": 10,
+      "ck66_tunify_fields_typ": 9,
+      "ck7_diag_build": 11,
+      "ck7_diag_rich": 11,
+      "gm_arm": 11,
+      "gm_arm_body": 11,
+      "gm_finish": 9,
+      "rebuild_record": 10,
+      "rebuild_record_item": 10
+    },
+    "observed_call_sites": {
+      "c10": 3,
+      "c11": 8,
+      "c8": 8,
+      "c9": 20,
+      "ck66_conform_tmethod": 1,
+      "ck66_conform_tmethods": 2,
+      "ck66_tunify_fields_typ": 1,
+      "ck7_diag_build": 1,
+      "ck7_diag_rich": 15,
+      "gm_arm": 3,
+      "gm_arm_body": 1,
+      "gm_finish": 1,
+      "rebuild_record": 2,
+      "rebuild_record_item": 1
+    },
+    "ok": true,
+    "source": "selfhost/compiler.themis",
+    "source_sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346"
+  },
+  "schema": "themis.option_a_s32_guarded_results.v1",
+  "slice": "S32 12-register user ABI: guarded serial C0'->C1->C2->C3 fixed point, Tier A0 audit, real option-a chain (candidate/experimental; not release evidence)",
+  "suites": {
+    "S11": "14/14",
+    "S2": "5/5",
+    "S3": "17/17",
+    "S30": "13/13",
+    "S31": "34/34",
+    "S32": "16/16",
+    "S4": "23/23",
+    "S5": "16/16",
+    "S6": "18/18",
+    "S7": "21/21",
+    "S8": "20/20"
+  },
+  "tier_a0_audit": {
+    "artifacts": [
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      },
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      },
+      {
+        "artifact_string_findings": [],
+        "codesign_status": "pass",
+        "dylibs": [],
+        "errors": [],
+        "load_commands": [
+          "LC_SEGMENT_64",
+          "LC_SEGMENT_64",
+          "LC_BUILD_VERSION",
+          "LC_LOAD_DYLINKER",
+          "LC_MAIN",
+          "LC_SEGMENT_64",
+          "LC_CODE_SIGNATURE"
+        ],
+        "ok": true,
+        "sha256": "9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f",
+        "size": 4767744,
+        "tamper_execution_returncode": -9,
+        "tamper_status": "pass",
+        "undefined_symbols": []
+      }
+    ],
+    "command": "python3 scripts/audit-selfcontained.py audit --scan-source selfhost/selfcontained/option_a --tamper-exec --json --artifact /tmp/s32/C1.macho --artifact /tmp/s32/C2.macho --artifact /tmp/s32/C3.macho",
+    "overall_ok": true,
+    "source_scan_findings": 0,
+    "source_scan_ok": true
+  }
+}

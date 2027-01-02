@@ -1,0 +1,68 @@
+{
+  "schema": "themis.selfcontained_chain.fixtures.v1",
+  "fixtures": [
+    {
+      "name": "hello_write",
+      "source": "../programs/hello_write.themis",
+      "expect_exit": 12,
+      "expect_stdout": "hello themis"
+    },
+    {
+      "name": "text_concat",
+      "source": "../programs/text_concat.themis",
+      "expect_exit": 4,
+      "expect_stdout": "abcd"
+    },
+    {
+      "name": "call_record_arg",
+      "source": "call_record_arg.themis",
+      "expect_exit": 42,
+      "expect_stdout": ""
+    },
+    {
+      "name": "argv_fs",
+      "source": "argv_fs.themis",
+      "expect_exit": 42,
+      "expect_stdout": "hello",
+      "args": [
+        "hello"
+      ]
+    },
+    {
+      "name": "string_escapes",
+      "source": "string_escapes.themis",
+      "expect_exit": 42,
+      "expect_stdout": "A \" B \t C \n D \u0000 E u{ F \\\" G \\\\ H é I 😀 J"
+    },
+    {
+      "name": "backslash_literal",
+      "source": "backslash_literal.themis",
+      "expect_exit": 42,
+      "expect_stdout": "\\\"\\\\"
+    },
+    {
+      "name": "unicode_escapes",
+      "source": "unicode_escapes.themis",
+      "expect_exit": 42,
+      "expect_stdout": "é😀"
+    },
+    {
+      "name": "args8",
+      "source": "args8.themis",
+      "expect_exit": 36,
+      "expect_stdout": ""
+    },
+    {
+      "name": "args9",
+      "source": "args9.themis",
+      "expect_exit": 42,
+      "expect_stdout": ""
+    },
+    {
+      "name": "args12",
+      "source": "args12.themis",
+      "expect_exit": 42,
+      "expect_stdout": "ABCDEFGHIJK"
+    }
+  ]
+}

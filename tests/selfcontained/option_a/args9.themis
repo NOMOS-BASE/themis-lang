@@ -1,0 +1,16 @@
+module m id "option_a.args9" generation 1 aliasing tree_borrows do
+  // 9 Int parameters in an otherwise non-big program (3 functions, no
+  // strings/records/rt calls): big mode is selected by maxparams > 6 and the
+  // 9th argument is passed in x8.
+  fn check9 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int) -> Int effects none do
+    ret if (a eq 1) and (b eq 2) and (c eq 3) and (d eq 4) and (e eq 5) and (f eq 6) and (g eq 7) and (h eq 8) and (i eq 9) then 42 else 0
+  end
+  fn sum9 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int) -> Int effects none do
+    ret (a mul 1) add (b mul 2) add (c mul 3) add (d mul 4) add (e mul 5) add (f mul 6) add (g mul 7) add (h mul 8) add (i mul 9)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let ck: Int = check9(1, 2, 3, 4, 5, 6, 7, 8, 9)
+    let sm: Int = sum9(1, 2, 3, 4, 5, 6, 7, 8, 9)
+    ret if (ck eq 42) and (sm eq 285) then 42 else 0
+  end
+end

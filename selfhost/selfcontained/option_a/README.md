@@ -1,40 +1,48 @@
-# Option A probes and C1 subset compiler slices (S1-S31)
+# Option A probes and C1 subset compiler slices (S1-S32)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S31 candidate/experimental):** the Option A C1 **subset**
+**Current status (S32 candidate/experimental):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
-S31 makes text-literal processing spec-conformant with DR-LDS-O03 /
-THEMIS-GRAMMAR-001: escapes are only `u{HEX}` (uppercase hex, 1 to 6 digits,
-no leading zeros, Unicode scalar 0..10FFFF non-surrogate) decoded to UTF-8
-bytes; printable ASCII 0x20..0x7E (backslash included) is literal; `u{22}` is
-a quote, `u{75}{` is the literal `u{`; there are NO backslash escapes.
-S30's `\n`, `\t`, `\r`, `\0`, `\"`, `\\` form was non-conformant and is
-corrected (backslash is an ordinary byte; `"\u{22}"` -> 5C 22, `"\\"` ->
-5C 5C). Malformed/raw escapes and raw control/DEL/non-ASCII bytes inside a
-literal fail closed (exit 1, no artifact). The S30 wide bump-heap exhaustion
-fallback and narrow target bytes are unchanged. C0' is stage0/clang-built
-`1,329,872 B`, SHA-256 `3ae1d5f514b09a2a50747680eae8431d5fbc5494207f454f0975e9c9a1c7754e`; S is
-`133,096 B / 2,304 lines / 280 functions`, source SHA-256 `52965603906723d5600ede41fa8d6420e6d9b75e79bce12406f12b1ebfa965ed`. C0'
-compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256 `ceb7860c3d9aa5445c6dd855b3977100e5d84919470a472053a69d4245dd47db`**; the real
+S32 extends the A-0 user function/call ABI from 8 to 12 argument registers
+x0-x11, so functions with 9-12 total parameters (including the trailing
+`allocator heap`) and calls with 9-12 arguments compile; Int/Bool/record and
+Text slot-address arguments share x0-x11. Functions with more than 8
+parameters store x8-x11 into slots 8-11 and use x12 (not x9) as the
+frame-size scratch; <=8-parameter codegen is byte-identical (41/41 existing
+positive fixtures match the pre-S32 C0', and the pre-S32 C0' compiles the new
+S to the same C1). Headers with >12 parameters and calls with >12 arguments
+fail closed (exit 1, no artifact). New `args12.themis` (12-param
+Int/Bool/Text/record checks, nested 12-arg call, 12-arg recursion, Text in
+x8-x11, rich-shape c8..c11) exits 42 with stdout `ABCDEFGHIJK`; `args9.themis`
+covers 9 parameters with big mode selected by `maxparams > 6` alone; `args8`
+keeps its bytes. S31's spec-conformant `u{HEX}` escapes and S30's wide
+bump-heap fallback remain. The rich `selfhost/compiler.themis` is still not
+compiled: S32 only clears the 9-12 parameter arity blocker for the 14
+functions and 67 call sites checked statically. C0' is stage0/clang-built
+`1,362,896 B`, SHA-256 `259e7f6e823d6c8ba44b2a7c5bd95625e487ecfea55764f0923ab9e4049357f2`; S is
+`133,683 B / 2,310 lines / 280 functions`, source SHA-256 `23983760cb8d0a62682103e47b23ea23c1512ee468422cc8b476880c593122c2`. C0'
+compiles S to **C1 = C2 = C3 = 4,767,744 B, SHA-256 `9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f`**; the real
 `option-a` full chain reports `RESULT: PASS`, `CHAIN: complete=True
 fixed_point=True`, `EVIDENCE: option-a-candidate-chain (mock=False,
 release_evidence=False)`; C1/C2/C3 pass Tier A0 audit (0 findings, 0 dylibs,
 0 undefined symbols; codesign strict; tamper killed `-9`). Guarded RSS
 (`themis-run --memory-metric rss`, serial): C0'->C1 cap 2560 MiB exit 0, child
-peak RSS **2,126,938,112 B / 7.95 s**, free 53->48%, swap 2414.88 MB unchanged
-(watchdog not triggered); C1->C2 cap 3072 MiB exit 0, RSS **1,210,499,072 B /
-3.37 s**, free 48->49%; C2->C3 cap 3072 MiB exit 0, RSS **1,237,286,912 B /
-3.16 s**, free 48->48%. Real chain: 7 fixtures x C0'/C1/C2/C3 = 28 fixture
-stage runs pass, 59 clean-env checks `all_path_isolated`. S31 runner 34/34;
-S30 runner 13/13; S2-S8/S11 suites green. S28 independent audits remain at
-`7433c64f` and `60f0727a`; S31 external sign-off (R7) and clean-VM closure
-(R8) are pending. Subset only: not full Themis V1 and not a full self-hosted
-compiler; the rich `selfhost/compiler.themis` is not compiled by C1. No
-clean-VM, production or stable release claim.
+peak RSS **2,117,763,072 B / 8.27 s**, free 41->36%, swap 2248.00 MB unchanged
+(watchdog not triggered); C1->C2 cap 3072 MiB exit 0, RSS **1,239,482,368 B /
+3.68 s**, free 37->43%; C2->C3 cap 3072 MiB exit 0, RSS **1,239,547,904 B /
+3.41 s**, free 44->42%. Real chain: 10 fixtures x C0'/C1/C2/C3 = 40 fixture
+stage runs pass, 40 app audits ok, 83 clean-env checks `all_path_isolated`;
+34.75 s wall, free 38->39%. S32 runner 16/16; S31 runner 34/34; S30 runner
+13/13; S2-S8/S11 suites green (5/17/23/16/18/21/20/14). S28 independent
+audits remain at `7433c64f` and `60f0727a`; S32 external sign-off (R7) and
+clean-VM closure (R8) are pending. Subset only: not full Themis V1 and not a
+full self-hosted compiler; the rich `selfhost/compiler.themis` is not
+compiled by C1. No clean-VM, production or stable release claim.
 
 The S1-S8 probe and early-slice descriptions below are history; S9-S31 are
-recorded in later sections and in `../OPTION-A.md`.
+recorded in later sections and in `../OPTION-A.md`; S32 is recorded at the end
+and in section 35.
 
 | Probe | What it proves | Expected |
 |-------|----------------|----------|
@@ -656,3 +664,77 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   tight; allocator/emitter O(n^2)/page-granular); fallback mmaps not reclaimed;
   narrow record/byte_text and `rt_alloc` inline mmap unchecked; R7/R8 pending;
   `release_evidence=false`; S28 audits remain `7433c64f`/`60f0727a`.
+
+## S32: 12-register user ABI x0-x11 (candidate)
+
+- **ABI extension.** A-0 user functions now take arguments in x0-x11 instead
+  of x0-x7 (`g_args` big-mode `maxk` 8 -> 12; narrow stays 6), so the 14 rich
+  `selfhost/compiler.themis` functions with 9-12 total parameters (including
+  the trailing `allocator heap`) and their 67 call sites are within the ABI
+  arity. Int/Bool/record arguments are 64-bit values loaded from the caller's
+  16-byte argument slot; Text arguments are the address of that slot and are
+  copied into the callee's own slot by the Text-parameter prefix (so Text in
+  x8-x11 works). Results stay in x0 (x0+x1 for Text); x9 remains the body
+  scratch. Function-table entries (`count*16 + param_count`) already encode
+  0..12 in the low 4 bits.
+- **Implementation.** 280 functions / `maxf` 280 unchanged. For a header with
+  more than 8 parameters, `g_emit_fn` emits an extra prefix storing x8..x11
+  into slots 8..11; for <= 8 parameters the prefix is empty (no extra code).
+  `g_frame` already sizes slots from `nval` (12 parameters -> at least 192 B).
+  The prologue's `movz x9,#frame; sub sp,sp,x9` would destroy argument 9, so
+  `g_prologue` now takes the declared parameter count (`g_st.nparams`) and
+  uses x12 as the frame-size scratch only when `nparams > 8`; <= 8 parameter
+  functions emit the identical old x9 sequence. `g_prescan_hdr` rejects any
+  header with > 12 parameters (even uncalled) and `g_args` rejects > 12
+  arguments or a count mismatch; both exit 1 with no artifact.
+- **Fixtures/runners.** `args12.themis` (`1,064,960 B`, SHA-256
+  `55051662948dbf1a1f76ab9d261601aa7df098c4b4794bf215769dec91b59acc`,
+  exit 42, stdout `ABCDEFGHIJK`): `check12` verifies each of 12 Int positions
+  with distinct expected values, `sum12` weights 1..12 arithmetically (650),
+  `nested12` makes a nested 12-argument call, `rec12` recurses 5 steps with
+  12 arguments (expected payload 6,11,...,56), `mix12` covers Int/Bool/Text
+  and a record at x11, `tail12` puts Text at x11, and `c8..c11` reproduce the
+  rich 9-12-parameter Text concat shapes (Text in x8-x11, heap trailing).
+  `args9.themis` (`1,064,960 B`, `2d8f3d86...`, exit 42) has 9-parameter
+  functions in an otherwise non-big program, so big mode comes from
+  `maxparams > 6` alone; `args8` keeps `cd2cf1bb...` / exit 36.
+  `neg_args13.themis` (13 parameters + 13-argument call) and
+  `neg_call13.themis` (12-parameter callee, 13 arguments) fail closed with
+  exit 1 and no artifact. `run_option_a_s32_test.py` **16/16**
+  (`OPTION-A-S32-RESULTS.json`): 3 positives (compile x2 deterministic, Tier
+  A0 audit + source scan, clean-env run, exact bytes/SHA-256/exit/stdout),
+  4 fail-closed negatives (2 checked-in + generated uncalled 13-param and
+  short 11-arg call), 8 pre-S32 target pins and the rich-shape check
+  (14 functions: arity 9:3, 10:5, 11:5, 12:1; 67 call sites: args 9:10,
+  10:26, 11:23, 12:8; no bad call args).
+- **<=8-parameter byte identity.** The pre-S32 C0' (`3ae1d5f5...`, rebuilt
+  from v0.9.0 HEAD) and S32 C0' produce byte-identical targets for 41/41
+  existing positive fixtures; `alloc_arena`/`argv`/`text_bytes`/
+  `unsupported_while` fail on both. The pre-S32 C0' compiles the new S to the
+  same C1 (`9f7cade3...`, peak 2,001,321,984 B / 8.42 s); `args9`/`args12`
+  fail closed on the pre-S32 C0' and compile with S32.
+- **Pins/guard/chain.** C0' `1,362,896 B`
+  `259e7f6e823d6c8ba44b2a7c5bd95625e487ecfea55764f0923ab9e4049357f2`; S
+  `133,683 B / 2,310 lines / 280 functions`
+  `23983760cb8d0a62682103e47b23ea23c1512ee468422cc8b476880c593122c2`;
+  C1=C2=C3 `4,767,744 B`
+  `9f7cade3f7e77cdfb2f9a9cd6f92a9a99434d8d19305f9f62872e93749e14c1f`.
+  Guarded RSS: C0'->C1 cap 2560 MiB exit 0 peak 2,117,763,072 B / 8.27 s
+  free 41->36%; C1->C2 cap 3072 MiB exit 0 1,239,482,368 B / 3.68 s
+  free 37->43%; C2->C3 cap 3072 MiB exit 0 1,239,547,904 B / 3.41 s
+  free 44->42%; swap 2248.00 MB unchanged, watchdog not triggered. Tier A0
+  audit C1/C2/C3 ok (0 findings/errors, dylibs [], undefined [], codesign pass,
+  tamper -9). Real `option-a` chain PASS with checked-in
+  `chain-fixtures-s32.json`: 10 fixtures x C0'/C1/C2/C3 = 40 fixture stage
+  runs, 40 app audits ok, 83 clean-env checks `all_path_isolated`, 0 errors,
+  34.75 s, free 38->39%. S2-S8/S11/S30/S31/S32 green
+  (5/17/23/16/18/21/20/14/13/34/16). Evidence:
+  `OPTION-A-S32-GUARDED-RESULTS.json`.
+- **Limits.** ABI slice only: the rich `selfhost/compiler.themis` is still not
+  compiled (860 `fn` declarations > `maxf` 280; no `themis_main`/export
+  output path; per-function slot limits; unsupported constructs remain
+  S33+). S32 does not scale geometry. C0'->C1 RSS 2.118 GB vs 2560 MiB cap
+  (still tight; S30 observed a sampler-missed 2.755 GB peak); fallback mmaps
+  not reclaimed; narrow record/`byte_text` and `rt_alloc` inline mmap
+  unchecked; R7/R8 pending; `release_evidence=false`; S28 audits remain
+  `7433c64f`/`60f0727a`.

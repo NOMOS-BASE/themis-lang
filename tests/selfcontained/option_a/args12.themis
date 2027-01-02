@@ -1,0 +1,91 @@
+module m id "option_a.args12" generation 1 aliasing tree_borrows do
+  record pair { a: Int, b: Int }
+
+  // 12 Int arguments; every position is checked individually.
+  fn check12 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int, l: Int) -> Int effects none do
+    ret if (a eq 101) and (b eq 102) and (c eq 103) and (d eq 104) and (e eq 105) and (f eq 106) and (g eq 107) and (h eq 108) and (i eq 109) and (j eq 110) and (k eq 111) and (l eq 112) then 42 else 0
+  end
+
+  // 12 Int arguments combined arithmetically with distinct weights (1..12 ->
+  // 650); any wrong, missing, zero or swapped position changes the sum.
+  fn sum12 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int, l: Int) -> Int effects none do
+    ret (a mul 1) add (b mul 2) add (c mul 3) add (d mul 4) add (e mul 5) add (f mul 6) add (g mul 7) add (h mul 8) add (i mul 9) add (j mul 10) add (k mul 11) add (l mul 12)
+  end
+
+  // Nested 12-argument call from a 12-parameter callee.
+  fn nested12 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int, l: Int) -> Int effects none do
+    ret check12(a add 100, b add 100, c add 100, d add 100, e add 100, f add 100, g add 100, h add 100, i add 100, j add 100, k add 100, l add 100)
+  end
+
+  // Text argument in the 12th register (x11), with eleven Int arguments.
+  fn tail12 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int, s: Text) -> Int effects memory_mutate do
+    ret if (a eq 21) and (b eq 22) and (c eq 23) and (d eq 24) and (e eq 25) and (f eq 26) and (g eq 27) and (h eq 28) and (i eq 29) and (j eq 30) and (k eq 31) and (s eq "tail") and (text_len(s) eq 4) then 42 else 0
+  end
+
+  // Recursion through a 12-argument call: n counts down while the eleven
+  // payload arguments advance by 1..11 per step; at n=0 each must hold its
+  // exact expected value (1+5*idx).
+  fn rec12 (n: Int, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int, j: Int, k: Int) -> Int effects none do
+    ret if n le 0 then (if (a eq 6) and (b eq 11) and (c eq 16) and (d eq 21) and (e eq 26) and (f eq 31) and (g eq 36) and (h eq 41) and (i eq 46) and (j eq 51) and (k eq 56) then 42 else 0) else rec12(n sub 1, a add 1, b add 2, c add 3, d add 4, e add 5, f add 6, g add 7, h add 8, i add 9, j add 10, k add 11)
+  end
+
+  // 12-parameter mix: Int, Bool, Text and record arguments (record at x11).
+  fn mix12 (a: Int, b: Bool, c: Text, d: Int, e: Int, f: Bool, g: Text, h: Int, i: Int, j: Bool, k: Text, l: pair) -> Int effects memory_mutate do
+    ret if (a eq 7) and b and (c eq "alpha") and (d eq 8) and (e eq 9) and (not f) and (g eq "beta") and (h eq 10) and (i eq 11) and j and (k eq "gamma") and (l.a eq 33) and (l.b eq 44) then 42 else 0
+  end
+
+  // Same shapes as the rich selfhost/compiler.themis helpers c8..c11:
+  // 8/9/10/11 Text parameters plus the trailing `allocator heap`, so the
+  // 9th-12th arguments (x8-x11) include Text slot pointers and the heap.
+  fn c8 (a: Text, b: Text, c: Text, d: Text, e: Text, f: Text, g: Text, h: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap), e, heap), f, heap), g, heap), h, heap)
+    end
+  end
+  fn c9 (a: Text, b: Text, c: Text, d: Text, e: Text, f: Text, g: Text, h: Text, i: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap), e, heap), f, heap), g, heap), h, heap), i, heap)
+    end
+  end
+  fn c10 (a: Text, b: Text, c: Text, d: Text, e: Text, f: Text, g: Text, h: Text, i: Text, j: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap), e, heap), f, heap), g, heap), h, heap), i, heap), j, heap)
+    end
+  end
+  fn c11 (a: Text, b: Text, c: Text, d: Text, e: Text, f: Text, g: Text, h: Text, i: Text, j: Text, k: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap), e, heap), f, heap), g, heap), h, heap), i, heap), j, heap), k, heap)
+    end
+  end
+
+  // Helpers keep each emitted function within the 2 KiB big-mode slot; they
+  // also add further 12-argument call sites.
+  fn ints_ok () -> Int effects none do
+    let ck: Int = check12(101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112)
+    let sm: Int = sum12(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+    let ns: Int = nested12(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+    let tl: Int = tail12(21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, "tail")
+    let rc: Int = rec12(5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+    ret if (ck eq 42) and (sm eq 650) and (ns eq 42) and (tl eq 42) and (rc eq 42) then 42 else 0
+  end
+  fn text_ok (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let t8: Text = c8("A", "B", "C", "D", "E", "F", "G", "H", heap)
+      let t9: Text = c9("A", "B", "C", "D", "E", "F", "G", "H", "I", heap)
+      let t10: Text = c10("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", heap)
+      let t11: Text = c11("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", heap)
+      let w: Int = rt_write(1, t11)
+      let ok: Bool = (t8 eq "ABCDEFGH") and (t9 eq "ABCDEFGHI") and (t10 eq "ABCDEFGHIJ") and (t11 eq "ABCDEFGHIJK") and (w eq 11)
+      ret if ok then 42 else 0
+    end
+  end
+
+  export version 1 fn themis_main (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let a: Int = ints_ok()
+      let mx: Int = mix12(7, true, "alpha", 8, 9, false, "beta", 10, 11, true, "gamma", { a: 33, b: 44 })
+      let t: Int = text_ok(heap)
+      ret if (a eq 42) and (mx eq 42) and (t eq 42) then 42 else 0
+    end
+  end
+end
