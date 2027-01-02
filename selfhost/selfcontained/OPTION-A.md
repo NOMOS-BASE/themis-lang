@@ -47,10 +47,15 @@ stage0-rejected (shape/order only). **Not claimed / remaining:** TIR backend
 still stage0/LLVM; compile/check pipeline parity (a driver running check then
 compile) pending; coverage obligations conformance; exports stay internal;
 full V1/imports/stdlib; wrapper source <= 1 MiB, streams <= 32 MiB;
-`out_span=0`, no atomic rename; selfhost records built on the pre-Patch-A
-source (aggregate `145363b0...`; README/RESULTS fixed-point TIR/object/span
-digests, 447/447 and 340/340 working records) are stale pending re-record;
-R7/R8 pending; no 0.9.0 release docs or gap doc rewritten. Details: section
+`out_span=0`, no atomic rename; the selfhost records were refreshed for S38
+Patch A at `d5637c46` (canonical 447/447 at `8536f7a4` / `RESULTS` `27b7f361`,
+corpus 340/340 at `3fe125aa` / `RESULTS` `0afbae6f`, workspace 16/16 at
+`400394e4` / `RESULTS` `c06713de`, typecheck 81/81 on stage0 and
+stage1/stage2; span 860 rows / 149,416 B `d0d68caf...`; stage1==stage2 TIR
+26,433,726 B `52484409...`; object 15,058,168 B `437bbb17...`); the
+pre-Patch-A records (`145363b0...`, `aea6d736...`, `581d83e0...`,
+`e356442d...`, old clean revisions) remain history. R7/R8 pending; S38 made
+no 0.9.0 release-doc or gap-doc change. Details: section
 42, `OPTION-A-S38-RESULTS.json`, `OPTION-A-S38-GUARDED-RESULTS.json`,
 `OPTION-A-S38-REVALIDATION.json`.
 
@@ -3375,23 +3380,24 @@ Verified wide geometry (all offsets in code/file bytes):
   0); it fails only the nine changed S/rich/assembled pins (S bytes/sha/lines,
   rich source bytes/sha/lines, assembled bytes/sha/lines), which are
   superseded by the S38 test/runner pins.
-- **Stale selfhost records (pending re-record; not claimed current).** Patch A
-  changes the rich source from `404,716 B / 6,242 lines` SHA-256 `145363b0...`
-  to `406,185 B / 6,257 lines` SHA-256 `c2f1f595...`. Therefore all
-  selfhost records keyed to the old aggregate are stale until the selfhost
-  owner re-records them: `tests/selfhost/README.md` and `RESULTS.*` (R6.7
-  aggregate `145363b0...`, stage1==stage2 TIR digest `aea6d736...` /
-  26,397,790 B, stage2==stage3 object `581d83e0...`, span sidecar
-  `e356442d...`, 447/447 canonical and 340/340 corpus working records, 860
-  function span rows), `tests/selfhost/corpus/RESULTS.*`,
-  `tests/selfhost/typecheck-corpus` records (81/81 acceptance should hold but
-  the recorded stage1/stage2 hashes and SYN behaviour on malformed input
-  change), `docs/design/selfhost-*.md`, and `spec/selfhost` version records.
-  The recorded R6.7 fixed-point digest `aea6d736...` is still reproduced by
-  compiling the recorded pre-Patch-A source; for the patched source the new
-  self-compile TIR is 26,433,726 B SHA-256 `52484409...` (tir-check digest
-  `227ced8d...`). No claim is made that existing selfhost records describe
-  the patched compiler.
+- **Selfhost records refreshed at `d5637c46` (resolved; old values remain history).**
+  Patch A changes the rich source from `404,716 B / 6,242 lines` SHA-256
+  `145363b0...` to `406,185 B / 6,257 lines` SHA-256 `c2f1f595...`. The
+  pre-Patch-A records keyed to the old aggregate were stale at the S38
+  measurement and are now superseded by the refreshed S38 records at
+  `d5637c46`: canonical 447/447 at `8536f7a4` (`RESULTS` `27b7f361`), corpus
+  340/340 at `3fe125aa` (`RESULTS` `0afbae6f`), workspace 16/16 at `400394e4`
+  (`RESULTS` `c06713de`), typecheck 81/81 on stage0 and stage1/stage2, span
+  sidecar 860 rows / 149,416 B SHA-256 `d0d68caf...`, stage1==stage2 TIR
+  26,433,726 B SHA-256 `52484409...` (tir-check digest `227ced8d...`),
+  stage2==stage3 object 15,058,168 B SHA-256 `437bbb17...`, stage1 lowered TIR
+  25,692,732 B `7989b798...`, stage1 object `dda1c8a7...`, launcher 5/5. The
+  old aggregate `145363b0...`, old TIR `aea6d736...` / 26,397,790 B, old
+  object `581d83e0...` / 15,025,832 B, old sidecar `e356442d...` and old
+  clean revisions remain history. The recorded R6.7 fixed-point digest
+  `aea6d736...` is still reproduced by compiling the recorded pre-Patch-A
+  source; the patched S38 source self-compile TIR is 26,433,726 B SHA-256
+  `52484409...`.
 - **Pins.** S `149,358 B / 2,502 lines / 280 functions`
   `ff7b8701...`; C0' `1,478,560 B` `fd56ac70...`; C1 = C2 = C3
   `4,767,744 B` `be2d7e7a...`; rich source `406,185 B` `c2f1f595...`;

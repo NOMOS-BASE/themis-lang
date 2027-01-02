@@ -6,7 +6,7 @@ Status: **candidate / experimental evidence only**. `release_evidence` remains
 not claim a clean-VM run, a full V1 self-hosted compiler, or a production
 release.
 
-Current status note: this document is the S28 independent audit record (sections 1-9) with the 0.8.0 release-context status in section 10. Section 11 records the current 0.9.0 experimental-candidate status at S31 (source code `417d5665`; release baseline `20041874`); the independent 0.9.0 audit addendum is recorded in section 15 of [post-v1-audit.md](post-v1-audit.md) (commit `1a071e8f`; audited release commit `20600254`; source code `417d5665`; release baseline `20041874`; experimental candidate; `release_evidence=false`; no blocking finding; limits declared); release set 0.9.0 is finalized as an experimental candidate at this commit and the annotated tag `v0.9.0` and GitHub release are created by the maintainer from this release commit.
+Current status note: this document is the S28 independent audit record (sections 1-9) with the 0.8.0, 0.9.0 and 0.10.0 release-context status in sections 10, 11 and 12. Section 12 records the current 0.10.0 experimental-candidate status at S38 (release baseline HEAD `d5637c46`; S38 implementation `8536f7a4`); the independent 0.10.0 audit addendum is pending reviewer at this commit and is not claimed recorded, and the independent 0.9.0 audit addendum remains recorded in section 15 of [post-v1-audit.md](post-v1-audit.md).
 
 ## 1. Scope and claim boundary
 
@@ -443,3 +443,109 @@ declared); no pending audit addendum remains.
   declared); no pending audit addendum remains. The annotated tag `v0.9.0` and
   GitHub release are created by the maintainer from this release commit. Release
   set 0.8.0, its S28 candidate and its section 14 audit addendum remain history.
+
+## 12. Release-set 0.10.0 experimental-candidate status (2 January 2027)
+
+Release set 0.10.0 packages the S38 Option A rich compiler candidate and refreshed
+S38 selfhost records as an **experimental candidate** release set at release
+baseline HEAD `d5637c46` (S38 implementation `8536f7a4`; selfhost records
+refreshed at `d5637c46`). The record remains candidate/experimental evidence
+only: `release_evidence` stays **false**, C1/C2/C3 are byte-identical and Tier A0
+clean, and no full V1 self-hosting, full self-contained toolchain, clean-VM or
+external third-party sign-off claim is made. The S28 audit in sections 1-9 was
+performed at code revision `01209e9a` and recorded at commit `7433c64f`; the
+second independent review is recorded at commit `60f0727a` (section 9); section
+10 records the 0.8.0 status and section 11 the 0.9.0 status. Those remain history
+and are not rewritten. The independent 0.10.0 audit addendum is pending reviewer
+at this commit and is not claimed recorded.
+
+- **Pins and guarded fixed point.** C0' **1,478,560 B**, SHA-256
+  `fd56ac70bda1d226f959c858758e9e7d795e3edc1baa3d317ee435e311cfad53`; S
+  `selfhost/selfcontained/option_a/compiler.themis` **149,358 B / 2,502 lines /
+  280 functions**, SHA-256
+  `ff7b8701a0a263abb8b248a502cfa514656b918c17e6f16ac2ca67e13f47b276`; C1 = C2 =
+  C3 = **4,767,744 B**, SHA-256
+  `be2d7e7aff0b0c35a9f377eeeaa1ffd73a62dff72eced6a3923edda13fadcc87`. Guarded
+  C0'->C1 **261,505,024 B / 3.608 s**, C1->C2 **371,376,128 B / 2.812 s**,
+  C2->C3 **350,109,696 B / 2.794 s**; rich target compiled twice at
+  **15,007,744 B** with 1,355,366,400 B peak RSS (about 25.95 s and 26.16 s);
+  host free 64-65%, swap stable; chain PASS in **26.61 s**, 40 fixture stage
+  runs, 40 app audits and 83 clean-env checks `all_path_isolated: true`. S38
+  revalidation: S31 34/34, S32 16/16, S33a 8/8, S33b 9/9, S34 6/6 and S35 8/8,
+  with every existing target pin byte-identical and 901 fail-closed. The S38
+  focused test passes.
+- **S38 rich compiler and Patch A.** Rich-source Patch A in
+  `selfhost/src/50_checker.themis` (113,621 B, SHA-256 `80c96fab...`) makes rich
+  `check_program` terminate on malformed input (`SYN-EXPECTED-TOKEN`,
+  `SYN-UNTERMINATED-STRING`, `SYN-DISALLOWED-TOKEN`, `SYN-EXPECTED-EXPR`; JSON,
+  exit 0, no SIGSEGV, no temp files) while `compile_program` (`ERROR: SYN`, exit
+  1) and valid-module TIR are unchanged. Rich aggregate is **406,185 B / 6,257
+  lines / 860 declarations**, SHA-256 `c2f1f595...`; assembled rich source is
+  **410,700 B / 6,330 lines / 865 declarations**, SHA-256 `af444311...`; rich
+  target is **15,007,744 B**, SHA-256 `33084585...`, 900-tier geometry, 128 MiB
+  `LC_MAIN.stacksize` for out+wide targets, Tier A0 audit clean; output_sink
+  target is 1,064,960 B, SHA-256 `cf8f1512...`, stacksize 0. Full-source TIR:
+  recorded R6.7 source (`404,716 B`, `145363b0...`) -> **26,397,790 B**, SHA-256
+  `aea6d736...` (recorded stage1==stage2 fixed-point TIR; 22.567 s /
+  2,198,732,800 B; `tir-check` digest `df354ce4...`); patched S38 source
+  (`406,185 B`, `c2f1f595...`) -> **26,433,726 B**, SHA-256 `52484409...`
+  (22.535 s / 2,203,107,328 B; digest `227ced8d...`). TIR parity is strict-equal
+  for six pure modules, normalized for `text_concat`/`hello_write`, and
+  shape-only for stage0-rejected `records_simple`; rich `coverage.obligations`
+  remains `absent` where stage0 reports `proven` (Patch B not landed). `compile`
+  mirrors rich `compile_program` (syntax -> TIR, no typecheck); stage0
+  `themis-lower`/`themis-build` run the V1 checker and reject TYP-RETURN-MISMATCH.
+  Exports stay internal; `out_span=0`; no atomic rename; wrapper source <= 1 MiB
+  and streams <= 32 MiB; 128 MiB stack out+wide only; TIR backend remains
+  stage0/LLVM; rich compiler remains SB-0.1 + R1-R6.6 (no imports/stdlib/full V1
+  checker). S36/S37 runner pins are historical; S37 fixture checks still pass
+  while the nine changed S/rich/assembled pins are superseded by S38.
+- **S32-S37 substrate and runner host-memory preflight.** S32 12-register user
+  ABI (x0-x11; >12 fail-closed); S33a derived 280/512 tiers; S33b 513..640 tier
+  (10,715,136 B) and 4 GiB 280-tier reserve; S34 SHA page-hashing garbage cut
+  11.47x and C0' lazy 4 GiB bump seed allocator (C0'->C1 254,328,832 B /
+  4.010 s; C1->C2 359,038,976 B; C2->C3 359,186,432 B; 640 probe 761,004,032 B /
+  8.6 s); runner `17f29734` host-memory preflight (`--memory-preflight
+  off|warn|refuse`, default off; ambient `THEMIS_RESOURCE_HOST_PREFLIGHT`;
+  config `host_memory_preflight`; default 15% free / 256 MiB free swap;
+  `RES-W-HOST-MEMORY`; exit 73 `RES-E-HOST-MEMORY` in refuse mode; 77 library +
+  27 integration tests; `tests/runtime-resources` 26 recorded checks not rerun);
+  S35 641..900 tier (15,007,744 B) and `g_find_text` batching (860/900 probes
+  <=1,176,354,816 B RSS under 2048MiB); S36 first rich compile (25.907 s /
+  1,351,106,560 B; historical target `067db319...`); S37 `rt_output_*` runtime
+  sinks, rich `compile_program` TIR path and TIR parity (26.066 s / 1.354 GB;
+  historical target `b434d697...`).
+- **Refreshed S38 selfhost records at `d5637c46`.** Canonical 447/447 at
+  `8536f7a4` (`RESULTS` `27b7f361`), 358.54 s, stage1 self-compile 1,913,847,808
+  B / 29.627 s, runner max RSS 2,477,031,424 B; corpus 340/340 at `3fe125aa`
+  (`RESULTS` `0afbae6f`), 197.66 s, stage1 self-compile 2,477,080,576 B /
+  28.728 s, runner max RSS 2,477,096,960 B; workspace 16/16 at `400394e4`
+  (`RESULTS` `c06713de`), 77.25 s, max RSS 2,475,425,792 B; typecheck 81/81 on
+  stage0 and selfhost stage1/stage2 (16 positive, 65 negative; 37 codes; 7
+  multi-module; 5 built+run, 11 check-only; 19 exact + 5 span parity; stage1
+  2.36 s / 60,342,272 B; stage2 2.40 s / 60,522,496 B; stage1 binary `7c512a9c...`;
+  stage2 binary `a58cb30b...`); span sidecar 860 rows / 149,416 B sha256
+  `d0d68caf...`; stage1 lowered TIR 25,692,732 B `7989b798...`; stage1 object
+  `dda1c8a7...`; stage1==stage2 TIR 26,433,726 B sha256 `52484409...`;
+  stage2==stage3 object 15,058,168 B sha256 `437bbb17...`; launcher 5/5.
+  THEMIS-SELFHOST-001 stays 0.8.0; pre-Patch-A values (`145363b0...` / 404,716 B,
+  `aea6d736...` / 26,397,790 B, `581d83e0...` / 15,025,832 B, `e356442d...`, old
+  0.7.0 clean revisions) remain history.
+- **Limits.** Option A remains a subset compiler candidate; the rich compiler is
+  SB-0.1 + R1-R6.6 with no imports/stdlib/full V1 checker; TIR backend remains
+  stage0/LLVM; `coverage.obligations` Patch B not landed; compile mirrors
+  compile_program (no typecheck); exports internal; `out_span=0`; no atomic
+  rename; wrapper source <= 1 MiB and streams <= 32 MiB; 128 MiB stack out+wide
+  only. S36/S37 runner pins are historical. R7 external/third-party sign-off and
+  R8 clean-VM/hidden-dependency closure remain pending; evidence used the same
+  macOS host/kernel/dyld and project-authored audit toolkit. No full conformance,
+  cargo or E14 mutation run was performed for 0.8.0, 0.9.0 or 0.10.0 after S28;
+  the v0.7.0 full records (39/39 at 1054.1 s; cargo 2253/0/176; E14 129/129 at
+  `20decc6`/`9830f5c`) are historical. TCB manifests are unchanged; no new E14
+  campaign or TCB refresh; formatting residual declared.
+- **Release status.** Release set 0.10.0 is prepared as an experimental candidate
+  at this commit. The independent 0.10.0 audit addendum is pending reviewer at
+  this commit and is not claimed recorded; the annotated tag `v0.10.0` and GitHub
+  release follow after that addendum is appended. Release set 0.9.0 (tag
+  `v0.9.0`, `8dcd7aa9`), its S31 candidate, its section 15 audit addendum and
+  the 0.8.0/0.7.0 records remain history.
