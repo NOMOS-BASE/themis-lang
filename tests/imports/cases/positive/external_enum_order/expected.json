@@ -1,0 +1,15 @@
+{
+  "kind": "tir-equal",
+  "workspaces": [
+    "a",
+    "b"
+  ],
+  "exit": 35,
+  "modules": [
+    "imports.enum.alpha",
+    "imports.enum.beta",
+    "imports.enum.app"
+  ],
+  "module_tir": true,
+  "separate": true
+}

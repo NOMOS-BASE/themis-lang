@@ -1,0 +1,9 @@
+module provider id "imports.collide.provider" generation 1 aliasing tree_borrows do
+  export version 1 enum state { ready, busy(Int) }
+  export version 1 fn make (n: Int) -> state effects none do
+    ret busy(n)
+  end
+  export version 1 fn value (s: state) -> Int effects none do
+    ret match s { ready -> 0, busy(n) -> n }
+  end
+end

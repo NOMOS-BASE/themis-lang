@@ -1,0 +1,9 @@
+module beta id "imports.enum.beta" generation 1 aliasing tree_borrows do
+  export version 1 enum beta_state { ready, done(Text) }
+  export version 1 fn pack (tag: Text) -> beta_state effects none do
+    ret done(tag)
+  end
+  export version 1 fn unpack (s: beta_state) -> Text effects none do
+    ret match s { ready -> "", done(t) -> t }
+  end
+end

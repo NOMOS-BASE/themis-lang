@@ -18,14 +18,15 @@ fn case_dir(name: &str) -> PathBuf {
 }
 
 fn workspace_dir(name: &str) -> PathBuf {
-    if name == "import_order_independent" {
-        case_dir(name).join("a")
+    let base = case_dir(name);
+    if base.join("a").is_dir() {
+        base.join("a")
     } else {
-        case_dir(name)
+        base
     }
 }
 
-const CASES: [&str; 9] = [
+const CASES: [&str; 11] = [
     "two_module_fn",
     "three_module_chain",
     "manifest_modules",
@@ -35,6 +36,8 @@ const CASES: [&str; 9] = [
     "interface_pins",
     "entry_flag",
     "import_order_independent",
+    "external_enum_order",
+    "external_enum_collision",
 ];
 
 #[test]
@@ -322,4 +325,114 @@ fn per_module_tir_removes_stubs_and_externalizes_calls() {
     let rendered = set.json["imports.pos.app"].clone();
     assert!(rendered.contains("dispatch_external"), "imported call becomes dispatch_external");
     assert!(!rendered.contains("__themis_lkab9e9a46d1_m0_add_one("), "no direct call to stub fn");
+}
+
+fn enum_variants_mut<'a>(document: &'a mut Value, name: &str) -> &'a mut Vec<Value> {
+    let module = module_mut(document);
+    let declarations = match module.get_mut("declarations").expect("declarations") {
+        Value::Array(items) => items,
+        _ => panic!("declarations array"),
+    };
+    let declaration = declarations
+        .iter_mut()
+        .find(|declaration| {
+            declaration.get("kind").and_then(Value::as_str) == Some("enum")
+                && declaration.get("name").and_then(Value::as_str) == Some(name)
+        })
+        .unwrap_or_else(|| panic!("enum declaration {name}"));
+    match object_mut(declaration).get_mut("variants").expect("variants") {
+        Value::Array(items) => items,
+        _ => panic!("variants array"),
+    }
+}
+
+fn failed_variant_mut<'a>(document: &'a mut Value, name: &str) -> &'a mut Value {
+    enum_variants_mut(document, name)
+        .iter_mut()
+        .find(|variant| {
+            variant
+                .get("name")
+                .and_then(Value::as_str)
+                .map(|name| name == "failed" || name.ends_with("_failed"))
+                .unwrap_or(false)
+        })
+        .expect("failed variant")
+}
+
+#[test]
+fn verifier_rejects_tampered_external_enum_layout_witness() {
+    let dir = case_dir("external_enum_order").join("a");
+    let linked = link_workspace(&dir, None).expect("link");
+    let set = build_per_module_tir(&linked).expect("per-module");
+    verify_module_tir_set(&linked, &set).expect("consistent external-enum set");
+
+    let app = &set.documents["imports.enum.app"];
+    let declarations = app
+        .get("module")
+        .and_then(|module| module.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let names: Vec<(&str, &str)> = declarations
+        .iter()
+        .filter_map(|declaration| {
+            Some((
+                declaration.get("kind").and_then(Value::as_str)?,
+                declaration.get("name").and_then(Value::as_str)?,
+            ))
+        })
+        .collect();
+    assert!(names.contains(&("enum", "alpha_state")), "alpha witness: {names:?}");
+    assert!(names.contains(&("enum", "beta_state")), "beta witness: {names:?}");
+
+    // The consumer uses the real external enum type form in its exported
+    // function signatures and in its import contracts.
+    let serialized = set.json["imports.enum.app"].clone();
+    assert!(serialized.contains(r#""module_id":"imports.enum.alpha""#));
+    assert!(serialized.contains(r#""kind":"enum","module_id":"imports.enum.alpha","name":"alpha_state""#));
+
+    // Dragging the local layout witness to another payload layout must fail
+    // the link verifier against the pinned provider interface/TIR.
+    let mut tampered = set.clone();
+    let document = tampered.documents.get_mut("imports.enum.app").expect("app document");
+    let failed = failed_variant_mut(document, "alpha_state");
+    let payload = match object_mut(failed).get_mut("payload").expect("payload") {
+        Value::Array(items) => items,
+        _ => panic!("payload array"),
+    };
+    object_mut(&mut payload[0]).insert("kind".to_string(), Value::String("bool".to_string()));
+    verify_rejects(&linked, &tampered, "layout declaration `alpha_state`");
+
+    // Removing the witness declaration entirely also fails closed: external
+    // enum types cannot be lowered or verified without layout evidence.
+    let mut tampered = set.clone();
+    let document = tampered.documents.get_mut("imports.enum.app").expect("app document");
+    let module = module_mut(document);
+    let declarations = match module.get_mut("declarations").expect("declarations") {
+        Value::Array(items) => items,
+        _ => panic!("declarations array"),
+    };
+    declarations.retain(|declaration| {
+        !(declaration.get("kind").and_then(Value::as_str) == Some("enum")
+            && declaration.get("name").and_then(Value::as_str) == Some("alpha_state"))
+    });
+    let diags = verify_module_tir_set(&linked, &tampered).expect_err("missing witness must fail");
+    assert!(
+        diags
+            .iter()
+            .any(|diagnostic| diagnostic.code == "MOD-ERR-INTERFACE-MISMATCH"),
+        "expected verifier mismatch, got {:?}",
+        diags.iter().map(|d| d.rendered.clone()).collect::<Vec<_>>()
+    );
+
+    // Provider TIR layout tampering is also caught: the provider's enum
+    // declaration must match its pinned interface record.
+    let mut tampered = set.clone();
+    let document = tampered.documents.get_mut("imports.enum.alpha").expect("alpha document");
+    let failed = failed_variant_mut(document, "alpha_state");
+    let payload = match object_mut(failed).get_mut("payload").expect("payload") {
+        Value::Array(items) => items,
+        _ => panic!("payload array"),
+    };
+    object_mut(&mut payload[0]).insert("kind".to_string(), Value::String("bool".to_string()));
+    verify_rejects(&linked, &tampered, "provider TIR enum `alpha_state`");
 }

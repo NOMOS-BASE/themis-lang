@@ -1,0 +1,17 @@
+{
+  "kind": "check-error",
+  "args": [
+    "--separate"
+  ],
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-UNSUPPORTED",
+      "file": "src/app.themis",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "transitive imported types are not yet supported",
+      "constraint_contains": "transitive imported types in provider signatures",
+      "expected_contains": "a module graph representable by per-module interface checking"
+    }
+  ]
+}

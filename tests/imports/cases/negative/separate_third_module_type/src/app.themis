@@ -1,0 +1,9 @@
+module app id "imports.third.app" generation 1 aliasing tree_borrows do
+  import "imports.third.base" as base
+  import "imports.third.middle" as mid
+  export version 1 fn themis_main () -> Int effects none do
+    let s: base.base_state = mid.make(9)
+    let t: base.base_state = mid.wrap(s)
+    ret match t { base.base_state.off -> 0, base.base_state.on(n) -> n }
+  end
+end

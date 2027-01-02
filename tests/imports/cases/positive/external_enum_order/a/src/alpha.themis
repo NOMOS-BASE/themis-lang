@@ -1,0 +1,9 @@
+module alpha id "imports.enum.alpha" generation 1 aliasing tree_borrows do
+  export version 1 enum alpha_state { idle, busy(Int), failed(Int, Int, Int) }
+  export version 1 fn score (s: alpha_state) -> Int effects none do
+    ret match s { idle -> 0, busy(n) -> n, failed(a, b, c) -> a add b add c }
+  end
+  export version 1 fn make (seed: Int) -> alpha_state effects none do
+    ret if seed lt 0 then idle else busy(seed)
+  end
+end

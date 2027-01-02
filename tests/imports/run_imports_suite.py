@@ -5,9 +5,10 @@ Stdlib only. Each case lives under cases/<category>/<name>/ with an
 expected.json descriptor. Positive cases are built and executed with
 themis-build; negative cases are checked with `themis-build --workspace DIR
 --check --diagnostics-json` and compared field-by-field (code, file, line,
-column, actual/expected/constraint substrings). Legacy cases exercise the
-existing single-module themis-build path and the legacy multi-file
-themis-check path.
+column, actual/expected/constraint substrings), and `tir-build-error` cases run
+`themis-build --tir` and require a fail-closed error with no artifact. Legacy
+cases exercise the existing single-module themis-build path and the legacy
+multi-file themis-check path.
 
 Usage:
   python3 tests/imports/run_imports_suite.py [--debug] [--bin-dir DIR]
@@ -547,6 +548,25 @@ def run_case(category, name, case_dir, expected, bins, work_root):
         )
         evidence.append("diagnostics=" + ",".join(d["code"] for d in expected["diagnostics"]))
 
+    elif kind == "tir-build-error":
+        # Negative backend/lowering case: a validated TIR document with an
+        # external-reference form that must fail closed before producing an
+        # artifact (for example an external enum with no local layout witness).
+        tir_path = os.path.join(case_dir, expected.get("tir", "input.tir.json"))
+        exe = os.path.join(workdir, "app")
+        code, out, err = run_command([bins["build"], "--tir", tir_path, "-o", exe])
+        combined = out + "\n" + err
+        if code == 0:
+            problems.append("TIR build unexpectedly exited 0")
+        if os.path.exists(exe):
+            problems.append("TIR build produced an artifact despite the error")
+        for needle in expected.get("stderr_contains", []):
+            if needle not in combined:
+                problems.append(
+                    f"build output lacks {needle!r}: {combined.strip()[:500]}"
+                )
+        evidence.append("build-error=" + expected.get("label", "rejected"))
+
     elif kind == "legacy-build-run":
         source = expected["source"]
         exe = os.path.join(workdir, "app")
@@ -702,8 +722,8 @@ def write_results(results, profile, bin_dir):
     lines.append("")
     lines.append("## What each group covers")
     lines.append("")
-    lines.append("- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order. `package_local_import` (development lock, `local_path` dependency) and `package_store_import` (release lock, verified content-addressed store entry) are canonical package workspaces resolved through `themis-pkg`'s module table; they rebuild deterministically and emit per-module TIR and `--separate` artifacts.")
-    lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`. The `package_*` cases cover missing lock, duplicate module ID across packages, module header ID mismatch, missing listed module file and stale lock.")
+    lines.append("- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order. `external_enum_order` builds a two-provider external-enum workspace in both import orders and requires identical TIR, plan, executable and per-module TIR/objects; `external_enum_collision` pins the prefixed local fallback when an imported enum name collides with a local enum. `package_local_import` (development lock, `local_path` dependency) and `package_store_import` (release lock, verified content-addressed store entry) are canonical package workspaces resolved through `themis-pkg`'s module table; they rebuild deterministically and emit per-module TIR and `--separate` artifacts.")
+    lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`. The `package_*` cases cover missing lock, duplicate module ID across packages, module header ID mismatch, missing listed module file and stale lock. `separate_third_module_type` pins the remaining third-module provider-type limit (`MOD-ERR-UNSUPPORTED`); `external_enum_missing_witness` is a `tir-build-error` case where a hand-written external enum TIR with no local layout witness fails lowering with `LLVM-E-ABI` and produces no artifact.")
     lines.append("- `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.")
     lines.append("")
     lines.append("Not run here: full conformance, mutation, stdlib, selfhost and release gates.")

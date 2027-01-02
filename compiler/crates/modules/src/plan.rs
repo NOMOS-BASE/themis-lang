@@ -752,6 +752,29 @@ fn find_declaration<'a>(module: &'a Value, kind: &str, name: &str) -> Option<&'a
         })
 }
 
+/// True when the module TIR uses the external `module_id` enum type form for
+/// `(provider, name)`. Such a use requires the local layout witness declaration
+/// named `name` (the TIR schema carries no enum layout in `module.imports`).
+fn uses_external_enum(value: &Value, provider: &str, name: &str) -> bool {
+    match value {
+        Value::Array(items) => items
+            .iter()
+            .any(|item| uses_external_enum(item, provider, name)),
+        Value::Object(map) => {
+            if map.get("kind").and_then(Value::as_str) == Some("enum")
+                && map.get("module_id").and_then(Value::as_str) == Some(provider)
+                && map.get("name").and_then(Value::as_str) == Some(name)
+                && !map.contains_key("variants")
+            {
+                return true;
+            }
+            map.values()
+                .any(|child| uses_external_enum(child, provider, name))
+        }
+        _ => false,
+    }
+}
+
 fn function_signature(module: &Value, export_name: &str) -> Option<Value> {
     let declaration = find_declaration(module, "fn", export_name)?;
     let function_id = declaration.get("function_id").and_then(Value::as_str)?;
@@ -2118,7 +2141,17 @@ fn verify_import_contracts(
                             provider_id, kind, name
                         )),
                     };
-                    let materialized_name = format!("{}{}", prefix, name);
+                    // Imported enums may use the real external module_id type
+                    // form with the layout witness declaration under the
+                    // provider's export name; other materialized types keep the
+                    // prefixed declaration name.
+                    let external_enum =
+                        kind == "enum" && uses_external_enum(module, provider_id, name);
+                    let materialized_name = if external_enum {
+                        name.to_string()
+                    } else {
+                        format!("{}{}", prefix, name)
+                    };
                     let consumer_decl = find_declaration(module, kind, &materialized_name);
                     let consumer_layout = match consumer_decl {
                         Some(declaration) if kind == "record" => canonical_tir_type(
@@ -2144,7 +2177,7 @@ fn verify_import_contracts(
                             0,
                         ),
                         None => Err(format!(
-                            "per-module TIR `{}` has no materialized {} declaration `{}` for provider `{}`",
+                            "per-module TIR `{}` has no materialized {} layout declaration `{}` for provider `{}`",
                             module_id, kind, materialized_name, provider_id
                         )),
                     };
@@ -2155,7 +2188,7 @@ fn verify_import_contracts(
                         (Ok(_), Ok(_), Ok(_)) => diags.push(mismatch(
                             display,
                             format!(
-                                "materialized {} `{}` in `{}` has a different layout than provider `{}` interface and TIR",
+                                "materialized {} layout declaration `{}` in `{}` has a different layout than provider `{}` interface and TIR",
                                 kind, materialized_name, module_id, provider_id
                             ),
                             "imported record/enum materializations match the provider interface and TIR layout",
@@ -2164,7 +2197,7 @@ fn verify_import_contracts(
                             diags.push(mismatch(
                                 display,
                                 format!(
-                                    "cannot compare materialized {} `{}` in `{}`: {}",
+                                    "cannot compare materialized {} layout declaration `{}` in `{}`: {}",
                                     kind, materialized_name, module_id, error
                                 ),
                                 "imported record/enum materializations match the provider interface and TIR layout",

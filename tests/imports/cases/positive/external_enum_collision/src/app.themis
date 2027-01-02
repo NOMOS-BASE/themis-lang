@@ -1,0 +1,11 @@
+module app id "imports.collide.app" generation 1 aliasing tree_borrows do
+  import "imports.collide.provider" as prov
+  enum state { local_idle, local_done(Int) }
+  export version 1 fn themis_main () -> Int effects none do
+    let p: prov.state = prov.make(4)
+    let l: state = local_done(3)
+    let a: Int = prov.value(p)
+    let b: Int = match l { local_idle -> 0, local_done(n) -> n }
+    ret a add b
+  end
+end

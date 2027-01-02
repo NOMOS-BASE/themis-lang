@@ -1,0 +1,9 @@
+{
+  "kind": "tir-build-error",
+  "tir": "input.tir.json",
+  "stderr_contains": [
+    "LLVM-E-ABI",
+    "external enum demo.math.status has no local layout witness declaration `status`"
+  ],
+  "label": "LLVM-E-ABI external-enum missing layout witness"
+}

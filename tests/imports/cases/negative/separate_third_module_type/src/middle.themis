@@ -1,0 +1,9 @@
+module middle id "imports.third.middle" generation 1 aliasing tree_borrows do
+  import "imports.third.base" as base
+  export version 1 fn make (n: Int) -> base.base_state effects none do
+    ret base.base_state.on(n)
+  end
+  export version 1 fn wrap (s: base.base_state) -> base.base_state effects none do
+    ret s
+  end
+end

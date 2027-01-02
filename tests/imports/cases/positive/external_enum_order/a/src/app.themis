@@ -1,0 +1,22 @@
+module app id "imports.enum.app" generation 1 aliasing tree_borrows do
+  import "imports.enum.alpha" as alpha
+  import "imports.enum.beta" as beta
+  export version 1 fn bump_alpha (s: alpha.alpha_state) -> alpha.alpha_state effects none do
+    ret alpha.alpha_state.failed(10, alpha.score(s), 1)
+  end
+  export version 1 fn pack_len (s: beta.beta_state) -> Int effects none do
+    ret text_len(beta.unpack(s))
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let a1: alpha.alpha_state = alpha.alpha_state.idle
+    let a2: alpha.alpha_state = alpha.alpha_state.busy(5)
+    let a3: alpha.alpha_state = alpha.make(7)
+    let a4: alpha.alpha_state = bump_alpha(a2)
+    let b1: beta.beta_state = beta.beta_state.ready
+    let b2: beta.beta_state = beta.pack("themis")
+    let sum_a: Int = alpha.score(a1) add alpha.score(a2) add alpha.score(a3) add alpha.score(a4)
+    let beta_ready: Int = match b1 { beta.beta_state.ready -> 1, beta.beta_state.done(t) -> text_len(t) }
+    let sum_b: Int = pack_len(b2) add beta_ready
+    ret sum_a add sum_b
+  end
+end

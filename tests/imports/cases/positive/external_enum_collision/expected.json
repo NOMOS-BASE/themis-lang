@@ -1,0 +1,11 @@
+{
+  "kind": "run",
+  "exit": 7,
+  "deterministic": true,
+  "modules": [
+    "imports.collide.provider",
+    "imports.collide.app"
+  ],
+  "module_tir": true,
+  "separate": true
+}

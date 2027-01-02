@@ -185,17 +185,13 @@ fn sum_payload_size(ty: &Value, module: Option<&Value>) -> Result<u64, LowerErro
                 .and_then(Value::as_array)
                 .cloned()
                 .unwrap_or_default();
-            if let Some(module_id) = ty.get("module_id").and_then(Value::as_str) {
-                return Err(LowerError::new(
-                    "LLVM-E-ABI",
-                    format!(
-                        "external enum {}.{} has no layout definition in module.imports; imported enum definitions are not yet part of the first per-module object increment",
-                        module_id, name
-                    ),
-                ));
-            }
-            // An enum layout needs the module enum declarations; without them the
-            // payload size is unknown, so this is an error, never a silent 8-byte sum.
+            // An enum layout needs an enum declaration with the variants and
+            // payload types. External enums (module_id present) carry no layout
+            // in module.imports: the per-module TIR keeps a local materialized
+            // layout witness declaration under the same name, and the link
+            // verifier checks that witness against the provider interface and
+            // provider TIR. Without the witness the payload size is unknown, so
+            // this fails closed instead of assuming an 8-byte sum.
             let Some(module) = module else {
                 return Err(LowerError::new(
                     "LLVM-E-ABI",
@@ -206,10 +202,14 @@ fn sum_payload_size(ty: &Value, module: Option<&Value>) -> Result<u64, LowerErro
                 ));
             };
             let Some(decl) = find_enum_decl(module, name)? else {
-                return Err(LowerError::new(
-                    "LLVM-E-ABI",
-                    format!("unresolved enum declaration {}", name),
-                ));
+                let detail = match ty.get("module_id").and_then(Value::as_str) {
+                    Some(module_id) => format!(
+                        "external enum {}.{} has no local layout witness declaration `{}`; module.imports contracts carry no enum layout",
+                        module_id, name, name
+                    ),
+                    None => format!("unresolved enum declaration {}", name),
+                };
+                return Err(LowerError::new("LLVM-E-ABI", detail));
             };
             let params: Vec<String> = decl
                 .get("generic_params")
@@ -488,5 +488,46 @@ fn hfa_count(ty: &Value, module: Option<&Value>) -> Result<Option<usize>, LowerE
             Ok(count.checked_mul(n))
         }
         _ => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use themis_tir::parse_json_strict;
+
+    fn value(text: &str) -> Value {
+        parse_json_strict(text.as_bytes()).expect("json")
+    }
+
+    #[test]
+    fn external_enum_layout_resolves_from_local_witness() {
+        let module = value(
+            r#"{"declarations":[{"kind":"enum","name":"status","variants":[{"name":"idle","payload":[]},{"name":"done","payload":[{"kind":"i64"}]}]}]}"#,
+        );
+        let external =
+            value(r#"{"kind":"enum","name":"status","args":[],"module_id":"demo.math"}"#);
+        let local = value(r#"{"kind":"enum","name":"status","args":[]}"#);
+        let external_layout = layout_in_module(&external, &module).expect("external layout");
+        let local_layout = layout_in_module(&local, &module).expect("local layout");
+        assert_eq!(external_layout, local_layout);
+        assert_eq!(external_layout.size, 16);
+        assert_eq!(external_layout.align, 8);
+    }
+
+    #[test]
+    fn external_enum_without_local_witness_fails_closed() {
+        let module = value(r#"{"declarations":[]}"#);
+        let external =
+            value(r#"{"kind":"enum","name":"status","args":[],"module_id":"demo.math"}"#);
+        let error = layout_in_module(&external, &module).expect_err("must reject");
+        assert_eq!(error.code, "LLVM-E-ABI");
+        assert!(
+            error.message.contains(
+                "external enum demo.math.status has no local layout witness declaration `status`"
+            ),
+            "{}",
+            error.message
+        );
     }
 }

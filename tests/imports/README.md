@@ -73,8 +73,9 @@ tests/imports/
 | Kind | Meaning |
 |---|---|
 | `run` | Build + run `--workspace`; fields: `exit`, optional `entry`, optional `workspace` (subdirectory of the case, default the case directory), optional `args` (extra driver flags; `{case}` expands to the absolute case directory), optional `modules` (expected topological order), optional `deterministic`, optional `module_tir`, optional `separate`, optional `build_record` (separate package-aware builds emit and validate `themis.package_build_record.v1`). |
-| `tir-equal` | Build several workspace variants (`workspaces` relative dirs); require identical TIR/plan/executable and the `exit` code from the first variant. |
+| `tir-equal` | Build several workspace variants (`workspaces` relative dirs); require identical TIR/plan/executable, per-module TIR/objects when requested, and the `exit` code from the first variant. |
 | `check-error` | `--workspace DIR --check --diagnostics-json` must exit 1 with the listed diagnostics. Optional `workspace`, `args` (`--entry ...`, package flags) and `diagnostics`. |
+| `tir-build-error` | Backend/lowering negative: `themis-build --tir <input.tir.json> -o <exe>` must exit nonzero, produce no artifact, and its output must contain the listed `stderr_contains` substrings (for example an external enum without a local layout witness fails with `LLVM-E-ABI`). |
 | `legacy-build-run` | Build a single file with the legacy `themis-build <source>` path and run it. |
 | `legacy-check-ok` | `themis-check --check FILE...` must exit 0. |
 | `legacy-check-error` | `themis-check --json --check FILE...` must exit 1 with the listed diagnostics. |
@@ -121,11 +122,17 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
 - `--emit-module-tir <dir>`: check and lower each module separately against
   provider interface records and write one canonical TIR 0.0.10 document per
   reachable module, with `module.imports`, `dispatch_external` external calls
-  and materialized imported records/enums/constants/capabilities. Supported
-  export surface: non-generic functions, records, enums, constants and
-  capabilities; generic exported functions, traits/impls, cross-module
-  function values and third-module types in provider signatures are rejected
-  with `MOD-ERR-UNSUPPORTED`. Cannot be combined with `--emit-tir` or
+  and materialized imported records/constants/capabilities. Imported enums use
+  the real external `module_id` type form when their name is unique across the
+  direct providers and does not collide with a target-local top-level name;
+  the module keeps a local layout witness enum declaration under the provider's
+  export name (the link verifier checks it against the provider interface and
+  TIR) and falls back to prefixed local materialization on a collision.
+  Supported export surface: non-generic functions, records, enums, constants
+  and capabilities (including external enum types with a layout witness);
+  generic exported functions, traits/impls, cross-module function values and
+  third-module types in provider signatures are rejected with
+  `MOD-ERR-UNSUPPORTED`. Cannot be combined with `--emit-tir` or
   `--emit-merged-source`.
 - `--separate`: opt-in per-module check + object build + link (TIR 0.0.10, link
   verifier, deterministic multi-object link) instead of the merged default.
@@ -197,19 +204,38 @@ requires exact equality with the pin; a mismatch is
   mismatch (`MOD-ERR-ID-MISMATCH` with the package display), missing listed
   module file (`MOD-ERR-MANIFEST` actual `PKG-ERR-MODULE-MISSING`) and stale
   lock (`MOD-ERR-MANIFEST` actual `PKG-ERR-LOCK-STALE`).
-- Per-module TIR (TIR 0.0.10): all 11 positive workspaces also emit one TIR
+- External enum type references/layout: `external_enum_order` is a two-provider
+  workspace whose consumer imports `imports.enum.alpha` and
+  `imports.enum.beta` (both exporting enums with multi-field and `Text`
+  payloads), exports functions with external enum parameters/results, constructs
+  and matches enum values, and calls provider functions returning enums. Both
+  import declaration orders produce byte-identical TIR, build plan, executable
+  and per-module TIR/objects; the merged and `--separate` builds run to exit 35.
+  Its consumer TIR carries `module_id` enum types for both providers, with local
+  witnesses `alpha_state` and `beta_state`. `external_enum_collision` exercises
+  the safety fallback: the provider enum name `state` collides with a local
+  `state` enum, so the provider enum stays prefixed and the workspace still
+  builds/runs (exit 7). Link-verifier tamper tests reject a mutated or removed
+  external-enum witness (`MOD-ERR-INTERFACE-MISMATCH`). The negative
+  `external_enum_missing_witness` pins backend fail-closed for a hand-written
+  external enum TIR with no local layout witness (`LLVM-E-ABI`), and
+  `separate_third_module_type` pins the remaining third-module provider-type
+  limit (`MOD-ERR-UNSUPPORTED`).
+- Per-module TIR (TIR 0.0.10): all 13 positive workspaces also emit one TIR
   document per module through the per-module checker, validate each with
   `tir-check --document`, require byte-identical documents across two runs and
   across reversed import order, and check that `dispatch_external` /
   `module.imports` appear where expected.
-- Per-module objects/link (`--separate`): all 11 positive workspaces check,
+- Per-module objects/link (`--separate`): all 13 positive workspaces check,
   build per-module objects and link an executable, run to the same exit code
   as the merged build, and require byte-identical executables, objects and
   build-plan JSON (`themis.build_plan.v1` for prototype workspaces,
   `themis.build_plan.v2` for package workspaces) across two builds (and across
-  reversed import order for `import_order_independent`). This covers functions,
-  constants, capabilities, records and enums. `negative/separate_unsupported`
-  pins `MOD-ERR-UNSUPPORTED` for a workspace that exports a generic function.
+  reversed import order for `import_order_independent` and
+  `external_enum_order`). This covers functions, constants, capabilities,
+  records and enums, including external enum ABI layout.
+  `negative/separate_unsupported` pins `MOD-ERR-UNSUPPORTED` for a workspace
+  that exports a generic function.
 - Determinism: identical TIR, build plan and executable across two builds and
   across reversed import declaration order.
 - Legacy compatibility: single-file `themis-build`, legacy multi-file
@@ -221,16 +247,20 @@ requires exact equality with the pin; a mismatch is
 - Full separate compilation: `--separate` / `--emit-module-tir` are opt-in and
   the default build (and plain `--check`) still uses the merged module. The
   per-module checker consumes provider interface records and materializes
-  imported records/enums/constants/capabilities locally; TIR external
-  `module_id` types / external enum layout are not exercised by this path
-  (hand-written external enum TIR still fails lowering with `LLVM-E-ABI`).
-  Per-module object digests in build plan/provenance and runtime loading
-  (`load`/unload) are not implemented.
+  imported records/constants/capabilities locally. Imported enums use the
+  external `module_id` type form when collision-free, with a local layout
+  witness declaration because `module.imports` carries no enum layout;
+  colliding enum names keep prefixed local materialization. A hand-written
+  external enum TIR without a local layout witness still fails lowering with
+  `LLVM-E-ABI`. External record-alias `module_id` refs, layout in
+  `module.imports`, per-module object digests in build plan/provenance and
+  runtime loading (`load`/unload) are not implemented.
 - Per-module TIR/object emission rejects generic exported functions, exported
   traits/impls, conversion relations, cross-module function values and
   provider signatures referencing third-module types with
   `MOD-ERR-UNSUPPORTED`; `--lib --separate` is not supported. The TIR schema
-  artifact still publishes 0.0.9 (0.0.10 is an approved additive prototype).
+  artifact publishes 0.0.10; this slice does not change the TIR schema, ABI
+  profile or ABI version.
 - Imported-type compatibility is checked by the link verifier against the
   provider interface records and TIR (signature, effects, constant type,
   capability class and record/enum layout); the interface record is not yet

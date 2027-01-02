@@ -20,12 +20,19 @@
 //! cross-module function values, traits/impls and conversion relations remain
 //! out of scope and fail with `MOD-ERR-UNSUPPORTED`.
 //!
-//! Imported record/enum/capability declarations are materialized into the
+//! Imported record/const/capability declarations are materialized into the
 //! consumer's TIR as local declarations (renamed with the deterministic link
-//! prefix); the TIR external-type/`module_id` form and external enum layout are
-//! not used by this path yet. Imported constants are materialized from the
-//! interface literal value. TIR import contracts still copy every provider
-//! interface export and bind the provider interface hash.
+//! prefix). Imported enums are materialized the same way, except that when the
+//! enum name is unique across the target's direct providers and does not
+//! collide with a target-local top-level name, the consumer uses the real
+//! external `module_id` enum type form and keeps the materialized enum under
+//! the provider's export name as a local layout witness declaration. The
+//! module-import schema has no enum layout, so the LLVM ABI resolves an
+//! external enum through that witness and the link verifier checks the witness
+//! against the provider interface and provider TIR. Colliding enum names keep
+//! the prefixed local materialization. Imported constants are materialized
+//! from the interface literal value. TIR import contracts still copy every
+//! provider interface export and bind the provider interface hash.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -854,6 +861,121 @@ fn build_one(
     Ok((transformed, json))
 }
 
+/// Imported enum type externalization decision for one per-module TIR
+/// document. `old_name` is the merge-prefixed materialized declaration name;
+/// `name` is the provider's exported enum name, which is also the name of the
+/// local layout witness declaration kept for the LLVM backend and validator
+/// (the TIR schema has no enum layout in `module.imports`).
+struct ExternalEnum {
+    name: String,
+    provider: String,
+}
+
+/// Decide which imported enums can be referenced with the real external
+/// `module_id` type form. The enum name must be unique across the target's
+/// direct providers and must not collide with a target-local top-level name;
+/// otherwise the existing prefixed materialization is kept.
+fn external_enum_map(
+    ctx: &BuildContext,
+    declarations: &[Value],
+) -> BTreeMap<String, ExternalEnum> {
+    let target_interface = &ctx.linked.interfaces[ctx.target];
+    let mut local_names: BTreeSet<String> = BTreeSet::new();
+    if let Some(facts) = ctx.linked.facts.get(ctx.target) {
+        local_names.extend(facts.values.iter().cloned());
+        local_names.extend(facts.types.iter().cloned());
+        local_names.extend(facts.capabilities.iter().cloned());
+    }
+    let mut candidates: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for (provider, _) in &target_interface.imports {
+        let prefix = ctx.prefixes.get(provider).cloned().unwrap_or_default();
+        let Some(provider_interface) = ctx.linked.interfaces.get(provider) else {
+            continue;
+        };
+        for export in provider_interface.type_exports() {
+            if export.kind != "enum" {
+                continue;
+            }
+            candidates
+                .entry(export.name.clone())
+                .or_default()
+                .push((provider.clone(), format!("{}{}", prefix, export.name)));
+        }
+    }
+    let mut selected: BTreeMap<String, ExternalEnum> = BTreeMap::new();
+    for (name, entries) in candidates {
+        if entries.len() != 1 || local_names.contains(&name) {
+            continue;
+        }
+        let Some((provider, old_name)) = entries.into_iter().next() else {
+            continue;
+        };
+        let has_witness = declarations.iter().any(|declaration| {
+            declaration.get("kind").and_then(Value::as_str) == Some("enum")
+                && declaration.get("name").and_then(Value::as_str) == Some(old_name.as_str())
+        });
+        if !has_witness {
+            continue;
+        }
+        selected.insert(old_name, ExternalEnum { name, provider });
+    }
+    selected
+}
+
+fn rewrite_external_enum_types(
+    value: &Value,
+    external_enums: &BTreeMap<String, ExternalEnum>,
+) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| rewrite_external_enum_types(item, external_enums))
+                .collect(),
+        ),
+        Value::Object(map) => {
+            // Type object: enum with the materialized prefix name becomes the
+            // external module_id form. Declarations are distinguished by their
+            // `variants`/`symbol_id` keys and are renamed separately.
+            if map.get("kind").and_then(Value::as_str) == Some("enum")
+                && !map.contains_key("module_id")
+                && !map.contains_key("variants")
+                && !map.contains_key("symbol_id")
+            {
+                if let Some(name) = map.get("name").and_then(Value::as_str) {
+                    if let Some(external) = external_enums.get(name) {
+                        let args = map
+                            .get("args")
+                            .cloned()
+                            .unwrap_or_else(|| Value::Array(Vec::new()));
+                        return object(vec![
+                            ("kind", string("enum")),
+                            ("name", string(&external.name)),
+                            ("args", rewrite_external_enum_types(&args, external_enums)),
+                            ("module_id", string(&external.provider)),
+                        ]);
+                    }
+                }
+            }
+            let mut out = BTreeMap::new();
+            for (key, child) in map {
+                out.insert(key.clone(), rewrite_external_enum_types(child, external_enums));
+            }
+            // A variant instruction names its enum declaration in `enum`; the
+            // rewritten external type carries the unprefixed provider name.
+            if out.get("kind").and_then(Value::as_str) == Some("variant") {
+                if let Some(enum_name) = out.get("enum").and_then(Value::as_str) {
+                    if let Some(external) = external_enums.get(enum_name) {
+                        out.insert("enum".to_string(), string(&external.name));
+                    }
+                }
+            }
+            Value::Object(out)
+        }
+        _ => value.clone(),
+    }
+}
+
 fn transform_tir(tir: &Value, ctx: &BuildContext) -> Result<Value, String> {
     let Some(module) = tir.get("module").cloned() else {
         return Err("synthetic TIR has no module".to_string());
@@ -924,6 +1046,25 @@ fn transform_tir(tir: &Value, ctx: &BuildContext) -> Result<Value, String> {
                 kept_declarations.push(declaration.clone());
             }
             _ => kept_declarations.push(declaration.clone()),
+        }
+    }
+
+    // Choose imported enums that can use the real external module_id type
+    // form with a local layout witness declaration named like the provider's
+    // export; colliding names keep the existing prefixed materialization.
+    let external_enums = external_enum_map(ctx, &kept_declarations);
+    for declaration in &mut kept_declarations {
+        if declaration.get("kind").and_then(Value::as_str) == Some("enum") {
+            let old_name = declaration
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            if let Some(external) = external_enums.get(&old_name) {
+                if let Value::Object(map) = declaration {
+                    map.insert("name".to_string(), string(&external.name));
+                }
+            }
         }
     }
 
@@ -1145,11 +1286,17 @@ fn transform_tir(tir: &Value, ctx: &BuildContext) -> Result<Value, String> {
         module_map.insert("imports".to_string(), Value::Array(imports));
     }
 
+    let module_value = Value::Object(module_map);
+    let module_value = if external_enums.is_empty() {
+        module_value
+    } else {
+        rewrite_external_enum_types(&module_value, &external_enums)
+    };
     Ok(object(vec![
         ("tir_schema_version", string(TIR_SCHEMA_0_10)),
         ("canonical_form_version", string(TIR_SCHEMA_0_10)),
         ("source_revision", source_revision),
-        ("module", Value::Object(module_map)),
+        ("module", module_value),
     ]))
 }
 
