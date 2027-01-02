@@ -102,34 +102,131 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   fn sha_zero_ring () -> sha_ring effects none do
     ret { w0: 0, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 0, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, w12: 0, w13: 0, w14: 0, w15: 0 }
   end
-  fn sha_finish (ws: sha_state, st: sha_state) -> sha_state effects none do
-    ret { h0: sha_mask(st.h0 add ws.h0), h1: sha_mask(st.h1 add ws.h1), h2: sha_mask(st.h2 add ws.h2), h3: sha_mask(st.h3 add ws.h3), h4: sha_mask(st.h4 add ws.h4), h5: sha_mask(st.h5 add ws.h5), h6: sha_mask(st.h6 add ws.h6), h7: sha_mask(st.h7 add ws.h7) }
+  fn sha_finish (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state) -> sha_state effects none do
+    ret { h0: sha_mask(st.h0 add a), h1: sha_mask(st.h1 add b), h2: sha_mask(st.h2 add c), h3: sha_mask(st.h3 add d), h4: sha_mask(st.h4 add e), h5: sha_mask(st.h5 add f), h6: sha_mask(st.h6 add g), h7: sha_mask(st.h7 add h) }
   end
   fn sha_next_w (ring: sha_ring) -> Int effects none do
     ret sha_mask(sha_l1(ring.w14) add sha_l0(ring.w1) add ring.w0 add ring.w9)
   end
-  fn sha_block_step (t: Int, ring: sha_ring, ws: sha_state, st: sha_state, text: Text, pos: Int, w: Int) -> sha_state effects none do
-    let a: Int = ws.h0
-    let b: Int = ws.h1
-    let c: Int = ws.h2
-    let d: Int = ws.h3
-    let e: Int = ws.h4
-    let f: Int = ws.h5
-    let g: Int = ws.h6
-    let h: Int = ws.h7
-    let t1: Int = sha_mask(h add sha_s1(e) add sha_ch(e, f, g) add sha_k(t) add w)
-    let t2: Int = sha_mask(sha_s0(a) add sha_maj(a, b, c))
-    let na: Int = sha_mask(t1 add t2)
-    let nev: Int = sha_mask(d add t1)
-    let nring: sha_ring = { w0: ring.w1, w1: ring.w2, w2: ring.w3, w3: ring.w4, w4: ring.w5, w5: ring.w6, w6: ring.w7, w7: ring.w8, w8: ring.w9, w9: ring.w10, w10: ring.w11, w11: ring.w12, w12: ring.w13, w13: ring.w14, w14: ring.w15, w15: w }
-    let nws: sha_state = { h0: na, h1: a, h2: b, h3: c, h4: nev, h5: e, h6: f, h7: g }
-    ret sha_block(t add 1, nring, nws, st, text, pos)
+  // S34: 8 SHA-256 rounds per recursive call. The message schedule is computed
+  // from the group's incoming ring with a direct sliding window (no per-step
+  // ring/state records); one sha_ring record is allocated per 8 rounds and
+  // the state is threaded as scalar arguments. Everything else is unchanged.
+  fn sha_block_step (tp: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text) -> sha_state effects none do
+    let t: Int = tp rem 64
+    let pos: Int = tp div 64
+    let wa0: Int = if t lt 16 then sha_word_be(text, pos add t mul 4) else sha_mask(sha_l1(ring.w14) add sha_l0(ring.w1) add ring.w0 add ring.w9)
+    let t10: Int = sha_mask(h add sha_s1(e) add sha_ch(e, f, g) add sha_k(t) add wa0)
+    let t20: Int = sha_mask(sha_s0(a) add sha_maj(a, b, c))
+    let na0: Int = sha_mask(t10 add t20)
+    let nev0: Int = sha_mask(d add t10)
+    let a0: Int = na0
+    let b0: Int = a
+    let c0: Int = b
+    let d0: Int = c
+    let e0: Int = nev0
+    let f0: Int = e
+    let g0: Int = f
+    let h0: Int = g
+    let wa1: Int = if t lt 16 then sha_word_be(text, pos add (t add 1) mul 4) else sha_mask(sha_l1(ring.w15) add sha_l0(ring.w2) add ring.w1 add ring.w10)
+    let t11: Int = sha_mask(h0 add sha_s1(e0) add sha_ch(e0, f0, g0) add sha_k(t add 1) add wa1)
+    let t21: Int = sha_mask(sha_s0(a0) add sha_maj(a0, b0, c0))
+    let na1: Int = sha_mask(t11 add t21)
+    let nev1: Int = sha_mask(d0 add t11)
+    let a1: Int = na1
+    let b1: Int = a0
+    let c1: Int = b0
+    let d1: Int = c0
+    let e1: Int = nev1
+    let f1: Int = e0
+    let g1: Int = f0
+    let h1: Int = g0
+    let wa2: Int = if t lt 16 then sha_word_be(text, pos add (t add 2) mul 4) else sha_mask(sha_l1(wa0) add sha_l0(ring.w3) add ring.w2 add ring.w11)
+    let t12: Int = sha_mask(h1 add sha_s1(e1) add sha_ch(e1, f1, g1) add sha_k(t add 2) add wa2)
+    let t22: Int = sha_mask(sha_s0(a1) add sha_maj(a1, b1, c1))
+    let na2: Int = sha_mask(t12 add t22)
+    let nev2: Int = sha_mask(d1 add t12)
+    let a2: Int = na2
+    let b2: Int = a1
+    let c2: Int = b1
+    let d2: Int = c1
+    let e2: Int = nev2
+    let f2: Int = e1
+    let g2: Int = f1
+    let h2: Int = g1
+    let wa3: Int = if t lt 16 then sha_word_be(text, pos add (t add 3) mul 4) else sha_mask(sha_l1(wa1) add sha_l0(ring.w4) add ring.w3 add ring.w12)
+    let t13: Int = sha_mask(h2 add sha_s1(e2) add sha_ch(e2, f2, g2) add sha_k(t add 3) add wa3)
+    let t23: Int = sha_mask(sha_s0(a2) add sha_maj(a2, b2, c2))
+    let na3: Int = sha_mask(t13 add t23)
+    let nev3: Int = sha_mask(d2 add t13)
+    let a3: Int = na3
+    let b3: Int = a2
+    let c3: Int = b2
+    let d3: Int = c2
+    let e3: Int = nev3
+    let f3: Int = e2
+    let g3: Int = f2
+    let h3: Int = g2
+    let wa4: Int = if t lt 16 then sha_word_be(text, pos add (t add 4) mul 4) else sha_mask(sha_l1(wa2) add sha_l0(ring.w5) add ring.w4 add ring.w13)
+    let t14: Int = sha_mask(h3 add sha_s1(e3) add sha_ch(e3, f3, g3) add sha_k(t add 4) add wa4)
+    let t24: Int = sha_mask(sha_s0(a3) add sha_maj(a3, b3, c3))
+    let na4: Int = sha_mask(t14 add t24)
+    let nev4: Int = sha_mask(d3 add t14)
+    let a4: Int = na4
+    let b4: Int = a3
+    let c4: Int = b3
+    let d4: Int = c3
+    let e4: Int = nev4
+    let f4: Int = e3
+    let g4: Int = f3
+    let h4: Int = g3
+    let wa5: Int = if t lt 16 then sha_word_be(text, pos add (t add 5) mul 4) else sha_mask(sha_l1(wa3) add sha_l0(ring.w6) add ring.w5 add ring.w14)
+    let t15: Int = sha_mask(h4 add sha_s1(e4) add sha_ch(e4, f4, g4) add sha_k(t add 5) add wa5)
+    let t25: Int = sha_mask(sha_s0(a4) add sha_maj(a4, b4, c4))
+    let na5: Int = sha_mask(t15 add t25)
+    let nev5: Int = sha_mask(d4 add t15)
+    let a5: Int = na5
+    let b5: Int = a4
+    let c5: Int = b4
+    let d5: Int = c4
+    let e5: Int = nev5
+    let f5: Int = e4
+    let g5: Int = f4
+    let h5: Int = g4
+    let wa6: Int = if t lt 16 then sha_word_be(text, pos add (t add 6) mul 4) else sha_mask(sha_l1(wa4) add sha_l0(ring.w7) add ring.w6 add ring.w15)
+    let t16: Int = sha_mask(h5 add sha_s1(e5) add sha_ch(e5, f5, g5) add sha_k(t add 6) add wa6)
+    let t26: Int = sha_mask(sha_s0(a5) add sha_maj(a5, b5, c5))
+    let na6: Int = sha_mask(t16 add t26)
+    let nev6: Int = sha_mask(d5 add t16)
+    let a6: Int = na6
+    let b6: Int = a5
+    let c6: Int = b5
+    let d6: Int = c5
+    let e6: Int = nev6
+    let f6: Int = e5
+    let g6: Int = f5
+    let h6: Int = g5
+    let wa7: Int = if t lt 16 then sha_word_be(text, pos add (t add 7) mul 4) else sha_mask(sha_l1(wa5) add sha_l0(ring.w8) add ring.w7 add wa0)
+    let t17: Int = sha_mask(h6 add sha_s1(e6) add sha_ch(e6, f6, g6) add sha_k(t add 7) add wa7)
+    let t27: Int = sha_mask(sha_s0(a6) add sha_maj(a6, b6, c6))
+    let na7: Int = sha_mask(t17 add t27)
+    let nev7: Int = sha_mask(d6 add t17)
+    let a7: Int = na7
+    let b7: Int = a6
+    let c7: Int = b6
+    let d7: Int = c6
+    let e7: Int = nev7
+    let f7: Int = e6
+    let g7: Int = f6
+    let h7: Int = g6
+    let nring: sha_ring = { w0: ring.w8, w1: ring.w9, w2: ring.w10, w3: ring.w11, w4: ring.w12, w5: ring.w13, w6: ring.w14, w7: ring.w15, w8: wa0, w9: wa1, w10: wa2, w11: wa3, w12: wa4, w13: wa5, w14: wa6, w15: wa7 }
+    ret if t ge 56 then sha_finish(a7, b7, c7, d7, e7, f7, g7, h7, st) else sha_block(tp add 8, nring, a7, b7, c7, d7, e7, f7, g7, h7, st, text)
   end
-  fn sha_block (t: Int, ring: sha_ring, ws: sha_state, st: sha_state, text: Text, pos: Int) -> sha_state effects none do
-    ret if t ge 64 then sha_finish(ws, st) else sha_block_step(t, ring, ws, st, text, pos, if t lt 16 then sha_word_be(text, pos add t mul 4) else sha_next_w(ring))
+  fn sha_block (tp: Int, ring: sha_ring, a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, st: sha_state, text: Text) -> sha_state effects none do
+    ret sha_block_step(tp, ring, a, b, c, d, e, f, g, h, st, text)
   end
-  fn sha_blocks (blocks_left: Int, pos: Int, st: sha_state, text: Text) -> sha_state effects none do
-    ret if blocks_left le 0 then st else sha_blocks(blocks_left sub 1, pos add 64, sha_block(0, sha_zero_ring(), st, st, text, pos), text)
+  fn sha_blocks (blocks_left: Int, pos: Int, st: sha_state, text: Text, z: sha_ring) -> sha_state effects none do
+    ret if blocks_left le 0 then st else sha_blocks(blocks_left sub 1, pos add 64, sha_block(pos mul 64, z, st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, text), text, z)
   end
   fn sha_pad_text (length: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
@@ -138,9 +235,10 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn sha_range (text: Text, offset: Int, length: Int, allocator heap: Allocator) -> sha_state effects memory_mutate do
     region rb alloc heap do
-      let st: sha_state = sha_blocks(length div 64, offset, sha_init(), text)
+      let z: sha_ring = sha_zero_ring()
+      let st: sha_state = sha_blocks(length div 64, offset, sha_init(), text, z)
       let pad: Text = sha_pad_text(length, heap)
-      ret sha_block(0, sha_zero_ring(), st, st, pad, 0)
+      ret sha_block(0, z, st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7, st, pad)
     end
   end
   fn c2 (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do

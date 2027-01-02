@@ -554,6 +554,22 @@ def audit_target(artifact: Path, timeout: int = 300, expected: dict | None = Non
     return rec
 
 
+def _sanitize_paths(value, replacements):
+    """Rewrite absolute work/compiler paths in the recorded result to ./ relative paths."""
+    if isinstance(value, str):
+        for old, new in replacements:
+            if old and not old.endswith("/") and value == old:
+                value = new
+            elif old:
+                value = value.replace(old, new)
+        return value
+    if isinstance(value, list):
+        return [_sanitize_paths(v, replacements) for v in value]
+    if isinstance(value, dict):
+        return {k: _sanitize_paths(v, replacements) for k, v in value.items()}
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Option A S33b revalidation of S33a 300..512 probes and >640 fail-closed boundary")
     parser.add_argument("--work-dir")
@@ -841,6 +857,10 @@ def main() -> int:
         "protocol_note": "probes are compiled with --compiler (the S33b guarded C1); this runner revalidates the S33a 300..512 pins and the moved >640 fail-closed boundary only. It does not run the C0'->C1/C1->C2/C2->C3 fixed point, the real option-a chain, or the 513..640 probes - see run_option_a_s33b_guarded.py, OPTION-A-S33B-GUARDED-RESULTS.json and OPTION-A-S33B-RESULTS.json",
         "notes": "S33b revalidation: the S33a 300/400/450/500/512 targets keep their exact pins (byte-identical); the fail-closed boundary moved from >512 to >640 and is checked at 641 (count-guard check only: exit 1, no artifact, no codegen). The new 513..640 tier (maxf 640, hbase 10,485,776, target 10,715,136 B) is covered by run_option_a_s33b_test.py. No 641-900 tier is implemented. Full S2-S8/S11 suite loop was intentionally skipped this slice for host safety (see OPTION-A.md S33b). Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled.",
     }
+    _repl = [(str(work) + "/", "./"), (str(ROOT) + "/", "./"), (str(work), "."), (str(ROOT), ".")]
+    if compiler.parent.is_absolute() and str(compiler.parent) not in ("/", ".") and not str(compiler.parent).startswith(str(work)) and not str(compiler.parent).startswith(str(ROOT)):
+        _repl.append((str(compiler.parent) + "/", "./compiler/"))
+    record = _sanitize_paths(record, _repl)
     if args.write_results:
         (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")

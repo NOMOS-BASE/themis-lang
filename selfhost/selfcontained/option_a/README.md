@@ -1,8 +1,55 @@
-# Option A probes and C1 subset compiler slices (S1-S33b)
+# Option A probes and C1 subset compiler slices (S1-S34)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S33b candidate/experimental):** the Option A C1 **subset**
+**Current status (S34 candidate/experimental):** the Option A C1 **subset**
+compiler is a candidate/experimental artifact; `release_evidence` is **false**.
+S34 is a memory-only slice after S33b: it cuts the compiler's SHA-256
+page-hashing record garbage **11.47x** (8 rounds per recursive call, direct
+sliding-window message schedule, scalar working state, one `sha_ring` record
+per 8 rounds: 811,200 -> 70,720 B per 4 KiB page) and replaces the stage0
+C0' seed's one-`mmap`-per-allocation allocator with a lazily mapped 4 GiB
+bump allocator, without changing SHA-256 outputs, target bytes, tier
+selection or the 280-function source count. S stays at 280 functions:
+`140,319 B / 2,436 lines / 280 functions`, SHA-256
+`67584cda4b91ff8588b26306996a4eb684bbe7b9bb0e7429e0cf65324b5d6968`; C0'
+`1,412,512 B`, SHA-256
+`4db9c7eef748f2e1ea1e9428af23e7283c7da86a2bb6550ef956f1ff9f55cf62`; C1 = C2 =
+C3 = **4,767,744 B**, SHA-256
+`ed320c425e4b88449783354825742482f2db1b39d56186cff900c824da76e38e`.
+Memory/time before (S33b) -> after (S34), wrapper child peak RSS:
+C0'->C1 **2,620,833,792 B / 8.586 s -> 254,328,832 B / 4.010 s** (footprint
+38.24 GB -> 0.253 GB; the old C0'->C1 peak was the seed allocator's
+16 KiB-page-per-allocation overhead, not SHA garbage); C1->C2
+**1,235,484,672 B / 3.341 s -> 359,038,976 B / 3.105 s**; C2->C3
+**1,223,540,736 B / 3.403 s -> 359,186,432 B / 3.133 s**; probe 512
+**2,142,437,376 B / 3.943 s -> 531,742,720 B / 3.479 s**; probe 640
+**2,692,481,024 B / 9.229 s -> 761,004,032 B / 8.625 s**; new 280-tier probe
+**303,448,064 B / 1.306 s**; real chain **42.49 s / 2,895,396,864 B outer max
+RSS -> 34.04 s** (standalone 25.27 s / 385,794,048 B outer max RSS). C1 = C2
+= C3 fixed point, Tier A0 audits of C1/C2/C3 ok, real `option-a` chain PASS
+(40 fixture stage runs, 40 app audits, 83 clean-env checks, hashes match).
+Probes 280/512/640 compiled twice by C1 under 3072 MiB are deterministic
+**4,767,744 / 8,601,600 / 10,715,136 B** with pins `a2c4f0b3...` (new 280
+probe), `4822610b...` (S33a 512 pin) and `b4bbc1fc...` (S33b 640 pin), audit
+clean and run exit 42 / stdout `s33`; 641 negative exits 1 at 32 KB RSS. S32
+runner **16/16**, S31 runner **34/34**, S33 runner revalidation **8/8**
+(300..512 pins) and S33b runner revalidation **9/9** (513..640 pins) with the
+new C0'/C1: all existing target pins byte-identical. Host during evidence
+runs: free 60-62%, swap 1526.06 MB unchanged, load1 2.7-3.7. Details:
+`../OPTION-A.md` section 38, `OPTION-A-S34-RESULTS.json`,
+`OPTION-A-S34-GUARDED-RESULTS.json`, `OPTION-A-S34-S33-REVALIDATION.json`,
+`OPTION-A-S34-S33B-REVALIDATION.json`. Remaining: 641-900 is not implemented
+and not probed; after S34 the 900 tier is estimated at ~1.0-1.25 GB compile
+RSS (SHA ~257 MB + hash concat ~211 MB + codegen ~0.6-0.7 GB), which fits
+the 2 GiB bump reserve and a 2048 MiB cap, so no watchdog-ceiling change is
+needed (concrete next steps in `../OPTION-A.md` section 38). The rich
+`selfhost/compiler.themis` is still **not** compiled (858 `fn`s > 640; no
+`themis_main`/export output path; slot limits/unsupported constructs); R7/R8
+remain pending; the full S2-S8/S11 loop was skipped for host safety (last
+green at S32: 5/17/23/16/18/21/20/14).
+
+**S33b status (previous slice - history; pins hash the old S):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
 S33b is the safe continuation after S33a and the S33 large-target memory
 incident. It implements **only** the 513..640 function wide tier (maxf 640,
@@ -956,7 +1003,7 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
 - **Root cause (reproduced).** The S33a C1 `ad335ab0...` (2 GiB wide bump
   reserve) compiling the 513-function probe under 3072 MiB triggered the RSS
   watchdog: `RES-E-MEMORY-QUOTA`, observed 3,650,371,584 B at 4.047 s, child
-  peak 3,651,125,248 B, signal 15; free 61->61%, swap 1542.06 MB unchanged
+  peak 3,651,125,248 B, signal 15; free 62->62%, swap 1542.06 MB unchanged
   (`OPTION-A-S33B-513-WATCHDOG-RESOURCES.json`). The 512 baseline with the
   same C1 completed at 2,149,892,096 B = 2 GiB bump (2,147,483,648 B) + only
   2.4 MB fallback. Page hashing allocates `sha_ring` (128 B) + `sha_state`
@@ -1062,3 +1109,74 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   Rich `selfhost/compiler.themis` still not compiled; R7/R8 pending;
   `release_evidence=false`; candidate/experimental subset only; S28 audits
   remain `7433c64f`/`60f0727a`; no 0.9.0 release docs rewritten.
+
+## S34: SHA-256 page-hashing garbage reduction + seed bump allocator (candidate; not release evidence)
+
+- **Scope.** Memory-only slice after S33b; no tier/geometry/ABI change, no new
+  functions, S stays at 280. Only the existing SHA-256 functions/callers in
+  `../option_a/compiler.themis` and the C0'-only seed allocator in
+  `../option_a/seed_runtime.s` changed. No 641-900 tier is implemented and no
+  >640 target is compiled or run (only the 641 count-guard negative).
+- **SHA change.** `sha_block_step` does 8 rounds per call with a direct
+  sliding-window message schedule computed from the incoming ring, scalar
+  `a..h` state parameters (12-parameter ABI; `tp = pos*64 + t`, `text` in x11)
+  and fresh per-round locals; one `sha_ring` record per 8 rounds and one
+  `sha_state` from `sha_finish` per block; `sha_blocks` threads one zero-ring
+  seed. `sha_next_w` stays in the 280-function source but is no longer called.
+  SHA record garbage: 811,200 -> **70,720 B/page** (65 blocks x (8 x 128 + 64)
+  vs 65 x (64 x 192 + 192)); 11.47x. `g_pages` hash-string accumulation is
+  unchanged (~107 MB at 640, ~211 MB at 900).
+- **Seed allocator.** Old C0' `_themis_rt_alloc` = one 4 KiB `mmap` per
+  allocation (16 KiB arm64 page each): C0' compiling S made 2,362,632
+  allocations requesting 230,962,809 B, a 38.8 GB footprint and a 2.6-3.5 GB
+  resident peak (measured 3,173,400,576 B clean, 3,478,323,200 B
+  instrumented; an instrumented C0' 280-probe compile hit 3,532,931,072 B,
+  311,705,600 B above the nominal 3072 MiB cap - flagged, not retried). New:
+  lazy 4 GiB bump reserve, 16-byte alignment, page-rounded mmap fallback when
+  exhausted; never-freed/fresh-zeroed semantics unchanged. New C0' produces
+  the identical C1 (`ed320c42...`).
+- **Fixed point/audit/chain (`run_option_a_s34_guarded.py`,
+  `OPTION-A-S34-GUARDED-RESULTS.json`).** C0' `1,412,512 B` `4db9c7ee...`
+  (rebuild 2.81 s / 243 MB); C0'->C1 exit 0 **254,328,832 B / 4.010 s**
+  (footprint 253,100,512 B), free 62->62%, swap 1526.06 MB unchanged; C1/C2/C3
+  Tier A0 audits ok (0 source findings, codesign pass, tamper -9, 280-tier
+  geometry); C1->C2 **359,038,976 B / 3.105 s**; C2->C3 **359,186,432 B /
+  3.133 s**; C1 = C2 = C3 = `ed320c42...`; real `option-a` chain PASS
+  (40 stage runs / 40 app audits / 83 clean-env checks, hashes match, 34.04 s;
+  standalone `/usr/bin/time -l` 25.27 s, outer max RSS 385,794,048 B; S33b
+  outer was 2,895,396,864 B / 42.49 s).
+- **Probes (`run_option_a_s34_test.py`, `OPTION-A-S34-RESULTS.json`) 6/6.**
+  280/512/640 each compiled twice by C1 under 3072 MiB, deterministic:
+  280 **4,767,744 B** `a2c4f0b3...`, RSS 303,448,064 / 276,807,680 B, wall
+  1.306 / 1.286 s; 512 **8,601,600 B** `4822610b...`, RSS 531,742,720 /
+  609,943,552 B, wall 3.479 / 3.391 s (S33b 2,142,437,376 B / 3.943 s); 640
+  **10,715,136 B** `b4bbc1fc...`, RSS 761,004,032 / 773,455,872 B, wall 8.625
+  / 8.637 s (S33b 2,692,481,024 B / 9.229 s); all Tier A0 audit clean, run
+  exit 42 / stdout `s33`; negative 641 exit 1 / no artifact / 32,768 B /
+  0.024 s. Host 62->62%, swap unchanged, load 3.70->3.14.
+- **Existing pins/codegen unchanged.** S32 runner **16/16** (7.52 s; outer max
+  RSS 243,744,768 B = C0' build), S31 runner **34/34** (6.77 s; 243,548,160 B);
+  S33a 300..512 revalidated **8/8** (`OPTION-A-S34-S33-REVALIDATION.json`;
+  RSS 448-559 MB); S33b 513..640 revalidated **9/9**
+  (`OPTION-A-S34-S33B-REVALIDATION.json`; RSS 691-773 MB; pins asserted by
+  the updated S33b runner). S30 not re-run: `g_fn_finish`/4 GiB reserve
+  unchanged, so S30 wide-probe pins `6a42c2be...`/`db3a0f07...`/`5a97aef7...`
+  are untouched. Full S2-S8/S11 loop skipped for host safety (last green at
+  S32: 5/17/23/16/18/21/20/14).
+- **Pins.** S `140,319 B / 2,436 lines / 280 functions`
+  `67584cda...`; C0' `1,412,512 B` `4db9c7ee...`; C1 = C2 = C3 `4,767,744 B`
+  `ed320c42...`; 280 probe `4,767,744 B` `a2c4f0b3...`.
+- **Remaining / 641-900 plan (not implemented, not probed).** Estimated 900
+  compile: SHA ~257 MB + `g_pages` hash concat ~211 MB + codegen/emission
+  ~0.6-0.7 GB = **~1.0-1.25 GB**, under the 2 GiB bump reserve of a 641-900
+  target and a 2048 MiB cap; no watchdog-ceiling change needed. Next:
+  implement `tier900` (maxf 900, hbase 14,745,616; target 15,007,744 B, 3,632
+  pages) with fail-closed >900, boundary negative 901, and probe 641/700/
+  800/900 twice under `themis-run --memory-preflight refuse --memory-metric
+  rss --memory-limit 2048MiB` (or 3072 MiB) with the same host preflight;
+  only if 900 approaches 3072 MiB, reduce `g_pages` O(n^2) hash accumulation
+  and whole-image copies before any watchdog/policy change. Never use C0'
+  for 900-function probes. Rich `selfhost/compiler.themis` still not compiled
+  (858 `fn` > 640); R7/R8 pending; `release_evidence=false`;
+  candidate/experimental subset only; S28 audits remain `7433c64f`/
+  `60f0727a`; no 0.9.0 release docs rewritten.

@@ -78,6 +78,19 @@ SOURCE = s33.SOURCE
 PROBES = [513, 540, 560, 576, 600, 640]
 NEGATIVES = [641]
 
+# Recorded S33b probe pins (OPTION-A-S33B-RESULTS.json). S34 revalidates the
+# same 513..640 targets byte-identically with the S34 C1 (SHA-256 output and
+# wide codegen unchanged); the pins are asserted when EXPECTED_PROBE_PINS is
+# used (--check-pins, default on).
+EXPECTED_PROBE_PINS = {
+    513: "52d30b731ee15e165241c435865bee38dd7d769a4b36ca2ed954b409c739c9e9",
+    540: "4c4575c5197184405ffb43411067af4c95ea2dfa2f8ef44f3298246b5e72bf9c",
+    560: "f0583cf1ec3c677f773394b8e2eb2cb8bf68b469f7fadac093928f80b6402cff",
+    576: "fe0e28a1de963ffb2d3af3e6b6bb7dd8084d4226d983970365e15824361e780c",
+    600: "f29a9a191dc2e3346726f57a10045843e090f7a53fd1f998b8098bf5d48a1fa3",
+    640: "b4bbc1fcfe1a371b10be0cfacf32ce9aea62ab72ed5333cd55ab9e1ed39093d0",
+}
+
 EXPECTED_TARGET_BYTES = s33.EXPECTED_640["target_bytes"]
 EXPECTED_640 = s33.EXPECTED_640
 EXPECTED_LOAD_COMMANDS = s33.EXPECTED_LOAD_COMMANDS
@@ -115,6 +128,22 @@ def audit_target(artifact: Path, timeout: int = 300) -> dict:
     return s33.audit_target(artifact, timeout=timeout, expected=EXPECTED_640)
 
 
+def _sanitize_paths(value, replacements):
+    """Rewrite absolute work/compiler paths in the recorded result to ./ relative paths."""
+    if isinstance(value, str):
+        for old, new in replacements:
+            if old and not old.endswith("/") and value == old:
+                value = new
+            elif old:
+                value = value.replace(old, new)
+        return value
+    if isinstance(value, list):
+        return [_sanitize_paths(v, replacements) for v in value]
+    if isinstance(value, dict):
+        return {k: _sanitize_paths(v, replacements) for k, v in value.items()}
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Option A S33b 513..640 wide tier probes")
     parser.add_argument("--work-dir")
@@ -122,6 +151,8 @@ def main() -> int:
     parser.add_argument("--write-results", action="store_true")
     parser.add_argument("--compiler", required=False,
                         help="S33b candidate C1 used to compile the probes (required for a real run)")
+    parser.add_argument("--results-file", default="OPTION-A-S33B-RESULTS.json",
+                        help="results file under tests/selfcontained when --write-results is given")
     parser.add_argument("--memory-limit", default="3072MiB",
                         help="themis-run RSS cap for probe compiles (default 3072MiB)")
     parser.add_argument("--memory-limit-bytes", type=int, default=3221225472)
@@ -200,6 +231,7 @@ def main() -> int:
         rec = {"name": "probe_%d" % n, "kind": "positive_640_tier", "functions": n,
                "source_sha256": s33.sha256_file(src), "source_bytes": src.stat().st_size,
                "expected_target_bytes": EXPECTED_TARGET_BYTES,
+               "expected_target_sha256": EXPECTED_PROBE_PINS.get(n),
                "expected_exit": 42, "expected_stdout": "s33", "ok": False}
         out1 = cw / "out1.macho"
         out2 = cw / "out2.macho"
@@ -270,11 +302,13 @@ def main() -> int:
                     "target_stdout_hex": run_stdout.hex(),
                     "target_stderr": run_stderr.decode("latin-1")[-200:]})
         rec["target_ok"] = (run_exit == 42 and run_stdout == b"s33" and not run_stderr)
+        rec["pin_ok"] = (EXPECTED_PROBE_PINS.get(n) is None
+                         or rec.get("target_sha256") == EXPECTED_PROBE_PINS.get(n))
         rec["ok"] = bool(c1_ok and deterministic and out1.stat().st_size == EXPECTED_TARGET_BYTES
-                         and audit.get("ok") and rec["target_ok"])
+                         and audit.get("ok") and rec["target_ok"] and rec["pin_ok"])
         if not rec["ok"]:
-            fail("probe_%d: deterministic=%r bytes=%r audit_ok=%r (details: %r)" % (
-                n, deterministic, rec.get("target_bytes"), audit.get("ok"),
+            fail("probe_%d: deterministic=%r bytes=%r pin_ok=%r audit_ok=%r (details: %r)" % (
+                n, deterministic, rec.get("target_bytes"), rec.get("pin_ok"), audit.get("ok"),
                 {k: audit.get(k) for k in ("audit_overall_ok", "codesign_status", "tamper_status",
                                            "tamper_exec_returncode", "dylibs", "undefined_symbols",
                                            "artifact_string_findings", "source_scan_findings",
@@ -365,6 +399,7 @@ def main() -> int:
             "compiler_c1": {"bytes": compiler_bytes, "sha256": compiler_sha},
             "probes": {str(c["functions"]): {"bytes": c.get("target_bytes"),
                                              "sha256": c.get("target_sha256"),
+                                             "pin_ok": c.get("pin_ok"),
                                              "deterministic": c.get("deterministic")}
                        for c in probe_recs if c.get("target_sha256")},
         },
@@ -376,8 +411,12 @@ def main() -> int:
         "probe_count": len(probe_recs),
         "notes": "S33b implements only the 513..640 wide tier. <=512 tiers/functions are unchanged (S33a probe pins revalidated by run_option_a_s33_test.py; S31/S32 fixture pins unchanged). >640 fails closed at the count guard (checked at 641: exit 1, no artifact, ~32 KB RSS). No 641-900 tier is implemented and no >640 target is compiled or run. 513 first failed the 3072 MiB RSS watchdog under the S33a 2 GiB C1 bump reserve (RSS blow-up at 3.65 GB from page-granular mmap fallback for 192-byte SHA records after bump exhaustion); the S33b 4 GiB 280-tier wide reserve removes that cliff. Candidate/experimental subset only; release_evidence=false; R7/R8 pending; rich selfhost/compiler.themis still not compiled. Full S2-S8/S11 loop skipped for host safety.",
     }
+    _repl = [(str(work) + "/", "./"), (str(ROOT) + "/", "./"), (str(work), "."), (str(ROOT), ".")]
+    if compiler.parent.is_absolute() and str(compiler.parent) not in ("/", ".") and not str(compiler.parent).startswith(str(work)) and not str(compiler.parent).startswith(str(ROOT)):
+        _repl.append((str(compiler.parent) + "/", "./compiler/"))
+    record = _sanitize_paths(record, _repl)
     if args.write_results:
-        (HERE / "OPTION-A-S33B-RESULTS.json").write_text(
+        (HERE / args.results_file).write_text(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for c in cases:
         extra = ""
