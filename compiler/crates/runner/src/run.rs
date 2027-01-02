@@ -13,11 +13,14 @@ use crate::config;
 use crate::detect::detect;
 use crate::env::{
     ambient_requested, ambient_snapshot, apply_to_command, ENV_CPU_BUDGET_US, ENV_CPU_RATE_PERCENT,
-    ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS, ENV_MEMORY_LIMIT_BYTES, ENV_MEMORY_METRIC,
+    ENV_HOST_PREFLIGHT, ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS, ENV_MEMORY_LIMIT_BYTES,
+    ENV_MEMORY_METRIC,
 };
 use crate::error::{RunnerError, EXIT_CPU_BUDGET, EXIT_IO, EXIT_MEMORY_QUOTA, EXIT_TASK_LIMIT};
 use crate::flags::{self, Parsed, RunArgs, USAGE, VERSION};
-use crate::policy::{compute, Computed, Effective, Requested};
+use crate::host_memory;
+use crate::policy::{compute, Computed, Effective, MemoryPreflight, Requested};
+use crate::preflight::{self, HostThresholds, PreflightDecision};
 use crate::record::{ChildFacts, RunRecord, WatchdogFacts};
 use crate::sys;
 
@@ -116,6 +119,13 @@ fn merge_requested(
             ambient.memory_metric
         } else {
             config_requested.memory_metric
+        },
+        host_memory_preflight: if present.memory_preflight {
+            flags.requested.host_memory_preflight
+        } else if env_has(ambient_vars, ENV_HOST_PREFLIGHT) {
+            ambient.host_memory_preflight
+        } else {
+            config_requested.host_memory_preflight
         },
     }
 }
@@ -461,6 +471,87 @@ pub fn run(args: Vec<OsString>) -> i32 {
         eprintln!("{}", summary_line(&computed));
     }
 
+    // Host-memory preflight: one fresh sample before any child is spawned.
+    // Off (the default) takes no sample and keeps the pre-preflight behavior.
+    let preflight_mode = requested.host_memory_preflight.unwrap_or_default();
+    let thresholds = HostThresholds {
+        min_free_percent: run_args
+            .host_min_free_percent
+            .unwrap_or(preflight::DEFAULT_MIN_FREE_PERCENT),
+        min_swap_free_mb: run_args
+            .host_min_swap_free_mb
+            .unwrap_or(preflight::DEFAULT_MIN_SWAP_FREE_MB),
+    };
+    let sample = if preflight_mode == MemoryPreflight::Off {
+        None
+    } else {
+        host_memory::sample()
+    };
+    let preflight = preflight::evaluate(
+        preflight_mode,
+        sample.as_ref(),
+        requested.memory_limit_bytes,
+        computed.effective.memory_limit_bytes,
+        &thresholds,
+    );
+    if run_args.verbose {
+        eprintln!("{}: {}", TOOL, preflight::verbose_line(&preflight));
+    }
+    let mut preflight_events: Vec<(&'static str, String)> = Vec::new();
+    match preflight.decision {
+        PreflightDecision::Refuse => {
+            // Refuse before spawning: no child process is created. The report
+            // is still written when requested, with the refusal status and the
+            // host sample.
+            let message = preflight::diagnostic(&preflight);
+            let error = RunnerError::host_memory(message.clone());
+            print_error(&error);
+            preflight_events.push(("RES-E-HOST-MEMORY", message));
+            if let Some(report_path) = &run_args.resource_report {
+                let mut events: Vec<(&'static str, String)> = computed
+                    .rendered
+                    .iter()
+                    .map(|warning| (warning.code, warning.message.clone()))
+                    .collect();
+                events.extend(preflight_events.iter().cloned());
+                let record = RunRecord {
+                    tool: TOOL,
+                    version: VERSION_TAG,
+                    policy: computed.policy,
+                    requested: &requested,
+                    effective: &computed.effective,
+                    detected: &detected,
+                    program: run_args.program.to_string_lossy().into_owned(),
+                    argc: run_args.program_args.len(),
+                    events: &events,
+                    child: ChildFacts::default(),
+                    watchdog: WatchdogFacts {
+                        memory_metric: computed.effective.memory_metric,
+                        ..WatchdogFacts::default()
+                    },
+                    exit_status: error.exit_code,
+                    code: Some("RES-E-HOST-MEMORY"),
+                    preflight: &preflight,
+                };
+                if let Err(error) = crate::record::write_record(
+                    &PathBuf::from(report_path),
+                    &crate::record::render(&record),
+                ) {
+                    print_error(&error);
+                }
+            }
+            return error.exit_code;
+        }
+        PreflightDecision::Warn | PreflightDecision::Unavailable => {
+            // warn mode (and an unavailable sample in either enabled mode):
+            // print one warning and launch the child unchanged.
+            let message = preflight::diagnostic(&preflight);
+            eprintln!("{}: RES-W-HOST-MEMORY: {}", TOOL, message);
+            preflight_events.push(("RES-W-HOST-MEMORY", message));
+        }
+        PreflightDecision::Pass | PreflightDecision::Skipped => {}
+    }
+
     let mut command = Command::new(&run_args.program);
     command
         .args(&run_args.program_args)
@@ -506,11 +597,12 @@ pub fn run(args: Vec<OsString>) -> i32 {
             let (exit_status, runner_error) = spawn_failure(&run_args.program, error);
             print_error(&runner_error);
             if let Some(report_path) = &run_args.resource_report {
-                let events = computed
+                let mut events = computed
                     .rendered
                     .iter()
                     .map(|warning| (warning.code, warning.message.clone()))
                     .collect::<Vec<_>>();
+                events.extend(preflight_events.iter().cloned());
                 let record = RunRecord {
                     tool: TOOL,
                     version: VERSION_TAG,
@@ -536,6 +628,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
                     },
                     exit_status,
                     code: Some("RES-E-SPAWN"),
+                    preflight: &preflight,
                 };
                 if let Err(error) = crate::record::write_record(
                     &PathBuf::from(report_path),
@@ -560,6 +653,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         .iter()
         .map(|warning| (warning.code, warning.message.clone()))
         .collect();
+    events.extend(preflight_events);
     events.append(&mut outcome.events);
 
     if let Some(report_path) = &run_args.resource_report {
@@ -577,6 +671,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
             watchdog: outcome.watchdog.clone(),
             exit_status: outcome.exit_status,
             code: outcome.code,
+            preflight: &preflight,
         };
         if let Err(error) = crate::record::write_record(
             &PathBuf::from(report_path),
@@ -595,7 +690,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
 mod tests {
     use super::*;
     use crate::flags::FieldPresence;
-    use crate::policy::MemoryMetric;
+    use crate::policy::{MemoryMetric, MemoryPreflight};
 
     #[test]
     fn merge_prefers_flags_then_environment_then_config() {
@@ -604,6 +699,8 @@ mod tests {
             present: FieldPresence::default(),
             resource_config: None,
             resource_report: None,
+            host_min_free_percent: None,
+            host_min_swap_free_mb: None,
             verbose: false,
             program: OsString::from("prog"),
             program_args: Vec::new(),
@@ -641,6 +738,8 @@ mod tests {
             },
             resource_config: None,
             resource_report: None,
+            host_min_free_percent: None,
+            host_min_swap_free_mb: None,
             verbose: false,
             program: OsString::from("prog"),
             program_args: Vec::new(),
@@ -661,6 +760,8 @@ mod tests {
             present: FieldPresence::default(),
             resource_config: None,
             resource_report: None,
+            host_min_free_percent: None,
+            host_min_swap_free_mb: None,
             verbose: false,
             program: OsString::from("prog"),
             program_args: Vec::new(),
@@ -685,5 +786,50 @@ mod tests {
         flags.present.memory_metric = true;
         let merged = merge_requested(&flags, &ambient_vars, &ambient, &config);
         assert_eq!(merged.memory_metric, Some(MemoryMetric::Rss));
+    }
+
+    #[test]
+    fn memory_preflight_precedence_is_flag_then_env_then_config_then_default() {
+        let base_flags = RunArgs {
+            requested: Requested::default(),
+            present: FieldPresence::default(),
+            resource_config: None,
+            resource_report: None,
+            host_min_free_percent: None,
+            host_min_swap_free_mb: None,
+            verbose: false,
+            program: OsString::from("prog"),
+            program_args: Vec::new(),
+        };
+        let config = Requested {
+            host_memory_preflight: Some(MemoryPreflight::Refuse),
+            ..Requested::default()
+        };
+        // Default (no flag, no env, no config) resolves to None -> off.
+        let merged = merge_requested(
+            &base_flags,
+            &[],
+            &Requested::default(),
+            &Requested::default(),
+        );
+        assert_eq!(merged.host_memory_preflight, None);
+        // Config is the lowest layer.
+        let merged = merge_requested(&base_flags, &[], &Requested::default(), &config);
+        assert_eq!(merged.host_memory_preflight, Some(MemoryPreflight::Refuse));
+        // Ambient env overrides config even when the config sets refuse.
+        let ambient_vars = vec![(ENV_HOST_PREFLIGHT.to_string(), "warn".to_string())];
+        let ambient = Requested {
+            host_memory_preflight: Some(MemoryPreflight::Warn),
+            ..Requested::default()
+        };
+        let merged = merge_requested(&base_flags, &ambient_vars, &ambient, &config);
+        assert_eq!(merged.host_memory_preflight, Some(MemoryPreflight::Warn));
+        // Flag overrides both; explicit --memory-preflight off is present and
+        // suppresses the env and config values.
+        let mut flags = base_flags;
+        flags.requested.host_memory_preflight = Some(MemoryPreflight::Off);
+        flags.present.memory_preflight = true;
+        let merged = merge_requested(&flags, &ambient_vars, &ambient, &config);
+        assert_eq!(merged.host_memory_preflight, Some(MemoryPreflight::Off));
     }
 }

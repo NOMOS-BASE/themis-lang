@@ -30,6 +30,24 @@ allocator, implicit fail-fast and the five stdlib allocator bindings).
 - `RESULTS.md` / `RESULTS.json` record the run
   (`python3 tests/runtime-resources/run_runtime_resources_suite.py --write-results`).
 
+**S33b host-memory preflight (not rerun here).** The wrapper gained a
+launch-time host-memory preflight after the S33 incident: `--memory-preflight
+off|warn|refuse` (default `off`), ambient wrapper-only
+`THEMIS_RESOURCE_HOST_PREFLIGHT`, config `host_memory_preflight`, thresholds
+`--host-min-free-percent` (default 15) and `--host-min-swap-free-mb` (default
+256, applied only while available host memory is below 25% of total),
+`RES-E-HOST-MEMORY` exit 73 with no child in `refuse` mode,
+`RES-W-HOST-MEMORY` warning in `warn` mode, and the additive `preflight` run
+record object (`requested.host_memory_preflight` plus host
+available/free/total/swap samples and reasons). It is documented in
+[`docs/design/runtime-resource-manager.md`](../../docs/design/runtime-resource-manager.md)
+section 3.6. This Python suite was **not rerun** for that slice on the
+recovering 16 GiB host (the runner builds `themis-build` and links native
+fixtures), so `RESULTS.md`/`RESULTS.json` remain at the recorded **26 checks**
+and the Python cases do not yet exercise the preflight flags. That slice is
+covered by `cargo test -p themis-runner` instead: **77 library unit tests and
+27 black-box `tests/runner.rs` tests** (was 53 + 20 before the preflight).
+
 The Rust unit and black-box tests of the wrapper are run separately:
 `cargo test -p themis-runner`. The full host-runtime crate test suite is:
 

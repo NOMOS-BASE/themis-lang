@@ -13,7 +13,7 @@ use std::process::Command;
 
 use crate::detect::Detected;
 use crate::error::RunnerError;
-use crate::policy::{Effective, MemoryMetric, Requested};
+use crate::policy::{Effective, MemoryMetric, MemoryPreflight, Requested};
 
 pub const ENV_PREFIX: &str = "THEMIS_RESOURCE_";
 
@@ -22,6 +22,12 @@ pub const ENV_MEMORY_LIMIT_BYTES: &str = "THEMIS_RESOURCE_MEMORY_LIMIT_BYTES";
 /// from the wrapper's inherited environment (and config/flag precedence) but
 /// is not one of the nine runtime contract variables written to the child.
 pub const ENV_MEMORY_METRIC: &str = "THEMIS_RESOURCE_MEMORY_METRIC";
+/// Wrapper-only ambient selector for the host-memory preflight mode
+/// (`off`, `warn`, `refuse`; empty/`auto` means unset). Read from the
+/// wrapper's inherited environment but not written to the child; like the
+/// memory metric it is stripped from the child by the `THEMIS_RESOURCE_*`
+/// prefix removal.
+pub const ENV_HOST_PREFLIGHT: &str = "THEMIS_RESOURCE_HOST_PREFLIGHT";
 pub const ENV_JOBS: &str = "THEMIS_RESOURCE_JOBS";
 pub const ENV_MAX_TASKS: &str = "THEMIS_RESOURCE_MAX_TASKS";
 pub const ENV_MAX_THREADS: &str = "THEMIS_RESOURCE_MAX_THREADS";
@@ -121,6 +127,21 @@ pub fn parse_snapshot(vars: &[(String, String)]) -> Result<Requested, RunnerErro
                     ),
                 )
             })?);
+        }
+    }
+    if let Some(raw) = lookup(vars, ENV_HOST_PREFLIGHT) {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("auto") {
+            requested.host_memory_preflight =
+                Some(MemoryPreflight::parse(trimmed).ok_or_else(|| {
+                    RunnerError::usage(
+                        "RES-E-USAGE",
+                        format!(
+                            "environment variable {} expects off, warn or refuse, found `{}`",
+                            ENV_HOST_PREFLIGHT, raw
+                        ),
+                    )
+                })?);
         }
     }
     if let Some(raw) = lookup(vars, ENV_JOBS) {
@@ -332,6 +353,55 @@ mod tests {
         for value in ["resident", "phys_footprint", "rss,footprint"] {
             let vars = vec![(ENV_MEMORY_METRIC.to_string(), value.to_string())];
             let error = parse_snapshot(&vars).expect_err("invalid metric");
+            assert_eq!(error.code, "RES-E-USAGE", "value {:?}", value);
+            assert_eq!(error.exit_code, 2);
+        }
+    }
+
+    #[test]
+    fn host_preflight_env_is_parsed_but_is_not_a_runtime_contract_variable() {
+        for (value, expected) in [
+            ("off", Some(MemoryPreflight::Off)),
+            ("warn", Some(MemoryPreflight::Warn)),
+            ("REFUSE", Some(MemoryPreflight::Refuse)),
+            (" refuse ", Some(MemoryPreflight::Refuse)),
+        ] {
+            let vars = vec![(ENV_HOST_PREFLIGHT.to_string(), value.to_string())];
+            let requested = parse_snapshot(&vars).expect("snapshot");
+            assert_eq!(
+                requested.host_memory_preflight, expected,
+                "value {:?}",
+                value
+            );
+            assert_eq!(requested.jobs, None);
+        }
+        assert!(!CONTRACT_VARIABLES.contains(&ENV_HOST_PREFLIGHT));
+        // Wrapper-only: it is not one of the pairs written to the child.
+        let effective = Effective {
+            jobs: 4,
+            max_tasks: 16,
+            max_threads: 6,
+            memory_limit_bytes: 1_073_741_824,
+            cpu_budget_us: 0,
+            cpu_rate_percent: 85,
+            memory_metric: MemoryMetric::Footprint,
+        };
+        let detected = Detected::synthetic(8, 8, 16 * 1024 * 1024 * 1024, 12 * 1024 * 1024 * 1024);
+        let pairs = effective_pairs(&effective, &detected, "auto");
+        assert!(pairs.iter().all(|(key, _)| key != ENV_HOST_PREFLIGHT));
+
+        for value in ["", "auto", "AUTO"] {
+            let vars = vec![(ENV_HOST_PREFLIGHT.to_string(), value.to_string())];
+            assert_eq!(
+                parse_snapshot(&vars).expect("auto").host_memory_preflight,
+                None,
+                "value {:?}",
+                value
+            );
+        }
+        for value in ["block", "on", "refuse,off", "0"] {
+            let vars = vec![(ENV_HOST_PREFLIGHT.to_string(), value.to_string())];
+            let error = parse_snapshot(&vars).expect_err("invalid preflight");
             assert_eq!(error.code, "RES-E-USAGE", "value {:?}", value);
             assert_eq!(error.exit_code, 2);
         }

@@ -5,7 +5,8 @@
 //! The file is a single JSON object with these optional keys:
 //! `jobs`, `max_tasks`, `max_threads` (integer or `"auto"`), `memory_limit`
 //! (string with MB/MiB/GB/GiB or integer MiB, or `"auto"`), `memory_metric`
-//! (`"rss"`, `"footprint"`, or `"auto"`), `cpu_budget` (duration string or
+//! (`"rss"`, `"footprint"`, or `"auto"`), `host_memory_preflight` (`"off"`,
+//! `"warn"`, `"refuse"`, or `"auto"`), `cpu_budget` (duration string or
 //! `"auto"`), and `cpu_rate_percent` (integer or `"auto"`).
 //! Unknown keys, floats, arrays and nested objects are configuration errors
 //! (`RES-E-CONFIG`, exit 2). Precedence is flags, then environment, then this
@@ -14,7 +15,9 @@
 use std::path::Path;
 
 use crate::error::RunnerError;
-use crate::policy::{parse_cpu_budget, parse_memory_limit, MemoryMetric, Requested};
+use crate::policy::{
+    parse_cpu_budget, parse_memory_limit, MemoryMetric, MemoryPreflight, Requested,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 enum ConfigValue {
@@ -326,6 +329,28 @@ pub fn parse_requested(text: &str) -> Result<Requested, RunnerError> {
                     ))
                 }
             },
+            "host_memory_preflight" => match value {
+                ConfigValue::Null => {}
+                ConfigValue::Str(text) => {
+                    if text.trim().eq_ignore_ascii_case("auto") {
+                        requested.host_memory_preflight = None;
+                    } else {
+                        requested.host_memory_preflight = Some(
+                            MemoryPreflight::parse(&text).ok_or_else(|| {
+                                config_error(format!(
+                                    "config key `host_memory_preflight` expects \"off\", \"warn\", \"refuse\" or \"auto\", found `{}`",
+                                    text
+                                ))
+                            })?,
+                        );
+                    }
+                }
+                ConfigValue::Num(_) => {
+                    return Err(config_error(
+                        "config key `host_memory_preflight` must be a string: \"off\", \"warn\", \"refuse\" or \"auto\"",
+                    ))
+                }
+            },
             "cpu_budget" => match value {
                 ConfigValue::Null => {}
                 ConfigValue::Str(text) => {
@@ -354,7 +379,7 @@ pub fn parse_requested(text: &str) -> Result<Requested, RunnerError> {
             }
             other => {
                 return Err(config_error(format!(
-                    "unknown config key `{}`; allowed keys are memory_limit, memory_metric, jobs, max_tasks, max_threads, cpu_budget, cpu_rate_percent",
+                    "unknown config key `{}`; allowed keys are memory_limit, memory_metric, host_memory_preflight, jobs, max_tasks, max_threads, cpu_budget, cpu_rate_percent",
                     other
                 )))
             }
@@ -383,6 +408,7 @@ mod tests {
         let text = r#"{
             "memory_limit": "2GiB",
             "memory_metric": "rss",
+            "host_memory_preflight": "refuse",
             "jobs": 4,
             "max_tasks": 16,
             "max_threads": "auto",
@@ -392,6 +418,10 @@ mod tests {
         let requested = parse_requested(text).expect("config");
         assert_eq!(requested.memory_limit_bytes, Some(2 * 1024 * 1024 * 1024));
         assert_eq!(requested.memory_metric, Some(MemoryMetric::Rss));
+        assert_eq!(
+            requested.host_memory_preflight,
+            Some(MemoryPreflight::Refuse)
+        );
         assert_eq!(requested.jobs, Some(4));
         assert_eq!(requested.max_tasks, Some(16));
         assert_eq!(requested.max_threads, None);
@@ -416,6 +446,9 @@ mod tests {
             (r#"{"memory_limit": "12XB"}"#, "RES-E-MEMORY-FORMAT"),
             (r#"{"memory_metric": "resident"}"#, "RES-E-CONFIG"),
             (r#"{"memory_metric": 1}"#, "RES-E-CONFIG"),
+            (r#"{"host_memory_preflight": "block"}"#, "RES-E-CONFIG"),
+            (r#"{"host_memory_preflight": 1}"#, "RES-E-CONFIG"),
+            (r#"{"host_memory_preflight": true}"#, "RES-E-CONFIG"),
             (r#"{"cpu_budget": "-1s"}"#, "RES-E-CPU-BUDGET-FORMAT"),
             ("[]", "RES-E-CONFIG"),
             ("not json", "RES-E-CONFIG"),
@@ -429,5 +462,28 @@ mod tests {
     #[test]
     fn accepts_an_empty_object() {
         assert_eq!(parse_requested("{}").expect("config"), Requested::default());
+    }
+
+    #[test]
+    fn host_memory_preflight_accepts_three_modes_auto_and_null() {
+        for (text, expected) in [
+            ("off", Some(MemoryPreflight::Off)),
+            ("warn", Some(MemoryPreflight::Warn)),
+            ("REFUSE", Some(MemoryPreflight::Refuse)),
+            ("auto", None),
+        ] {
+            let config = format!(r#"{{"host_memory_preflight": "{}"}}"#, text);
+            let requested = parse_requested(&config).expect("config");
+            assert_eq!(
+                requested.host_memory_preflight, expected,
+                "value {:?}",
+                text
+            );
+        }
+        let requested = parse_requested(r#"{"host_memory_preflight": null}"#).expect("null config");
+        assert_eq!(requested.host_memory_preflight, None);
+        // The preflight mode is not a resource limit.
+        let requested = parse_requested(r#"{"host_memory_preflight": "refuse"}"#).expect("config");
+        assert!(!requested.is_explicit());
     }
 }

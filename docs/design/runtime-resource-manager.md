@@ -20,9 +20,11 @@ environment/value estimates, post environment/frame/value estimates and dist
 request/result payloads (explicit `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` only,
 fail-fast exit 70 for VM/post and `DIST-ERR-RESOURCE` for dist), host-runtime
 memory-pressure/swap sampling at task checkpoints, and safe `try_reserve` for
-host-runtime argument/environment copies and handle-table growth. Remaining
-residuals are listed in sections 10.2.1, 11 and 12.
-**Date:** 1 January 2027
+host-runtime argument/environment copies and handle-table growth. The S33
+follow-up adds the launch-time host-memory preflight guard
+(`--memory-preflight`) to `themis-run`; it is off by default and documented in
+section 3.6. Remaining residuals are listed in sections 10.2.1, 11 and 12.
+**Date:** 2 January 2027
 **Scope:** Resource management for **executed Themis programs**, as distinct from
 the compiler resource manager in
 [compiler-resource-manager.md](compiler-resource-manager.md). Covers flags,
@@ -66,7 +68,8 @@ This note defines:
 6. the implemented `themis-run` wrapper and the `themis.runtime_resources.v1`
    run record (sections 7 and 8);
 7. integration with native, VM, post and dist execution (section 9);
-8. the test plan and staged deliverables (sections 10 and 11).
+8. the launch-time host-memory preflight guard added after the S33 incident
+   (section 3.6), the test plan and staged deliverables (sections 10 and 11).
 
 **What exists on this tree at the date of this note:**
 
@@ -294,6 +297,9 @@ application, not the wrapper). `--` ends runner options explicitly.
 | `--threads N`, `--threads=N` | 3..=4096 or `auto` | Maximum runtime-created OS threads including workers and `FIXED_THREADS`; must be at least `jobs + 2` when both are explicit. Default `jobs + 2` |
 | `--memory-limit SIZE`, `--memory-limit=SIZE` | size or `auto` | Memory budget `B`: bare integer = MiB; suffixes `MB` (10^6), `MiB` (2^20), `GB` (10^9), `GiB` (2^30), case-insensitive; digits only, no sign, fraction, underscore, exponent or internal space; checked overflow |
 | `--memory-metric METRIC`, `--memory-metric=METRIC` | `rss` or `footprint` | Watchdog memory sample: `footprint` (default, application safety) or `rss` (resident size); sets the comparison metric, not the budget |
+| `--memory-preflight MODE`, `--memory-preflight=MODE` | `off`, `warn` or `refuse` | Host-memory preflight before spawning: `off` (default; no host sample, existing behavior unchanged), `warn` (print `RES-W-HOST-MEMORY` and continue) or `refuse` (decline to launch, exit 73 `RES-E-HOST-MEMORY`); section 3.6 |
+| `--host-min-free-percent N`, `--host-min-free-percent=N` | 0..=100 | Preflight available-host-memory floor as percent of total; default 15; 0 disables. CLI-only |
+| `--host-min-swap-free-mb N`, `--host-min-swap-free-mb=N` | 0..=1048576 | Preflight free-swap floor in MiB, applied only while available host memory is below 25% of total; default 256; 0 disables the floor (the 90%-used rule still applies). CLI-only |
 | `--cpu-budget TIME`, `--cpu-budget=TIME` | duration or `auto` | Absolute total CPU-time budget: integer with `ms`, `s`, `m` or `h`; bare integer = milliseconds; `auto` or omitted = no absolute cap |
 | `--cpu-rate PERCENT`, `--cpu-rate=PERCENT` | 1..=100 or `auto` | Cooperative CPU-time rate ceiling as percent of total online cores; default 85 |
 | `--resource-config FILE` | path | Flat JSON config with lower precedence than flags and environment |
@@ -305,10 +311,14 @@ application, not the wrapper). `--` ends runner options explicitly.
 Rules:
 
 - `--jobs`, `--tasks`, `--threads`, `--memory-limit`, `--memory-metric`,
+  `--memory-preflight`, `--host-min-free-percent`, `--host-min-swap-free-mb`,
   `--cpu-budget` and `--cpu-rate` may each appear once; duplicates are
   `RES-E-USAGE-DUPLICATE` (exit 2), including `=auto` followed by a number. `-j`
   and `--jobs` count as the same knob. An invalid or missing `--memory-metric`
-  value is `RES-E-USAGE` (exit 2).
+  value is `RES-E-USAGE` (exit 2); an invalid or out-of-range
+  `--memory-preflight` value (including `auto` on the command line) or
+  `--host-min-free-percent` / `--host-min-swap-free-mb` value is also
+  `RES-E-USAGE` (exit 2).
 - `auto` on the command line overrides lower-precedence sources with the
   automatic policy. An explicit `auto` therefore suppresses an ambient
   environment value or config value for that knob.
@@ -357,6 +367,17 @@ again). It is a wrapper watchdog selector, not one of the nine runtime contract
 variables: the wrapper does not write it to the child (it still strips inherited
 `THEMIS_RESOURCE_*` values), and the effective metric is reported in the run
 record. An invalid value is `RES-E-USAGE` (exit 2).
+
+**Wrapper-only host preflight input.**
+`THEMIS_RESOURCE_HOST_PREFLIGHT=off|warn|refuse` (inherited ambient
+environment, case-insensitive; empty/`auto` means unset) is read by the wrapper
+as the lower-precedence equivalent of `--memory-preflight`; the config key
+`host_memory_preflight` is lower again and the default is `off`. Like the
+memory metric it is wrapper-only: it is not one of the nine runtime contract
+variables, is never written to the child, and is removed from the child's
+environment by the `THEMIS_RESOURCE_*` prefix stripping. An invalid value is
+`RES-E-USAGE` (exit 2). The two preflight threshold flags are CLI-only and have
+no environment or config equivalents.
 
 Example (10 logical CPUs, 12 GiB available of 16 GiB, no flags):
 
@@ -407,6 +428,7 @@ trailing content are `RES-E-CONFIG` (exit 2). Keys are optional:
 | `max_threads` | integer 3..=4096 or `"auto"` | `--threads` |
 | `memory_limit` | string size (`"2GiB"`, `"512MB"`) or integer MiB, or `"auto"` | `--memory-limit` |
 | `memory_metric` | `"rss"`, `"footprint"`, or `"auto"` | `--memory-metric` |
+| `host_memory_preflight` | `"off"`, `"warn"`, `"refuse"`, or `"auto"` | `--memory-preflight` (default `off`; `"auto"`/`null` means unset) |
 | `cpu_budget` | duration string (`"30s"`, `"500ms"`, `"2m"`) or `"auto"` | `--cpu-budget` |
 | `cpu_rate_percent` | integer 1..=100 or `"auto"` | `--cpu-rate` |
 
@@ -415,7 +437,10 @@ integer; an explicit byte count belongs in a string size or in the environment
 variable. A `null` value means unset (falls through). The config file is read
 only when `--resource-config` is given; there is no implicit discovery of a
 config file in the current directory or next to the executable. Runtime
-programs read only the environment, never a config file.
+programs read only the environment, never a config file. A non-string
+`host_memory_preflight` value (number, boolean) and an unknown mode string are
+`RES-E-CONFIG` (exit 2). The preflight thresholds are CLI-only and are not
+accepted in the config file.
 
 ### 3.4 Precedence and validation
 
@@ -439,6 +464,17 @@ with `RES-W-MEMORY-CLAMPED`; auto jobs clamped to fit an explicit thread count
 is `RES-W-JOBS-CLAMPED`; explicit jobs above the usable core count are allowed
 up to 256 and recorded, not warned.
 
+The host-memory preflight mode follows the same precedence: the
+`--memory-preflight` flag, then ambient `THEMIS_RESOURCE_HOST_PREFLIGHT`, then
+config `host_memory_preflight`, then the default `off`. An explicit flag
+`--memory-preflight off` counts as present and suppresses lower layers. The
+preflight is a wrapper launch guard, not a resource limit: it does not change
+`B`, `H`, jobs, threads, CPU rate/budget or the report `policy` marker
+(`auto`/`explicit`), and an invalid value is a usage error (exit 2) at the flag
+or environment layer and `RES-E-CONFIG` (exit 2) at the config layer. The two
+threshold flags default to 15 percent and 256 MiB and are not exported to the
+child.
+
 ### 3.5 Usage errors and exit statuses
 
 | Status | Meaning |
@@ -449,6 +485,7 @@ up to 256 and recorded, not warned.
 | 70 | Memory resource failure: runtime implicit memory quota fail-fast passed through, or the wrapper watchdog terminated the application for memory, or `RES-E-MEMORY-TOO-LOW` |
 | 71 | CPU budget failure: runtime CPU budget fail-fast passed through, or `SIGXCPU` from the wrapper's `RLIMIT_CPU` backstop with a configured budget, or the wrapper CPU watchdog |
 | 72 | Reserved for a hard task/thread admission failure; the runtime currently refuses `task_spawn` with status 0 instead of exiting, so 72 is only preserved if an application returns it |
+| 73 | Host-memory preflight refusal: `--memory-preflight refuse` declined to launch the child (`RES-E-HOST-MEMORY`); no child was spawned. Distinct from 70 so a preflight refusal is never confused with a child that failed or was killed for memory |
 | 126, 127 | The program could not be executed (`RES-E-SPAWN`); 127 not found, 126 permission or other spawn error |
 | 128 + signal | The application terminated by a signal that the wrapper did not map to a resource status (for example SIGABRT -> 134, SIGKILL -> 137); `RES-E-APP-SIGNAL` is printed with a hint |
 | 130, 143, 129 | The wrapper received SIGINT, SIGTERM or SIGHUP and completed forwarding/cleanup before exiting with 128 + signal |
@@ -457,6 +494,170 @@ An application's own exit status in 0..=254 is passed through unchanged,
 including an application that returns 70 or 71 for its own reasons; the
 runtime's diagnostic distinguishes resource fail-fast from an application
 choice.
+
+### 3.6 Host-memory preflight guard (added after the S33 incident)
+
+**Incident motivation.** During the S33 serial large-target probes on a 16 GiB
+host the host ran out of application memory: load was above 75, swap reached
+3.29 GB of a 3 GB swap area, macOS reported "system has run out of
+application memory", and the OS SIGKILLed the C1 compiler at roughly 1.7-2 GB
+while the `themis-run` watchdog did not trigger because the child stayed below
+its 3072 MiB memory cap. The per-child budget and watchdog bound one process
+against its own limit; they cannot see host-wide pressure from other
+processes, compressed memory and swap. The preflight adds one fresh host
+sample before the child is spawned and, in `refuse` mode, declines to launch
+instead of pushing the host further into swap or an OS OOM kill.
+
+**Option syntax, defaults and precedence.**
+
+| Option | Values | Default | Effect |
+|---|---|---|---|
+| `--memory-preflight MODE`, `--memory-preflight=MODE` | `off`, `warn`, `refuse` | `off` | Whether the wrapper samples host memory before spawning and what it does when the sample is unsafe (section 3.1) |
+| `--host-min-free-percent N`, `--host-min-free-percent=N` | integer 0..=100 | 15 | Available-host-memory floor as percent of total; 0 disables the floor. CLI-only |
+| `--host-min-swap-free-mb N`, `--host-min-swap-free-mb=N` | integer 0..=1048576 | 256 | Free-swap floor in MiB, applied only while available host memory is below 25% of total; 0 disables the floor (the 90%-used rule still applies). CLI-only |
+
+Ambient wrapper-only `THEMIS_RESOURCE_HOST_PREFLIGHT=off|warn|refuse` (empty or
+`auto` means unset) and config key `host_memory_preflight` (`"off"`, `"warn"`,
+`"refuse"`, `"auto"` or `null`) are the lower-precedence equivalents.
+Precedence: flag > ambient environment > config > default `off`. `auto` is
+accepted only in the environment and config and means unset; it resolves to
+the default `off`, not to an automatic refusal. The flag accepts only `off`,
+`warn` or `refuse`; an invalid flag or environment value is `RES-E-USAGE`
+(exit 2), an invalid config value is `RES-E-CONFIG` (exit 2), and duplicate
+flags are `RES-E-USAGE-DUPLICATE` (exit 2). The mode is never exported to the
+child and is not a runtime contract variable. The preflight is not a resource
+limit: it does not change `B`, `H`, jobs, threads, CPU rate/budget, the report
+`policy` marker or any ABI. The default `off` takes no host sample, prints
+nothing new and preserves the pre-existing output and exit statuses.
+
+**Host sample.** The wrapper takes one fresh sample immediately before
+spawning (not the cached `detect()` snapshot, which was taken earlier to
+compute the limits):
+
+- **macOS:** `sysctl hw.memsize` for total bytes, `sysctl hw.pagesize`, and
+  `host_statistics64(HOST_VM_INFO64)` for `free_count` (offset 0),
+  `inactive_count` (8), `purgeable_count` (88) and `compressor_page_count`
+  (128) in the 416-byte `vm_statistics64` buffer. `available_bytes =
+  (free + inactive + purgeable) * page_size` clamped to total; `free_bytes =
+  free_count * page_size`; `inactive_bytes` and `compressor_bytes` are
+  recorded separately and the compressor is never added to available.
+  `sysctl vm.swapusage` supplies total (offset 0) and used (16). (`free_count`
+  already includes speculative pages per `vm_statistics.h`; speculative is not
+  added again.)
+- **Linux:** `/proc/meminfo` `MemTotal`, `MemAvailable` (with the reclaimable
+  `MemFree + Buffers + Cached + SReclaimable - Shmem` fallback of
+  `detect::parse_meminfo`), `MemFree`, `SwapTotal` and `SwapFree`.
+  `available_bytes = MemAvailable`, `free_bytes = MemFree`, `inactive_bytes`
+  and `compressor_bytes` are unavailable (null), and swap used is
+  `SwapTotal - SwapFree`.
+- **Unavailable:** on any other target or when the probe fails, the sample is
+  `None`. The record keeps the sample fields null and the decision is
+  `unavailable`; `warn` and `refuse` both print `RES-W-HOST-MEMORY` and launch
+  the child (the preflight fails open when it cannot measure the host).
+
+`free_percent = floor(100 * available_bytes / total_bytes)`.
+`swap_free_bytes = total - used` (saturating);
+`swap_used_percent = min(100, floor(100 * used / total))`, null when swap total
+is zero or unavailable. The available-based free percentage is deliberately
+more conservative than macOS `memory_pressure`'s "System-wide memory free
+percentage": on the reference host at the S33b record it was about 36-37%
+while `memory_pressure` reported 63%, because `memory_pressure` counts
+additional reclaimable classes. Thresholds are stated against the wrapper's
+`free_percent` definition.
+
+**Refuse/warn policy.** In `warn` and `refuse` modes the sample is evaluated
+against three conditions; any triggered condition produces a reason with the
+sampled numbers:
+
+1. **Explicit-limit headroom.** Only when the merged request contains an
+   explicit memory limit (`--memory-limit`, environment or config), let `L` be
+   the effective limit after clamping (`L = min(requested, H)`) and `reserve =
+   max(512 MiB, L / 4)`. The condition triggers when `available_bytes < L +
+   reserve`. An explicit request above the ceiling clamps to `H`; the sample
+   cannot satisfy `H + reserve`, so such a request is always refused in
+   `refuse` mode. An automatic (`auto`) budget skips this condition because
+   the automatic policy already uses `min(available, 85% total)`.
+2. **Host free floor.** Triggers when `free_percent < --host-min-free-percent`
+   (default 15; 0 disables).
+3. **Swap pressure.** Only when `swap_total > 0` and `free_percent < 25%`:
+   triggers when `swap_used_percent >= 90` OR `swap_free_bytes <
+   --host-min-swap-free-mb MiB` (default 256; 0 disables the second test).
+   Nearly full swap with plenty of available RAM is not refused.
+
+Decision per mode:
+
+- `off`: `skipped`, no sample, no change.
+- enabled and sample unavailable: `unavailable`; print `RES-W-HOST-MEMORY` and
+  continue.
+- no condition triggered: `pass`; launch normally.
+- condition triggered and mode `warn`: decision `warn`; print
+  `RES-W-HOST-MEMORY` with the reasons, record the event and launch the child
+  normally (the application's exit status is unchanged).
+- condition triggered and mode `refuse`: decision `refuse`; print
+  `RES-E-HOST-MEMORY` with the reasons, do **not** spawn the child, and exit
+  **73**. Warnings from `compute` (for example `RES-W-MEMORY-CLAMPED`) are
+  still printed before the refusal. If `--resource-report` was requested, the
+  record is still written with `result.exit_status = 73`, `result.code =
+  "RES-E-HOST-MEMORY"`, empty/null child facts and the refusal in `events`; a
+  report write failure prints `RES-E-IO` but the refusal status stays 73.
+
+Examples (16 GiB host): a 64 MiB explicit limit with 6.4 GB available and 37%
+free passes (required 576 MiB); a 1024 GiB request clamped to about 6.6 GB is
+refused because 6.6 GB plus its 1.65 GB reserve exceeds available memory; an
+available percentage below 15% is refused by the floor; the S33 shape (swap
+above total, about 9% available) triggers the headroom, floor and swap
+conditions together; 95% swap used with 50% available passes because the swap
+condition needs low host memory too.
+
+**Diagnostics and verbose output.** `--verbose` prints a second line after the
+resource summary, before any warning/refusal:
+
+```
+themis-run: host_preflight mode=refuse decision=pass explicit_limit=true reserve_bytes=536870912 required_bytes=603979776 available_bytes=6425542656 free_bytes=1822736384 total_bytes=17179869184 free_percent=37% inactive_bytes=4325490688 compressor_bytes=3572252672 swap_total_bytes=3221225472 swap_used_bytes=1625358336 swap_free_bytes=1595867136 swap_used_percent=50% min_free_percent=15 min_swap_free_mb=256 reasons=none
+```
+
+`null` marks fields that were not sampled; `reasons=none` or the triggered
+reasons separated by ` | `. Non-verbose runs stay silent except for the
+`RES-W-HOST-MEMORY` warning or `RES-E-HOST-MEMORY` refusal. The warning and
+refusal message is `host memory preflight warning|refused|unavailable
+(mode=...): <reasons joined by '; '>`.
+
+**Recommended Option A commands (incident prevention).** Wrap the serial
+C0' -> C1 and C1 -> C2 compiles with the preflight in `refuse` mode together
+with the RSS metric and the explicit cap (section 7 has the build seed step):
+
+```sh
+./compiler/target/release/themis-run \
+  --memory-preflight refuse --memory-metric rss --memory-limit 2560MiB \
+  --resource-report /tmp/themis-option-a/c0-to-c1.resources.json \
+  /tmp/themis-option-a-compiler/option-a-compiler compile \
+  selfhost/selfcontained/option_a/compiler.themis -o /tmp/themis-option-a/C1.macho
+
+./compiler/target/release/themis-run \
+  --memory-preflight refuse --memory-metric rss --memory-limit 3072MiB \
+  --resource-report /tmp/themis-option-a/c1-to-c2.resources.json \
+  /tmp/themis-option-a/C1.macho compile \
+  selfhost/selfcontained/option_a/compiler.themis -o /tmp/themis-option-a/C2.macho
+```
+
+Substitute `3072MiB` for `2560MiB` in the first command for the higher C0'
+cap. Run one heavy compile at a time: each wrapper takes its own snapshot, so
+several wrappers launched together can all see the same free memory and
+jointly oversubscribe the host. The preflight is a launch-time guard, not a
+reservation.
+
+**Limits of this guard.** It samples once at launch and does not monitor the
+host while the child runs; another process can consume memory after the
+sample, and the OS can still SIGKILL a child for memory or the host can still
+swap. It applies only to programs launched through `themis-run` (a runtime
+started directly, or VM/post/dist run without the wrapper, does not get it);
+`host-runtime` keeps its own best-effort task-checkpoint pressure check
+(section 6.2). The thresholds are heuristics, not a kernel or cgroup limit;
+`refuse` does not reserve memory, does not change the child budget or the
+watchdog and does not control kernel swap policy. An unavailable sample fails
+open as stated above. The `auto`-budget path checks only the floor and swap
+conditions, so on a host with many free pages an auto budget can still be
+large. See section 12.1 for the full non-claims list.
 
 ## 4. Memory quota accounting
 
@@ -874,6 +1075,8 @@ compiler resource manager, extended for the application runtime:
 | `RES-E-MEMORY-RANGE` | wrapper/config/env validation; exit 2 | Explicit memory value below the minimum |
 | `RES-E-ALLOCATION-FAILED` | runtime internal / implicit path; exit 70 | OS allocation failed (including an implicit request that passed the quota but could not be satisfied) or a generated-code invalid allocation; explicit callers receive `STD-E-MEM-01` instead |
 | `RES-E-CPU-BUDGET` | runtime checkpoint/monitor, wrapper SIGXCPU/watchdog; exit 71 | CPU-time budget exceeded |
+| `RES-E-HOST-MEMORY` | wrapper preflight (`--memory-preflight refuse`); exit 73, no child | Requested limit plus reserve, the host free-memory floor or swap pressure makes launch unsafe; see section 3.6 |
+| `RES-W-HOST-MEMORY` | wrapper preflight warning (`warn` mode, or `refuse` mode with an unavailable sample); record event | Host headroom is unsafe (or could not be sampled); the child is launched unchanged |
 | `RES-W-MEMORY-CLAMPED` | wrapper warning; record | Explicit memory above `H` clamped |
 | `RES-W-JOBS-CLAMPED` | wrapper warning; record | Auto jobs clamped to fit an explicit `--threads` or `--tasks` |
 | `RES-W-DETECTION-FALLBACK` | wrapper warning; record | Core or memory detection fell back |
@@ -907,7 +1110,9 @@ preserves 72 if an application returns it.
    available RAM; overhead reserve held back; worker count capped at 85 percent
    of total online cores and usable cores. The application is given less than
    the machine has, and the runtime fails at the budget before the machine
-   reaches its limit.
+   reaches its limit. The optional `--memory-preflight refuse` launch guard
+   (section 3.6) adds a fresh host-memory/swap check before spawn and declines
+   to launch (exit 73) rather than adding a child to an already loaded host.
 2. **Charge before allocate and explicit error results.** Every accounted
    allocation is checked before the OS allocator is called. Explicit callers
    get `STD-E-MEM-01`/`-03`/`-04`; no process termination.
@@ -964,6 +1169,15 @@ best effort: allocation-only loops without task checkpoints and other runtimes
 memory is clamped to `H`, so the user cannot ask the manager to rely on swap.
 External processes can still consume swap independently; that is outside the
 process family's control.
+
+The S33 follow-up `--memory-preflight` guard (section 3.6) is the wrapper-level
+launch check for that host-wide exposure: in `refuse` mode it samples available
+host memory and swap before spawning and exits 73 without a child when the
+explicit limit plus reserve does not fit, available memory is below the
+configured floor, or swap is nearly exhausted while host memory is low. It is
+off by default, takes one snapshot at launch and does not monitor the host
+afterwards; it is not a substitute for the per-child budget/watchdog, and the
+kernel can still SIGKILL a child for memory.
 
 ### 6.3 Cleanup
 
@@ -1029,7 +1243,7 @@ exits with a chosen status or aborts; it is a fixture, not an application.
 What is implemented now:
 
 - `error.rs`: `RunnerError` with codes and exit statuses; memory quota 70, CPU
-  budget 71, task limit 72 reserved, usage 2, I/O 1.
+  budget 71, task limit 72 reserved, host-memory preflight 73, usage 2, I/O 1.
 - `detect.rs`: macOS Apple Silicon probes (`sysctlbyname` for cores, memory,
   page size; `host_statistics64` `HOST_VM_INFO64` with the 416-byte
   `vm_statistics64` buffer and fixed field offsets; `getloadavg`;
@@ -1037,24 +1251,35 @@ What is implemented now:
   CPU lists, `cpu.max`, cgroup v1 CPU quota, `/proc/meminfo`, memory limits and
   cgroup paths, conservative fallback. Unit tests cover the parsers and live
   bounds.
+- `host_memory.rs`: fresh host-memory sampling for the preflight (macOS
+  `sysctl`/`host_statistics64`/`vm.swapusage` with `free`/`inactive`/
+  `purgeable`/`compressor` page counts; Linux `/proc/meminfo` `MemTotal`,
+  `MemAvailable`, `MemFree`, `SwapTotal`, `SwapFree`), percentage helpers and
+  `None` when unavailable; `preflight.rs`: the launch-time policy of section
+  3.6 (explicit headroom plus 512 MiB/25% reserve, free-percent floor, swap
+  pressure, `warn`/`refuse` decisions, diagnostics and verbose line).
 - `policy.rs`: the exact formulas of section 2.2, range validation, clamps and
   warnings, size and duration parsers, golden jobs table, memory formula,
   fallbacks, thread/task cross-checks and overhead reserve.
 - `env.rs`: the nine `THEMIS_RESOURCE_*` runtime contract names plus the
-  wrapper-only ambient `THEMIS_RESOURCE_MEMORY_METRIC` selector, ambient
+  wrapper-only ambient `THEMIS_RESOURCE_MEMORY_METRIC` and
+  `THEMIS_RESOURCE_HOST_PREFLIGHT` selectors, ambient
   snapshot reading and validation, effective pair rendering, removal of stale
   contract values and scheduler alias emission (`THEMIS_RUNTIME_WORKERS`,
   `_TASK_QUEUE`, `_TASK_MEMORY`).
 - `flags.rs`: the section 3.1 grammar, pass-through rule, `--`, duplicates,
-  `auto` presence semantics, `--memory-metric rss|footprint`, help/version and
-  exit-2 validation errors.
-- `config.rs`: flat JSON parser, the seven keys (including `memory_metric`),
-  unknown-key and shape rejection.
+  `auto` presence semantics, `--memory-metric rss|footprint`,
+  `--memory-preflight off|warn|refuse`, `--host-min-free-percent`,
+  `--host-min-swap-free-mb`, help/version and exit-2 validation errors.
+- `config.rs`: flat JSON parser, the eight keys (including `memory_metric` and
+  `host_memory_preflight`), unknown-key and shape rejection.
 - `record.rs`: `themis.runtime_resources.v1` rendering and writing (`-` to
-  stderr).
+  stderr), including the additive `requested.host_memory_preflight` and
+  `preflight` fields.
 - `run.rs`: precedence merge (flags, environment, config, policy), spawning in
   a new process group, environment application, stdio inheritance, exit-status
-  mapping, signal forwarding, watchdog, report writing.
+  mapping, signal forwarding, watchdog, report writing, and the preflight
+  sample/evaluate/warn/refuse step before any spawn.
 - `sys.rs`: Unix signal handling/forwarding, `RLIMIT_CPU` child setup, child
   sampling (`proc_pid_rusage` `RUSAGE_INFO_V4` on macOS: user time at offset
   16, system time at 24, resident size at 64, footprint at 72; Linux `/proc`
@@ -1106,21 +1331,24 @@ dependent; check `--verbose` or the resource report), so `--memory-limit
 4096MiB` clamps while 2560 and 3072 MiB fit below the ceiling. Build the seed
 with stage0/clang (not itself a guarded C1 run), then wrap the compiles with
 `--memory-metric rss`; emitted targets are mode 0644, so `chmod 0755` before
-executing C1:
+executing C1. After the S33 incident the recommended form also passes
+`--memory-preflight refuse` so a loaded host is refused before another C0' ->
+C1 or C1 -> C2 compile starts (section 3.6 has the exact commands and
+rationale):
 
 ```sh
 python3 scripts/build_option_a_compiler.py --out-dir /tmp/themis-option-a-compiler
 mkdir -p /tmp/task119-option-a
 
 # C0' -> C1 at RSS cap 2560 MiB (or 3072 MiB)
-themis-run --memory-metric rss --memory-limit 2560MiB \
+themis-run --memory-preflight refuse --memory-metric rss --memory-limit 2560MiB \
   --resource-report /tmp/task119-option-a/c0-to-c1.resources.json \
   /tmp/themis-option-a-compiler/option-a-compiler compile \
   selfhost/selfcontained/option_a/compiler.themis -o /tmp/task119-option-a/C1.macho
 
 # C1 -> C2 at RSS cap 3072 MiB
 chmod 0755 /tmp/task119-option-a/C1.macho
-themis-run --memory-metric rss --memory-limit 3072MiB \
+themis-run --memory-preflight refuse --memory-metric rss --memory-limit 3072MiB \
   --resource-report /tmp/task119-option-a/c1-to-c2.resources.json \
   /tmp/task119-option-a/C1.macho compile \
   selfhost/selfcontained/option_a/compiler.themis -o /tmp/task119-option-a/C2.macho
@@ -1141,10 +1369,12 @@ build provenance. It is not embedded in an artifact and is not reproducible
 between runs.
 
 Top-level fields (draft schema 1.0; the memory-metric fields below are
-additive within that draft, so `schema_version` stays `"1.0"`):
+additive within that draft, so `schema_version` stays `"1.0"`; the preflight
+fields are additive in the same way):
 `schema_version`, `record_kind` (`runtime_resources`), `tool`, `version`,
 `policy` (`auto` or `explicit`), `requested` (each knob `auto` or its normalized
-value, including `memory_metric`: `auto`, `rss` or `footprint`), `effective`
+value, including `memory_metric`: `auto`, `rss` or `footprint`, and
+`host_memory_preflight`: `auto`, `off`, `warn` or `refuse`), `effective`
 (including the selected `memory_metric`), `detected` (detection source, cores
 total/usable/affinity, cgroup quota, total/available RAM, page size, load
 average, swap used), `limits` (fixed policy constants: percent, hard maxima,
@@ -1154,7 +1384,7 @@ the effective budget), `program` and `argc` (not the argument strings), `events`
 `resident_bytes`, `footprint_bytes`, CPU microseconds, wall microseconds),
 `watchdog` (triggered, kind, `memory_metric`, `observed_bytes`,
 `resident_bytes`, `footprint_bytes`, CPU microseconds) and `result` (exit
-status, code).
+status, code), followed by the additive `preflight` object.
 
 `child.peak_rss_bytes` is kept for compatibility: it is the peak of the
 **selected** metric (footprint by default on macOS; resident when
@@ -1163,6 +1393,28 @@ the independent peaks of both samples. `watchdog.observed_bytes` is the selected
 metric sample at trigger; `watchdog.resident_bytes`/`footprint_bytes` are both
 samples at trigger (null when not triggered or unavailable). `memory_metric` is
 the selected metric in `requested`, `effective` and `watchdog`.
+
+**Host-memory preflight fields (additive, schema stays 1.0).** The top-level
+`preflight` object is written after `result`:
+
+| Field | Meaning |
+|---|---|
+| `mode` | Effective preflight mode: `off`, `warn` or `refuse` |
+| `decision` | `skipped` (`off`), `pass`, `warn`, `refuse` or `unavailable` |
+| `explicit_limit` | True when an explicit memory limit (flag, environment or config) was requested |
+| `reserve_bytes` | `max(512 MiB, effective_limit / 4)` |
+| `required_bytes` | `effective_limit + reserve_bytes` when `explicit_limit`, else null |
+| `available_bytes`, `free_bytes`, `total_bytes`, `free_percent` | Fresh host sample; null when not sampled. `free_percent` is available/total (integer, floored) |
+| `inactive_bytes`, `compressor_bytes` | macOS sample components (the compressor is never counted as available); null on Linux or when not sampled |
+| `swap_total_bytes`, `swap_used_bytes`, `swap_free_bytes`, `swap_used_percent` | Swap sample; null when unavailable or not sampled. `swap_free_bytes = total - used` saturating; `swap_used_percent = min(100, used/total)` and null when swap total is zero |
+| `min_free_percent`, `min_swap_free_mb` | Thresholds in force (15 and 256 unless overridden by the flags) |
+| `reasons` | Empty array on `pass`/`skipped`; otherwise the triggered conditions with the sampled numbers (also in the `RES-W-HOST-MEMORY`/`RES-E-HOST-MEMORY` diagnostic) |
+
+The object is present in every record, including `off` (all sample fields
+null, `decision: "skipped"`), spawn failures and preflight refusals. Existing
+fields, their order, `schema_version` `"1.0"`, exit statuses and the default
+footprint behavior are unchanged; consumers that ignore unknown fields are
+unaffected.
 
 The record deliberately omits argument strings, environment values other than
 the effective contract, and source bytes. It is safe to attach to a CI artifact
@@ -1175,6 +1427,15 @@ when a team wants to see which limits a run used.
   signals (record event only) and unmapped application signals. With
   `--verbose` it prints one line before starting:
   `themis-run: resources policy=auto jobs=8 tasks=72 threads=10 memory_bytes=... memory_metric=footprint cpu_rate=85 cpu_budget_us=0`.
+  With the preflight enabled it then prints the section 3.6
+  `themis-run: host_preflight mode=... decision=...` line with the sampled
+  bytes/percentages, thresholds and reasons; with `off` it prints
+  `host_preflight mode=off decision=skipped`. In `warn` mode (and when an
+  enabled preflight cannot sample the host) one `themis-run:
+  RES-W-HOST-MEMORY: ...` warning goes to stderr and the `events` array. In
+  `refuse` mode a triggered condition prints `themis-run: RES-E-HOST-MEMORY:
+  ...`, and the `events` array and `result.code` carry the same code; no child
+  is started.
 - The runtime's fail-fast diagnostic is one line on stderr in the
   `themis-runtime: RES-E-...: ...` form of section 5.3. An application's own
   stderr is untouched.
@@ -1503,22 +1764,34 @@ The registry is not an application runtime and has no part in this design.
 
 ### 10.1 Wrapper tests implemented now
 
-`compiler/crates/runner/src/*` unit tests (53 at the time of writing):
+`compiler/crates/runner/src/*` unit tests (77 at the time of writing; 53 before
+the S33b preflight slice):
 detection parsers (`parse_cpu_list`, `parse_cpu_max`, cgroup v1 CPU quota,
 `parse_meminfo` with and without `MemAvailable`, memory limits and cgroup path),
 live detection bounds, policy golden jobs table (1..64 totals, usable/quota
 reductions, hard cap), memory formula, explicit override and hard-ceiling clamp,
 minimum refusals, threads/jobs/tasks cross-checks, fallback, size/duration
 parsers, overhead reserve, environment snapshot parsing and malformed values
-(including the wrapper-only `THEMIS_RESOURCE_MEMORY_METRIC` selector), effective
-pairs covering all nine contract variables, flag parsing (pass-through after
-program, `--`, duplicates, `auto` presence, `--memory-metric`, validation codes,
-help/version), config parsing (all keys including `memory_metric`, integer MiB,
-unknown keys and nested shapes), record rendering (resident/footprint/metric
-fields), memory-metric selection and fallback, and run merge precedence.
+(including the wrapper-only `THEMIS_RESOURCE_MEMORY_METRIC` and
+`THEMIS_RESOURCE_HOST_PREFLIGHT` selectors), effective pairs covering all nine
+contract variables, flag parsing (pass-through after program, `--`, duplicates,
+`auto` presence, `--memory-metric`, `--memory-preflight`,
+`--host-min-free-percent`, `--host-min-swap-free-mb`, validation codes,
+help/version), config parsing (all keys including `memory_metric` and
+`host_memory_preflight`, integer MiB, unknown keys and nested shapes), record
+rendering (resident/footprint/metric and preflight fields, refusal reasons,
+off-mode nulls), memory-metric selection and fallback, host-memory sampling
+(macOS page accounting free+inactive+purgeable only, compressor excluded,
+clamping, Linux meminfo mapping, zero swap, percentage rounding/clamping, live
+bounds), the preflight policy (off/pass/warn/refuse/unavailable decisions,
+explicit limit plus `max(512 MiB, limit/4)` reserve, auto-budget headroom
+skip, free-percent floor with 0 disable and 100 forced refusal, swap 90%-used
+and free-swap floors gated on low host memory, no-swap, thresholds,
+diagnostics/verbose line), and run merge precedence for both metrics and
+preflight.
 
-`compiler/crates/runner/tests/runner.rs` black-box tests (20 at the time of
-writing) against `themis-run-probe`:
+`compiler/crates/runner/tests/runner.rs` black-box tests (27 at the time of
+writing; 20 before the S33b preflight slice) against `themis-run-probe`:
 
 - explicit flags reach the child; arguments after the program are not parsed;
 - default policy is `auto` and bounded; default jobs match the formula on the
@@ -1548,7 +1821,24 @@ writing) against `themis-run-probe`:
   with exit 71 and `RES-E-CPU-BUDGET`;
 - SIGINT is forwarded and the wrapper exits 130;
 - stale `THEMIS_RESOURCE_*` variables are removed, unrelated environment is
-  preserved.
+  preserved;
+- host-memory preflight with the tiny probe: `--memory-preflight refuse` with a
+  small limit passes, does not leak the wrapper-only mode variable to the
+  child, prints the `host_preflight mode=refuse decision=pass` verbose line and
+  records the fresh sample (available/free/total/percent/swap) and pass
+  decision in the report; a clamped huge request and a nonexistent program are
+  both refused with exit 73 `RES-E-HOST-MEMORY`, empty stdout (no child side
+  effect) and a refusal record whose child facts are null (so the refusal
+  precedes any spawn attempt, not a 127 spawn error); the forced
+  `--host-min-free-percent 100` floor refuses for both explicit and auto
+  budgets; `warn` prints `RES-W-HOST-MEMORY`, records the warning event and
+  decision, runs the child and preserves its exit status; ambient
+  `THEMIS_RESOURCE_HOST_PREFLIGHT=warn` overrides config `refuse`, explicit
+  `--memory-preflight off` overrides both and the wrapper-only env is not
+  exported; invalid flag/env values exit 2 `RES-E-USAGE`, invalid config
+  values exit 2 `RES-E-CONFIG`, duplicates `RES-E-USAGE-DUPLICATE`; the default
+  is `off` and preserves the clamped-huge-limit launch, exit 0 and the pre-
+  existing report fields with a skipped decision and null samples.
 
 ### 10.2 `tests/runtime-resources` Python suite
 
@@ -1557,6 +1847,11 @@ black-box contract as machine-readable cases (schemas, exit statuses, stderr
 codes) so the wrapper has a recorded conformance suite alongside the other
 `tests/*` suites: policy defaults, flag validation, precedence, pass-through,
 report shape, watchdog statuses, signal forwarding, environment sanitization.
+The S33b host-memory preflight is covered by the runner Rust tests above and
+the design section 3.6; the Python suite was not rerun for that slice (to
+avoid the heavier `themis-build`/native rebuild on the recovering host), so
+its recorded 26 checks are unchanged and it does not yet exercise the
+preflight flags.
 After GO it gains native cases built with `themis-build`:
 
 - `explicit allocate` under a low budget returns `err("STD-E-MEM-01")` and the
@@ -1759,6 +2054,28 @@ host-runtime slot after GO).**
   isolation; self-contained runtime path and open decisions of section 12
   closed.
 
+**S33 follow-up (launch-time host-memory preflight; implemented).** After the
+S33 serial large-target probes drove the 16 GiB host into swap and an OS
+SIGKILL (section 3.6), `themis-run` gained a fresh host-memory sample
+(`host_memory.rs`) and a pure preflight policy (`preflight.rs`):
+`--memory-preflight off|warn|refuse`, ambient wrapper-only
+`THEMIS_RESOURCE_HOST_PREFLIGHT`, config `host_memory_preflight`, precedence
+flag > env > config > default `off`, thresholds `--host-min-free-percent`
+(default 15) and `--host-min-swap-free-mb` (default 256, swap condition only
+while host memory is below 25% available). `refuse` launches nothing and exits
+73 `RES-E-HOST-MEMORY` when the explicit limit plus `max(512 MiB, limit/4)`
+reserve does not fit available host memory, available memory is below the
+floor, or swap is nearly exhausted (>= 90% used or below the free-swap floor)
+with low host memory; `warn` prints `RES-W-HOST-MEMORY` and continues; an
+unavailable sample records `unavailable` and continues with a warning. The
+additive `preflight` report object and `requested.host_memory_preflight` keep
+schema 1.0 and existing fields/exit codes/ABI/TCB unchanged. Wrapper tests:
+77 library + 27 integration (was 53 + 20); the Python suite record stays at 26
+checks (not rerun for this slice). Limits: one launch-time snapshot, wrapper
+only, no monitoring or reservation after launch, fail-open on unavailable
+sample; the per-child budget/watchdog still apply and the OS can still kill a
+child for memory. See section 3.6 and the non-claims in 12.1.
+
 ## 12. Honest non-claims and open decisions
 
 ### 12.1 Non-claims
@@ -1802,6 +2119,18 @@ host-runtime slot after GO).**
   not a complete memory figure (it excludes compressed/other footprint
   components and can under-report the process's physical-memory cost), so the
   footprint default stays the safer application guard.
+- The host-memory preflight is a launch-time advisory guard for programs
+  started through `themis-run`, not a quota, cgroup or reservation. It takes
+  one sample before spawn and does not monitor host memory or swap while the
+  child runs; another process (or several wrappers launched together) can
+  consume memory after the sample, so the OS can still SIGKILL a child for
+  memory and the host can still swap. The explicit-limit headroom condition
+  applies only to an explicit `--memory-limit` (flag, environment or config);
+  auto budgets are checked only by the free-percent floor and swap conditions.
+  An unavailable sample fails open (`unavailable`, warning, child launched). It
+  is off by default, does not change `B`/`H`/jobs/threads/CPU/report `policy`,
+  and does not replace the per-child memory limit, watchdog or runtime-side
+  pressure check; a runtime launched without the wrapper does not get it.
 - The wrapper does not make allocations outside the runtime tracker obey the
   memory budget below the watchdog threshold: Rust `Vec`/`String` growth inside
   the runtime, VM, post and distributed interpreters and unaccounted internals
@@ -1835,6 +2164,7 @@ host-runtime slot after GO).**
 | Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | **implemented in R1**: fail fast with `RES-E-ALLOCATION-FAILED` and exit 70 for generated-code misuse; checked callers get negative statuses (-1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator), never exit | host-runtime and ABI owners (done) |
 | CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | **implemented in R2**: in-process `getrusage` primary with `CLOCK_PROCESS_CPUTIME_ID` fallback, 10 ms cached host-call refresh, 50 ms monitor, one-second `RLIMIT_CPU` wrapper backstop, 1..=5 ms rate sleep steps with a 100 ms per-checkpoint catch-up cap | runtime and wrapper owners (implemented) |
 | Wrapper watchdog memory metric | **resolved (task-119)**: default `footprint` preserved for application safety; explicit `--memory-metric rss` (or `THEMIS_RESOURCE_MEMORY_METRIC=rss`) selects resident size; both samples and the selected metric are reported; exit codes/clamps/ABI unchanged | runtime and owner (implemented) |
+| Host-memory preflight (S33 incident follow-up) | **implemented**: `--memory-preflight` accepts `off`, `warn` or `refuse` (default `off`), ambient `THEMIS_RESOURCE_HOST_PREFLIGHT` and config `host_memory_preflight` (flag > env > config > off), `RES-E-HOST-MEMORY` exit 73 with no child, `RES-W-HOST-MEMORY` warning, additive `preflight` report fields, thresholds `--host-min-free-percent` 15 and `--host-min-swap-free-mb` 256; explicit headroom and free/swap floors are heuristics, not a reservation or monitor | runtime owner (implemented); calibrate defaults if evidence warrants |
 | Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | implemented in R1/R2: memory minimum/reserve and env formulas, default `max_tasks`, `FIXED_THREADS = 2` including the CPU monitor; calibrate with stress evidence later | lead and evidence owners |
 | Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
 | Whether to add the `RES-E-*` resource family to the diagnostics registry (new `resource` category) | not required for R1; driver diagnostics first | diagnostics and release owners |

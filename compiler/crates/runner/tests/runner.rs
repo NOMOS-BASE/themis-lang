@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use themis_runner::detect::detect;
 use themis_runner::env::{
-    ENV_CPU_BUDGET_US, ENV_CPU_RATE_PERCENT, ENV_JOBS, ENV_MAX_TASKS, ENV_MAX_THREADS,
-    ENV_MEMORY_LIMIT_BYTES, ENV_MEMORY_METRIC, ENV_POLICY,
+    ENV_CPU_BUDGET_US, ENV_CPU_RATE_PERCENT, ENV_HOST_PREFLIGHT, ENV_JOBS, ENV_MAX_TASKS,
+    ENV_MAX_THREADS, ENV_MEMORY_LIMIT_BYTES, ENV_MEMORY_METRIC, ENV_POLICY,
 };
 
 fn runner() -> &'static str {
@@ -35,6 +35,7 @@ fn clean(command: &mut Command) {
         ENV_MAX_THREADS,
         ENV_MEMORY_LIMIT_BYTES,
         ENV_MEMORY_METRIC,
+        ENV_HOST_PREFLIGHT,
         ENV_POLICY,
         "THEMIS_RESOURCE_TOTAL_CORES",
         "THEMIS_RESOURCE_USABLE_CORES",
@@ -796,4 +797,612 @@ fn env_values_are_the_only_resource_variables_the_child_sees() {
         .args([probe(), "env-value", "THEMIS_KEEP_ME"]);
     let output = command.output().expect("run");
     assert_eq!(stdout(&output).trim(), "THEMIS_KEEP_ME=kept");
+}
+
+fn preflight_block<'a>(record: &'a str) -> &'a str {
+    let start = record
+        .find("\"preflight\": {")
+        .unwrap_or_else(|| panic!("missing preflight block in {}", record));
+    &record[start..]
+}
+
+#[test]
+fn memory_preflight_refuse_passes_a_small_limit_and_records_the_sample() {
+    let path = temp_path("preflight-pass");
+    let path_text = path.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-preflight",
+        "refuse",
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_text,
+        "--verbose",
+        probe(),
+        "env",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    assert_eq!(env_value(&text, "THEMIS_RESOURCE_POLICY"), Some("explicit"));
+    assert_eq!(
+        env_value(&text, "THEMIS_RESOURCE_MEMORY_LIMIT_BYTES"),
+        Some("67108864")
+    );
+    // The preflight mode is wrapper-only and never reaches the child.
+    assert!(
+        env_value(&text, ENV_HOST_PREFLIGHT).is_none(),
+        "child saw {}: {}",
+        ENV_HOST_PREFLIGHT,
+        text
+    );
+    let diagnostics = stderr(&output);
+    assert!(
+        diagnostics.contains("host_preflight mode=refuse decision=pass"),
+        "verbose preflight line missing: {}",
+        diagnostics
+    );
+    assert!(
+        diagnostics.contains("available_bytes=")
+            && diagnostics.contains("free_bytes=")
+            && diagnostics.contains("total_bytes=")
+            && diagnostics.contains("swap_used_bytes="),
+        "verbose preflight sample missing: {}",
+        diagnostics
+    );
+    assert!(
+        !diagnostics.contains("RES-W-HOST-MEMORY"),
+        "{}",
+        diagnostics
+    );
+    assert!(
+        !diagnostics.contains("RES-E-HOST-MEMORY"),
+        "{}",
+        diagnostics
+    );
+
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.contains("\"host_memory_preflight\": \"refuse\""),
+        "{}",
+        record
+    );
+    assert!(record.contains("\"schema_version\": \"1.0\""), "{}", record);
+    let preflight = preflight_block(&record);
+    assert!(preflight.contains("\"mode\": \"refuse\""), "{}", preflight);
+    assert!(
+        preflight.contains("\"decision\": \"pass\""),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"explicit_limit\": true"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"reserve_bytes\": 536870912"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"required_bytes\": 603979776"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"min_free_percent\": 15"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"min_swap_free_mb\": 256"),
+        "{}",
+        preflight
+    );
+    assert!(preflight.contains("\"reasons\": []"), "{}", preflight);
+    let total = report_number(preflight, "total_bytes").expect("total sample");
+    let available = report_number(preflight, "available_bytes").expect("available sample");
+    let free = report_number(preflight, "free_bytes").expect("free sample");
+    let percent = report_number(preflight, "free_percent").expect("free percent");
+    assert!(total > 0, "total sample: {}", total);
+    assert!(
+        available > 0 && available <= total,
+        "available: {}",
+        available
+    );
+    assert!(free > 0 && free <= total, "free: {}", free);
+    assert!(percent <= 100, "percent: {}", percent);
+    // The report still records the normal child outcome.
+    let result = report_block(&record, "\"result\": {", "\"preflight\": {");
+    assert!(
+        report_number(result, "exit_status") == Some(0),
+        "{}",
+        result
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn memory_preflight_refuse_blocks_launch_and_has_no_child_side_effect() {
+    // A request far above available memory clamps to the hard ceiling H; the
+    // preflight then refuses because H + reserve cannot fit in available host
+    // memory. `--host-min-free-percent 0` isolates the headroom condition.
+    let path = temp_path("preflight-refuse");
+    let path_text = path.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-preflight",
+        "refuse",
+        "--memory-limit",
+        "1024GiB",
+        "--host-min-free-percent",
+        "0",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(73),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(
+        stdout(&output).is_empty(),
+        "child ran despite the refusal: {}",
+        stdout(&output)
+    );
+    let diagnostics = stderr(&output);
+    assert!(diagnostics.contains("RES-E-HOST-MEMORY"), "{}", diagnostics);
+    assert!(
+        diagnostics.contains("host memory preflight refused"),
+        "{}",
+        diagnostics
+    );
+    assert!(
+        diagnostics.contains("RES-W-MEMORY-CLAMPED"),
+        "the clamp warning still precedes the refusal: {}",
+        diagnostics
+    );
+    assert!(
+        !diagnostics.contains("RES-E-SPAWN"),
+        "refusal must not attempt a spawn: {}",
+        diagnostics
+    );
+
+    let record = std::fs::read_to_string(&path).expect("refusal report written");
+    assert!(record.contains("\"exit_status\": 73"), "{}", record);
+    assert!(
+        record.contains("\"code\": \"RES-E-HOST-MEMORY\""),
+        "{}",
+        record
+    );
+    let preflight = preflight_block(&record);
+    assert!(preflight.contains("\"mode\": \"refuse\""), "{}", preflight);
+    assert!(
+        preflight.contains("\"decision\": \"refuse\""),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"explicit_limit\": true"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("below the requested limit"),
+        "reasons must explain the headroom refusal: {}",
+        preflight
+    );
+    let result = report_block(&record, "\"result\": {", "\"preflight\": {");
+    assert_eq!(report_number(result, "exit_status"), Some(73), "{}", result);
+    assert!(
+        result.contains("\"code\": \"RES-E-HOST-MEMORY\""),
+        "{}",
+        result
+    );
+    // No child was launched: the child block is all null/zero.
+    let child = report_block(&record, "\"child\": {", "\"watchdog\": {");
+    assert_eq!(report_number(child, "exit_code"), None, "{}", child);
+    assert_eq!(report_number(child, "signal"), None, "{}", child);
+    assert_eq!(report_number(child, "resident_bytes"), None, "{}", child);
+    assert_eq!(report_number(child, "wall_us"), Some(0), "{}", child);
+    let _ = std::fs::remove_file(&path);
+
+    // A nonexistent program is still refused with 73, not spawn-failed with
+    // 127: the refusal precedes any spawn attempt.
+    let missing = temp_path("preflight-missing-program");
+    let missing_text = missing.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-preflight",
+        "refuse",
+        "--memory-limit",
+        "1024GiB",
+        "--host-min-free-percent",
+        "0",
+        &missing_text,
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(73),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(stderr(&output).contains("RES-E-HOST-MEMORY"));
+}
+
+#[test]
+fn memory_preflight_forced_refuse_via_free_percent_floor() {
+    // 100% is a deterministic forced-refusal floor: available memory never
+    // equals total while the OS runs, independent of current host load.
+    let output = run(&[
+        "--memory-preflight=refuse",
+        "--host-min-free-percent=100",
+        "--memory-limit=64MiB",
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(73),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(stdout(&output).is_empty(), "{}", stdout(&output));
+    let diagnostics = stderr(&output);
+    assert!(diagnostics.contains("RES-E-HOST-MEMORY"), "{}", diagnostics);
+    assert!(
+        diagnostics.contains("minimum free percentage 100%"),
+        "{}",
+        diagnostics
+    );
+    // The floor applies to an explicit small limit too (not only to clamped
+    // requests) and to an auto budget.
+    let output = run(&[
+        "--memory-preflight",
+        "refuse",
+        "--host-min-free-percent",
+        "100",
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(73),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(stdout(&output).is_empty(), "{}", stdout(&output));
+}
+
+#[test]
+fn memory_preflight_warn_mode_prints_warning_and_runs() {
+    let path = temp_path("preflight-warn");
+    let path_text = path.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-preflight",
+        "warn",
+        "--host-min-free-percent",
+        "100",
+        "--memory-limit",
+        "64MiB",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "hello\n");
+    let diagnostics = stderr(&output);
+    assert!(diagnostics.contains("RES-W-HOST-MEMORY"), "{}", diagnostics);
+    assert!(
+        diagnostics.contains("host memory preflight warning"),
+        "{}",
+        diagnostics
+    );
+    assert!(
+        diagnostics.contains("minimum free percentage 100%"),
+        "{}",
+        diagnostics
+    );
+    assert!(
+        !diagnostics.contains("RES-E-HOST-MEMORY"),
+        "{}",
+        diagnostics
+    );
+
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.contains("\"host_memory_preflight\": \"warn\""),
+        "{}",
+        record
+    );
+    let preflight = preflight_block(&record);
+    assert!(preflight.contains("\"mode\": \"warn\""), "{}", preflight);
+    assert!(
+        preflight.contains("\"decision\": \"warn\""),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("below the configured minimum free percentage 100%"),
+        "{}",
+        preflight
+    );
+    // The warning is also a record event, before the result block.
+    let events = report_block(&record, "\"events\": [", "\"child\": {");
+    assert!(events.contains("RES-W-HOST-MEMORY"), "{}", events);
+    let result = report_block(&record, "\"result\": {", "\"preflight\": {");
+    assert_eq!(report_number(result, "exit_status"), Some(0), "{}", result);
+    let child = report_block(&record, "\"child\": {", "\"watchdog\": {");
+    assert_eq!(report_number(child, "exit_code"), Some(0), "{}", child);
+    let _ = std::fs::remove_file(&path);
+
+    // A warned run still passes the application's own exit status through.
+    let output = run(&[
+        "--memory-preflight",
+        "warn",
+        "--host-min-free-percent",
+        "100",
+        probe(),
+        "exit",
+        "7",
+    ]);
+    assert_eq!(output.status.code(), Some(7), "stderr: {}", stderr(&output));
+    assert!(stderr(&output).contains("RES-W-HOST-MEMORY"));
+}
+
+#[test]
+fn memory_preflight_env_and_config_precedence_and_wrapper_only_env() {
+    let config = temp_path("preflight-config");
+    std::fs::write(
+        &config,
+        r#"{"memory_limit": "64MiB", "host_memory_preflight": "refuse"}"#,
+    )
+    .expect("write config");
+    let config_text = config.to_str().expect("path").to_string();
+
+    // Config alone (with a forced floor): refuse with 73.
+    let output = run(&[
+        "--resource-config",
+        &config_text,
+        "--host-min-free-percent",
+        "100",
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(73),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(stdout(&output).is_empty());
+    assert!(stderr(&output).contains("RES-E-HOST-MEMORY"));
+
+    // Ambient env `warn` overrides the config's `refuse`: the child runs and
+    // the wrapper-only variable is not exported to it.
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command.env(ENV_HOST_PREFLIGHT, "warn").args([
+        "--resource-config",
+        &config_text,
+        "--host-min-free-percent",
+        "100",
+        probe(),
+        "env",
+    ]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    assert_eq!(
+        env_value(&text, "THEMIS_RESOURCE_MEMORY_LIMIT_BYTES"),
+        Some("67108864")
+    );
+    assert!(
+        env_value(&text, ENV_HOST_PREFLIGHT).is_none(),
+        "wrapper-only preflight env leaked to the child: {}",
+        text
+    );
+    assert!(
+        stderr(&output).contains("RES-W-HOST-MEMORY"),
+        "stderr: {}",
+        stderr(&output)
+    );
+
+    // Explicit `--memory-preflight off` overrides env `warn` and the config:
+    // no sample, no warning, child runs.
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command.env(ENV_HOST_PREFLIGHT, "warn").args([
+        "--memory-preflight",
+        "off",
+        "--resource-config",
+        &config_text,
+        "--host-min-free-percent",
+        "100",
+        probe(),
+        "hello",
+    ]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "hello\n");
+    assert!(
+        !stderr(&output).contains("HOST-MEMORY"),
+        "off must not emit a preflight diagnostic: {}",
+        stderr(&output)
+    );
+    let _ = std::fs::remove_file(&config);
+}
+
+#[test]
+fn memory_preflight_invalid_values_are_usage_or_config_errors() {
+    for args in [
+        vec!["--memory-preflight", "bogus", probe(), "hello"],
+        vec!["--memory-preflight=auto", probe(), "hello"],
+        vec!["--memory-preflight", probe(), "hello"],
+        vec!["--host-min-free-percent", "-1", probe(), "hello"],
+        vec!["--host-min-free-percent", "101", probe(), "hello"],
+        vec!["--host-min-free-percent", "abc", probe(), "hello"],
+        vec!["--host-min-swap-free-mb", "-1", probe(), "hello"],
+        vec!["--host-min-swap-free-mb", "abc", probe(), "hello"],
+        vec![
+            "--memory-preflight",
+            "warn",
+            "--memory-preflight",
+            "refuse",
+            probe(),
+            "hello",
+        ],
+        vec![
+            "--host-min-free-percent",
+            "20",
+            "--host-min-free-percent",
+            "30",
+            probe(),
+            "hello",
+        ],
+        vec![
+            "--host-min-swap-free-mb",
+            "256",
+            "--host-min-swap-free-mb",
+            "512",
+            probe(),
+            "hello",
+        ],
+    ] {
+        let output = run(&args);
+        assert_eq!(output.status.code(), Some(2), "argv {:?}", args);
+        assert!(
+            stderr(&output).contains("RES-E-USAGE"),
+            "argv {:?}: {}",
+            args,
+            stderr(&output)
+        );
+        assert!(stdout(&output).is_empty(), "argv {:?}", args);
+    }
+
+    // Invalid ambient env value: RES-E-USAGE, exit 2, no child.
+    let mut command = Command::new(runner());
+    clean(&mut command);
+    command
+        .env(ENV_HOST_PREFLIGHT, "block")
+        .args([probe(), "hello"]);
+    let output = command.output().expect("run");
+    assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
+    let diagnostics = stderr(&output);
+    assert!(diagnostics.contains("RES-E-USAGE"), "{}", diagnostics);
+    assert!(
+        diagnostics.contains(ENV_HOST_PREFLIGHT),
+        "env name missing: {}",
+        diagnostics
+    );
+    assert!(stdout(&output).is_empty());
+
+    // Invalid config value: RES-E-CONFIG, exit 2, no child.
+    for text in [
+        r#"{"host_memory_preflight": "block"}"#,
+        r#"{"host_memory_preflight": 1}"#,
+        r#"{"host_memory_preflight": true}"#,
+    ] {
+        let config = temp_path("preflight-bad-config");
+        std::fs::write(&config, text).expect("write config");
+        let config_text = config.to_str().expect("path").to_string();
+        let output = run(&["--resource-config", &config_text, probe(), "hello"]);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "config {}: {}",
+            text,
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains("RES-E-CONFIG"),
+            "config {}: {}",
+            text,
+            stderr(&output)
+        );
+        assert!(stdout(&output).is_empty(), "config {}", text);
+        let _ = std::fs::remove_file(&config);
+    }
+}
+
+#[test]
+fn memory_preflight_default_off_preserves_existing_behavior() {
+    // Default (no flag/env/config): the preflight is off. A clamped huge limit
+    // still launches the child and exits 0 as before; the report records the
+    // skipped decision and null host samples.
+    let path = temp_path("preflight-default-off");
+    let path_text = path.to_str().expect("path").to_string();
+    let output = run(&[
+        "--memory-limit",
+        "1024GiB",
+        "--resource-report",
+        &path_text,
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "hello\n");
+    let diagnostics = stderr(&output);
+    assert!(
+        diagnostics.contains("RES-W-MEMORY-CLAMPED"),
+        "{}",
+        diagnostics
+    );
+    assert!(!diagnostics.contains("HOST-MEMORY"), "{}", diagnostics);
+
+    let record = std::fs::read_to_string(&path).expect("report written");
+    assert!(
+        record.contains("\"host_memory_preflight\": \"auto\""),
+        "{}",
+        record
+    );
+    let preflight = preflight_block(&record);
+    assert!(preflight.contains("\"mode\": \"off\""), "{}", preflight);
+    assert!(
+        preflight.contains("\"decision\": \"skipped\""),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"explicit_limit\": true"),
+        "{}",
+        preflight
+    );
+    assert!(
+        preflight.contains("\"available_bytes\": null"),
+        "{}",
+        preflight
+    );
+    assert!(preflight.contains("\"free_bytes\": null"), "{}", preflight);
+    assert!(preflight.contains("\"total_bytes\": null"), "{}", preflight);
+    assert!(
+        preflight.contains("\"swap_total_bytes\": null"),
+        "{}",
+        preflight
+    );
+    assert!(preflight.contains("\"reasons\": []"), "{}", preflight);
+    let _ = std::fs::remove_file(&path);
+
+    // Explicit `off` ignores a forced floor and prints only the off verbose
+    // line; the child still runs.
+    let output = run(&[
+        "--memory-preflight",
+        "off",
+        "--host-min-free-percent",
+        "100",
+        "--verbose",
+        probe(),
+        "hello",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "hello\n");
+    let diagnostics = stderr(&output);
+    assert!(
+        diagnostics.contains("host_preflight mode=off decision=skipped"),
+        "{}",
+        diagnostics
+    );
+    assert!(!diagnostics.contains("HOST-MEMORY"), "{}", diagnostics);
 }

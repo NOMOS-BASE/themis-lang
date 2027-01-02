@@ -156,6 +156,9 @@ pub fn parse_cgroup_v1_cpu(quota: &str, period: &str) -> Option<CpuQuota> {
 pub struct Meminfo {
     pub total_bytes: u64,
     pub available_bytes: u64,
+    /// Raw `MemFree` bytes. Used by the host-memory preflight to report the
+    /// free/inactive split; the policy uses `available_bytes`.
+    pub free_bytes: u64,
     pub swap_total_bytes: u64,
     pub swap_free_bytes: u64,
 }
@@ -208,6 +211,7 @@ pub fn parse_meminfo(text: &str) -> Option<Meminfo> {
     Some(Meminfo {
         total_bytes: total_kib.saturating_mul(1024),
         available_bytes: available_kib.saturating_mul(1024),
+        free_bytes: free_kib.saturating_mul(1024),
         swap_total_bytes: swap_total_kib.saturating_mul(1024),
         swap_free_bytes: swap_free_kib.saturating_mul(1024),
     })
@@ -643,12 +647,14 @@ mod tests {
         let info = parse_meminfo(with_available).expect("meminfo");
         assert_eq!(info.total_bytes, 16_000_000 * 1024);
         assert_eq!(info.available_bytes, 8_000_000 * 1024);
+        assert_eq!(info.free_bytes, 1_000_000 * 1024);
         assert_eq!(info.swap_total_bytes, 1000 * 1024);
         assert_eq!(info.swap_free_bytes, 400 * 1024);
         let without_available =
             "MemTotal: 100 kB\nMemFree: 10 kB\nBuffers: 5 kB\nCached: 20 kB\nSReclaimable: 5 kB\nShmem: 2 kB\n";
         let info = parse_meminfo(without_available).expect("meminfo fallback");
         assert_eq!(info.available_bytes, 38 * 1024);
+        assert_eq!(info.free_bytes, 10 * 1024);
         assert_eq!(parse_meminfo("nothing"), None);
     }
 

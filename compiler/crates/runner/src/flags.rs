@@ -8,9 +8,10 @@ use std::ffi::OsString;
 
 use crate::error::RunnerError;
 use crate::policy::{
-    parse_cpu_budget, parse_memory_limit, MemoryMetric, Requested, FIXED_THREADS,
+    parse_cpu_budget, parse_memory_limit, MemoryMetric, MemoryPreflight, Requested, FIXED_THREADS,
     MAX_CPU_RATE_PERCENT, MAX_JOBS, MAX_TASKS_HARD, MAX_THREADS_HARD, MIN_RUNTIME_MEMORY,
 };
+use crate::preflight::{MAX_MIN_FREE_PERCENT, MAX_MIN_SWAP_FREE_MB};
 
 pub const USAGE: &str = "\
 usage: themis-run [OPTIONS] [--] <program> [args...]
@@ -24,6 +25,9 @@ unchanged.
       --threads N, --threads=N    maximum runtime OS threads (>= jobs + 2); 3..=4096 or auto
       --memory-limit SIZE         memory budget for the runtime (MB/MiB/GB/GiB; bare = MiB) or auto
       --memory-metric METRIC      watchdog memory metric: footprint (default) or rss (resident size)
+      --memory-preflight MODE     host-memory preflight: off (default), warn or refuse
+      --host-min-free-percent N   host free-memory floor percent for preflight (default 15; 0 disables)
+      --host-min-swap-free-mb N   host free-swap floor in MiB while memory is low (default 256; 0 disables)
       --cpu-budget TIME           absolute total CPU time (ms/s/m/h; bare = ms) or auto (no cap)
       --cpu-rate PERCENT          CPU-time rate ceiling as percent of total online cores (default 85)
       --resource-config FILE      JSON file with default limits (flags and environment override it)
@@ -42,6 +46,19 @@ default metric is footprint (application safety); --memory-metric rss selects
 resident size for hosts/workloads where footprint is much larger than RSS.
 THEMIS_RESOURCE_MEMORY_METRIC=rss|footprint is the lower-precedence environment
 equivalent (flags override it).
+
+Host-memory preflight is off by default (no host sampling; existing behavior is
+unchanged). With --memory-preflight refuse the wrapper samples host memory
+before spawning and declines to start the program (RES-E-HOST-MEMORY, exit 73,
+no child) when an explicit --memory-limit plus a host reserve of
+max(512 MiB, limit/4) exceeds available host memory, when available host
+memory is below --host-min-free-percent (default 15) of total, or when swap is
+nearly exhausted (>= 90% used or free swap below --host-min-swap-free-mb,
+default 256 MiB) while available memory is below 25% of total. warn prints a
+RES-W-HOST-MEMORY warning and continues. The ambient wrapper-only variable
+THEMIS_RESOURCE_HOST_PREFLIGHT=off|warn|refuse and config key
+host_memory_preflight are lower precedence than the flag; `auto`/empty in the
+environment or config means unset, which resolves to the default off.
 ";
 
 pub const VERSION: &str = "themis-run 0.0.1";
@@ -53,6 +70,7 @@ pub struct FieldPresence {
     pub max_threads: bool,
     pub memory_limit: bool,
     pub memory_metric: bool,
+    pub memory_preflight: bool,
     pub cpu_budget: bool,
     pub cpu_rate: bool,
 }
@@ -63,6 +81,12 @@ pub struct RunArgs {
     pub present: FieldPresence,
     pub resource_config: Option<OsString>,
     pub resource_report: Option<OsString>,
+    /// `--host-min-free-percent`, a CLI-only preflight threshold (None =
+    /// default 15). Not exported to the child.
+    pub host_min_free_percent: Option<u32>,
+    /// `--host-min-swap-free-mb`, a CLI-only preflight threshold (None =
+    /// default 256). Not exported to the child.
+    pub host_min_swap_free_mb: Option<u64>,
     pub verbose: bool,
     pub program: OsString,
     pub program_args: Vec<OsString>,
@@ -161,6 +185,8 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, RunnerError> {
             present: FieldPresence::default(),
             resource_config: None,
             resource_report: None,
+            host_min_free_percent: None,
+            host_min_swap_free_mb: None,
             verbose: false,
             program: OsString::new(),
             program_args: Vec::new(),
@@ -325,6 +351,68 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, RunnerError> {
                 state.args.requested.memory_metric = Some(metric);
                 state.args.present.memory_metric = true;
             }
+            "--memory-preflight" => {
+                state.mark("memory-preflight", "--memory-preflight")?;
+                let value = take_value("--memory-preflight", inline_value, &mut index)?;
+                let text = os_to_text(&value, "--memory-preflight")?;
+                let mode = MemoryPreflight::parse(&text).ok_or_else(|| {
+                    RunnerError::usage(
+                        "RES-E-USAGE",
+                        format!(
+                            "--memory-preflight expects off, warn or refuse, found `{}`",
+                            text
+                        ),
+                    )
+                })?;
+                state.args.requested.host_memory_preflight = Some(mode);
+                state.args.present.memory_preflight = true;
+            }
+            "--host-min-free-percent" => {
+                state.mark("host-min-free-percent", "--host-min-free-percent")?;
+                let value = take_value("--host-min-free-percent", inline_value, &mut index)?;
+                let text = os_to_text(&value, "--host-min-free-percent")?;
+                let trimmed = text.trim();
+                let range_error = || {
+                    RunnerError::usage(
+                        "RES-E-USAGE",
+                        format!(
+                            "--host-min-free-percent expects an integer in 0..={}, found `{}`",
+                            MAX_MIN_FREE_PERCENT, text
+                        ),
+                    )
+                };
+                if trimmed.is_empty() || !trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err(range_error());
+                }
+                let value: u32 = trimmed.parse().map_err(|_| range_error())?;
+                if value > MAX_MIN_FREE_PERCENT {
+                    return Err(range_error());
+                }
+                state.args.host_min_free_percent = Some(value);
+            }
+            "--host-min-swap-free-mb" => {
+                state.mark("host-min-swap-free-mb", "--host-min-swap-free-mb")?;
+                let value = take_value("--host-min-swap-free-mb", inline_value, &mut index)?;
+                let text = os_to_text(&value, "--host-min-swap-free-mb")?;
+                let trimmed = text.trim();
+                let range_error = || {
+                    RunnerError::usage(
+                        "RES-E-USAGE",
+                        format!(
+                            "--host-min-swap-free-mb expects an integer in 0..={}, found `{}`",
+                            MAX_MIN_SWAP_FREE_MB, text
+                        ),
+                    )
+                };
+                if trimmed.is_empty() || !trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err(range_error());
+                }
+                let value: u64 = trimmed.parse().map_err(|_| range_error())?;
+                if value > MAX_MIN_SWAP_FREE_MB {
+                    return Err(range_error());
+                }
+                state.args.host_min_swap_free_mb = Some(value);
+            }
             "--cpu-budget" => {
                 state.mark("cpu-budget", "--cpu-budget")?;
                 let value = take_value("--cpu-budget", inline_value, &mut index)?;
@@ -412,6 +500,12 @@ mod tests {
             "--memory-limit=512MiB",
             "--memory-metric",
             "rss",
+            "--memory-preflight",
+            "refuse",
+            "--host-min-free-percent",
+            "20",
+            "--host-min-swap-free-mb",
+            "512",
             "--tasks",
             "12",
             "--threads",
@@ -432,6 +526,13 @@ mod tests {
         assert_eq!(run.requested.jobs, Some(4));
         assert_eq!(run.requested.memory_limit_bytes, Some(512 * 1024 * 1024));
         assert_eq!(run.requested.memory_metric, Some(MemoryMetric::Rss));
+        assert_eq!(
+            run.requested.host_memory_preflight,
+            Some(MemoryPreflight::Refuse)
+        );
+        assert!(run.present.memory_preflight);
+        assert_eq!(run.host_min_free_percent, Some(20));
+        assert_eq!(run.host_min_swap_free_mb, Some(512));
         assert_eq!(run.requested.max_tasks, Some(12));
         assert_eq!(run.requested.max_threads, Some(6));
         assert_eq!(run.requested.cpu_budget_us, Some(30_000_000));
@@ -501,12 +602,51 @@ mod tests {
             (vec!["--memory-limit", "8MiB", "prog"], "RES-E-MEMORY-RANGE"),
             (vec!["--memory-metric", "bogus", "prog"], "RES-E-USAGE"),
             (vec!["--memory-metric", "prog"], "RES-E-USAGE"),
+            (vec!["--memory-preflight", "bogus", "prog"], "RES-E-USAGE"),
+            (vec!["--memory-preflight", "auto", "prog"], "RES-E-USAGE"),
+            (vec!["--memory-preflight", "prog"], "RES-E-USAGE"),
+            (vec!["--host-min-free-percent", "-1", "prog"], "RES-E-USAGE"),
+            (
+                vec!["--host-min-free-percent", "101", "prog"],
+                "RES-E-USAGE",
+            ),
+            (
+                vec!["--host-min-free-percent", "abc", "prog"],
+                "RES-E-USAGE",
+            ),
+            (
+                vec!["--host-min-swap-free-mb", "abc", "prog"],
+                "RES-E-USAGE",
+            ),
+            (
+                vec!["--host-min-swap-free-mb", "1048577", "prog"],
+                "RES-E-USAGE",
+            ),
+            (vec!["--host-min-swap-free-mb", "-1", "prog"], "RES-E-USAGE"),
             (
                 vec![
                     "--memory-metric",
                     "rss",
                     "--memory-metric",
                     "footprint",
+                    "prog",
+                ],
+                "RES-E-USAGE-DUPLICATE",
+            ),
+            (
+                vec![
+                    "--memory-preflight",
+                    "warn",
+                    "--memory-preflight=refuse",
+                    "prog",
+                ],
+                "RES-E-USAGE-DUPLICATE",
+            ),
+            (
+                vec![
+                    "--host-min-free-percent",
+                    "20",
+                    "--host-min-free-percent=30",
                     "prog",
                 ],
                 "RES-E-USAGE-DUPLICATE",
@@ -530,6 +670,22 @@ mod tests {
     fn help_and_version_are_recognised() {
         assert!(USAGE.contains("--memory-metric"), "help lists metric flag");
         assert!(
+            USAGE.contains("--memory-preflight"),
+            "help lists preflight flag"
+        );
+        assert!(
+            USAGE.contains("--host-min-free-percent") && USAGE.contains("--host-min-swap-free-mb"),
+            "help lists preflight threshold flags"
+        );
+        assert!(
+            USAGE.contains("THEMIS_RESOURCE_HOST_PREFLIGHT"),
+            "help documents preflight env"
+        );
+        assert!(
+            USAGE.contains("RES-E-HOST-MEMORY") && USAGE.contains("exit 73"),
+            "help documents preflight refusal status"
+        );
+        assert!(
             USAGE.contains("THEMIS_RESOURCE_MEMORY_METRIC"),
             "help documents env"
         );
@@ -538,6 +694,66 @@ mod tests {
         assert_eq!(
             parse(&args(&["--version"])).expect("parse"),
             Parsed::Version
+        );
+    }
+
+    #[test]
+    fn memory_preflight_accepts_equals_and_zero_thresholds() {
+        let Parsed::Run(run) = parse(&args(&[
+            "--memory-preflight=warn",
+            "--host-min-free-percent=0",
+            "--host-min-swap-free-mb=0",
+            "prog",
+        ]))
+        .expect("parse") else {
+            panic!("expected run");
+        };
+        assert!(run.present.memory_preflight);
+        assert_eq!(
+            run.requested.host_memory_preflight,
+            Some(MemoryPreflight::Warn)
+        );
+        assert_eq!(run.host_min_free_percent, Some(0));
+        assert_eq!(run.host_min_swap_free_mb, Some(0));
+        assert!(run.program_args.is_empty());
+
+        let Parsed::Run(run) = parse(&args(&[
+            "--memory-preflight=off",
+            "--host-min-free-percent=100",
+            "--host-min-swap-free-mb=1048576",
+            "prog",
+        ]))
+        .expect("parse") else {
+            panic!("expected run");
+        };
+        assert_eq!(
+            run.requested.host_memory_preflight,
+            Some(MemoryPreflight::Off)
+        );
+        assert_eq!(run.host_min_free_percent, Some(100));
+        assert_eq!(run.host_min_swap_free_mb, Some(1_048_576));
+
+        // Preflight is parsed only before the program, like every other option.
+        let Parsed::Run(run) = parse(&args(&[
+            "prog",
+            "--memory-preflight",
+            "refuse",
+            "--host-min-free-percent",
+            "100",
+        ]))
+        .expect("parse") else {
+            panic!("expected run");
+        };
+        assert_eq!(run.requested.host_memory_preflight, None);
+        assert_eq!(run.host_min_free_percent, None);
+        assert_eq!(
+            run.program_args,
+            vec![
+                OsString::from("--memory-preflight"),
+                OsString::from("refuse"),
+                OsString::from("--host-min-free-percent"),
+                OsString::from("100"),
+            ]
         );
     }
 }

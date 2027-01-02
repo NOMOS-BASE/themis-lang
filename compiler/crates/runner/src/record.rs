@@ -15,6 +15,7 @@ use crate::policy::{
     DEFAULT_CPU_RATE_PERCENT, FALLBACK_MEMORY, FIXED_THREADS, MAX_JOBS, MAX_TASKS_HARD,
     MAX_THREADS_HARD, MIN_RUNTIME_MEMORY, PERCENT,
 };
+use crate::preflight::PreflightFacts;
 
 pub const RECORD_SCHEMA_VERSION: &str = "1.0";
 pub const RECORD_KIND: &str = "runtime_resources";
@@ -62,6 +63,9 @@ pub struct RunRecord<'a> {
     pub watchdog: WatchdogFacts,
     pub exit_status: i32,
     pub code: Option<&'static str>,
+    /// Host-memory preflight mode, decision and fresh host sample. Additive
+    /// within the v1.0 record (same pattern as the memory-metric fields).
+    pub preflight: &'a PreflightFacts,
 }
 
 fn escape(text: &str) -> String {
@@ -123,6 +127,37 @@ fn detected_json(detected: &Detected) -> String {
     )
 }
 
+fn preflight_json(facts: &PreflightFacts) -> String {
+    let mut reasons = String::new();
+    for (index, reason) in facts.reasons.iter().enumerate() {
+        if index > 0 {
+            reasons.push_str(", ");
+        }
+        reasons.push_str(&escape(reason));
+    }
+    format!(
+        "{{\n    \"mode\": {},\n    \"decision\": {},\n    \"explicit_limit\": {},\n    \"reserve_bytes\": {},\n    \"required_bytes\": {},\n    \"available_bytes\": {},\n    \"free_bytes\": {},\n    \"total_bytes\": {},\n    \"free_percent\": {},\n    \"inactive_bytes\": {},\n    \"compressor_bytes\": {},\n    \"swap_total_bytes\": {},\n    \"swap_used_bytes\": {},\n    \"swap_free_bytes\": {},\n    \"swap_used_percent\": {},\n    \"min_free_percent\": {},\n    \"min_swap_free_mb\": {},\n    \"reasons\": [{}]\n  }}",
+        escape(facts.mode.as_str()),
+        escape(facts.decision.as_str()),
+        facts.explicit_limit,
+        facts.reserve_bytes,
+        opt_num(facts.required_bytes),
+        opt_num(facts.available_bytes),
+        opt_num(facts.free_bytes),
+        opt_num(facts.total_bytes),
+        opt_num(facts.free_percent.map(|value| value as u64)),
+        opt_num(facts.inactive_bytes),
+        opt_num(facts.compressor_bytes),
+        opt_num(facts.swap_total_bytes),
+        opt_num(facts.swap_used_bytes),
+        opt_num(facts.swap_free_bytes),
+        opt_num(facts.swap_used_percent.map(|value| value as u64)),
+        facts.min_free_percent,
+        facts.min_swap_free_mb,
+        reasons
+    )
+}
+
 /// Render the record as stable, pretty-printed JSON.
 pub fn render(record: &RunRecord<'_>) -> String {
     let mut events = String::new();
@@ -141,6 +176,10 @@ pub fn render(record: &RunRecord<'_>) -> String {
         None => "\"auto\"".to_string(),
     };
     let effective_metric = escape(record.effective.memory_metric.as_str());
+    let requested_preflight = match record.requested.host_memory_preflight {
+        Some(mode) => escape(mode.as_str()),
+        None => "\"auto\"".to_string(),
+    };
     let limits = format!(
         "{{\n    \"percent\": {},\n    \"max_jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"fixed_threads\": {},\n    \"min_runtime_memory_bytes\": {},\n    \"fallback_memory_bytes\": {},\n    \"cpu_rate_default_percent\": {},\n    \"overhead_reserve_bytes\": {},\n    \"allocation_capacity_bytes\": {}\n  }}",
         PERCENT,
@@ -155,7 +194,7 @@ pub fn render(record: &RunRecord<'_>) -> String {
         allocation_capacity_bytes(record.effective.memory_limit_bytes)
     );
     format!(
-        "{{\n  \"schema_version\": {},\n  \"record_kind\": {},\n  \"tool\": {},\n  \"version\": {},\n  \"policy\": {},\n  \"requested\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {}\n  }},\n  \"effective\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {}\n  }},\n  \"detected\": {},\n  \"limits\": {},\n  \"program\": {},\n  \"argc\": {},\n  \"events\": [\n{}\n  ],\n  \"child\": {{\n    \"exit_code\": {},\n    \"signal\": {},\n    \"peak_rss_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"cpu_us\": {},\n    \"wall_us\": {}\n  }},\n  \"watchdog\": {{\n    \"triggered\": {},\n    \"kind\": {},\n    \"memory_metric\": {},\n    \"observed_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"observed_cpu_us\": {}\n  }},\n  \"result\": {{\n    \"exit_status\": {},\n    \"code\": {}\n  }}\n}}\n",
+        "{{\n  \"schema_version\": {},\n  \"record_kind\": {},\n  \"tool\": {},\n  \"version\": {},\n  \"policy\": {},\n  \"requested\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {},\n    \"host_memory_preflight\": {}\n  }},\n  \"effective\": {{\n    \"jobs\": {},\n    \"max_tasks\": {},\n    \"max_threads\": {},\n    \"memory_limit_bytes\": {},\n    \"cpu_budget_us\": {},\n    \"cpu_rate_percent\": {},\n    \"memory_metric\": {}\n  }},\n  \"detected\": {},\n  \"limits\": {},\n  \"program\": {},\n  \"argc\": {},\n  \"events\": [\n{}\n  ],\n  \"child\": {{\n    \"exit_code\": {},\n    \"signal\": {},\n    \"peak_rss_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"cpu_us\": {},\n    \"wall_us\": {}\n  }},\n  \"watchdog\": {{\n    \"triggered\": {},\n    \"kind\": {},\n    \"memory_metric\": {},\n    \"observed_bytes\": {},\n    \"resident_bytes\": {},\n    \"footprint_bytes\": {},\n    \"observed_cpu_us\": {}\n  }},\n  \"result\": {{\n    \"exit_status\": {},\n    \"code\": {}\n  }},\n  \"preflight\": {}\n}}\n",
         escape(RECORD_SCHEMA_VERSION),
         escape(RECORD_KIND),
         escape(record.tool),
@@ -168,6 +207,7 @@ pub fn render(record: &RunRecord<'_>) -> String {
         requested_number(record.requested.cpu_budget_us),
         requested_number(record.requested.cpu_rate_percent),
         requested_metric,
+        requested_preflight,
         record.effective.jobs,
         record.effective.max_tasks,
         record.effective.max_threads,
@@ -198,7 +238,8 @@ pub fn render(record: &RunRecord<'_>) -> String {
         match record.code {
             Some(code) => escape(code),
             None => "null".to_string(),
-        }
+        },
+        preflight_json(record.preflight)
     )
 }
 
@@ -238,11 +279,15 @@ mod tests {
 
     #[test]
     fn renders_stable_fields_and_escapes_strings() {
+        use crate::host_memory::HostMemory;
+        use crate::policy::MemoryPreflight;
+        use crate::preflight::{evaluate, HostThresholds};
         let detected = Detected::synthetic(8, 6, 16 * 1024 * 1024 * 1024, 10 * 1024 * 1024 * 1024);
         let requested = Requested {
             jobs: Some(4),
             memory_limit_bytes: Some(1024 * 1024 * 1024),
             memory_metric: Some(MemoryMetric::Rss),
+            host_memory_preflight: Some(MemoryPreflight::Refuse),
             ..Requested::default()
         };
         let effective = Effective {
@@ -255,6 +300,22 @@ mod tests {
             memory_metric: MemoryMetric::Rss,
         };
         let events = vec![("RES-W-MEMORY-CLAMPED", "clamped \"message\"".to_string())];
+        let sample = HostMemory {
+            total_bytes: 16 * 1024 * 1024 * 1024,
+            available_bytes: 8 * 1024 * 1024 * 1024,
+            free_bytes: 4 * 1024 * 1024 * 1024,
+            inactive_bytes: Some(3 * 1024 * 1024 * 1024),
+            compressor_bytes: Some(512 * 1024 * 1024),
+            swap_total_bytes: Some(3 * 1024 * 1024 * 1024),
+            swap_used_bytes: Some(1024 * 1024 * 1024),
+        };
+        let preflight = evaluate(
+            MemoryPreflight::Refuse,
+            Some(&sample),
+            Some(1024 * 1024 * 1024),
+            1024 * 1024 * 1024,
+            &HostThresholds::default(),
+        );
         let record = RunRecord {
             tool: "themis-run",
             version: "0.0.1",
@@ -280,6 +341,7 @@ mod tests {
             },
             exit_status: 0,
             code: None,
+            preflight: &preflight,
         };
         let json = render(&record);
         assert!(json.contains("\"record_kind\": \"runtime_resources\""));
@@ -292,5 +354,156 @@ mod tests {
         assert!(json.contains("clamped \\\"message\\\""));
         assert!(json.contains("\"exit_status\": 0"));
         assert!(!json.contains("not valid"));
+        assert!(json.contains("\"host_memory_preflight\": \"refuse\""));
+        let block = {
+            let start = json.find("\"preflight\": {").expect("preflight block");
+            &json[start..]
+        };
+        assert!(block.contains("\"mode\": \"refuse\""), "{}", block);
+        assert!(block.contains("\"decision\": \"pass\""), "{}", block);
+        assert!(block.contains("\"explicit_limit\": true"), "{}", block);
+        assert!(block.contains("\"reserve_bytes\": 536870912"), "{}", block);
+        assert!(
+            block.contains("\"required_bytes\": 1610612736"),
+            "{}",
+            block
+        );
+        assert!(
+            block.contains("\"available_bytes\": 8589934592"),
+            "{}",
+            block
+        );
+        assert!(block.contains("\"free_bytes\": 4294967296"), "{}", block);
+        assert!(block.contains("\"total_bytes\": 17179869184"), "{}", block);
+        assert!(block.contains("\"free_percent\": 50"), "{}", block);
+        assert!(
+            block.contains("\"inactive_bytes\": 3221225472"),
+            "{}",
+            block
+        );
+        assert!(
+            block.contains("\"compressor_bytes\": 536870912"),
+            "{}",
+            block
+        );
+        assert!(
+            block.contains("\"swap_total_bytes\": 3221225472"),
+            "{}",
+            block
+        );
+        assert!(
+            block.contains("\"swap_used_bytes\": 1073741824"),
+            "{}",
+            block
+        );
+        assert!(
+            block.contains("\"swap_free_bytes\": 2147483648"),
+            "{}",
+            block
+        );
+        assert!(block.contains("\"swap_used_percent\": 33"), "{}", block);
+        assert!(block.contains("\"min_free_percent\": 15"), "{}", block);
+        assert!(block.contains("\"min_swap_free_mb\": 256"), "{}", block);
+        assert!(block.contains("\"reasons\": []"), "{}", block);
+    }
+
+    #[test]
+    fn renders_preflight_refusal_reasons_and_off_mode_nulls() {
+        use crate::policy::MemoryPreflight;
+        use crate::preflight::{evaluate, HostThresholds};
+        let detected = Detected::synthetic(8, 8, 16 * 1024 * 1024 * 1024, 12 * 1024 * 1024 * 1024);
+        let requested = Requested::default();
+        let effective = Effective {
+            jobs: 6,
+            max_tasks: 70,
+            max_threads: 8,
+            memory_limit_bytes: 12 * 1024 * 1024 * 1024,
+            cpu_budget_us: 0,
+            cpu_rate_percent: 85,
+            memory_metric: MemoryMetric::Footprint,
+        };
+        let events: Vec<(&'static str, String)> = Vec::new();
+
+        // Off mode: no sample, all sample fields null, decision skipped.
+        let off = evaluate(
+            MemoryPreflight::Off,
+            None,
+            None,
+            effective.memory_limit_bytes,
+            &HostThresholds::default(),
+        );
+        let record = RunRecord {
+            tool: "themis-run",
+            version: "0.0.1",
+            policy: "auto",
+            requested: &requested,
+            effective: &effective,
+            detected: &detected,
+            program: "prog".to_string(),
+            argc: 0,
+            events: &events,
+            child: ChildFacts::default(),
+            watchdog: WatchdogFacts::default(),
+            exit_status: 0,
+            code: None,
+            preflight: &off,
+        };
+        let json = render(&record);
+        assert!(json.contains("\"host_memory_preflight\": \"auto\""));
+        let block = &json[json.find("\"preflight\": {").expect("preflight block")..];
+        assert!(block.contains("\"mode\": \"off\""), "{}", block);
+        assert!(block.contains("\"decision\": \"skipped\""), "{}", block);
+        assert!(block.contains("\"explicit_limit\": false"), "{}", block);
+        assert!(block.contains("\"required_bytes\": null"), "{}", block);
+        assert!(block.contains("\"available_bytes\": null"), "{}", block);
+        assert!(block.contains("\"free_bytes\": null"), "{}", block);
+        assert!(block.contains("\"total_bytes\": null"), "{}", block);
+        assert!(block.contains("\"free_percent\": null"), "{}", block);
+        assert!(block.contains("\"swap_total_bytes\": null"), "{}", block);
+        assert!(block.contains("\"swap_used_bytes\": null"), "{}", block);
+        assert!(block.contains("\"reasons\": []"), "{}", block);
+
+        // Refusal: the reason strings are escaped into the reasons array.
+        let sample = crate::host_memory::HostMemory {
+            total_bytes: 16 * 1024 * 1024 * 1024,
+            available_bytes: 1024 * 1024 * 1024,
+            free_bytes: 256 * 1024 * 1024,
+            inactive_bytes: Some(512 * 1024 * 1024),
+            compressor_bytes: Some(0),
+            swap_total_bytes: Some(3 * 1024 * 1024 * 1024),
+            swap_used_bytes: Some(3 * 1024 * 1024 * 1024),
+        };
+        let refused = evaluate(
+            MemoryPreflight::Refuse,
+            Some(&sample),
+            Some(1024 * 1024 * 1024),
+            1024 * 1024 * 1024,
+            &HostThresholds::default(),
+        );
+        let record = RunRecord {
+            tool: "themis-run",
+            version: "0.0.1",
+            policy: "explicit",
+            requested: &requested,
+            effective: &effective,
+            detected: &detected,
+            program: "prog".to_string(),
+            argc: 0,
+            events: &events,
+            child: ChildFacts::default(),
+            watchdog: WatchdogFacts::default(),
+            exit_status: 73,
+            code: Some("RES-E-HOST-MEMORY"),
+            preflight: &refused,
+        };
+        let json = render(&record);
+        let block = &json[json.find("\"preflight\": {").expect("preflight block")..];
+        assert!(block.contains("\"mode\": \"refuse\""), "{}", block);
+        assert!(block.contains("\"decision\": \"refuse\""), "{}", block);
+        assert!(block.contains("\"reasons\": [\""), "{}", block);
+        assert!(block.contains("below the requested limit"), "{}", block);
+        assert!(block.contains("swap is under pressure"), "{}", block);
+        assert!(json.contains("\"exit_status\": 73"));
+        assert!(json.contains("\"code\": \"RES-E-HOST-MEMORY\""));
     }
 }

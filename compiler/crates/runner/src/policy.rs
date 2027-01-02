@@ -74,6 +74,48 @@ impl std::fmt::Display for MemoryMetric {
     }
 }
 
+/// Host-memory preflight mode of `themis-run`: whether the wrapper samples
+/// host headroom before spawning the child and what it does when the requested
+/// budget or the host's free/swap headroom is unsafe. `Off` is the default and
+/// preserves the behavior from before the preflight guard existed; the
+/// evaluation and thresholds live in `crate::preflight`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MemoryPreflight {
+    #[default]
+    Off,
+    Warn,
+    Refuse,
+}
+
+impl MemoryPreflight {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MemoryPreflight::Off => "off",
+            MemoryPreflight::Warn => "warn",
+            MemoryPreflight::Refuse => "refuse",
+        }
+    }
+
+    /// Parse `off`, `warn` or `refuse` (case-insensitive, surrounding
+    /// whitespace ignored). `auto` is handled by the callers that accept it as
+    /// "unset" (ambient environment and config file), consistent with
+    /// `MemoryMetric`.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "off" => Some(MemoryPreflight::Off),
+            "warn" => Some(MemoryPreflight::Warn),
+            "refuse" => Some(MemoryPreflight::Refuse),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for MemoryPreflight {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Requested limits after merging defaults, config, environment and flags.
 /// `None` means `auto`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -88,6 +130,9 @@ pub struct Requested {
     pub cpu_rate_percent: Option<u32>,
     /// Watchdog memory metric; `None` resolves to the default `footprint`.
     pub memory_metric: Option<MemoryMetric>,
+    /// Host-memory preflight mode; `None` resolves to the default `off`
+    /// (no sampling, no behavior change).
+    pub host_memory_preflight: Option<MemoryPreflight>,
 }
 
 impl Requested {
@@ -100,6 +145,7 @@ impl Requested {
             || self.cpu_rate_percent.is_some()
         // `memory_metric` selects how the wrapper samples memory; it is not
         // a resource limit and does not change the report `policy` marker.
+        // `host_memory_preflight` is likewise a wrapper-only launch guard.
     }
 }
 
@@ -551,6 +597,7 @@ mod tests {
             cpu_budget_us: Some(5_000_000),
             cpu_rate_percent: Some(50),
             memory_metric: Some(MemoryMetric::Rss),
+            host_memory_preflight: None,
         };
         let computed =
             compute(&Detected::synthetic(8, 8, total, available), &requested).expect("compute");
@@ -709,6 +756,37 @@ mod tests {
         // Metric selection is not a limit, so the auto policy marker is kept.
         assert_eq!(computed.policy, "auto");
         assert_eq!(computed.effective.memory_metric, MemoryMetric::Rss);
+    }
+
+    #[test]
+    fn memory_preflight_defaults_to_off_and_parses_three_modes() {
+        assert_eq!(MemoryPreflight::default(), MemoryPreflight::Off);
+        assert_eq!(MemoryPreflight::parse("off"), Some(MemoryPreflight::Off));
+        assert_eq!(
+            MemoryPreflight::parse(" WARN "),
+            Some(MemoryPreflight::Warn)
+        );
+        assert_eq!(
+            MemoryPreflight::parse("Refuse"),
+            Some(MemoryPreflight::Refuse)
+        );
+        assert_eq!(MemoryPreflight::parse("auto"), None);
+        assert_eq!(MemoryPreflight::parse("on"), None);
+        assert_eq!(MemoryPreflight::Off.as_str(), "off");
+        assert_eq!(MemoryPreflight::Warn.as_str(), "warn");
+        assert_eq!(MemoryPreflight::Refuse.as_str(), "refuse");
+
+        let computed = compute(&detected(8, 8), &Requested::default()).expect("compute");
+        assert_eq!(computed.policy, "auto");
+        // The preflight mode is a wrapper guard, not a resource limit: it does
+        // not make the policy marker explicit.
+        let requested = Requested {
+            host_memory_preflight: Some(MemoryPreflight::Refuse),
+            ..Requested::default()
+        };
+        let computed = compute(&detected(8, 8), &requested).expect("compute");
+        assert_eq!(computed.policy, "auto");
+        assert!(!requested.is_explicit());
     }
 
     #[test]
