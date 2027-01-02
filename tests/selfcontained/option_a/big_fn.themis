@@ -1,0 +1,101 @@
+module m id "option_a.big_fn" generation 1 aliasing tree_borrows do
+  fn d1 () -> Int effects none do
+    ret 1
+  end
+  fn d2 () -> Int effects none do
+    ret 2
+  end
+  fn d3 () -> Int effects none do
+    ret 3
+  end
+  fn d4 () -> Int effects none do
+    ret 4
+  end
+  fn d5 () -> Int effects none do
+    ret 5
+  end
+  fn d6 () -> Int effects none do
+    ret 6
+  end
+  fn d7 () -> Int effects none do
+    ret 7
+  end
+  fn d8 () -> Int effects none do
+    ret 8
+  end
+  fn d9 () -> Int effects none do
+    ret 9
+  end
+  fn d10 () -> Int effects none do
+    ret 10
+  end
+  fn d11 () -> Int effects none do
+    ret 11
+  end
+  fn d12 () -> Int effects none do
+    ret 12
+  end
+  fn d13 () -> Int effects none do
+    ret 13
+  end
+  fn d14 () -> Int effects none do
+    ret 14
+  end
+  fn d15 () -> Int effects none do
+    ret 15
+  end
+  fn big () -> Int effects none do
+    let x0: Int = 0
+    let x1: Int = 1
+    let x2: Int = 2
+    let x3: Int = 3
+    let x4: Int = 4
+    let x5: Int = 5
+    let x6: Int = 6
+    let x7: Int = 7
+    let x8: Int = 8
+    let x9: Int = 9
+    let x10: Int = 10
+    let x11: Int = 11
+    let x12: Int = 12
+    let x13: Int = 13
+    let x14: Int = 14
+    let x15: Int = 15
+    let x16: Int = 16
+    let x17: Int = 17
+    let x18: Int = 18
+    let x19: Int = 19
+    let x20: Int = 20
+    let x21: Int = 21
+    let x22: Int = 22
+    let x23: Int = 23
+    let x24: Int = 24
+    let x25: Int = 25
+    let x26: Int = 26
+    let x27: Int = 27
+    let x28: Int = 28
+    let x29: Int = 29
+    let x30: Int = 30
+    let x31: Int = 31
+    let x32: Int = 32
+    let x33: Int = 33
+    let x34: Int = 34
+    let x35: Int = 35
+    let x36: Int = 36
+    let x37: Int = 37
+    let x38: Int = 38
+    let x39: Int = 39
+    let x40: Int = 40
+    let x41: Int = 41
+    let x42: Int = 42
+    let x43: Int = 43
+    let x44: Int = 44
+    let x45: Int = 45
+    let x46: Int = 46
+    let x47: Int = 42
+    ret x47
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret big()
+  end
+end

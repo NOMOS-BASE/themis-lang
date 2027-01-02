@@ -196,7 +196,7 @@ def main() -> int:
         print("%s %s" % ("PASS" if rec.get("ok") else "FAIL", rec["name"]))
     print("option A S2: %s (%d cases, %d failures)" % (
         "pass" if ok else "fail", len(records), len(failures)))
-    print("NOTE: S2 is the seed C0' + fixed minimal signed Mach-O CLI; no self-compile and no C1/C2/C3 claim.")
+    print("NOTE: S2 is the seed C0' + CLI contract checks (targets now S4 codegen); no self-compile and no C1/C2/C3 claim.")
     if args.work_dir is None and not args.keep_work:
         shutil.rmtree(work, ignore_errors=True)
     return 0 if ok else 1

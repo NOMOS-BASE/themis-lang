@@ -103,3 +103,38 @@ call2 `c15e4a32...`, fib `14cd7b34...`, negative `eab333c8...`, divrem
 `c8b546c7...`, bool_ops `12979d26...` (all 16,640 B, Tier A0 audit PASS,
 tamper killed). S3 does not support Text/runtime calls/records and does not
 compile its own source; S4 grows G and scales the layout, S5 reaches C1/C2/C3.
+
+## S4: Text/runtime support and scaled layout (landed, partial)
+
+`compiler.themis` now also supports string literals (64 KiB pool + lookup
+table), `text_len`, `text_concat`/`rt_text_concat` (ported syscall concat
+helper at code offset 980,992), `rt_write` (inline Darwin write) and `rt_alloc`
+(inline mmap). A big layout is chosen when a program has strings, `rt_` calls,
+>14 functions or >6 parameters: 1 MiB `__TEXT` (256 SHA-256 pages, 16 KiB
+signature, image **1,064,960 B**), 983,040 B code area, 478 function slots of
+2048 B, 8 arguments, 48 B prologue, frames >=128 B, 64 KiB string pool at code
+offset 983,040. Small programs keep the S3 16,640 B layout and hashes.
+
+New fixtures under `tests/selfcontained/option_a/`: `many_fns.themis` (17
+functions, exit 136), `big_fn.themis` (>1024 B function, exit 42),
+`args8.themis` (8-parameter call, exit 36); `neg_unsupported.themis` now uses
+an assignment statement (Text is supported by S4). C0 fixtures
+`hello_write`, `text_len`, `text_concat` compile to big-layout targets and are
+run with stdout checks.
+
+Tests: `tests/selfcontained/run_option_a_s4_test.py` 23/23 pass
+(`OPTION-A-S4-RESULTS.json`); `run_option_a_s3_test.py` 17/17 and
+`run_option_a_s2_test.py` 5/5 still pass (small target hashes unchanged).
+
+S4 artifacts: C0' 529,408 B sha256
+`2430c98e10348bfcec206ebe02aa975033cb47eda4c236a359b904fb0e0f3a1e`
+(stage0/clang seed, non-gating). Big targets (1,064,960 B, codesign strict
+valid, audit PASS, tamper -9): many_fns `d572d544...`; big_fn `1dba5b8e...`;
+args8 `cd2cf1bb...`; hello_write `0b9da892...`; text_len `60be8c76...`;
+text_concat `23c75066...`.
+
+Not yet in S4 (S5): records, field/scalar assignment, `match` lowering, Text
+params/returns in local calls, Text content equality, argv/fs runtime calls
+(`rt_argc`/`rt_argv_into`/`rt_read_file`/`rt_write_file`), statement
+assignments, region lines inside bodies, and compiling S's own source. G
+still cannot compile S; no C1/C2/C3 claim.

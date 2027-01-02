@@ -1,6 +1,7 @@
 module m id "option_a.neg_unsupported" generation 1 aliasing tree_borrows do
   export version 1 fn themis_main () -> Int effects none do
-    let s: Text = "text is not in the S3 core"
-    ret text_len(s)
+    let mut x: Int = 1
+    x = 2
+    ret x
   end
 end

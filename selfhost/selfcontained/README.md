@@ -17,13 +17,14 @@ write, mutable byte buffer, Text content equality) landed with probes in
 (4/4 pass, audited, deterministic; `OPTION-A-RESULTS.json`). Slice S2 landed:
 stage0-seeded C0' (`option-a-compiler`, built by
 `scripts/build_option_a_compiler.py`) and a minimal signed Mach-O CLI
-(`compile <source> -o <output>`); Slice S3 added the tiny-core codegen G:
-C0' now compiles `ret`/`let`/Int/Bool/arithmetic/comparison/`not`/`if`/local
-calls/recursion to real audited 16,640 B Tier A0 targets whose exit status
-follows the source (`run_option_a_s3_test.py` 17/17;
-`OPTION-A-S3-RESULTS.json`; C0' 377,536 B sha256 `a174577b...`). Text,
-records, runtime calls and self-compilation remain for S4/S5. S1-S3 are not a
-self-compiling compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
+(`compile <source> -o <output>`); Slice S3 added the tiny-core codegen G
+(`run_option_a_s3_test.py` 17/17); Slice S4 added Text literals/text_len/
+text_concat/rt_write/rt_alloc, a 1 MiB signed big layout (478 x 2048 B
+function slots, 8 args, 64 KiB string pool; 16,640 B small layout preserved)
+and `run_option_a_s4_test.py` 23/23 (`OPTION-A-S4-RESULTS.json`; C0'
+529,408 B sha256 `2430c98e...`). Records, assignment, match, Text params/
+returns and self-compilation remain for S5. S1-S4 are not a self-compiling
+compiler and no C1/C2/C3 claim is made. The legacy C0 source front end now fails closed for
 source inputs above 128 KiB instead of crashing on much larger combined
 sources; Option A's C0' is the stage0-built compact compiler.
 

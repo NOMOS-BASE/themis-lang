@@ -1,0 +1,53 @@
+module m id "option_a.many_fns" generation 1 aliasing tree_borrows do
+  fn f1 () -> Int effects none do
+    ret 1
+  end
+  fn f2 () -> Int effects none do
+    ret 2
+  end
+  fn f3 () -> Int effects none do
+    ret 3
+  end
+  fn f4 () -> Int effects none do
+    ret 4
+  end
+  fn f5 () -> Int effects none do
+    ret 5
+  end
+  fn f6 () -> Int effects none do
+    ret 6
+  end
+  fn f7 () -> Int effects none do
+    ret 7
+  end
+  fn f8 () -> Int effects none do
+    ret 8
+  end
+  fn f9 () -> Int effects none do
+    ret 9
+  end
+  fn f10 () -> Int effects none do
+    ret 10
+  end
+  fn f11 () -> Int effects none do
+    ret 11
+  end
+  fn f12 () -> Int effects none do
+    ret 12
+  end
+  fn f13 () -> Int effects none do
+    ret 13
+  end
+  fn f14 () -> Int effects none do
+    ret 14
+  end
+  fn f15 () -> Int effects none do
+    ret 15
+  end
+  fn f16 () -> Int effects none do
+    ret 16
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret f1() add f2() add f3() add f4() add f5() add f6() add f7() add f8() add f9() add f10() add f11() add f12() add f13() add f14() add f15() add f16()
+  end
+end

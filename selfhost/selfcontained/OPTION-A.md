@@ -1,11 +1,12 @@
 # Option A - compact self-compiling C1 compiler (plan)
 
 **Status:** plan + **S1 landed** (runtime substrate) + **S2 landed** (stage0-
-seeded C0' harness and CLI) + **S3 landed** (tiny-core codegen G: C0' compiles
-`ret`/`let`/Int/Bool/arithmetic/comparison/`not`/`if`/local calls/recursion to
-audited 16,640 B Tier A0 targets whose exit status follows the source). S4
-(grow G to Text/runtime/records and to S itself; scale the image layout) is
-next. **No C1/C2/C3 claim.**
+seeded C0' harness and CLI) + **S3 landed** (tiny-core codegen G) + **S4
+landed** (partial: Text literals/text_len/text_concat/rt_write/rt_alloc +
+scaled layout: 1 MiB signed image, 478 x 2048 B function slots, 8 args,
+64 KiB string pool; S3's small 16,640 B layout preserved for tiny programs).
+Records, assignment, match, Text params/returns/equality, argv/fs runtime
+calls and compiling S itself remain for S5. **No C1/C2/C3 claim.**
 **Date:** 2 January 2027. Owner-approved direction after v0.7.0.
 This note is about the new *self-contained* compact compiler ("Option A (C1)").
 It is unrelated to the older R6 build-time fragment composition that is also
@@ -277,11 +278,26 @@ Must not be reused as-is:
   without patching. `tests/selfcontained/run_option_a_s3_test.py` 17/17:
   ret42/ret7/arith(40)/cmp(42)/if(10)/call2(26)/fib(55)/negative(251)/
   divrem(42)/bool_ops(42)/hello(42), plus fail-closed negatives.
-- **S4: A-0 grows to S.** Add Text literals/ops and runtime calls (`rt_write`,
-  `text_concat`, `alloc`, ...), records, `match`/assignment as needed by S;
-  grow G to accept S's own source; scale the image builder/runtime helper
-  blobs to the compact layout (bigger image, >14 functions, >1024 B/function).
-  Keep S's functions <=32 blocks/<=500 value ids.
+- **S4 (landed this round, partial): Text/runtime and scaled layout.** G now
+  supports string literals (64 KiB string pool + lookup table), `text_len`,
+  `text_concat`/`rt_text_concat` (portable syscall runtime helper at code
+  offset 980,992), `rt_write` (inline Darwin write), and `rt_alloc` (inline
+  mmap). A big layout is selected when a program has strings, `rt_` calls,
+  >14 functions or >6 parameters: 1 MiB `__TEXT` (256 SHA-256 pages, 16 KiB
+  signature; image 1,064,960 B), code area 983,040 B with pool at offset
+  983,040, function fid at `16 + fid*2048` (<=478 functions, <=2048 B each),
+  8 arguments, 48 B prologue (x0..x7), frame max(128, round16(16*nval)).
+  Small programs without strings/runtime/>14 functions/>6 params keep the
+  S3 16,640 B layout (hashes unchanged). Tests:
+  `tests/selfcontained/run_option_a_s4_test.py` 23/23.
+- **S5: A-0 grows to S and self-compiles.** Records (flat/nested fields,
+  literals, field/assignment rebuilds), `match` for the observed Text
+  builtin forms, Text params/returns in local calls and Text content
+  equality, argv/fs runtime calls (`rt_argc`/`rt_argv_into`/`rt_read_file`/
+  `rt_write_file` or the raw-pointer API), assignment statements, larger
+  image/frame budgets if needed; grow G to accept S's own source, then
+  C0' compiles S to C1 and C1->C2->C3 must be byte-identical and audit clean
+  via the option-a chain.
 - **S5: self-compile.** C0' compiles S to C1; C1 compiles S to C2; iterate
   until C1 == C2 == C3; run the real chain with `--c0 <C0'>` and full gating
   audits in stripped environments. Only then claim C1/C2/C3.
@@ -389,7 +405,49 @@ Must not be reused as-is:
   compiling S's own source. G currently cannot compile S (S uses Text,
   records, match, bitwise, and far more than 14 functions/1024 B).
 
-## 10. Open questions / risks
+## 10. S4 design notes (landed)
+
+- S source is now 70,954 B (~1,360 lines); C0' 529,408 B sha256
+  `2430c98e10348bfcec206ebe02aa975033cb47eda4c236a359b904fb0e0f3a1e`
+  (stage0/clang seed, libSystem, non-gating). CLI unchanged.
+- Text values live in the existing 16 B value slots (`{ptr,len}` in the two
+  8-byte words); string literals are pre-scanned (module header line and `//`
+  comments skipped) into a 64 KiB pool with a lookup table keyed by content
+  (entries use control bytes 1/2/3 as delimiters); a literal becomes
+  `adr x0, pool_off - code_abs + pool_base` + `movz x1,#len` + two stores.
+  Pool base is code offset 983,040; runtime helper (`rt_concat_code` words)
+  occupies code offset 980,992..982,016.
+- Runtime call lowering by name: `rt_write(fd,Text)` -> inline `svc #4`;
+  `rt_text_concat(a,b)` / `text_concat(a,b[,alloc])` -> BL to the concat
+  helper (mmap+copy, returns ptr/len in x0/x1); `rt_alloc(n)` -> inline
+  mmap; `text_len(t)` -> load length word. `rt_argv`/`rt_argc`/`rt_read_file`/
+  `rt_write_file` are NOT yet lowered (S's own CLI needs them for C1).
+- Big layout selection (`g_compile_source`): `count>14` or `maxparams>6` or
+  any string literal or any `rt_` occurrence. Big: code area 983,040 B,
+  stride 2048, 8 args, prologue 48 B, frame >=128 B, helper at 980,992, pool
+  at 983,040 (64 KiB), image 1,064,960 B (256 pages, CodeDirectory length
+  8291, SuperBlob 8311, signature padded to 16,384). Small: unchanged S3
+  16,640 B geometry (stride 1024, 6 args, prologue 40 B, frame >=96 B).
+- S4 targets: small unchanged (ret42/hello `d1ef766a...`, ret7 `0f97c562...`,
+  arith `bf00ec58...`, cmp `693a2f4e...`, if `dc33419a...`, call2
+  `c15e4a32...`, fib `14cd7b34...`, negative `eab333c8...`, divrem
+  `c8b546c7...`, bool_ops `12979d26...`). Big (1,064,960 B, audit PASS,
+  tamper -9): many_fns (17 functions, exit 136) `d572d544...`; big_fn
+  (>1024 B function, exit 42) `1dba5b8e...`; args8 (8 params, exit 36)
+  `cd2cf1bb...`; hello_write (exit 12, stdout "hello themis") `0b9da892...`;
+  text_len (exit 2) `60be8c76...`; text_concat (exit 4, stdout "abcd")
+  `23c75066....`. Negatives: assignment (neg_unsupported; was Text),
+  neg_no_main, neg_bad_expr, empty/missing source, bad args.
+- Remaining gaps for S5: records/field assignment/type tracking, `match`
+  lowering, Text params/returns in local calls, Text content equality,
+  argv/fs runtime calls, statement assignment, `region` lines (currently
+  treated as non-header lines and skipped outside functions; bodies with
+  region lines fail as unknown statements), and G compiling S's own source
+  (S uses all of the above plus ~170 functions, 70,954 B source; big layout
+  supports 478 functions/2048 B each so capacity is adequate once features
+  exist). G still cannot compile S; C1/C2/C3 are not reached.
+
+## 11. Open questions / risks
 
 - Text-returning host bindings are unavailable in stage0; if S3 needs raw
   string/file-returning APIs, bind under closed-set host symbols with our own

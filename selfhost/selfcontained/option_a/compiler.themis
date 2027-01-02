@@ -304,11 +304,14 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   // and call deltas are known while assembling because function slots are
   // fixed and if-branches are assembled after their piece lengths are known.
   record g_line { text: Text, next: Int, eof: Bool }
-  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool }
+  record g_st { line: Text, pos: Int, cur: Text, base: Int, env: Text, nval: Int, fid: Int, ftable: Text, rv: Int, ok: Bool, stride: Int, big: Bool, pool: Text, ptab: Text }
   record g_hdr { name: Text, env: Text, count: Int, ok: Bool }
   record g_argres { st: g_st, slots: Text, n: Int, ok: Bool }
-  record g_ftab { table: Text, count: Int, mainfid: Int, ok: Bool }
+  record g_ftab { table: Text, count: Int, mainfid: Int, ok: Bool, maxparams: Int }
   record g_fnres { code: Text, next: Int, ok: Bool }
+  record g_strtab { pool: Text, ptab: Text, count: Int }
+  record g_ctx { stride: Int, big: Bool, pool: Text, ptab: Text }
+  record g_out { code: Text, pool: Text, big: Bool }
 
   fn g_byte (t: Text, i: Int) -> Int effects none do
     ret match text_byte_at(t, i) { some(b) -> b, none -> 0 sub 1 }
@@ -468,20 +471,23 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret c4(u32le(w0, heap), u32le(w1, heap), u32le(w2, heap), u32le(w3, heap), heap)
     end
   end
-  fn g_prologue (frame: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn g_prologue (frame: Int, big: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let mz: Int = int_or(3531603968, int_or(int_shl(int_and(frame, 65535), 5), 9))
-      ret c4(c4(u32le(2847898621, heap), u32le(2432697341, heap), u32le(mz, heap), u32le(3408487423, heap), heap), g_str(0, 0, heap), g_str(1, 1, heap), g_str(2, 2, heap), heap)
+      let head: Text = c4(u32le(2847898621, heap), u32le(2432697341, heap), u32le(mz, heap), u32le(3408487423, heap), heap)
+      ret c4(head, g_str(0, 0, heap), g_str(1, 1, heap), g_str(2, 2, heap), heap)
     end
   end
-  fn g_prologue2 (allocator heap: Allocator) -> Text effects memory_mutate do
+  fn g_prologue2 (big: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
-      ret c3(g_str(3, 3, heap), g_str(4, 4, heap), g_str(5, 5, heap), heap)
+      let mid: Text = c3(g_str(3, 3, heap), g_str(4, 4, heap), g_str(5, 5, heap), heap)
+      ret if big then c2(mid, c2(g_str(6, 6, heap), g_str(7, 7, heap), heap), heap) else mid
     end
   end
-  fn g_frame (nval: Int) -> Int effects none do
+  fn g_frame (nval: Int, big: Bool) -> Int effects none do
     let f0: Int = nval mul 16
-    ret if f0 lt 96 then 96 else ((f0 add 15) div 16) mul 16
+    let minf: Int = if big then 128 else 96
+    ret if f0 lt minf then minf else ((f0 add 15) div 16) mul 16
   end
   fn g_epilogue (allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
@@ -666,6 +672,169 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret x
     end
   end
+
+  fn g_movz (rd: Int, imm: Int) -> Int effects none do
+    ret int_or(3531603968, int_or(int_shl(int_and(imm, 65535), 5), rd))
+  end
+  fn g_adrword (rd: Int, delta: Int) -> Int effects none do
+    ret int_or(268435456, int_or(int_shl(int_and(delta, 3), 29), int_or(int_shl(int_and(int_shr(delta, 2), 524287), 5), rd)))
+  end
+  fn g_ldr8_word (reg: Int, slot: Int) -> Int effects none do
+    ret int_or(4181721088, int_or(int_shl(int_and(slot mul 2 add 1, 4095), 10), int_or(int_shl(31, 5), reg)))
+  end
+  fn g_str8_word (reg: Int, slot: Int) -> Int effects none do
+    ret int_or(4177526784, int_or(int_shl(int_and(slot mul 2 add 1, 4095), 10), int_or(int_shl(31, 5), reg)))
+  end
+  fn g_ldr8 (reg: Int, slot: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret u32le(g_ldr8_word(reg, slot), heap)
+    end
+  end
+  fn g_str8 (reg: Int, slot: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret u32le(g_str8_word(reg, slot), heap)
+    end
+  end
+  fn g_ptab_add (ptab: Text, lit: Text, off: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let a: Text = c3(g_bt(1, heap), lit, g_bt(2, heap), heap)
+      let entry: Text = c3(a, c2(g_intstr(off, heap), g_bt(3, heap), heap), "", heap)
+      ret c2(ptab, entry, heap)
+    end
+  end
+  fn g_str_off_loop (ptab: Text, lit: Text, i: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let p: Int = g_find_char(ptab, 1, i)
+      ret if p lt 0 then 0 sub 1 else g_str_off_key(ptab, lit, p, heap)
+    end
+  end
+  fn g_str_off_key (ptab: Text, lit: Text, p: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let e: Int = g_find_char(ptab, 2, p add 1)
+      let l: Int = text_len(lit)
+      let klen: Int = if e lt 0 then 0 sub 1 else e sub p sub 1
+      let hit: Bool = (e ge 0) and (klen eq l) and g_eq_range(ptab, p add 1, lit, 0, l)
+      ret if e lt 0 then 0 sub 1 else if hit then g_str_off_take(ptab, e, heap) else g_str_off_loop(ptab, lit, e add 1, heap)
+    end
+  end
+  fn g_str_off_take (ptab: Text, e: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let e2: Int = g_find_char(ptab, 3, e add 1)
+      ret if e2 lt 0 then 0 sub 1 else g_int(ptab, e add 1, e2, 0)
+    end
+  end
+  fn g_str_off (ptab: Text, lit: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      ret g_str_off_loop(ptab, lit, 0, heap)
+    end
+  end
+  fn g_scan_strings (src: Text, i: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_strtab effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(src)
+      ret if i ge n then { pool: pool, ptab: ptab, count: count } else g_scan_step(src, i, pool, ptab, count, heap)
+    end
+  end
+  fn g_scan_step (src: Text, i: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_strtab effects memory_mutate do
+    region rb alloc heap do
+      let n: Int = text_len(src)
+      let c: Int = g_byte(src, i)
+      ret if (c eq 47) and (i add 1 lt n) and (g_byte(src, i add 1) eq 47) then g_scan_strings(src, g_line_end(src, i, n), pool, ptab, count, heap) else if c eq 34 then g_scan_take(src, i, pool, ptab, count, heap) else g_scan_strings(src, i add 1, pool, ptab, count, heap)
+    end
+  end
+  fn g_scan_take (src: Text, i: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_strtab effects memory_mutate do
+    region rb alloc heap do
+      let e: Int = g_find_char(src, 34, i add 1)
+      ret if e lt 0 then { pool: pool, ptab: ptab, count: count } else g_scan_add(src, e add 1, i add 1, e, pool, ptab, count, heap)
+    end
+  end
+  fn g_scan_add (src: Text, next: Int, a: Int, b: Int, pool: Text, ptab: Text, count: Int, allocator heap: Allocator) -> g_strtab effects memory_mutate do
+    region rb alloc heap do
+      let lit: Text = g_slice(src, a, b, heap)
+      let existing: Int = g_str_off(ptab, lit, heap)
+      let ntab: Text = if existing ge 0 then ptab else g_ptab_add(ptab, lit, text_len(pool), heap)
+      let npool: Text = if existing ge 0 then pool else c2(pool, lit, heap)
+      let ncount: Int = if existing ge 0 then count else count add 1
+      ret g_scan_strings(src, next, npool, ntab, ncount, heap)
+    end
+  end
+  fn g_rep (block: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if k le 0 then "" else if k eq 1 then block else g_rep_step(block, k, heap)
+    end
+  end
+  fn g_rep_step (block: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let half: Text = g_rep(block, k div 2, heap)
+      let hh: Text = c2(half, half, heap)
+      ret if (k rem 2) eq 0 then hh else c2(hh, block, heap)
+    end
+  end
+  fn g_zeros_fast (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if n le 0 then "" else if n le 4096 then zeros(n, heap) else c2(g_rep(zeros(4096, heap), n div 4096, heap), zeros(n rem 4096, heap), heap)
+    end
+  end
+  fn g_pages (head: Text, p: Int, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret if p ge n then "" else c2(sha_digest(sha_range(head, p mul 4096, 4096, heap), heap), g_pages(head, p add 1, n, heap), heap)
+    end
+  end
+  fn g_attach_helper (raw: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let base: Int = 980992
+      let rc: Text = rt_concat_code(heap)
+      ret if (text_len(raw) gt base) or (text_len(rc) gt 1024) then "" else c4(raw, g_zeros_fast(base sub text_len(raw), heap), rc, zeros(1024 sub text_len(rc), heap), heap)
+    end
+  end
+  fn emit_image_big (code: Text, pool: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let code_size: Int = text_len(code)
+      let pool_len: Int = text_len(pool)
+      let pagezero: Text = seg("__PAGEZERO", 0, 4294967296, 0, 0, 0, 0, 0, heap)
+      let textseg: Text = c2(seg("__TEXT", 4294967296, 1048576, 0, 1048576, 5, 5, 1, heap), text_section(code_size, heap), heap)
+      let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
+      let buildver2: Text = c2(buildver, u32le(0, heap), heap)
+      let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
+      let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
+      let linkedit: Text = seg("__LINKEDIT", 4296015872, 16384, 1048576, 16384, 1, 1, 0, heap)
+      let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(1048576, heap), u32le(16384, heap), heap)
+      let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
+      let header: Text = c4(u32le(4277009103, heap), u32le(16777228, heap), c2(u32le(0, heap), u32le(2, heap), heap), c2(u32le(7, heap), c2(u32le(text_len(cmds), heap), c2(u32le(2097285, heap), u32le(0, heap), heap), heap), heap), heap)
+      let h0: Text = c2(header, cmds, heap)
+      let h1: Text = c2(h0, zeros(1024 sub text_len(h0), heap), heap)
+      let h2: Text = c2(c2(c2(h1, code, heap), g_zeros_fast(983040 sub code_size, heap), heap), pool, heap)
+      let head: Text = c2(h2, g_zeros_fast(1048576 sub text_len(h2), heap), heap)
+      let hashes: Text = g_pages(head, 0, 256, heap)
+      let mut cd: Text = ""
+      cd = c2(cd, u32be(4208856066, heap), heap)
+      cd = c2(cd, u32be(8291, heap), heap)
+      cd = c2(cd, u32be(132096, heap), heap)
+      cd = c2(cd, u32be(2, heap), heap)
+      cd = c2(cd, u32be(99, heap), heap)
+      cd = c2(cd, u32be(88, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(256, heap), heap)
+      cd = c2(cd, u32be(1048576, heap), heap)
+      cd = c2(cd, c4(bt(32, heap), bt(2, heap), bt(0, heap), bt(12, heap), heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u32be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(0, heap), heap)
+      cd = c2(cd, u64be(1048576, heap), heap)
+      cd = c2(cd, u64be(1, heap), heap)
+      cd = c2(cd, "themis_out", heap)
+      cd = c2(cd, z1(heap), heap)
+      cd = c2(cd, hashes, heap)
+      let sb: Text = c3(c4(u32be(4208856256, heap), u32be(8311, heap), u32be(1, heap), c2(u32be(0, heap), u32be(20, heap), heap), heap), cd, "", heap)
+      let sig: Text = c2(sb, g_zeros_fast(16384 sub text_len(sb), heap), heap)
+      ret if (code_size le 983040) and (pool_len le 65536) and (text_len(head) eq 1048576) and (text_len(sig) eq 16384) then c2(head, sig, heap) else ""
+    end
+  end
+  fn rt_concat_code (allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c4(c4(c3(u32le(2852127732, heap), u32le(2852193269, heap), u32le(2852258806, heap), heap), c3(u32le(2852324343, heap), u32le(2333541048, heap), u32le(2436890369, heap), heap), c2(u32le(3545037857, heap), u32le(3547647009, heap), heap), c2(u32le(4043309119, heap), u32le(1409286209, heap), heap), heap), c4(c3(u32le(3531735041, heap), u32le(3531603968, heap), u32le(3531604066, heap), heap), c2(u32le(3531735107, heap), u32le(2457862148, heap), heap), c2(u32le(3531603973, heap), u32le(3531610288, heap), heap), c2(u32le(3556773889, heap), u32le(2852127737, heap), heap), heap), c4(c3(u32le(3531603994, heap), u32le(3944022879, heap), u32le(1409286314, heap), heap), c2(u32le(947546779, heap), u32le(943352635, heap), heap), c2(u32le(2432698202, heap), u32le(402653179, heap), heap), c2(u32le(2333410108, heap), u32le(3531603994, heap), heap), heap), c4(c3(u32le(3944153951, heap), u32le(1409286314, heap), u32le(947546843, heap), heap), c2(u32le(943352731, heap), u32le(2432698202, heap), heap), c2(u32le(402653179, heap), u32le(2853766112, heap), heap), c2(u32le(2853700577, heap), u32le(3596551104, heap), heap), heap), heap)
+  end
   fn g_primary (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
       let p: Int = g_skip(s.line, s.pos)
@@ -680,7 +849,36 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let pt: Int = g_kw(s.line, p, "true")
       let pf: Int = g_kw(s.line, p, "false")
       let pi: Int = g_kw(s.line, p, "if")
-      ret if c eq 40 then g_paren(s, heap) else if g_is_digit(c) or ((c eq 45) and (p add 1 lt n) and g_is_digit(g_byte(s.line, p add 1))) then g_num(s, p, n, heap) else if pt ge 0 then g_blit(s, true, pt, heap) else if pf ge 0 then g_blit(s, false, pf, heap) else if pi ge 0 then g_if(s, pi, heap) else if g_is_alpha(c) then g_ident(s, heap) else g_fail(s)
+      ret if c eq 40 then g_paren(s, heap) else if c eq 34 then g_string(s, p, n, heap) else if g_is_digit(c) or ((c eq 45) and (p add 1 lt n) and g_is_digit(g_byte(s.line, p add 1))) then g_num(s, p, n, heap) else if pt ge 0 then g_blit(s, true, pt, heap) else if pf ge 0 then g_blit(s, false, pf, heap) else if pi ge 0 then g_if(s, pi, heap) else if g_is_alpha(c) then g_ident(s, heap) else g_fail(s)
+    end
+  end
+  fn g_string (s: g_st, p: Int, n: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let e: Int = g_find_char(s.line, 34, p add 1)
+      ret if (not s.big) or (e lt 0) then g_fail(s) else g_string_emit(s, p, e, heap)
+    end
+  end
+  fn g_string_emit (s: g_st, p: Int, e: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let lit: Text = g_slice(s.line, p add 1, e, heap)
+      let off: Int = g_str_off(s.ptab, lit, heap)
+      ret if off lt 0 then g_fail(s) else g_string_code(s, lit, off, e, heap)
+    end
+  end
+  fn g_string_code (s: g_st, lit: Text, off: Int, e: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      let code_abs: Int = 16 add (x.fid mul x.stride) add x.base add text_len(x.cur)
+      let delta: Int = 983040 add off sub code_abs
+      x = g_emit(x, u32le(g_adrword(0, delta), heap), heap)
+      x = g_emit(x, u32le(g_movz(1, text_len(lit)), heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x = g_emit(x, g_str8(1, dst, heap), heap)
+      x.pos = e add 1
+      x.rv = dst
+      ret x
     end
   end
   fn g_num (s: g_st, p: Int, n: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
@@ -728,18 +926,139 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn g_call (s: g_st, name: Text, q: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
     region rb alloc heap do
-      let entry: Int = g_lookup(s.ftable, name, heap)
       let mut x: g_st = g_setpos(s, q add 1)
-      let ap: g_argres = g_args(x, entry, 0, "", heap)
+      ret if name eq "text_len" then g_call_text_len(x, heap) else if name eq "text_concat" then g_call_text_concat(x, heap) else if name eq "rt_write" then g_call_rt_write(x, heap) else if name eq "rt_text_concat" then g_call_rt_concat(x, heap) else if name eq "rt_alloc" then g_call_rt_alloc(x, heap) else g_call_local(x, name, heap)
+    end
+  end
+  fn g_call_local (s: g_st, name: Text, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let entry: Int = g_lookup(s.ftable, name, heap)
+      let ap: g_argres = g_args(s, entry, 0, "", heap)
       let mut out: g_st = ap.st
-      ret if (entry ge 0) and ap.ok then g_call_emit(out, entry div 8, ap.slots, heap) else g_fail(out)
+      ret if (entry ge 0) and ap.ok then g_call_emit(out, entry div 16, ap.slots, heap) else g_fail(out)
+    end
+  end
+  fn g_take0 (slots: Text) -> Int effects none do
+    let e: Int = g_find_char(slots, 59, 0)
+    ret g_int(slots, 0, (if e lt 0 then text_len(slots) else e), 0)
+  end
+  fn g_take_rest (slots: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let e: Int = g_find_char(slots, 59, 0)
+      ret if (e lt 0) or (e add 1 ge text_len(slots)) then "" else g_slice(slots, e add 1, text_len(slots), heap)
+    end
+  end
+  fn g_call_text_len (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", heap)
+      let mut x: g_st = ap.st
+      ret if (not ap.ok) or (ap.n ne 1) then g_fail(x) else g_text_len_emit(x, g_take0(ap.slots), heap)
+    end
+  end
+  fn g_text_len_emit (s: g_st, arg: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      x = g_emit(x, g_ldr8(0, arg, heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x.rv = dst
+      ret x
+    end
+  end
+  fn g_call_text_concat (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", heap)
+      let mut x: g_st = ap.st
+      let r1: Text = g_take_rest(ap.slots, heap)
+      ret if (not ap.ok) or (ap.n lt 2) then g_fail(x) else g_concat_emit(x, g_take0(ap.slots), g_take0(r1), heap)
+    end
+  end
+  fn g_call_rt_concat (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", heap)
+      let mut x: g_st = ap.st
+      let r1: Text = g_take_rest(ap.slots, heap)
+      ret if (not ap.ok) or (ap.n ne 2) then g_fail(x) else g_concat_emit(x, g_take0(ap.slots), g_take0(r1), heap)
+    end
+  end
+  fn g_concat_emit (s: g_st, aslot: Int, bslot: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      ret if not x.big then g_fail(x) else g_concat_go(x, aslot, bslot, heap)
+    end
+  end
+  fn g_concat_go (s: g_st, aslot: Int, bslot: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      x = g_emit(x, g_ldr(0, aslot, heap), heap)
+      x = g_emit(x, g_ldr8(1, aslot, heap), heap)
+      x = g_emit(x, g_ldr(2, bslot, heap), heap)
+      x = g_emit(x, g_ldr8(3, bslot, heap), heap)
+      let delta: Int = 980992 sub 16 sub (x.fid mul x.stride) sub x.base sub text_len(x.cur)
+      x = g_emit(x, u32le(g_blword(delta), heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x = g_emit(x, g_str8(1, dst, heap), heap)
+      x.rv = dst
+      ret x
+    end
+  end
+  fn g_call_rt_write (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", heap)
+      let mut x: g_st = ap.st
+      let r1: Text = g_take_rest(ap.slots, heap)
+      ret if (not ap.ok) or (ap.n ne 2) then g_fail(x) else g_write_emit(x, g_take0(ap.slots), g_take0(r1), heap)
+    end
+  end
+  fn g_write_emit (s: g_st, fdslot: Int, tslot: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      x = g_emit(x, g_ldr(0, fdslot, heap), heap)
+      x = g_emit(x, g_ldr(1, tslot, heap), heap)
+      x = g_emit(x, g_ldr8(2, tslot, heap), heap)
+      x = g_emit(x, u32le(3531604112, heap), heap)
+      x = g_emit(x, u32le(3556773889, heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x.rv = dst
+      ret x
+    end
+  end
+  fn g_call_rt_alloc (s: g_st, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let ap: g_argres = g_args(s, 0 sub 1, 0, "", heap)
+      let mut x: g_st = ap.st
+      ret if (not ap.ok) or (ap.n ne 1) then g_fail(x) else g_alloc_emit(x, g_take0(ap.slots), heap)
+    end
+  end
+  fn g_alloc_emit (s: g_st, size: Int, allocator heap: Allocator) -> g_st effects memory_mutate do
+    region rb alloc heap do
+      let mut x: g_st = s
+      let dst: Int = x.nval
+      x.nval = dst add 1
+      x = g_emit(x, u32le(3531603968, heap), heap)
+      x = g_emit(x, g_ldr(1, size, heap), heap)
+      x = g_emit(x, u32le(3531604066, heap), heap)
+      x = g_emit(x, u32le(3531735107, heap), heap)
+      x = g_emit(x, u32le(2457862148, heap), heap)
+      x = g_emit(x, u32le(3531603973, heap), heap)
+      x = g_emit(x, u32le(3531610288, heap), heap)
+      x = g_emit(x, u32le(3556773889, heap), heap)
+      x = g_emit(x, g_str(0, dst, heap), heap)
+      x.rv = dst
+      ret x
     end
   end
   fn g_args (s: g_st, entry: Int, k: Int, acc: Text, allocator heap: Allocator) -> g_argres effects memory_mutate do
     region rb alloc heap do
       let p: Int = g_skip(s.line, s.pos)
       let n: Int = text_len(s.line)
-      ret if (entry lt 0) or (p ge n) then { st: g_fail(s), slots: acc, n: k, ok: false } else if g_byte(s.line, p) eq 41 then { st: g_setpos(s, p add 1), slots: acc, n: k, ok: (k eq (entry rem 8)) } else if k ge 6 then { st: g_fail(s), slots: acc, n: k, ok: false } else g_arg(s, entry, k, acc, p, heap)
+      let maxk: Int = if s.big then 8 else 6
+      ret if p ge n then { st: g_fail(s), slots: acc, n: k, ok: false } else if g_byte(s.line, p) eq 41 then { st: g_setpos(s, p add 1), slots: acc, n: k, ok: ((entry lt 0) or (k eq (entry rem 16))) } else if k ge maxk then { st: g_fail(s), slots: acc, n: k, ok: false } else g_arg(s, entry, k, acc, p, heap)
     end
   end
   fn g_arg (s: g_st, entry: Int, k: Int, acc: Text, p: Int, allocator heap: Allocator) -> g_argres effects memory_mutate do
@@ -771,7 +1090,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let dst: Int = x.nval
       x.nval = dst add 1
       x = g_emit_args(x, slots, 0, heap)
-      let delta: Int = (fid sub x.fid) mul 1024 sub x.base sub text_len(x.cur)
+      let delta: Int = (fid sub x.fid) mul x.stride sub x.base sub text_len(x.cur)
       x = g_emit(x, u32le(g_blword(delta), heap), heap)
       x = g_emit(x, g_str(0, dst, heap), heap)
       x.rv = dst
@@ -896,77 +1215,90 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   end
   fn g_fn_finish (s: g_st, next: Int, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
-      let frame: Int = g_frame(s.nval)
-      let pro: Text = c2(g_prologue(frame, heap), g_prologue2(heap), heap)
-      let total: Int = 40 add text_len(s.cur)
-      ret if (not s.ok) or (total gt 1024) then { code: "", next: next, ok: false } else { code: c2(c2(pro, s.cur, heap), zeros(1024 sub total, heap), heap), next: next, ok: true }
+      let frame: Int = g_frame(s.nval, s.big)
+      let pro: Text = c2(g_prologue(frame, s.big, heap), g_prologue2(s.big, heap), heap)
+      let b0: Int = if s.big then 48 else 40
+      let total: Int = b0 add text_len(s.cur)
+      ret if (not s.ok) or (total gt s.stride) then { code: "", next: next, ok: false } else { code: c2(c2(pro, s.cur, heap), zeros(s.stride sub total, heap), heap), next: next, ok: true }
     end
   end
-  fn g_emit_fn (src: Text, pos: Int, h: g_hdr, fid: Int, table: Text, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  fn g_emit_fn (src: Text, pos: Int, h: g_hdr, fid: Int, table: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
-      let s0: g_st = { line: "", pos: 0, cur: "", base: 40, env: h.env, nval: h.count, fid: fid, ftable: table, rv: 0, ok: true }
+      let b0: Int = if ctx.big then 48 else 40
+      let s0: g_st = { line: "", pos: 0, cur: "", base: b0, env: h.env, nval: h.count, fid: fid, ftable: table, rv: 0, ok: true, stride: ctx.stride, big: ctx.big, pool: ctx.pool, ptab: ctx.ptab }
       ret g_fn_lines(src, pos, s0, heap)
     end
   end
-  fn g_emit_fn_at (src: Text, l: g_line, t: Text, table: Text, acc: Text, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  fn g_emit_fn_at (src: Text, l: g_line, t: Text, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
       let h: g_hdr = g_hdr(t, heap)
       let entry: Int = g_lookup(table, h.name, heap)
-      let fit: Bool = h.ok and (entry ge 0) and (h.count eq (entry rem 8))
-      let f: g_fnres = if fit then g_emit_fn(src, l.next, h, entry div 8, table, heap) else { code: "", next: l.next, ok: false }
-      ret if f.ok then g_emit_functions(src, f.next, table, c2(acc, f.code, heap), heap) else { code: "", next: f.next, ok: false }
+      let fit: Bool = h.ok and (entry ge 0) and (h.count eq (entry rem 16))
+      let f: g_fnres = if fit then g_emit_fn(src, l.next, h, entry div 16, table, ctx, heap) else { code: "", next: l.next, ok: false }
+      ret if f.ok then g_emit_functions(src, f.next, table, c2(acc, f.code, heap), ctx, heap) else { code: "", next: f.next, ok: false }
     end
   end
-  fn g_emit_functions (src: Text, pos: Int, table: Text, acc: Text, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  fn g_emit_functions (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(src)
-      ret if pos ge n then { code: acc, next: pos, ok: true } else g_emit_fn_line(src, pos, table, acc, heap)
+      ret if pos ge n then { code: acc, next: pos, ok: true } else g_emit_fn_line(src, pos, table, acc, ctx, heap)
     end
   end
-  fn g_emit_fn_line (src: Text, pos: Int, table: Text, acc: Text, allocator heap: Allocator) -> g_fnres effects memory_mutate do
+  fn g_emit_fn_line (src: Text, pos: Int, table: Text, acc: Text, ctx: g_ctx, allocator heap: Allocator) -> g_fnres effects memory_mutate do
     region rb alloc heap do
       let l: g_line = g_next_line(src, pos, heap)
       let t: Text = g_trim(l.text, heap)
-      ret if g_is_header(t) then g_emit_fn_at(src, l, t, table, acc, heap) else if l.next le pos then { code: acc, next: l.next, ok: true } else g_emit_functions(src, l.next, table, acc, heap)
+      ret if g_is_header(t) then g_emit_fn_at(src, l, t, table, acc, ctx, heap) else if l.next le pos then { code: acc, next: l.next, ok: true } else g_emit_functions(src, l.next, table, acc, ctx, heap)
     end
   end
-  fn g_prescan (src: Text, pos: Int, table: Text, count: Int, mainfid: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
+  fn g_prescan (src: Text, pos: Int, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
     region rb alloc heap do
       let n: Int = text_len(src)
-      ret if pos ge n then { table: table, count: count, mainfid: mainfid, ok: true } else g_prescan_line(src, pos, table, count, mainfid, heap)
+      ret if pos ge n then { table: table, count: count, mainfid: mainfid, ok: true, maxparams: maxp } else g_prescan_line(src, pos, table, count, mainfid, maxp, heap)
     end
   end
-  fn g_prescan_line (src: Text, pos: Int, table: Text, count: Int, mainfid: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
+  fn g_prescan_line (src: Text, pos: Int, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
     region rb alloc heap do
       let l: g_line = g_next_line(src, pos, heap)
       let t: Text = g_trim(l.text, heap)
-      ret if g_is_header(t) then g_prescan_hdr(src, l, t, table, count, mainfid, heap) else if l.next le pos then { table: table, count: count, mainfid: mainfid, ok: true } else g_prescan(src, l.next, table, count, mainfid, heap)
+      ret if g_is_header(t) then g_prescan_hdr(src, l, t, table, count, mainfid, maxp, heap) else if l.next le pos then { table: table, count: count, mainfid: mainfid, ok: true, maxparams: maxp } else g_prescan(src, l.next, table, count, mainfid, maxp, heap)
     end
   end
-  fn g_prescan_hdr (src: Text, l: g_line, t: Text, table: Text, count: Int, mainfid: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
+  fn g_prescan_hdr (src: Text, l: g_line, t: Text, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
     region rb alloc heap do
       let h: g_hdr = g_hdr(t, heap)
-      ret if (not h.ok) or (text_len(h.name) eq 0) then { table: table, count: count, mainfid: mainfid, ok: false } else g_prescan_add(src, l.next, h, table, count, mainfid, heap)
+      ret if (not h.ok) or (text_len(h.name) eq 0) then { table: table, count: count, mainfid: mainfid, ok: false, maxparams: maxp } else g_prescan_add(src, l.next, h, table, count, mainfid, maxp, heap)
     end
   end
-  fn g_prescan_add (src: Text, next: Int, h: g_hdr, table: Text, count: Int, mainfid: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
+  fn g_prescan_add (src: Text, next: Int, h: g_hdr, table: Text, count: Int, mainfid: Int, maxp: Int, allocator heap: Allocator) -> g_ftab effects memory_mutate do
     region rb alloc heap do
-      let nt: Text = c3(c3(table, ";", h.name, heap), "=", c2(g_intstr(count mul 8 add h.count, heap), ";", heap), heap)
+      let nt: Text = c3(c3(table, ";", h.name, heap), "=", c2(g_intstr(count mul 16 add h.count, heap), ";", heap), heap)
       let nm: Int = if h.name eq "themis_main" then count else mainfid
-      ret g_prescan(src, next, nt, count add 1, nm, heap)
+      let nmax: Int = if h.count gt maxp then h.count else maxp
+      ret g_prescan(src, next, nt, count add 1, nm, nmax, heap)
     end
   end
-  fn g_compile_source (src: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn g_compile_source (src: Text, allocator heap: Allocator) -> g_out effects memory_mutate do
     region rb alloc heap do
-      let ft: g_ftab = g_prescan(src, 0, "", 0, 0 sub 1, heap)
-      let r: g_fnres = if ft.ok and (ft.mainfid ge 0) then g_emit_functions(src, 0, ft.table, "", heap) else { code: "", next: 0, ok: false }
+      let ft: g_ftab = g_prescan(src, 0, "", 0, 0 sub 1, 0, heap)
+      let mlen: Int = g_line_end(src, 0, text_len(src))
+      let mnext: Int = if mlen lt text_len(src) then mlen add 1 else text_len(src)
+      let st: g_strtab = g_scan_strings(src, mnext, "", "", 0, heap)
+      let hasrt: Bool = g_find_text(src, "rt_", 0) ge 0
+      let big: Bool = (ft.count gt 14) or (ft.maxparams gt 6) or (st.count gt 0) or hasrt
+      let stride: Int = if big then 2048 else 1024
+      let maxf: Int = if big then 478 else 14
+      let ctx: g_ctx = { stride: stride, big: big, pool: st.pool, ptab: st.ptab }
+      let r: g_fnres = if ft.ok and (ft.mainfid ge 0) and (ft.count le maxf) then g_emit_functions(src, 0, ft.table, "", ctx, heap) else { code: "", next: 0, ok: false }
       let funcs: Text = r.code
-      let startup: Text = c4(u32le(g_blword((ft.mainfid mul 1024) add 16), heap), u32le(3531604016, heap), u32le(3556773889, heap), u32le(0, heap), heap)
-      ret if r.ok and (ft.count le 14) and (text_len(funcs) eq (ft.count mul 1024)) then c2(startup, funcs, heap) else ""
+      let startup: Text = c4(u32le(g_blword(16 add (ft.mainfid mul stride)), heap), u32le(3531604016, heap), u32le(3556773889, heap), u32le(0, heap), heap)
+      let okcodes: Bool = r.ok and (text_len(funcs) eq (ft.count mul stride))
+      let raw: Text = if okcodes then c2(startup, funcs, heap) else ""
+      let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, heap) else raw
+      let okall: Bool = (text_len(withhelp) gt 0) and okcodes
+      ret if okall then { code: withhelp, pool: st.pool, big: big } else { code: "", pool: "", big: big }
     end
   end
-
-  // ---- S2 CLI helpers ----
   fn oa_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let half: Text = oa_pow2_text(n sub 1, heap)
@@ -996,8 +1328,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ibuf: Text = oa_pow2_text(20, heap)
       let inlen: Int = rt_read_file(a2, ibuf)
       let input: Text = oa_text_from(ibuf, inlen, heap)
-      let code: Text = if okargs and (inlen gt 0) then g_compile_source(input, heap) else ""
-      let img: Text = if text_len(code) gt 0 then emit_image16k(code, heap) else ""
+      let out: g_out = if okargs and (inlen gt 0) then g_compile_source(input, heap) else { code: "", pool: "", big: false }
+      let img: Text = if text_len(out.code) gt 0 then (if out.big then emit_image_big(out.code, out.pool, heap) else emit_image16k(out.code, heap)) else ""
       let n: Int = if okargs and (text_len(img) gt 0) then rt_write_file(a4, img) else 0
       ret if okargs and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
     end

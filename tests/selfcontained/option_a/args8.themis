@@ -1,0 +1,8 @@
+module m id "option_a.args8" generation 1 aliasing tree_borrows do
+  fn add8 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) -> Int effects none do
+    ret a add b add c add d add e add f add g add h
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret add8(1, 2, 3, 4, 5, 6, 7, 8)
+  end
+end
