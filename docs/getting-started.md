@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.5.0.** This guide describes release set 0.5.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 that consolidates the additive work after the 0.4.0 release. The pipeline, benchmark and verifier outputs below were refreshed with published TIR schema 0.0.10 (54 instruction kinds; 96 spec fixture files; no-import V1 emission 0.0.9; import-using per-module TIR 0.0.10), grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and ABI 0.6.0. Release 0.5.0 adds the package-aware build driver and `themis.build_plan.v2` (imports 50/50, packages 66/66), the R9 syscall target runtime and Themis-owned driver (13 target cases = 12 TIR + 1 fail-closed unsupported; 13 audited artifacts = 12 TIR-mode 66,560-byte images + 1 template 16,640-byte image; 13 driver cases with 12 audited byte-identical outputs; 24/24 chain-verifier mock self-tests), runtime R3 memory accounting (host-runtime 152, VM/post/dist 35/23/49), the optimized host-runtime archive (runtime-perf 24/24, native 147/147 with 65 refreshed executable hashes, selfhost compile 13.23 s → 11.85 s) and selfhost R6.6 (THEMIS-SELFHOST-001 0.6.0; 59/59 typecheck corpus; clean 447/447, 340/340 and 16/16 records). Release 0.4.0 remains history in the [CHANGELOG](../CHANGELOG.md); release notes: [v0.5.0](releases/v0.5.0.md).
+> **Release set 0.6.0.** This guide describes release set 0.6.0 (2 January 2027), the MINOR release-set milestone under THEMIS-VERSION-001 §5.1 that consolidates the additive work after the 0.5.0 release. The pipeline, benchmark and verifier outputs below were refreshed with published TIR schema 0.0.10 (54 instruction kinds; 96 spec fixture files; no-import V1 emission 0.0.9; import-using per-module TIR 0.0.10), grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and ABI 0.6.0. Release 0.6.0 adds selfhost 0.7.0 (R6.6 continuation; 81/81 typecheck corpus), the R9 C0 source-subset compiler CLI and compile-only chain, `themis-parallel-analyze` (Stage A report-only auto-parallel analysis), the package build record sidecar (`--emit-build-record`) and THEMIS-PKG-001 0.2.0, distributed runtime 0.1.4 adaptive exec-bridge poll, and task-56 compiler build performance (runtime-perf 25/25). Release 0.5.0 remains history in the [CHANGELOG](../CHANGELOG.md); release notes: [v0.6.0](releases/v0.6.0.md).
 
 ## 0. Purpose and scope
 
@@ -66,7 +66,7 @@ You do not need `llc`, `llvm-as` or `opt`. The backend emits LLVM IR as text
 compiles and links that text. The driver accepts `-O0` (default), `-O1` and `-O2`;
 each level's pass set is declared in the build record and in the TCB manifests
 (`TCB-LLVM-PASSES`), and any other level fails with `BUILD-E-UNSUPPORTED-OPT`.
-Release set 0.5.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
+Release set 0.6.0 supports `-O0` (default), `-O1` and `-O2`; the 0.1.0 release recorded `-O0` only.
 
 ## 2. Build the compiler
 
@@ -86,7 +86,7 @@ cargo build --release -p themis-llvm -p themis-tir-lower -p themis-parser -p the
 ```
 
 The release binaries are written to `compiler/target/release/`. Return to the
-repository root (`cd ..`) for the steps below. The workspace builds 25
+repository root (`cd ..`) for the steps below. The workspace builds 29
 executables:
 
 | Binary | Package | Role |
@@ -100,6 +100,7 @@ executables:
 | `tir-check` | `themis-tir-check` | Validate a TIR document against the TIR schema and canonical hash. |
 | `tir-verify` | `themis-verify` | Independent verifier: obligation claims, evidence and verdicts. |
 | `tir-opt` | `themis-tir-opt` | TIR optimisation pass, differential corpus run and fuzzing. |
+| `themis-parallel-analyze` | `themis-tir-opt` | Opt-in, report-only Stage A pure-total TIR analysis for automatic parallelization (`themis.auto_parallel_report.v1`; `auto_spawn=false`, `codegen_enabled=false`). |
 | `themis-diag` | `themis-diag-adapt` | Diagnostics formatter with LSP and SARIF adapters. |
 | `themis-fuzz` | `themis-parser` | Parser fuzz driver. |
 | `themis-agent` | `themis-agent` | Typed agent interface: consumes a JSON request envelope and prints a JSON response envelope. |
@@ -628,53 +629,45 @@ is not full V1 self-hosting. See the
 [feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
 GATE-16 record for the full list of bounded slices and retained limits.
 
-### Release set 0.5.0 quick tour
+### Release set 0.6.0 quick tour
 
-These commands exercise the increments included in release set 0.5.0. Release set 0.5.0 is final at this commit; the annotated tag `v0.5.0` and GitHub release are created by the maintainer from this release commit. Final release-engine verification at source revision `a6a24bf` records 37 of 37 conformance suites passed with 0 failures (1028.8 s total) and `cargo test --workspace --no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries; the E14 mutation campaign is clean at `a6a24bf` (129/129/0/0; 125/125 rules; 275856 ms; report SHA-256 `f8dbebd3...`; report commit `f9b935e`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.5.0 records; 0.4.0 and 0.3.0 pins remain historical. The independent 0.4.0 audit addendum is recorded in section 10 and the independent 0.5.0 audit addendum in section 11 of [post-v1-audit.md](design/post-v1-audit.md) (commit `3b4bb4b`; audited release commit `1b28e63`; verification source `a6a24bf`; mutation `a6a24bf`; no blocking finding; limits declared).
+These commands exercise the increments included in release set 0.6.0. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0` and GitHub release are created by the maintainer after the independent 0.6.0 audit addendum is appended. Final release-engine verification at source revision `a46ea4c` records 39 of 39 conformance suites passed with 0 failures (949.2 s total) and `cargo test --workspace --no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries; the E14 mutation campaign is clean at `a46ea4c` (report commit `ab1bddb`; 129/129/0/0; 125/125 rules; 311207 ms; report SHA-256 `a75449db...`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.6.0 records; 0.5.0/0.4.0/0.3.0 pins remain historical.
 
 ```
-# Package-aware module imports: 50 cases (11 positive, 37 negative, including 2 positive and 5 negative package cases)
-python3 tests/imports/run_imports_suite.py
-
-# Packages, module table and package-aware build driver: 66 cases (including 10 driver cases)
-python3 tests/packages/run_packages_suite.py
-
-# Zero-copy direct-into reads: 12 fixtures, zero host-buffer allocations/copies on the declared paths
-python3 tests/zero-copy/run_zero_copy_suite.py
-
-# Runtime resource wrapper, R1 memory quota and R3 memory accounting (host-runtime 152 tests)
-python3 tests/runtime-resources/run_runtime_resources_suite.py
-cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime
-
-# Compiler resource flags, optimized host-runtime archive and deterministic checks (24/24; non-normative baseline in BASELINE.*)
-python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-baseline
-
-# Self-hosted bootstrap: clean canonical 447 checks, corpus 340 checks, R6 checker 59/59, 7 fragments
+# Selfhost 0.7.0 R6.6 continuation: 81/81 typecheck corpus, 7 fragments 385,620 B
 python3 scripts/build_selfhost.py --check
 python3 tests/selfhost/run_selfhost_suite.py
 
-# R9 native backend target runtime (13 target cases = 12 TIR + 1 unsupported; 13 audited artifacts = 12 TIR-mode 66,560-byte + 1 template 16,640-byte), Themis-owned driver (13 cases, 12 audited artifacts) and audit toolkit (45 self-tests)
-python3 tests/selfcontained/run_backend_subset.py --work-dir /tmp/themis-backend-subset --write-results
-python3 tests/selfcontained/run_driver_test.py --work-dir /tmp/themis-driver
+# R9 C0 source-subset compiler CLI: 15 source cases (14 audited targets + 1 fail-closed), clean-env compile/run
+python3 tests/selfcontained/run_source_test.py --work-dir /tmp/themis-source-test --write-results
 python3 tests/selfcontained-audit/run_selfcontained_audit.py
 
-# R9 chain verifier mock self-test (24/24; not C1/C2/C3 evidence)
-python3 scripts/run_selfcontained_chain.py self-test
+# Automatic-parallelization Stage A analysis: 11 fixtures + 7 CLI checks (report-only, auto_spawn=false)
+python3 tests/auto-parallel/run_auto_parallel_suite.py
+
+# Packages and package build record sidecar: 73 cases (including 7 build-record cases); imports 50 cases
+python3 tests/packages/run_packages_suite.py
+python3 tests/imports/run_imports_suite.py
+
+# Distributed runtime 0.1.4 adaptive exec-bridge poll: 49 cases and 54 crate tests
+python3 tests/distributed/run_distributed_suite.py
+cargo test --manifest-path compiler/Cargo.toml -p themis-dist
+
+# Compiler build performance (task-56): 25/25 deterministic checks; non-normative baseline in BASELINE.*
+python3 tests/runtime-perf/run_runtime_perf_suite.py --write-results --write-baseline
 ```
 
-Package-aware builds resolve canonical package manifests (`themis.manifest.json` schema 1.0 or 1.1) through the package module table with `themis-build --workspace ... --lock <file> --store <dir> --root-dir <dir>` and emit `themis.build_plan.v2` with root manifest/content hashes, lock and module-table hashes, package records, module bindings and extracted interface/import hashes; `themis.build_plan.v1` remains for prototype-manifest and directory-scan workspaces. The plan is not build provenance; object digests and per-artifact package fields are not bound; data-only packages are omitted from plan `packages`; canonical schema 1.1 module entries carry no interface pins; `themis-interface workspace` does not consume the table; merged lowering remains the default, `--separate` keeps its export subset and no runtime loader exists.
+Selfhost 0.7.0's R6.6 continuation adds multi-module bundle mode/`COH-ORPHAN`, cross-module `COH-OVERLAP`/`TYP-IMPL-SIGNATURE-MISMATCH`, trait/impl method bodies, generic nominal records/enums with type arguments/arity/instantiation, and a structural field-unification fix. The typecheck corpus is 81 cases (16 positive, 65 negative; 37 distinct codes; 7 multi-module; 5 built+ran, 11 check-only); Option A aggregate is 7 fragments, 385,620 bytes sha256 `368c66d8...`; fixed point TIR is 25,480,539 bytes sha256 `4b6c87a6...` and object 14,476,520 bytes sha256 `d14f5702...`; clean records are canonical 447/447 at `ab1bddb` (`RESULTS` `8c9c584`), corpus 340/340 at `97067b4` (`RESULTS` `c9c4770`) and workspace 16/16 at `8c9c584` (`RESULTS` `97067b4`). Limits: `COH-GEN-OVERLAP`, mono caps/const budgets, diagnostic-text/exact-span parity, TIR spans/source maps and cross-module duplicate names/imports/interface tables remain open; no full V1 self-hosting claim.
 
-R9 records 13 target cases (12 TIR targets plus 1 fail-closed unsupported case) and 13 audited artifacts PASS (12 TIR-mode images at 66,560 bytes plus 1 template image at 16,640 bytes); the Themis-owned `themis-driver` is a 477,088-byte bootstrap tool built by `scripts/build_backend_driver.py` from `driver_fragment.themis` plus entry/runtime assembly, and its 13 driver cases include 12 audited artifacts whose 12 supported outputs match the C-harness bytes. The driver is stage0/clang-built and linked with `libSystem`; it is not a Tier A0 target. No `compile <source> -o` CLI exists, the chain verifier's real run fails closed with `COMPILE-FAIL`, and no C1/C2/C3 fixed point, clean-env compile path or clean VM exists; R9.0–R9.7 are unimplemented and no self-contained compiler claim is made.
+The R9 C0 source front end (`selfhost/selfcontained/frontend.themis`) and `themis-driver compile <source.themis> -o <output.macho>` emit 66,560-byte Tier A0 signed targets with no dylibs/undefined symbols; `run_source_test.py` records 15 source cases (14 audited targets + 1 fail-closed record), clean-env compile/run and 0 source findings. `run_selfcontained_chain.py --compile-only` records C0→C1 compile and audit PASS with `chain.complete=false`; the full chain stops at C1→C2 `COMPILE-FAIL` because C1 is the hello application; chain mock self-test 25/25. C0 is a stage0/clang-built `libSystem` bootstrap tool; no C1/C2/C3 fixed point, clean-env compiler self-compile or clean VM is claimed.
 
-Runtime R3 memory accounting makes the VM exit 70 (`RES-E-MEMORY-QUOTA`) on module/frame/environment/value budget overrun, post exit 70 on environment/frame/value overrun, and maps dist request/result payload overrun to `DIST-ERR-RESOURCE` while the node stays alive; host-runtime samples memory pressure/swap at task checkpoints and uses `try_reserve` for argument/environment copies and handle-table growth. Host-runtime records 152 passing tests; VM/post/dist record 35/23/49 crate tests. Exact per-allocation tracking, post replay/task/report records, dist parsed buffers and temporary expressions, per-invocation overrides, real pressure tests and low-cap soak remain open.
+`themis-parallel-analyze` reports conservative pure-total TIR candidates for independent let RHS and call arguments with proof facts and `do_not_parallelize` reasons in `themis.auto_parallel_report.v1`; 11 fixtures + 7 CLI checks and 9 Rust integration tests. Every report records `auto_spawn: false` and `codegen_enabled: false`; no Stage B/auto-spawn/codegen, no bounded-loop/recursion proof or fixed-range reductions; not wired into `themis-build`; explicit tasks and scheduler defaults are unchanged.
 
-The production host-runtime archive uses `-C opt-level=2 -C codegen-units=1`; in the recorded environment it was repeat-build byte-identical for the fixed basename (archive bytes can vary across build environments; 19,663,496 vs 19,663,504 bytes observed; no absolute cross-environment identity claim), exports the same 69 ABI 0.6.0 symbols and shrank from 21,457,168 to 19,663,496 bytes in the recorded environment. The non-normative baseline at clean `a6963c1` records archive-linked scheduler 1.26x, fallback fs 1.56x, TCP 1.17x, TLS 1.05x, direct fs 1.07x (parity-bound), allocator churn 2.0x on small time, and selfhost stage1 compile 13.23 s → 11.85 s with byte-identical TIR `adfd1b66...`; `tests/native` records 147/147 with 65 executable hash pins refreshed at `a6a24bf`. `lto=fat` is measured but not adopted; PGO, SIMD, async I/O and exec-bridge changes are investigation only.
+The package build record sidecar (`themis-build --workspace ... --emit-build-record <file>`) is a canonical path-free `themis.package_build_record.v1` binding plan/root/lock/table/interface/TIR/object/artifact hashes and compiler identity, with `record_hash`; THEMIS-PKG-001 0.2.0 publishes it while manifest 1.0/1.1 and the module-table record are unchanged. Packages record 73/73 (including 7 build-record cases); imports 50/50. It is unsigned, not embedded in existing provenance, not re-verified after build, does not separately bind host bindings/toolchain, and the object artifact kind is unit-tested only.
 
-The selfhost bootstrap at 0.6.0 covers R1-R4, the R5 post-V1 IFC/refinement subset and R6.0-R6.6 checker acceptance (59/59 on stage1 and stage2; 9 positive, 50 negative; 36 distinct codes; 5 build/run, 4 check-only), with clean canonical 447/447 at `f9b935e` (`RESULTS` committed `0ae29f0`), corpus 340/340 at `b4e198f` (`RESULTS` committed `87dc24e`) and workspace 16/16 at `0ae29f0` (`RESULTS` committed `b4e198f`); the 7-fragment Option A aggregate is 369,295 bytes sha256 `7f3dba60...`; the fixed point is TIR `af024902...` (24,810,615 bytes) and object `dcbc015e...`. `COH-ORPHAN`, `COH-GEN-OVERLAP`, trait/impl method bodies, generic record/enum types, diagnostic-text/exact-span parity, full registered-diagnostics parity and TIR spans/source maps remain open; no full V1 self-hosting claim.
+Distributed runtime 0.1.4 polls executable children at 1 ms for the first four checks and then at most 5 ms, clamping sleeps to the remaining deadline; paths are validated at configuration load and re-resolved at spawn without metadata/symlink caching. It records 49 cases and 54 crate tests (44 unit + 10 integration); measured immediate-exit dispatch is 9.01 ms → 6.02 ms (1.50x; p95 10.8 → 7.5 ms) and direct spawn 3.84 → 3.83 ms against baseline `2cda6c5`. Record schema 1.0 and the 0.1.3 resource contract are unchanged; loopback only, no TIR/bytecode/stdlib execution, no TLS/non-loopback/FFI/`dlopen`.
 
-TIR schema 0.0.10 is published (schema and canonical form 0.0.10; 22 type kinds, 54 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds, 3 export kinds and 5 import-contract export kinds; 50 positive + 46 negative = 96 fixture files). Validators accept 0.0.7 to 0.0.10; `module.imports`, external `module_id` named types and `dispatch_external` require 0.0.10; V1 no-import modules keep emitting 0.0.9/0.0.9 with unchanged bytes and hashes and import-using per-module TIR emits 0.0.10. The TIR suite records 61 fixtures (28 roundtrip, 2 unsupported, 16 negative, 15 external); `tir_ref` reports 50 verified / 46 rejected and self-test 147. Diagnostics registry 0.0.8 carries 140 codes (150 diagnostics cases); ABI 0.6.0 has 69 host runtime symbols and 149 bindings; the standard library 0.0.9 records 367 of 367 fixtures; the registry and distributed suites record 55 of 55 and 49 of 49 cases at 0.1.2 and 0.1.3 respectively, with `--max-connections` (default 128, range 1 to 4096) and accept-path 503 overload. Zero-copy is limited to the declared direct-into paths with host-buffer fallback, and the performance baseline is non-normative and excluded from hashes/provenance.
-
-TIR, verifier and diagnostics counts are unchanged from 0.4.0: the independent verifier records 39 of 39 cases and 352 checks (150 crate tests; V1-in-scope unknown count 0), TIR records 61 fixtures, diagnostics 150 cases at registry 0.0.8, stdlib 367 of 367 fixtures and zero-copy 12 of 12 fixtures. The 0.4.0 pins (conformance 36/36, 1017.2 s; cargo 2203/170; mutation `e2039a1`/`cc5e49a8...`/298859 ms) and 0.3.0 pins remain history.
+Task-56 removes duplicate TIR validation/lowering and the redundant clang probe assembly pass with byte-identical object/IR/provenance/span/source-map outputs: on the same clean v0.5.0 selfhost source the stage0 build falls from 36.485 s to 19.759 s (1.85x; peak RSS 1.965 GB → 1.836 GB); the current `79a8e95` capture records 20.387 s / 1.909 GB and selfhost compile 15.777 s (1.10x with the opt2 archive, identical TIR). `tests/runtime-perf` records 25/25 deterministic checks; thin LTO was evaluated (19.78 s vs 19.72 s) and not adopted; PGO was not run; the baseline is non-normative and archive bytes are repeat-build identical only in the recorded environment. TIR/verifier/diagnostics/stdlib/zero-copy traces remain as recorded in the 0.5.0 tour (TIR 61 fixtures, verifier 39/39 cases and 352 checks, diagnostics 150 cases, stdlib 367/367, zero-copy 12/12); native 147/147, preservation 22/22, host-runtime 152, VM/post/dist 35/23/54 crate tests.
 
 ## 6. Scope and limitations
 
@@ -735,26 +728,22 @@ State your expectations against these recorded limits.
   (`docs/plan/build-plan.md`, Declared limitations).
 - **Standard library.** The 27 delivered standard-library modules under `std/`
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
-  (THEMIS-STDLIB-001 0.0.9 in release set 0.5.0; the 0.3.0 release recorded 0.0.8) with fixtures under
+  (THEMIS-STDLIB-001 0.0.9 in release set 0.6.0; the 0.3.0 release recorded 0.0.8) with fixtures under
   [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 367 of 367 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the current tracked run. The examples
   in this guide use only the core subset and none of the standard library.
-- **Design stage.** The specification set is at version 0.5.0; the project is
+- **Design stage.** The specification set is at version 0.6.0; the project is
   an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate
-  GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.5.0 is a MINOR
-  release-set milestone that adds no gate; release set 0.5.0 is final at this
-  commit and the annotated tag `v0.5.0` and GitHub release are created by the
-  maintainer from this release commit. The independent 0.4.0 audit addendum is
-  recorded in section 10 and the independent 0.5.0 audit addendum in section 11 of
-  [post-v1-audit.md](design/post-v1-audit.md) (commit `3b4bb4b`; audited release
-  commit `1b28e63`; verification source `a6a24bf`; mutation `a6a24bf`; no blocking
-  finding; limits declared). Do not treat the compiler as
+  GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.6.0 is a MINOR
+  release-set milestone that adds no gate; release set 0.6.0 is final at this
+  commit and the annotated tag `v0.6.0` and GitHub release are created by the
+  maintainer after the independent 0.6.0 audit addendum is appended. Do not treat the compiler as
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and
   no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1-R4/R5/R6.6
-  self-hosting (not full V1 self-hosting). Release-set 0.5.0 increments are bounded:
-  the package-aware build driver consumes the module table and emits `themis.build_plan.v2` but the plan is not build provenance, object digests and per-artifact package fields are not bound, data-only packages are omitted from plan `packages`, schema 1.1 module entries carry no interface pins, `themis-interface workspace` does not consume the table, merged lowering remains the default and no runtime loader exists; the R9 syscall target runtime and Themis-owned driver are prototypes, the driver is stage0/clang-built with `libSystem`, no `compile <source> -o` CLI exists, the chain verifier's real run fails closed, no C1/C2/C3 fixed point, clean-env path or clean VM exists, and R9.0-R9.7 are unimplemented; runtime R3 memory accounting is partial (exact per-allocation tracking, post replay/task/report records, dist parsed buffers/temporary expressions, per-invocation overrides, real pressure tests and low-cap soak remain open); zero-copy is path-limited; the performance baseline is non-normative and `lto=fat` is a candidate only with PGO/SIMD/async/exec-bridge investigation only; stage0 `--memory-limit` is enforced on the driver process by the 50 ms RSS watchdog (exit 70 `RES-E-COMPILER-MEMORY`) while clang/linker children are not sampled and per-child admission remains future work; selfhost R6.6 limits (`COH-ORPHAN`, `COH-GEN-OVERLAP`, trait/impl method bodies, generic record/enum types, diagnostic-text/exact-span parity and compiler-source checker acceptance) remain open; `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim); and the self-contained compiler is a design and native backend target-runtime/driver prototype with C1/C2/C3 fixed point and R9.0-R9.7 unimplemented.
+  self-hosting (not full V1 self-hosting). Release-set 0.6.0 increments are bounded:
+  selfhost 0.7.0 limits (`COH-GEN-OVERLAP`, mono caps/const budgets, diagnostic-text/exact-span parity, TIR spans/source maps, cross-module duplicate names/imports/interface tables); R9 C0 is a stage0/clang-built `libSystem` bootstrap tool with compile-only partial chain and no C1/C2/C3 or clean-env compiler self-compile; auto-parallelization is Stage A report-only (`auto_spawn: false`, `codegen_enabled: false`) with no Stage B/auto-spawn/codegen, no bounded-loop/recursion proof or fixed-range reductions, constants-only i64 checked arithmetic and f64 total because TIR emits no check; the package build record is an unsigned sidecar with no post-build re-verification or provenance embedding, host bindings/toolchain not separately bound, object kind unit-tested only, `--emit-build-record` rejected with `--check`/prototype/single-file, no package fields in TIR/objects/link verifier and `--lib --separate` unsupported; distributed 0.1.4 is loopback-only with adaptive poll within the unchanged 5 ms steady bound; the performance baseline is non-normative with thin LTO evaluated/not adopted and PGO not run, archive determinism scoped to repeat builds in the recorded environment; zero-copy, verifier, benchmark and native limits are unchanged; `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim).
 
 ## 7. Where to read next
 
@@ -771,5 +760,5 @@ State your expectations against these recorded limits.
 | [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |
 | [Examples](../examples/README.md) | The four example programs with their expected results. |
 | [LSP editor protocol](../spec/lsp/themis-lsp.md), [remote registry](../spec/registry/themis-registry.md) and [distributed runtime](../spec/distributed/themis-distributed-runtime.md) | The post-V1 companion artifacts and their bounded contracts. |
-| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.5.0 delivers, its evidence and its declared limitations. |
+| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.6.0 delivers, its evidence and its declared limitations. |
 | [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |

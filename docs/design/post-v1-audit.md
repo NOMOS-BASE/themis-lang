@@ -5,6 +5,34 @@ Status: non-normative independent audit record.
 Auditor: independent audit agent (not an author of the post-V1 implementation);
 independent audit assignment. Write scope: this file only.
 
+Post-0.5.0 / release 0.6.0 note: this document remains the historical independent
+audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
+addendum in section 10 and the independent 0.5.0 audit addendum in section 11 (both
+recorded; no blocking finding; limits declared). Release set 0.6.0 (2 January 2027)
+is a MINOR release-set milestone that adds no gate; its increments are recorded in
+[CHANGELOG 0.6.0](../../CHANGELOG.md#060---2027-01-02), the
+[build plan](../plan/build-plan.md) 0.6.0 record and the
+[release notes](../releases/v0.6.0.md): selfhost 0.7.0 R6.6 continuation, R9 C0
+source-subset compiler CLI and compile-only chain, automatic-parallelization Stage A
+report-only analysis, THEMIS-PKG-001 0.2.0 package build-record sidecar,
+THEMIS-DIST-001 0.1.4 adaptive exec-bridge poll, task-56 compiler build performance
+and refreshed TCB manifests. The earlier audit addenda do not cover those 0.6.0
+increments. Release set 0.6.0 is final at this commit; the annotated tag `v0.6.0`
+and GitHub release are created by the maintainer after the independent 0.6.0 audit
+addendum is appended. The independent 0.6.0 audit addendum is not yet recorded at
+this commit: reviewer-dev appends it to this file after the release commit
+(build-plan lead-update item), and no 0.6.0 audit sign-off is claimed here. Final
+release-engine evidence at source revision `a46ea4c`: 39/39 conformance suites
+(0 failed, 949.2 s); `cargo test --workspace --no-fail-fast` 2235 passed / 0 failed /
+0 ignored across 175 test binaries; E14 mutation clean at `a46ea4c` (report commit
+`ab1bddb`; 129/129/0/0; 125/125 rules; 311207 ms; report SHA-256
+`a75449db13db5ef8418ecc114fc7a06ff3157e538d10089b12bd73d67fd5e71a`);
+`cargo fmt --all --check` is not clean on several new files (formatting residual
+declared). TCB manifests are refreshed for LLVM source digest `3a0b7118...` and
+TIR-OPT 8-file digest `e3dd3eaa...`; selfhost is THEMIS-SELFHOST-001 0.7.0 with
+typecheck corpus 81/81 and clean canonical 447/447 (`ab1bddb`/`8c9c584`), corpus
+340/340 (`97067b4`/`c9c4770`) and workspace 16/16 (`8c9c584`/`97067b4`) records.
+
 Post-0.4.0 / release 0.5.0 note: this document remains the historical independent
 audit of release set 0.3.0 (section 9 sign-off), with the independent 0.4.0 audit
 addendum recorded in section 10 (commit `6c45e91`; no blocking finding). Release set

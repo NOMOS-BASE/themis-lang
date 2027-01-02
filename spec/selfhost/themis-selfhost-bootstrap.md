@@ -729,7 +729,7 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Bootstrap recursion budget | 4,000,000 frames in the compiler's own TIR metadata; default 1024 for emitted programs |
 | Stage tools | `themis-lower`, `themis-build`, `tir-check` (Rust, stage0) and `/usr/bin/clang` (macOS ARM64 link) |
 | Corpus | 9 SB-0.1 programs under `examples/` and `tests/selfhost/programs/` plus 31 positive (28 native executables + 3 libraries), 16 negative and 4 `negative_postv1` R1-R5 programs under `tests/selfhost/corpus/` (340 corpus checks); 81-case R6 typecheck corpus (16 positive, 65 negative; 37 distinct codes; 7 multi-module; 5 built+ran, 11 check-only positives; R6.6 continuation section 8.5); negative `examples/invalid.themis` |
-| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; `tests/selfhost/RESULTS.*`; clean at `f9b935e987ca49cc007803231638bec5d066f997`, `RESULTS` committed at `0ae29f0`), full-language corpus **340/340** (`tests/selfhost/corpus/RESULTS.*`; clean at `b4e198f9a0e5fc9e96da701474076ecb307bbe16`, `RESULTS` committed at `87dc24e`), workspace bridge **16/16** (clean at `0ae29f0fdccd65ddac9710a2f91439831c91322a`, `RESULTS` committed at `b4e198f`); R6 checker **81/81** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`; 0.7.0 continuation evidence at commit `79a8e95`); canonical 447/447 and corpus 340/340 were re-verified with `--no-write` after the continuation; tracked `RESULTS` retain the earlier clean revisions (clean-tree re-anchor at the next freeze) |
+| Suite status | **447 of 447 checks passed** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate; `tests/selfhost/RESULTS.*`; clean at `ab1bddbc80c4cc89e915989d0a61ec8bbf8b279c`, `RESULTS` committed at `8c9c584`), full-language corpus **340/340** (`tests/selfhost/corpus/RESULTS.*`; clean at `97067b40d4b8fd4e18be17832810783f80491332`, `RESULTS` committed at `c9c4770`), workspace bridge **16/16** (clean at `8c9c5846deee7bdcaa150274448385dbf29dbee4`, `RESULTS` committed at `97067b4`); R6 checker **81/81** on stage1 and stage2 (`tests/selfhost/typecheck-corpus/RESULTS-selfhost.*`; 0.7.0 continuation evidence at commit `79a8e95`); clean-tree refresh completed at `ab1bddb`/`8c9c584`, `97067b4`/`c9c4770` and `8c9c584`/`97067b4` |
 | Option A aggregate | `selfhost/compiler.themis` generated from 7 `selfhost/src/` fragments (including `55_r66_traits.themis`) + `ORDER.txt` + `_template.themis`; `scripts/build_selfhost.py --check` ok; 385,620 bytes, sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`; the 0.6.0 aggregate was 369,295 bytes sha256 `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`; the pre-R6.6 aggregate was 321,855 bytes sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` |
 | Fixed point (current) | stage1==stage2 TIR sha256 `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f` (25,480,539 bytes); stage2==stage3 object sha256 `d14f5702762fb4fb3f5a22b4a8d73e3de3c69fe3ef29b2b7f95c0ae9866d430f` (14,476,520 bytes); stage1 lowered TIR `d1b3398e79aa684a8ff21717044c9cb5fb702babb5df74f0871b801ba685130b` (24,752,691 bytes); stage1 object `b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6`; the 0.6.0 fixed point was TIR `af024902272ea5813f1fe983f9d16c27e70cd1ebecd468d3de42c83c4e26b2de` (24,810,615 bytes) and object `dcbc015eef8aa4c8632b57dfb6cc964e4ed2836c7efdc0cbb8f1932d43e13ff8` |
 | Design record | [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md) |
@@ -1141,7 +1141,7 @@ a self-contained backend plan are tracked in [the self-contained backend plan](.
 uses stage0 `themis-build --workspace tests/selfhost/workspace --check --emit-merged-source`
 to resolve the import graph and emit one canonical linked single module, then compiles
 that module with stage1 and stage2. Clean recorded result: 16/16 checks at revision
-`0ae29f0fdccd65ddac9710a2f91439831c91322a` (`RESULTS` committed at `b4e198f`); stage0
+`8c9c5846deee7bdcaa150274448385dbf29dbee4` (`RESULTS` committed at `97067b4`); stage0
 emitted 999 bytes of merged source; workspace stage1==stage2 TIR sha256
 `1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796` (9,238 bytes), native
 exit 42. This is a bridge only: the selfhost parser does not yet consume `import`,
@@ -1181,7 +1181,7 @@ slice without changing stage0, TIR, LLVM or the registry. It adds:
 selfhost stage1 **81/81** and stage2 **81/81** (5 built and ran, 11 check-only; stage2 run
 with `--no-build --no-write`). Full-language corpus **340/340**; canonical suite
 **447/447** (105 SB-0.1 + 340 corpus + 1 generator check + 1 gate) with
-`--memory-limit 3072 --jobs 2`; both heavy suites were re-verified with `--no-write`.
+`--memory-limit 3072 --jobs 2`; clean records: canonical 447/447 at `ab1bddb` clean (`RESULTS` committed `8c9c584`), full-language corpus 340/340 at `97067b4` clean (`RESULTS` committed `c9c4770`), workspace bridge 16/16 at `8c9c584` clean (`RESULTS` committed `97067b4`).
 Option A aggregate `selfhost/compiler.themis` sha256
 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a` (385,620 bytes; seven
 fragments incl. `55_r66_traits.themis`); stage1 binary sha256

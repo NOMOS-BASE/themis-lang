@@ -872,3 +872,96 @@ post-0.4.0 increments included in release set 0.5.0. Release set 0.5.0 is finali
   verification source `a6a24bf`; mutation `a6a24bf`; no blocking finding; limits
   declared); no pending audit addendum remains. No new release version beyond 0.5.0
   is set; the next release version remains undecided.
+
+## 13. Post-0.5.0 release-set 0.6.0 status
+
+Sections 1 to 10 remain the measured release-set 0.3.0 audit; section 11 records
+the release-set 0.4.0 status and section 12 the release-set 0.5.0 status; both
+remain history. This section records the additive post-0.5.0 increments included
+in release set 0.6.0. Release set 0.6.0 is finalized (2 January 2027); no new
+gate, work package or decision record is created.
+
+- **Selfhost 0.7.0 — R6.6 continuation.** THEMIS-SELFHOST-001 0.7.0 adds
+  multi-module bundle mode/`COH-ORPHAN`, cross-module `COH-OVERLAP` and
+  `TYP-IMPL-SIGNATURE-MISMATCH`, trait/impl method-body checks, generic nominal
+  record/enum declarations with type arguments/arity/instantiation, a structural
+  field-unification fix and pattern/exhaustiveness accumulation. Typecheck corpus
+  81/81 (16 positive, 65 negative; 37 distinct codes; 7 multi-module; 5 built+ran,
+  11 check-only) on stage0 and selfhost stage1/stage2. Option A 7 fragments,
+  385,620 bytes sha256 `368c66d8...`; fixed point TIR 25,480,539 bytes sha256
+  `4b6c87a6...` and object 14,476,520 bytes sha256 `d14f5702...`; stage1 lowered
+  TIR `d1b3398e...` (24,752,691 bytes), stage1 object `b40a2cea...`. Clean records:
+  canonical 447/447 at `ab1bddb` (`RESULTS` committed `8c9c584`), corpus 340/340 at
+  `97067b4` (`RESULTS` committed `c9c4770`), workspace 16/16 at `8c9c584`
+  (`RESULTS` committed `97067b4`). Limits: `COH-GEN-OVERLAP`, monomorphization
+  caps/const-evaluation budgets, diagnostic-text/exact-span parity, full
+  registered-diagnostics parity, TIR spans/source maps and cross-module duplicate
+  names/imports/interface tables remain open; no full V1 self-hosting claim.
+- **R9 C0 source-subset compiler CLI and compile-only chain.** `selfhost/selfcontained/frontend.themis`
+  fronts `themis.selfcontained_source.v1`; `themis-driver compile <source.themis> -o
+  <output.macho>` emits 66,560-byte Tier A0 signed targets. `run_source_test.py`
+  records 15 source cases (14 audited targets + 1 fail-closed record), clean-env
+  compile/run and 0 source findings; driver 751,328 bytes sha256 `1f45392f...`.
+  `run_selfcontained_chain.py --compile-only` records C0→C1 compile and audit PASS
+  with `chain.complete=false`; the full chain exits 1 at C1→C2 `COMPILE-FAIL`
+  because C1 is the hello application. Chain mock self-test 25/25. Limits: C0 is a
+  stage0/clang-built `libSystem` bootstrap tool; no C1/C2/C3 fixed point,
+  clean-env compiler self-compile or clean VM; R9.0-R9.7 remain unimplemented; no
+  self-contained compiler claim.
+- **Automatic-parallelization Stage A analysis.** `themis-parallel-analyze` and
+  `themis_tir_opt::parallel` report pure-total TIR candidates for independent let
+  RHS/call arguments with proof facts and `do_not_parallelize` reasons in
+  deterministic `themis.auto_parallel_report.v1`; 11 fixtures + 7 CLI checks + 9
+  Rust integration tests; every report records `auto_spawn: false` and
+  `codegen_enabled: false`; `tir-opt` defaults, scheduler, TIR schema, ABI and
+  explicit tasks are unchanged. Limits: no Stage B/auto-spawn/codegen, not wired
+  into `themis-build`, no bounded-loop/bounded-recursion proof or fixed-range
+  reductions, constants-only i64 checked-arithmetic proof, f64 accepted as total
+  because TIR emits no check.
+- **Package build record sidecar and THEMIS-PKG-001 0.2.0.** `themis-build
+  --workspace ... --emit-build-record <file>` writes canonical path-free
+  `themis.package_build_record.v1` binding root/lock/table/plan/interface/TIR/
+  object/artifact hashes and compiler/ABI/TIR identity, profile/mode and entry/link
+  order, with `record_hash`. Packages 73/73 (7 build-record cases), imports 50/50;
+  manifest 1.0/1.1 and module-table record unchanged. Limits: unsigned, not
+  embedded in `themis.provenance.json`/`themis.build_provenance.v1`, no post-build
+  re-verification, host bindings/toolchain not separately bound, object artifact
+  kind unit-tested only, rejected with `--check`/prototype/single-file, no package
+  fields in per-module TIR/object metadata or link-verifier checks, default merged
+  and no runtime loader, `--lib --separate` unsupported.
+- **Distributed runtime 0.1.4.** Adaptive exec-bridge child poll (1 ms first four
+  checks, then at most 5 ms; sleeps clamped to remaining deadline), path validation
+  at configuration load and OS re-resolution at spawn without metadata/symlink
+  caching; record schema 1.0 and 0.1.3 resource contract unchanged; 49 Python cases
+  and 54 crate tests (44 unit + 10 integration); recorded immediate-exit dispatch
+  9.01 → 6.02 ms (1.50x; p95 10.8 → 7.5 ms), direct spawn 3.84 → 3.83 ms against
+  `2cda6c5`. Limits: loopback only, does not execute TIR/bytecode/stdlib modules,
+  memory/jobs/task/thread caps and per-invocation overrides unenforced, no
+  TLS/non-loopback/FFI/`dlopen`.
+- **Task-56 compiler build performance.** Stage0 `themis-build --lib --tir` removes
+  duplicate TIR validation/lowering and the redundant clang probe assembly pass
+  with byte-identical object/IR/provenance/span/source-map outputs; same clean
+  v0.5.0 source build 36.485 s → 19.759 s (1.85x; peak RSS 1.965 GB → 1.836 GB);
+  current `79a8e95` capture 20.387 s / 1.909 GB, selfhost compile 15.777 s (1.10x
+  with opt2 archive, identical TIR); runtime-perf 25/25. Thin LTO evaluated
+  (19.78 s vs 19.72 s) and not adopted; PGO not run; baseline non-normative and
+  archive determinism scoped to repeat builds in the recorded environment.
+- **TCB, mutation and final verification.** TCB manifests are refreshed for LLVM
+  source digest `3a0b7118...` and TIR-OPT 8-file digest `e3dd3eaa...`;
+  preservation 22/22; native 147/147 with unchanged stable hashes. E14 mutation is
+  clean at measured revision `a46ea4c` (report commit `ab1bddb`): 129/129/0/0,
+  125/125 rules, 311207 ms (156538/92894/61758), report SHA-256
+  `a75449db13db5ef8418ecc114fc7a06ff3157e538d10089b12bd73d67fd5e71a`;
+  DR-ASR-D15 revision 3 is re-anchored and THEMIS-POLICY-001 remains 0.0.6
+  (release-set pin 0.6.0 candidate). Final release-engine evidence at `a46ea4c`:
+  conformance 39/39 suites passed, 0 failed, 949.2 s; `cargo test --workspace
+  --no-fail-fast` 2235 passed, 0 failed, 0 ignored across 175 test binaries;
+  `cargo fmt --all --check` is not clean on several new files (formatting residual
+  declared; no formatting-clean claim). Release set 0.6.0 is finalized; the
+  annotated tag `v0.6.0` and GitHub release are created by the maintainer after the
+  independent 0.6.0 audit addendum is appended. The independent 0.4.0 and 0.5.0
+  audit addenda remain recorded in sections 10 and 11 of
+  [post-v1-audit.md](post-v1-audit.md); the independent 0.6.0 audit addendum is
+  handled separately per the build-plan lead-update item and is not claimed
+  recorded at this commit. No new release version beyond 0.6.0 is set; the next
+  release version remains undecided.

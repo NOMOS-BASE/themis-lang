@@ -1,9 +1,9 @@
 # Themis Language Design Specification
 
-**Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.5.0  
-**Status:** Normative design baseline for prototype implementation  
-**Date:** 29 December 2026  
+**Document ID:** THEMIS-LANG-LDS-001
+**Version:** 0.6.0
+**Status:** Normative design baseline for prototype implementation
+**Date:** 29 December 2026
 **Authority:** Source language and language semantics
 
 ## 0. Document authority
@@ -955,3 +955,4 @@ The governing principle is:
 | 0.3.0 | 1 January 2027 | MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; §3.4 records the grammar artifact at version 0.0.40 (grammar v1.3, 125 keywords, 11 reserved excluded words) and the bounded post-V1 extension syntax of decision [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
 | 0.4.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.4.0; version header aligned to 0.4.0; §3.4 records the published grammar artifact 0.0.40 (grammar v1.3) and TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission remains 0.0.9); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
 | 0.5.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.5.0; version header aligned to 0.5.0; §3.4 records the published grammar artifact 0.0.40 (grammar v1.3) and TIR schema 0.0.10 (54 instruction kinds; no-import V1 emission remains 0.0.9); no V1 language rule, decision value, criterion or threshold changed. | THEMIS-LANG-LDS-001 |
+| 0.6.0 | 2 January 2027 | MINOR (release-set milestone): final release set 0.6.0; version header aligned to 0.6.0; no V1 language rule, decision value, criterion or threshold changed; records the bounded post-0.5.0 increments (selfhost 0.7.0 R6.6 continuation, R9 C0 source-subset compiler, Stage A auto-parallel analysis, package build record, dist 0.1.4 and task-56 build performance) without changing the V1 subset. | THEMIS-LANG-LDS-001 |
