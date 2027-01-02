@@ -1,6 +1,6 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.6 checker acceptance, continuing after THEMIS-SELFHOST-001 version 0.5.0 (R1-R4 were 0.4.0 working records). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2 (see §11A-§11C); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
+**Status:** Coverage record after R1-R4, R5 post-V1 parse/TIR subset and R6.0-R6.6 checker acceptance, published in THEMIS-SELFHOST-001 version 0.7.0 (R1-R4 were 0.4.0 working records). The R6 selfhost checker passes the 81/81 bounded acceptance corpus on stage1 and stage2 (see §11A-§11C); this is not a full V1 self-hosted compiler or a full borrow/lifetime/effect checker claim.
 **Date:** 2 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
@@ -538,7 +538,7 @@ from `themis_main` and execute 42; tracked TIR-only fixtures cover straight-line
 `capability_derive`+`capability_revoke` and `load`/`unload` markers; the conservative revoke
 policy is documented as "no control construct earlier".
 
-## 11B. R6.6 first slice: traits, impls, coherence and generic functions (working record, 2 January 2027)
+## 11B. R6.6 first slice: traits, impls, coherence and generic functions (historical first-slice working record, 2 January 2027)
 
 **Scope landed (bounded single-module slice; superseded in part by §11C):** new Option A fragment
 `selfhost/src/55_r66_traits.themis` (order 7, between `50_checker` and `60_driver`)
@@ -597,10 +597,12 @@ with hunk-level hooks in `50_checker.themis` and one state setter in
   `63822c6d6fbec3be0e8e458a345886f1ef78d882664c64b2fb3b62d745db7a6f`.
 
 Binaries are generated bootstrap artifacts (not committed); hashes identify the
-evidence run and are not a reproducible-build promise. The tracked
-`tests/selfhost/RESULTS.*` and `tests/selfhost/corpus/RESULTS.*` revision/hash
-records were not rewritten by this slice (outside its write scope); a clean-tree
-re-anchor is required at the next release freeze.
+evidence run and are not a reproducible-build promise. At the time of the first
+slice, the tracked `tests/selfhost/RESULTS.*` and `tests/selfhost/corpus/RESULTS.*`
+revision/hash records had not been rewritten by that slice; the clean-tree re-anchor
+was completed for the 0.6.0 release set (canonical 447/447 at `ab1bddb`, `RESULTS`
+`8c9c584`; full-language corpus 340/340 at `97067b4`, `RESULTS` `c9c4770`; workspace
+bridge 16/16 at `8c9c584`, `RESULTS` `97067b4`); see §11C.
 
 **Declared limits of the first R6.6 slice (the continuation in §11C removes
 some of these):** `COH-ORPHAN` is not emitted by this single-module slice;
@@ -616,7 +618,7 @@ declaration-level R6.6 diagnostics are approximate (impl span for missing
 methods/impl bounds; call position for bound failures). The stage0 Rust checker
 remains the oracle; no full V1 self-hosting or full checker claim is made.
 
-## 11C. R6.6 continuation slice: multi-module orphan/coherence, impl bodies, generic nominal types (working record, 2 January 2027)
+## 11C. R6.6 continuation slice: multi-module orphan/coherence, impl bodies, generic nominal types (published in THEMIS-SELFHOST-001 0.7.0, 2 January 2027)
 
 **Scope landed (continuation after v0.5.0):** hooks in
 `selfhost/src/50_checker.themis` and
@@ -659,9 +661,11 @@ negatives). Results:
 - selfhost stage1 checker: **81/81** (5 built and ran, 11 check-only) —
   `RESULTS-selfhost.{json,md}`; stage2 fixed-point checker: **81/81** (5 built and
   ran, 11 check-only; `--no-write`);
-- full-language corpus: **340/340** checks; canonical all-suite run: **447/447**
-  checks (105 SB-0.1 + 340 corpus + 1 generator + 1 gate) with
-  `--memory-limit 3072 --jobs 2` (both re-run with `--no-write`);
+- full-language corpus: **340/340** checks (clean at `97067b4`, `RESULTS` committed
+  `c9c4770`); canonical all-suite run: **447/447** checks (105 SB-0.1 + 340 corpus +
+  1 generator + 1 gate) with `--memory-limit 3072 --jobs 2` (clean at `ab1bddb`,
+  `RESULTS` committed `8c9c584`); workspace bridge **16/16** (clean at `8c9c584`,
+  `RESULTS` committed `97067b4`);
 - Option A `scripts/build_selfhost.py --check`: ok, 7 fragments, 385,620 bytes,
   sha256 `368c66d81238aa7850672370659d8fcab7859246c78ab171ece3cf1cade7f45a`;
 - stage1==stage2 TIR byte-identical: `4b6c87a6b02f1309f148966a378d87236eeacebe3e45c84b7742cafdf315dd7f`
@@ -672,9 +676,10 @@ negatives). Results:
 
 Binaries are generated bootstrap artifacts (not committed); hashes identify the
 evidence run and are not a reproducible-build promise. The tracked
-`tests/selfhost/RESULTS.*` and `tests/selfhost/corpus/RESULTS.*` revision/hash
-records were not rewritten by this slice (outside its write scope); a clean-tree
-re-anchor is required at the next release freeze.
+`tests/selfhost/RESULTS.*`, `tests/selfhost/corpus/RESULTS.*` and
+`tests/selfhost/workspace/RESULTS.*` records were refreshed on clean trees and contain
+the clean evidence above; the typecheck corpus `RESULTS*.json/md` records are committed
+with the continuation slice at `79a8e95`.
 
 **Declared limits of the continuation:** `COH-GEN-OVERLAP` is a stage0
 generation-coherence API check never emitted by single-source `themis-check`
