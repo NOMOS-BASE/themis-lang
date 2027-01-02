@@ -557,3 +557,19 @@ Recorded result:
 - Real `option-a --compile-only` with S17 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
 - Driver/emitter untouched at S17/S18: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S17 changes only the Option A compiler source; S18 is docs-only.
 - Remaining before C1: isolate the next function-size failure after fid171; measure `emit16k_cd`/`emit_big_cd` sizes; bump-heap record allocation; string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+
+## 25. 0bf8a39 Option A S19 2 MiB wide-image layout code slice (not C1/C2/C3 evidence)
+
+Commands: same S19 pattern (`run_option_a_s11_test.py`, S2-S8 runners, audit 8 S11 positive targets, C0' audit, `compile S`, compile-only manifests, full option-a). No wide target exists yet, so no wide-layout audit is possible.
+
+Recorded result:
+
+- C0' at S19: **1,163,696 B**, SHA-256 `4bad33c044a5a03b894ced1242ddd1315a1889789409a5f91f06468b1a8bea1a`; source S 121,194 B / 2,179 lines / 268 functions. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- S19 implements the 2 MiB wide-image layout: widestride = `ext and count>250`; stride 7168 / max 280; H=2,007,056; helper/pool bases parameterized (narrow 980,992; wide 2,007,056; pool = helper + 2048); g_string_code/g_concat_go/g_ext_bl/g_attach_helper updated; new `emit_image_wide` (2 MiB `__TEXT`; `__LINKEDIT` vmaddr 4,297,064,448 fileoff 2,097,152 filesize 32,768; codesig dataoff 2,097,152 datasize 32,768; CodeDirectory 16,483; SuperBlob 16,503; signature 32,768; 512 SHA pages; target 2,129,920 B); g_out.wide + driver_main selection.
+- Non-widestride paths are byte-identical: S11-runner targets under S19 C0' match S17 (argv_fs `33176c61...`, ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`, call_record_arg `60fc232b...`). S2-S8 suites re-run green (5/17/23/16/18/21/20); S11 runner 14/14; independent audit of 8 S11 positive targets: **8/8 PASS**, 0 source findings, Tier A0, tamper killed (`-9`). No S19 target suite and no wide target emitted yet.
+- `C0' compile S` exits **1 cleanly with no artifact** (~2.2 s); the next blocker after adding the wide layout is unmeasured (batch marker needs a rerun). `neg_unsupported` exits 1 with no artifact; compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S19 C0': hello_write/text_concat manifest PASS (C1 `0b9da892...`/`23c75066...`), call_record_arg manifest PASS (C1 `60fc232b...`), argv_fs manifest PASS (C1 `33176c61...`); C0' apps audit PASS with expected exits/stdout; no C2/C3. Full `option-a` with hello_write source: C1 strict audit PASS, then C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`.
+- Driver/emitter untouched at S19: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S19 changes only the Option A compiler source.
+- Remaining before C1: rerun the batch marker after the wide layout, isolate the next blocker (function-size or construct), emit and audit a wide target; bump-heap record allocation and string escapes remain; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
