@@ -1,5 +1,8 @@
 site_name: Themis Lang
 site_url: https://themislang.dev/
+# Search is provided by Cloudflare AI Search in the header; the built-in
+# MkDocs search plugin is disabled so there is a single search UI.
+plugins: []
 docs_dir: _site_src
 
 theme:

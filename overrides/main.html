@@ -4,11 +4,90 @@
   Cloudflare AI Search widgets backed by the public endpoint
   https://ai.themislang.dev/ (see AI Search > Settings > Public Endpoint).
 
-  - search-modal-snippet opens with Ctrl/Cmd+K and searches the indexed site.
+  - The header search bar (overrides/partials/header.html) opens
+    search-modal-snippet. Ctrl/Cmd+K, F, S and / do the same.
   - chat-bubble-snippet answers questions from the indexed site content.
-
-  Material's built-in offline search (F, S, /) stays enabled.
 #}
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    /* AI Search trigger replacing Material's header search bar. */
+    .md-header__ai-search {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .ai-search-trigger {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      width: 11.7rem;
+      height: 1.8rem;
+      margin: 0.2rem 0;
+      padding: 0 0.5rem 0 0.65rem;
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--md-primary-bg-color, #fff);
+      cursor: pointer;
+      background-color: rgba(0, 0, 0, 0.26);
+      border: 0;
+      border-radius: 0.1rem;
+      transition: background-color 0.25s;
+    }
+    .ai-search-trigger:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+    .ai-search-trigger:focus-visible {
+      outline: 2px solid var(--md-accent-fg-color, #4051b5);
+      outline-offset: 1px;
+    }
+    .ai-search-trigger .md-search__icon {
+      position: static;
+      flex: 0 0 auto;
+      width: 1.2rem;
+      height: 1.2rem;
+      color: var(--md-primary-bg-color, #fff);
+      cursor: pointer;
+    }
+    .ai-search-trigger__label {
+      flex: 1 1 auto;
+      overflow: hidden;
+      font-size: 0.8rem;
+      line-height: 1.2;
+      color: var(--md-primary-bg-color--light, rgba(255, 255, 255, 0.7));
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ai-search-trigger__kbd {
+      flex: 0 0 auto;
+      padding: 0.05rem 0.3rem;
+      font-family: inherit;
+      font-size: 0.55rem;
+      line-height: 1.4;
+      color: var(--md-primary-bg-color--light, rgba(255, 255, 255, 0.7));
+      background-color: rgba(255, 255, 255, 0.12);
+      border: 0.05rem solid rgba(255, 255, 255, 0.18);
+      border-radius: 0.1rem;
+    }
+    .md-header .ai-search-trigger__mobile {
+      display: none;
+    }
+    @media screen and (max-width: 59.984375em) {
+      .ai-search-trigger {
+        display: none;
+      }
+      .md-header .ai-search-trigger__mobile {
+        display: block;
+      }
+    }
+    @media print {
+      .md-header__ai-search {
+        display: none;
+      }
+    }
+  </style>
+{% endblock %}
 {% block scripts %}
   {{ super() }}
   <script type="module"
@@ -25,4 +104,43 @@
     theme="light"
     style="--search-snippet-primary-color: #4051b5;"
   ></chat-bubble-snippet>
+  <script>
+    (() => {
+      const openSearch = async () => {
+        await customElements.whenDefined("search-modal-snippet");
+        const modal = document.querySelector("search-modal-snippet");
+        if (modal && typeof modal.open === "function") modal.open();
+      };
+
+      // Header search bar on desktop and search icon on mobile.
+      document.addEventListener(
+        "click",
+        (event) => {
+          const trigger = event.target.closest?.("[data-ai-search-trigger]");
+          if (!trigger) return;
+          event.preventDefault();
+          openSearch();
+        },
+        true
+      );
+
+      // Material's former global search shortcuts now open AI Search.
+      // Ignore typing inside page inputs, chat and the search modal itself.
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+          const focused = document.activeElement;
+          const active = (focused && focused.shadowRoot && focused.shadowRoot.activeElement) || focused;
+          if (active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+          if (event.key === "f" || event.key === "s" || event.key === "/") {
+            event.preventDefault();
+            event.stopPropagation();
+            openSearch();
+          }
+        },
+        true
+      );
+    })();
+  </script>
 {% endblock %}
