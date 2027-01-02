@@ -441,7 +441,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
   record g_scanres { pool: Text, ptab: Text, count: Int, next: Int }
   record g_dec { ok: Bool, text: Text }
   record g_ctx { stride: Int, big: Bool, pool: Text, ptab: Text, rtab: Text, sigtab: Text, ext: Bool, helper: Int }
-  record g_out { code: Text, pool: Text, big: Bool, wide: Bool }
+  record g_out { code: Text, pool: Text, big: Bool, wide: Bool, stack: Int }
 
   fn g_byte (t: Text, i: Int) -> Int effects none do
     ret match text_byte_at(t, i) { some(b) -> b, none -> 0 sub 1 }
@@ -1262,7 +1262,7 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       ret if p ge n then "" else c2(sha_digest(sha_range(head, p mul 4096, 4096, heap), heap), g_pages(head, p add 1, n, heap), heap)
     end
   end
-  fn emit_image_wide (code: Text, pool: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+  fn emit_image_wide (code: Text, pool: Text, stack: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       let code_size: Int = text_len(code)
       let pool_len: Int = text_len(pool)
@@ -1284,7 +1284,10 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let buildver: Text = c4(u32le(50, heap), u32le(24, heap), u32le(1, heap), c2(u32le(917504, heap), u32le(917504, heap), heap), heap)
       let buildver2: Text = c2(buildver, u32le(0, heap), heap)
       let dylinker: Text = c4(u32le(14, heap), u32le(32, heap), u32le(12, heap), c2(c2("/usr/lib/dyld", z1(heap), heap), zeros(6, heap), heap), heap)
-      let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(0, heap), heap)
+      // S38: LC_MAIN.stacksize is 0 for ordinary targets (default 8 MiB main
+      // thread stack) and 128 MiB for wide rt_output_* targets (out and wide,
+      // i.e. the rich compiler/CLI class); see g_compile_source.
+      let lcmain: Text = c4(u32le(2147483688, heap), u32le(24, heap), u64le(1024, heap), u64le(stack, heap), heap)
       let linkedit: Text = seg("__LINKEDIT", { vmaddr: 4294967296 add text_size, vmsize: sig_size, fileoff: text_size, filesize: sig_size }, 1, 1, 0, heap)
       let codesig: Text = c4(u32le(29, heap), u32le(16, heap), u32le(text_size, heap), u32le(sig_size, heap), heap)
       let cmds: Text = c2(c2(c2(c2(c2(c2(c2(pagezero, textseg, heap), buildver2, heap), dylinker, heap), lcmain, heap), linkedit, heap), codesig, heap), "", heap)
@@ -2446,7 +2449,16 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let raw: Text = if okcodes then c2(startup, funcs, heap) else ""
       let withhelp: Text = if big and (text_len(raw) gt 0) then g_attach_helper(raw, ext, hbase, out, heap) else raw
       let okall: Bool = (st.count ge 0) and (text_len(withhelp) gt 0) and okcodes
-      ret if okall then { code: withhelp, pool: st.pool, big: big, wide: widestride } else { code: "", pool: "", big: big, wide: widestride }
+      // S38 generic stack fix: out+wide targets (the rich compiler wrapper,
+      // rt_output_* sinks with >250 functions) ask dyld for a 128 MiB
+      // main-thread stack via LC_MAIN.stacksize. The rich launcher runs the
+      // same recursive-descent compiler on a 128 MiB worker stack; on the
+      // 405 KiB self-source the default 8 MiB main stack exhausts at ~27k
+      // frames in ck_line. Non-out+wide targets keep stacksize 0 and emit
+      // byte-identical images (all S31-S37 fixture pins, including the
+      // big-narrow output_sink fixture, are unchanged).
+      let stackv: Int = if out and widestride then 134217728 else 0
+      ret if okall then { code: withhelp, pool: st.pool, big: big, wide: widestride, stack: stackv } else { code: "", pool: "", big: big, wide: widestride, stack: stackv }
     end
   end
   fn oa_pow2_step (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
@@ -2478,8 +2490,8 @@ module option_a_compiler id "option_a.compiler" generation 1 aliasing tree_borro
       let ibuf: Text = oa_pow2_text(20, heap)
       let inlen: Int = rt_read_file(a2, ibuf)
       let input: Text = oa_text_from(ibuf, inlen, heap)
-      let out: g_out = if okargs and (inlen gt 0) then g_compile_source(input, heap) else { code: "", pool: "", big: false, wide: false }
-      let img: Text = if text_len(out.code) gt 0 then (if out.wide then emit_image_wide(out.code, out.pool, heap) else if out.big then emit_image_big(out.code, out.pool, heap) else emit_image16k(out.code, heap)) else ""
+      let out: g_out = if okargs and (inlen gt 0) then g_compile_source(input, heap) else { code: "", pool: "", big: false, wide: false, stack: 0 }
+      let img: Text = if text_len(out.code) gt 0 then (if out.wide then emit_image_wide(out.code, out.pool, out.stack, heap) else if out.big then emit_image_big(out.code, out.pool, heap) else emit_image16k(out.code, heap)) else ""
       let n: Int = if okargs and (text_len(img) gt 0) then rt_write_file(a4, img) else 0
       ret if okargs and (inlen gt 0) and (text_len(img) gt 0) and (n eq text_len(img)) then 0 else 1
     end

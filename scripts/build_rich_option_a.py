@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Assemble the rich self-hosted compiler for Option A (S37).
+"""Assemble the rich self-hosted compiler for Option A (S38).
 
 This is a deterministic *assembler*, not a source rewrite: it reads the
 unmodified rich compiler `selfhost/compiler.themis` (read-only; its bytes and
@@ -19,7 +19,7 @@ Why a wrapper is needed:
   has none of them (it only declares `rt_output_*` stubs). The generated
   wrapper therefore calls the four `rt_*` entry helpers.
 
-S37 wrapper / CLI (five generated A-0 functions: `s37_pow2_step`,
+S38 wrapper / CLI (five generated A-0 functions: `s37_pow2_step`,
 `s37_pow2_text`, `s37_text_from`, `s37_emit_stream`, `themis_main`; 865
 declarations total, still inside the 641..900 tier, 15,007,744 B target):
 
@@ -29,7 +29,9 @@ declarations total, still inside the 641..900 tier, 15,007,744 B target):
       (`<out>.s37rel`, `.s37decl`, `.s37func`, `.s37checks`) are opened with
       `rt_output_open_path_raw`, closed with `rt_output_close_raw`, then
       concatenated in canonical order (rel, decl, func, checks) into `<out>`
-      with `rt_read_file` + `rt_output_append_raw`, and removed with
+      with `rt_read_file` + `rt_output_append_raw` (each stream copied through
+      a 32 MiB buffer, `s37_pow2_text(25)`; S38 raises this from S37's 1 MiB
+      so the full self-source TIR stream fits), and removed with
       `rt_output_unlink_raw`. `out_span` is 0, so the rich compiler emits no
       span sidecar. On a rich `ERROR: ...` result the wrapper writes the text
       to fd 2, leaves an existing `<out>` untouched, removes the temp files
@@ -45,16 +47,25 @@ when the source calls `rt_output_*` (S37 S: open at helper+1024+388, append at
 S36 target bytes). The rich source itself is unchanged; only this wrapper is
 generated.
 
-Limits (honest, S37): the source and each stream are limited to 1 MiB buffers
-(`s37_pow2_text(20)`); argparse paths to 1023 bytes and open/unlink paths to
-255 bytes (the runtime helpers copy the path to a stack NUL-terminated
-buffer). The span sidecar is not produced (`out_span=0`). `compile_program`
-still does not reject every type error (e.g. TYP-RETURN-MISMATCH is accepted
-and TIR is emitted; `check_program` reports it), and `check_program` crashes
-on SYN syntax-error diagnostics (pre-existing rich front-end issue, not
-fixed here). TIR production here is the rich front end only: the TIR backend
-is still stage0/LLVM, exports are internal, full V1/imports/stdlib and
-R7/R8 remain pending; `release_evidence` stays false.
+Limits (honest, S38): the input source is limited to a 1 MiB buffer
+(`s37_pow2_text(20)`) and each TIR stream to a 32 MiB copy buffer
+(`s37_pow2_text(25)`; the 405 KiB self-source emits ~26.4 MiB total with a
+~26.3 MiB functions stream, which fits); argv paths to 1023 bytes and
+open/unlink paths to 255 bytes (the runtime helpers copy the path to a stack
+NUL-terminated buffer). The span sidecar is not produced (`out_span=0`), and
+concatenation is still not an atomic rename (a copy failure can leave a
+partial `<out>` and exits 1). `compile_program` still does not reject type
+errors (e.g. TYP-RETURN-MISMATCH is accepted and TIR is emitted; `check_program`
+reports it; stage0 `themis-lower`/`themis-build` run the full checker before
+lowering) because compile mirrors the rich launcher's compile_program
+contract. S38 lands the rich-source checker-safety Patch A (`ck_stmts`
+progress guard, `ck_string` unterminated-string advance, `ck_atom` unknown
+token diagnostic, `ck_let` missing-`=` diagnostic), so `check_program` is
+clean on malformed input; `coverage.obligations` rich semantics are unchanged
+(known parity gap vs stage0 for effect-bearing modules). TIR production here
+is the rich front end only: the TIR backend is still stage0/LLVM, exports are
+internal, full V1/imports/stdlib and R7/R8 remain pending; `release_evidence`
+stays false.
 
 This script never modifies `selfhost/compiler.themis` or any `selfhost/src`
 fragment. It is deterministic: same rich source + same wrapper => identical
@@ -64,7 +75,8 @@ repository (`/tmp/themis-option-a-rich/rich-selfhost.themis`) so no generated
 
 Limits: this only prepares and statically checks the assembled source. It
 does not compile it; compile/audit/smoke evidence is recorded by
-`tests/selfcontained/run_option_a_s37_guarded.py`.
+`tests/selfcontained/run_option_a_s38_guarded.py` (S37's runner remains the
+historical S37 record).
 """
 
 from __future__ import annotations
@@ -81,13 +93,17 @@ RICH_SOURCE_REL = "selfhost/compiler.themis"
 DEFAULT_OUT = "/tmp/themis-option-a-rich/rich-selfhost.themis"
 DEFAULT_REPORT = "/tmp/themis-option-a-rich/assembled.json"
 
-# Pinned unmodified rich compiler source (the same bytes the gap analysis
-# profiled: 404,716 B / 6,242 lines / 860 function declarations = 858 fn + 2
-# export version 1 fn).
+# Pinned rich compiler source. S38 lands the approved checker-safety Patch A
+# in `selfhost/src/50_checker.themis` (ck_stmts progress guard, ck_string
+# unterminated-string advance, ck_atom unknown-token diagnostic, ck_let
+# missing-`=` diagnostic); `scripts/build_selfhost.py` regenerates the
+# aggregate to 406,185 B / 6,257 lines / 860 function declarations (858 fn +
+# 2 export version 1 fn), SHA-256 c2f1f595.... The pre-Patch-A aggregate was
+# 404,716 B / 6,242 lines, SHA-256 145363b0....
 RICH_SOURCE = {
-    "bytes": 404716,
-    "sha256": "145363b0ced0c29fcb38fb151df5210c4c61a55d07c4e90a36379bb8c3562346",
-    "lines": 6242,
+    "bytes": 406185,
+    "sha256": "c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679",
+    "lines": 6257,
     "function_declarations": 860,
     "plain_fn": 858,
     "export_fn": 2,
@@ -95,9 +111,10 @@ RICH_SOURCE = {
 RICH_EXPORTS = ["check_program", "compile_program"]
 WRAPPER_FUNCTIONS = ["s37_pow2_step", "s37_pow2_text", "s37_text_from", "s37_emit_stream", "themis_main"]
 EXPECTED_ASSEMBLED_FUNCTIONS = 865
-# S37 wrapper facts (assembled source 409,226 B / 6,315 lines, sha
-# b9e7ee1d...; not pinned here beyond the function count because this script
-# computes them; tests/selfcontained/run_option_a_s37_test.py pins them).
+# S38 wrapper facts are computed here (the assembled source stays 409,231 B /
+# 6,315 lines / 865 declarations; only the stream buffer size changes from
+# s37_pow2_text(20) to s37_pow2_text(25), so the assembled SHA changes).
+# tests/selfcontained/run_option_a_s38_test.py pins them.
 TIER = {
     "name": "641..900",
     "maxf": 900,
@@ -175,7 +192,7 @@ WRAPPER_LINES = [
     "      let closed: Bool = (c1 eq 0) and (c2 eq 0) and (c3 eq 0) and (c4 eq 0)",
     '      let cok: Bool = okh and closed and (res eq "OK")',
     "      let fh: Int = if cok then rt_output_open_path_raw(a4) else 0 sub 1",
-    "      let obuf: Text = s37_pow2_text(20, heap)",
+    "      let obuf: Text = s37_pow2_text(25, heap)",
     "      let e1: Int = if fh ge 0 then s37_emit_stream(p1, fh, obuf, heap) else 1",
     "      let e2: Int = if fh ge 0 then s37_emit_stream(p2, fh, obuf, heap) else 1",
     "      let e3: Int = if fh ge 0 then s37_emit_stream(p3, fh, obuf, heap) else 1",

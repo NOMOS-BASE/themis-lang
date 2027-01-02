@@ -1,0 +1,268 @@
+{
+  "compiler": {
+    "c0_prime": {
+      "bytes": 1478560,
+      "path": "./c0/option-a-compiler",
+      "rebuilt": false,
+      "sha256": "fd56ac70bda1d226f959c858758e9e7d795e3edc1baa3d317ee435e311cfad53"
+    }
+  },
+  "expected_content": {
+    "bytes": 193,
+    "fragments": [
+      "empty (''), appended first and last",
+      "ASCII 'hello s37' + newline u{A}",
+      "A u{0} B u{E9} u{1F600} (NUL + UTF-8)",
+      "u{FF}u{FE}u{0}u{1}u{2}u{7F}u{80} (UTF-8 encoded scalars + control bytes)",
+      "150 x bytes (multi-write block)",
+      "ASCII 'hello s37' + newline again",
+      "'tail'"
+    ],
+    "sha256": "982ab12dcad8bf4e886c0b55e4e80f3faf1bb77618189486a6ef3ce031ecbef0"
+  },
+  "failures": [],
+  "fixture": {
+    "audit": {
+      "artifact_ok": true,
+      "artifact_string_findings": [],
+      "audit_exit": 0,
+      "audit_overall_ok": true,
+      "codesign_status": "pass",
+      "dylibs": [],
+      "errors": [],
+      "geometry": {
+        "code_limit": 1048576,
+        "dataoff": 1048576,
+        "datasize": 16384,
+        "linkedit_fileoff": 1048576,
+        "linkedit_filesize": 16384,
+        "linkedit_vmaddr": 4296015872,
+        "linkedit_vmsize": 16384,
+        "n_code_slots": 256,
+        "own_hashes_valid": true,
+        "text_filesize": 1048576,
+        "text_section_size": 983040,
+        "text_vmsize": 1048576
+      },
+      "geometry_ok": true,
+      "lc_main_stacksize": 0,
+      "load_commands": [
+        "LC_SEGMENT_64",
+        "LC_SEGMENT_64",
+        "LC_BUILD_VERSION",
+        "LC_LOAD_DYLINKER",
+        "LC_MAIN",
+        "LC_SEGMENT_64",
+        "LC_CODE_SIGNATURE"
+      ],
+      "main_stack_ok": true,
+      "ok": true,
+      "sha256": "cf8f15125aba2348a72f6700ccdf9c9d2b125fa2cc3a8fb3f01b29d748ab1d25",
+      "size": 1064960,
+      "source_scan_findings": 0,
+      "source_scan_ok": true,
+      "tamper_exec_returncode": -9,
+      "tamper_status": "pass",
+      "tier_a0_ok": true,
+      "undefined_symbols": []
+    },
+    "compiles": [
+      {
+        "artifact_bytes": 1064960,
+        "artifact_sha256": "cf8f15125aba2348a72f6700ccdf9c9d2b125fa2cc3a8fb3f01b29d748ab1d25",
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 1024MiB --resource-report ./work/compile/compile-first.resources.json ./c0/option-a-compiler compile ./work/compile/output_sink.themis -o ./work/compile/out1.macho",
+        "duration_s": 0.219,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6534889472,
+          "free_percent": 64,
+          "load1": 3.91,
+          "load15": 2.93,
+          "load5": 3.18,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1478.06M  free = 1593.94M  (encrypted)",
+          "swap_used_mb": 1478.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6535364608,
+          "free_percent": 64,
+          "load1": 3.91,
+          "load15": 2.93,
+          "load5": 3.18,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1478.06M  free = 1593.94M  (encrypted)",
+          "swap_used_mb": 1478.06,
+          "total_bytes": 17179869184
+        },
+        "rss_bytes": 18776064,
+        "run": "first",
+        "stop_reasons": []
+      },
+      {
+        "artifact_bytes": 1064960,
+        "artifact_sha256": "cf8f15125aba2348a72f6700ccdf9c9d2b125fa2cc3a8fb3f01b29d748ab1d25",
+        "command": "compiler/target/release/themis-run --memory-preflight refuse --memory-metric rss --memory-limit 1024MiB --resource-report ./work/compile/compile-second.resources.json ./c0/option-a-compiler compile ./work/compile/output_sink.themis -o ./work/compile/out2.macho",
+        "duration_s": 0.21,
+        "exit_status": 0,
+        "host_after": {
+          "available_bytes": 6535069696,
+          "free_percent": 64,
+          "load1": 3.91,
+          "load15": 2.93,
+          "load5": 3.18,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1478.06M  free = 1593.94M  (encrypted)",
+          "swap_used_mb": 1478.06,
+          "total_bytes": 17179869184
+        },
+        "host_before": {
+          "available_bytes": 6534889472,
+          "free_percent": 64,
+          "load1": 3.91,
+          "load15": 2.93,
+          "load5": 3.18,
+          "swap": "vm.swapusage: total = 3072.00M  used = 1478.06M  free = 1593.94M  (encrypted)",
+          "swap_used_mb": 1478.06,
+          "total_bytes": 17179869184
+        },
+        "rss_bytes": 18726912,
+        "run": "second",
+        "stop_reasons": []
+      }
+    ],
+    "deterministic": true,
+    "ok": true,
+    "path": "tests/selfcontained/option_a/output_sink.themis",
+    "runs": [
+      {
+        "argv": [
+          "sink.bin"
+        ],
+        "clean_env": true,
+        "content_hex_tail": "78787878787878787878787878787878787868656c6c6f207333370a7461696c",
+        "content_matches": true,
+        "exit_code": 0,
+        "file_bytes": 193,
+        "file_sha256": "982ab12dcad8bf4e886c0b55e4e80f3faf1bb77618189486a6ef3ce031ecbef0",
+        "name": "good_path",
+        "ok": true,
+        "temp_leftovers": []
+      },
+      {
+        "argv": [
+          "nodir/out.bin"
+        ],
+        "exit_code": 11,
+        "expected_exit": 11,
+        "file_created": false,
+        "name": "bad_path",
+        "ok": true
+      },
+      {
+        "argv": [],
+        "exit_code": 1,
+        "expected_exit": 1,
+        "name": "no_arg",
+        "ok": true
+      }
+    ],
+    "source_copy": "./work/compile/output_sink.themis"
+  },
+  "host_before": {
+    "available_bytes": 6537445376,
+    "free_percent": 64,
+    "load1": 3.91,
+    "load15": 2.93,
+    "load5": 3.18,
+    "swap": "vm.swapusage: total = 3072.00M  used = 1478.06M  free = 1593.94M  (encrypted)",
+    "swap_used_mb": 1478.06,
+    "total_bytes": 17179869184
+  },
+  "notes": [
+    "The output_sink.themis rt_output_* stubs are local ret-0 definitions with the same names as the rich compiler's; the exact 193-byte file proves G routed every call to the runtime helpers.",
+    "S38: output_sink is an out target (13 functions) but not wide, so LC_MAIN.stacksize stays 0 and the target pin cf8f1512... is unchanged from S37; only out+wide targets (the rich compiler/CLI class) request 128 MiB.",
+    "The sinks are emitted into the ext helper block only when the source contains an rt_output_* call; all existing S31-S36 target pins remain byte-identical (e.g. argv_fs 695a235c...).",
+    "rt_output_unlink_raw is an S37 addition beyond the three streaming sinks: the rich CLI wrapper uses it to remove the four temporary stream files after concatenation.",
+    "The fixture's themis_main is split into os37_write / os37_verify / os37_unlink_check helpers because the big narrow A-0 tier has a 2,048-byte slot stride and the original single function exceeded it.",
+    "Bad-handle append/close and append-after-close return nonzero; the bad-path open returns -1 and the fixture exits 11 when argv[1] cannot be opened. Unlink is checked by rt_read_file on the removed path (open would recreate it because O_CREAT)."
+  ],
+  "ok": true,
+  "qualification": "Candidate/experimental A-0 subset evidence only; release_evidence=false; R7/R8 pending. The rich compiler TIR path, SYN-check smoke and full-source compile are validated by run_option_a_s38_guarded.py, not here.",
+  "schema": "themis.option_a_s38_results.v1",
+  "slice": "S37 self-contained rt_output_open_path_raw/append_raw/close_raw (and unlink_raw) sinks in the Option A target runtime; focused output_sink.themis fixture; rich wrapper compile_program TIR path (assembled source; heavy compile in run_option_a_s37_guarded.py)",
+  "static": {
+    "assembler": {
+      "assembled_bytes": 410700,
+      "assembled_export_fn": 2,
+      "assembled_function_declarations": 865,
+      "assembled_lines": 6330,
+      "assembled_plain_fn": 863,
+      "assembled_sha256": "af444311c249febe3a1d29c73abcfa37f02a356ebb30abdb89adcb2e85e20c61",
+      "exit": 0,
+      "expected_target_bytes": 15007744,
+      "ok": true,
+      "out_bytes": 410700,
+      "out_sha256": "af444311c249febe3a1d29c73abcfa37f02a356ebb30abdb89adcb2e85e20c61",
+      "rich_source_unchanged": true,
+      "rt_references": {
+        "rt_argc": 1,
+        "rt_argv_into": 4,
+        "rt_output_append_raw": 7,
+        "rt_output_close_raw": 6,
+        "rt_output_open_path_raw": 6,
+        "rt_output_unlink_raw": 4,
+        "rt_read_file": 2,
+        "rt_write_file": 1
+      },
+      "tier": "641..900",
+      "wrapper_bytes": 4515,
+      "wrapper_calls_check_program": true,
+      "wrapper_calls_compile_program": true,
+      "wrapper_cleans_temp": true,
+      "wrapper_concatenates": true,
+      "wrapper_functions": [
+        "s37_pow2_step",
+        "s37_pow2_text",
+        "s37_text_from",
+        "s37_emit_stream",
+        "themis_main"
+      ],
+      "wrapper_mentions_rt": true,
+      "wrapper_streams_four": true
+    },
+    "failures": [],
+    "fixture": {
+      "bytes": 6086,
+      "path": "tests/selfcontained/option_a/output_sink.themis",
+      "sha256": "e0a0a1e32c1101a9bc6372469df7685852793f02d5401cb51832dbfad5c0e0fa"
+    },
+    "forbidden_old_ext_line": [],
+    "markers": {
+      "else if (name eq \"rt_output_open_path_raw\") or (name eq \"rt_output_unlink_raw\") then g_emit(g_emit(x, g_ldr(0, a0, heap), heap), g_ldr8(1, a0, heap), heap) else if name eq \"rt_output_close_raw\" then g_emit(x, g_ldr(0, a0, heap), heap) else if name eq \"rt_output_append_raw\" then": true,
+      "else if name eq \"rt_output_open_path_raw\" then 982404 else if name eq \"rt_output_append_raw\" then 982504 else if name eq \"rt_output_close_raw\" then 982588 else 982604": true,
+      "fn g_attach_helper (raw: Text, ext: Bool, helper: Int, out: Bool, allocator heap: Allocator) -> Text effects memory_mutate do": true,
+      "fn g_out_words (allocator heap: Allocator) -> Text effects memory_mutate do": true,
+      "g_attach_helper(raw, ext, hbase, out, heap)": true,
+      "let ec: Text = if out then c2(g_ext_words(heap), g_out_words(heap), heap) else g_ext_words(heap)": true,
+      "let ext: Bool = (g_find_line(src, \"rt_argc\", 0, heap) ge 0) or (g_find_line(src, \"rt_argv_into\", 0, heap) ge 0) or (g_find_line(src, \"rt_read_file\", 0, heap) ge 0) or (g_find_line(src, \"rt_write_file\", 0, heap) ge 0) or out": true,
+      "let need: Int = if (name eq \"rt_argc\") or (name eq \"rt_output_open_path_raw\") or (name eq \"rt_output_close_raw\") or (name eq \"rt_output_unlink_raw\") then 1 else 2": true,
+      "let out: Bool = (g_find_line(src, \"rt_output_open_path_raw(\", 0, heap) ge 0) or (g_find_line(src, \"rt_output_append_raw(\", 0, heap) ge 0) or (g_find_line(src, \"rt_output_close_raw(\", 0, heap) ge 0) or (g_find_line(src, \"rt_output_unlink_raw(\", 0, heap) ge 0)": true,
+      "or (name eq \"rt_output_open_path_raw\") or (name eq \"rt_output_append_raw\") or (name eq \"rt_output_close_raw\") or (name eq \"rt_output_unlink_raw\") then g_call_ext(x, name, heap)": true
+    },
+    "ok": true,
+    "rich_source": {
+      "bytes": 406185,
+      "export_fn": 2,
+      "function_declarations": 860,
+      "lines": 6257,
+      "path": "selfhost/compiler.themis",
+      "sha256": "c2f1f5955a825f0fca28fe049a5a714d69456a64199ae5397a272402ab23c679"
+    },
+    "source": {
+      "bytes": 149358,
+      "functions": 280,
+      "lines": 2502,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "ff7b8701a0a263abb8b248a502cfa514656b918c17e6f16ac2ca67e13f47b276"
+    }
+  },
+  "stop_reasons": []
+}

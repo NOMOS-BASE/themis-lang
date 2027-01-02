@@ -1,8 +1,55 @@
-# Option A probes and C1 subset compiler slices (S1-S36)
+# Option A probes and C1 subset compiler slices (S1-S38)
 
 See [`../OPTION-A.md`](../OPTION-A.md) for the plan and current status.
 
-**Current status (S37 candidate/experimental):** the Option A C1 **subset**
+**Current status (S38 candidate/experimental):** the Option A C1 **subset**
+compiler is a candidate/experimental artifact; `release_evidence` is **false**.
+S38 lands the approved rich-source checker-safety **Patch A**
+(`selfhost/src/50_checker.themis`: `ck_stmts` progress guard, `ck_string`
+unterminated-string diagnostic + advance past line, `ck_atom` unknown-token
+diagnostic + advance 1, `ck_let` missing-`=` diagnostic; aggregate `406,185 B
+/ 6,257 lines / 860 declarations`, sha `c2f1f595...`). `check_program` is now
+clean on malformed input: `examples/invalid.themis` -> 469 B JSON
+`SYN-EXPECTED-TOKEN`, `neg_string_unterminated.themis` -> 518 B
+`SYN-UNTERMINATED-STRING`, `ret @` -> 513 B `SYN-DISALLOWED-TOKEN` (exit 0,
+no SIGSEGV, no temps); `compile` still exits 1 with `ERROR: SYN`, no output.
+Valid-module TIR is byte-identical to S37 for all nine TIR cases. Option A S
+adds `LC_MAIN.stacksize = 128 MiB` for **out+wide** targets (`g_out.stack`;
+`emit_image_wide` 4th word; C1/C2/C3 and the rich target; non-out+wide targets
+byte-identical, including the S37 `output_sink` target `cf8f1512...` with
+stacksize 0), and the wrapper copies each TIR stream through a 32 MiB buffer
+(`s37_pow2_text(25)`; source input still 1 MiB). **Key result:** the new rich
+target (`15,007,744 B`, sha `33084585...`, LC_MAIN stacksize 128 MiB) compiles
+the recorded R6.7 rich source (`404,716 B`, sha `145363b0...`, from `48176bf9`)
+to **26,397,790 B** TIR sha
+`aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` = the
+recorded stage1==stage2 fixed-point TIR digest (22.567 s / 2,198,732,800 B;
+`tir-check` digest `df354ce4...`); the patched S38 source compiles to
+26,433,726 B sha `52484409...` (22.535 s / 2,203,107,328 B; digest
+`227ced8d...`). **Pins:** S `149,358 B / 2,502 lines / 280 functions`
+`ff7b8701...`; C0' `1,478,560 B` `fd56ac70...`; C1 = C2 = C3 `4,767,744 B`
+`be2d7e7a...`; rich source `406,185 B` `c2f1f595...`; assembled rich source
+`410,700 B` `af444311...`; rich target `15,007,744 B` `33084585...`; fixture
+target `1,064,960 B` `cf8f1512...` (unchanged). **Contract:** compile mirrors
+rich `compile_program` (syntax -> TIR, no typecheck): `TYP-RETURN-MISMATCH` is
+accepted by compile and reported by check, while stage0
+`themis-lower`/`themis-build` run the V1 typechecker and reject it; compile is
+deliberately not gated on check because R6 has false positives on
+stage0-accepted modules (text_concat). Rich `coverage.obligations` semantics
+are unchanged (text_concat/hello_write normalized; Patch B not landed);
+records_simple is stage0-rejected (shape/order only). **Stale selfhost
+records:** records keyed to the pre-Patch-A aggregate `145363b0...` (README /
+RESULTS fixed-point TIR/object/span digests, 447/447 canonical, 340/340 corpus)
+are stale pending re-record; the new self-compile TIR digest is 26,433,726 B
+sha `52484409...`. **Not claimed / remaining:** TIR backend still stage0/LLVM;
+compile/check pipeline parity; coverage.obligations conformance; exports stay
+internal; full V1/imports/stdlib; wrapper source <= 1 MiB / streams <= 32 MiB;
+`out_span=0`, no atomic rename; R7/R8 pending; no 0.9.0 release docs or gap
+doc rewritten. Details: `../OPTION-A.md` section 42,
+`OPTION-A-S38-RESULTS.json`, `OPTION-A-S38-GUARDED-RESULTS.json`,
+`OPTION-A-S38-REVALIDATION.json`.
+
+**Previous status (S37 candidate/experimental - history; pins hash the old S):** the Option A C1 **subset**
 compiler is a candidate/experimental artifact; `release_evidence` is **false**.
 S37 implements real self-contained output sinks in the Option A target runtime
 and the rich `compile_program` TIR path. New target runtime builtins
@@ -1669,3 +1716,96 @@ hbase 8,912,912 for fid271 wide. No C1/C2/C3 claim.
   export table/dispatch ABI; full V1/imports/stdlib; streaming/larger buffers
   and span sidecar; R7/R8 pending; `release_evidence=false`; candidate/
   experimental subset only; no 0.9.0 release docs or gap doc rewritten.
+
+## S38: checker-safety Patch A, out+wide 128 MiB LC_MAIN stack, 32 MiB wrapper stream buffer, full-source TIR match (candidate; not release evidence)
+
+- **Scope.** Safe continuation after S37 (`48176bf9`); `release_evidence`
+  remains false. S changes (280 functions, no tier/geometry/ABI/reserve/
+  language change): `g_out` gains `stack: Int`; `emit_image_wide` takes
+  `stack` and writes it as the LC_MAIN 4th word; `g_compile_source` sets
+  `stackv = if out and widestride then 134217728 else 0`; `driver_main`
+  passes `out.stack` and constructs `g_out` with `stack: 0`. S is `149,358 B /
+  2,502 lines / 280 functions`, sha
+  `ff7b8701a0a263abb8b248a502cfa514656b918c17e6f16ac2ca67e13f47b276`; C0'
+  `1,478,560 B`, sha
+  `fd56ac70bda1d226f959c858758e9e7d795e3edc1baa3d317ee435e311cfad53`;
+  C1 = C2 = C3 `4,767,744 B`, sha
+  `be2d7e7aff0b0c35a9f377eeeaa1ffd73a62dff72eced6a3923edda13fadcc87`.
+- **SYN SIGSEGV root cause and Patch A.** The S37 rich target on
+  `examples/invalid.themis` (2048 MiB guard): child signal 11, 50 ms, 6.8 MB
+  RSS; crash report `rich-compiler.macho-2027-01-02-203157.ips`:
+  EXC_BAD_ACCESS / KERN_PROTECTION_FAILURE at the stack guard, stack 8 MiB,
+  `recursionInfoArray depth=9003`, keyFrame `0xb0899c` = `ck_stmts`, chain
+  `check_program -> ck66_check_all -> ... -> ck_check_fn_ctx -> ck_stmts
+  (x9003) -> ck_stmt_assign_or_expr -> ck_expr -> ... -> is_space_b`. It is
+  infinite recursion: on `let a Int = 1`, `ck_expect('=')` leaves the position
+  at `Int`; at `=` `ck_atom` returns `"?"` at the same position and `ck_stmts`
+  recurses unchanged. On `neg_string_unterminated.themis`, `ck_string` sets
+  pos to `str_end add 1 = 0` (rewind to byte 0), re-scanning the header to the
+  same line forever. Approved Patch A (`selfhost/src/50_checker.themis`,
+  113,621 B sha `80c96fab...`; aggregate `406,185 B / 6,257 lines / 860
+  declarations`, sha `c2f1f595...`): `ck_stmts` progress guard (+
+  `SYN-UNEXPECTED-TOKEN`, advance 1), `ck_string` unterminated ->
+  `SYN-UNTERMINATED-STRING` + advance past line, `ck_atom` unknown token ->
+  `SYN-DISALLOWED-TOKEN` (`@`) or `SYN-EXPECTED-EXPR` + advance 1, `ck_let`
+  missing `=` -> `SYN-EXPECTED-TOKEN`. No new functions; valid-module TIR
+  byte-identical to S37 for all nine TIR outputs.
+- **SYN smoke (`OPTION-A-S38-GUARDED-RESULTS.json`).** Clean-env `check`:
+  `examples/invalid.themis` -> 469 B JSON `ok:false`
+  `diagnostic_codes:["SYN-EXPECTED-TOKEN"]`; `neg_string_unterminated.themis`
+  -> 518 B `["SYN-UNTERMINATED-STRING"]`; generated `ret @` -> 513 B
+  `["SYN-DISALLOWED-TOKEN"]`; all exit 0, 32,768 B RSS, no SIGSEGV, no temps.
+  `compile` on all three: exit 1, `ERROR: SYN: ...`, no output, no temps.
+- **Full-source stack limit and Option A-side fix.** The rich launcher uses a
+  128 MiB worker stack; the target `LC_MAIN.stacksize` was 0 (8 MiB). Full
+  compile of `selfhost/compiler.themis` with the S37 rich target crashed at
+  0.93 s / 221 MB RSS; crash report `...-203939.ips`: "Thread stack size
+  exceeded due to excessive recursion", 8 MiB stack, depth 27,210, keyFrame
+  `ck_line` (per-byte recursion). S38 sets LC_MAIN stacksize = 128 MiB for
+  out+wide targets only; all non-out+wide targets keep stacksize 0 and
+  identical bytes (S31-S36 pins and `output_sink` target `cf8f1512...`
+  unchanged). Wrapper stream copy buffer raised from 1 MiB to 32 MiB
+  (`s37_pow2_text(25)`; source input still 1 MiB); wrapper still 5 functions /
+  4,515 B; assembled rich source `410,700 B / 6,330 lines / 865 declarations`
+  sha `af444311...`; rich target `15,007,744 B` sha
+  `33084585b0d2bf959408b60463b7a2c3c6ede7ad2ac8c71281f26914464ed914`
+  (LC_MAIN stacksize 134,217,728; 900-tier geometry; Tier A0 audit clean).
+- **Key S38 result - full-source TIR.** Rich target `compile` under 3072 MiB,
+  clean env: recorded R6.7 source (`git show 48176bf9:selfhost/compiler.themis`,
+  404,716 B sha `145363b0...`) -> **26,397,790 B** sha
+  `aea6d736b43050792df21fbdb1f76f632fcd06c81dc6cc9b7615806858d10bd2` = recorded
+  stage1==stage2 fixed-point TIR digest (exit 0, child 0, 22.567 s, RSS
+  2,198,732,800 B; `tir-check` digest `df354ce4...`); patched S38 source
+  (406,185 B) -> 26,433,726 B sha
+  `524844096f8da46f92d762f7b1abc55e22c3ee58114a2bdeb7cbc58b10e8f63f`
+  (22.535 s, RSS 2,203,107,328 B; `tir-check` digest `227ced8d...`); no temps.
+- **Contract.** compile mirrors rich `compile_program` (syntax -> TIR, no
+  typecheck; TYP-RETURN-MISMATCH accepted, check reports it; stage0
+  `themis-lower`/`themis-build` run the V1 checker and reject it). Option A
+  compile is not gated on `check_program` because R6 has false positives on
+  stage0-accepted modules (text_concat -> `TYP-MISMATCH` expected Int found
+  `<error>`; stage0 `themis-check` ok). Rich `coverage.obligations` semantics
+  are unchanged (Patch B not landed; text_concat/hello_write normalized);
+  records_simple stage0-rejected (shape/order only).
+- **Fixed point, audit, chain, fixture.** C0'->C1 261,505,024 B / 3.608 s;
+  C1->C2 371,376,128 B / 2.812 s; C2->C3 350,109,696 B / 2.794 s; Tier A0
+  audits of C1/C2/C3 clean; chain PASS 26.61 s (40 fixture stage runs, 40 app
+  audits, 83 clean-env checks, hashes match); free 64-64%, swap 1478.06 MB
+  unchanged, load1 2.44-3.59. `run_option_a_s38_test.py` PASS: output_sink
+  target 1,064,960 B sha `cf8f1512...` unchanged, LC_MAIN stacksize 0, Tier A0
+  clean, clean-env runs (193 B, exit 11 bad path, exit 1 no arg).
+- **Revalidation.** With S38 C0'/C1: S31 34/34, S32 16/16, S33a 8/8, S33b
+  9/9, S34 6/6, S35 8/8; every existing target pin byte-identical; negative
+  901 exit 1, no artifact.
+- **Stale selfhost records.** Patch A changes the rich source from `404,716 B /
+  6,242 lines` `145363b0...` to `406,185 B / 6,257 lines` `c2f1f595...`;
+  selfhost README/RESULTS fixed-point TIR (`aea6d736...`), object
+  (`581d83e0...`), span sidecar (`e356442d...`), aggregate and 447/447,
+  340/340 working records are stale pending re-record (not claimed current).
+  The recorded `aea6d736...` is still reproduced by compiling the recorded
+  pre-Patch-A source; the patched self-compile TIR is 26,433,726 B
+  `52484409...`.
+- **Remaining.** TIR backend stage0/LLVM; compile/check pipeline parity;
+  coverage.obligations conformance; exports internal; full V1/imports/stdlib;
+  wrapper source <= 1 MiB / streams <= 32 MiB; `out_span=0`, no atomic rename;
+  R7/R8 pending; `release_evidence=false`.

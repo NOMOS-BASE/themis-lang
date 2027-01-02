@@ -1,0 +1,95 @@
+{
+  "fail_closed_boundary": {
+    "901_functions": "exit 1, no artifact, 32,768 B RSS in every runner"
+  },
+  "host": {
+    "free_percent": "63-64",
+    "load1_range": "2.81-3.46",
+    "swap_unchanged": true,
+    "swap_used_mb": 1478.06
+  },
+  "method": "Each runner was invoked serially in the S38 evidence session after host preflight (free% >= 55, swap <= 2000 MB, load1 <= 4.0, available >= limit + max(512 MiB, limit/4)), with the S38 C0' / C1. Work directories were scratch dirs recorded as ./work/<name> placeholders; --compiler is the S38 C1 built by run_option_a_s38_guarded.py (be2d7e7a...). S31/S32 used the S38 C0' rebuilt from S (1478560 B, fd56ac70...). No --write-results was passed, so historical result files are untouched.",
+  "notes": [
+    "S38 S change: g_out.stack; emit_image_wide writes LC_MAIN.stacksize = 128 MiB only when out and widestride (C1/C2/C3 and the rich target); every other target keeps the 4th word 0.",
+    "S31/S32 used the S38 C0' fd56ac70...; S33a/S33b/S34/S35 ran against the S38 C1 be2d7e7a...",
+    "No existing target pin changed: argv_fs 695a235c..., tier probes 300..512, 513..640, 641..900, output_sink cf8f1512... all byte-identical.",
+    "The 901 negative exits 1 with no artifact and 32,768 B RSS in S33a/S33b/S34/S35."
+  ],
+  "ok": true,
+  "pins": {
+    "c0_prime": {
+      "bytes": 1478560,
+      "sha256": "fd56ac70bda1d226f959c858758e9e7d795e3edc1baa3d317ee435e311cfad53"
+    },
+    "c1": {
+      "bytes": 4767744,
+      "sha256": "be2d7e7aff0b0c35a9f377eeeaa1ffd73a62dff72eced6a3923edda13fadcc87"
+    },
+    "source": {
+      "bytes": 149358,
+      "functions": 280,
+      "lines": 2502,
+      "path": "selfhost/selfcontained/option_a/compiler.themis",
+      "sha256": "ff7b8701a0a263abb8b248a502cfa514656b918c17e6f16ac2ca67e13f47b276"
+    }
+  },
+  "qualification": "Candidate/experimental subset evidence only; release_evidence=false; R7/R8 pending. These re-runs establish that the S38 out+wide-only LC_MAIN stacksize (128 MiB) and 32 MiB wrapper stream buffer are output-preserving for all existing probe/fixture targets: no existing target pin changed. S36/S37 runner pins hash the old S/rich source/assembled/rich target and are historical; the rich compile, TIR parity, SYN checks, full-source TIR and fixed point/audits/chain are re-established by run_option_a_s38_guarded.py (OPTION-A-S38-GUARDED-RESULTS.json) and run_option_a_s38_test.py (OPTION-A-S38-RESULTS.json).",
+  "runs": [
+    {
+      "cases": 34,
+      "command": "python3 tests/selfcontained/run_option_a_s31_test.py --c0 ./work/c0/option-a-compiler --work-dir ./work/s31",
+      "compiler": "S38 C0' fd56ac70... (built from S38 S)",
+      "failures": 0,
+      "notes": "fixture pins unchanged, including argv_fs 695a235c... (ext=true, no rt_output_* call -> out=false -> stacksize 0 and identical bytes); ret42, hello_write, text_concat, call_record_arg, string_escapes, backslash_literal, unicode_escapes, big_fn, many_fns and negatives unchanged",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s31_test.py"
+    },
+    {
+      "cases": 16,
+      "command": "python3 tests/selfcontained/run_option_a_s32_test.py --c0 ./work/c0/option-a-compiler --work-dir ./work/s32",
+      "compiler": "S38 C0' fd56ac70...",
+      "failures": 0,
+      "notes": "16 cases: 15 fixtures + rich_source_shape (rich source 860 declarations); target pins unchanged",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s32_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s33_test.py --compiler ./C1.macho --work-dir ./work/s33",
+      "compiler": "S38 C1 be2d7e7a...",
+      "failures": 0,
+      "notes": "300/400/450/500/512 functions: targets 8,601,600 B, pins unchanged (21180891/60cfdf38/ea37467f/452a36b2/4822610b); negative 901 exit 1, no artifact; first-compile RSS 469221376/528203776/531972096/578813952/601047040 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33_test.py"
+    },
+    {
+      "cases": 9,
+      "command": "python3 tests/selfcontained/run_option_a_s33b_test.py --compiler ./C1.macho --work-dir ./work/s33b",
+      "compiler": "S38 C1 be2d7e7a...",
+      "failures": 0,
+      "notes": "513/540/560/576/600/640 functions: targets 10,715,136 B, pins unchanged (52d30b73/4c4575c5/f0583cf1/fe0e28a1/f29a9a19/b4bbc1fc); negative 901 exit 1, no artifact; first-compile RSS 644464640/699613184/673218560/718241792/714915840/755482624 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s33b_test.py"
+    },
+    {
+      "cases": 6,
+      "command": "python3 tests/selfcontained/run_option_a_s34_test.py --compiler ./C1.macho --work-dir ./work/s34",
+      "compiler": "S38 C1 be2d7e7a...",
+      "failures": 0,
+      "notes": "280/512/640 functions: targets 4,767,744 / 8,601,600 / 10,715,136 B, pins unchanged (a2c4f0b3/4822610b/b4bbc1fc); negative 901 exit 1, no artifact; first-compile RSS 270139392/601047040/757071872 B",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s34_test.py"
+    },
+    {
+      "cases": 8,
+      "command": "python3 tests/selfcontained/run_option_a_s35_test.py --compiler ./C1.macho --work-dir ./work/s35",
+      "compiler": "S38 C1 be2d7e7a...",
+      "failures": 0,
+      "notes": "641/700/800/860/900 functions: targets 15,007,744 B, pins unchanged (88b71f8b/81cdd893/efa176fb/39f5c580/6a1383ed); negative 901 exit 1, no artifact; first/second RSS 987512832/934477824, 1020903424/974225408, 1088585728/1068285952, 1079083008/1129218048, 1121337344/1156775936 B; these probes are not out (no rt_output_* call) so LC_MAIN stacksize stays 0 and targets are byte-identical",
+      "result": "pass",
+      "runner": "tests/selfcontained/run_option_a_s35_test.py"
+    }
+  ],
+  "schema": "themis.option_a_s38_revalidation.v1",
+  "slice": "S38 revalidation of S31-S35 probes/fixtures with the S38 S/C0'/C1 (checker-safety Patch A; out+wide LC_MAIN 128 MiB stack; 32 MiB wrapper stream buffer): existing target pins byte-identical"
+}

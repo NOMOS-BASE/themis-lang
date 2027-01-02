@@ -27,7 +27,11 @@
     let s: st = skip_ws(s0)
     let i: Int = s.p.pos
     let n: Int = text_len(s.p.src)
-    ret if (i ge n) or (byte_at(s.p.src, i) ne 34) then set_res(s, "") else set_res(set_pos(s, str_end(s.p.src, i add 1, n) add 1), decode_str(s.p.src, i add 1, str_end(s.p.src, i add 1, n), s.p.heap))
+    let e: Int = str_end(s.p.src, i add 1, n)
+    // S38 checker safety: an unterminated string (str_end = -1) must not
+    // rewind to position 0 (`-1 add 1`); report SYN-UNTERMINATED-STRING and
+    // advance past the line so check_program terminates on malformed input.
+    ret if (i ge n) or (byte_at(s.p.src, i) ne 34) then set_res(s, "") else if e lt 0 then set_res(set_pos(ck_diag(s, "SYN-UNTERMINATED-STRING", i, i add 1, "unterminated string literal", false), skip_to_nl(s.p.src, i add 1, n)), "") else set_res(set_pos(s, e add 1), decode_str(s.p.src, i add 1, e, s.p.heap))
   end
   fn ck_expect (s0: st, b: Int) -> st effects none do
     let s: st = skip_ws(s0)
@@ -1389,7 +1393,10 @@
   fn ck_atom (s0: st, ety: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
     let b: Int = byte_at(s.p.src, s.p.pos)
-    ret if is_digit_b(b) then set_ty(ck_read_int(s), "i64") else if b eq 34 then set_ty(ck_string(s), "text") else if b eq 40 then ck_atom_paren(s, ety) else if b eq 123 then ck_atom_record(s, ety) else if is_ident_start(b) then ck_atom_word(s, ety) else set_ty(s, "?")
+    // S38 checker safety: an unexpected token in expression position emits a
+    // syntax diagnostic and advances one byte instead of silently returning
+    // "?" at the same position (which let ck_stmts recurse forever).
+    ret if is_digit_b(b) then set_ty(ck_read_int(s), "i64") else if b eq 34 then set_ty(ck_string(s), "text") else if b eq 40 then ck_atom_paren(s, ety) else if b eq 123 then ck_atom_record(s, ety) else if is_ident_start(b) then ck_atom_word(s, ety) else set_ty(ck_diag(set_pos(s, s.p.pos add 1), if b eq 64 then "SYN-DISALLOWED-TOKEN" else "SYN-EXPECTED-EXPR", s.p.pos, s.p.pos add 1, "unexpected token in expression", false), "?")
   end
   fn ck_postfix (s0: st, ety: Text) -> st effects memory_mutate do
     let s: st = ck_atom(s0, ety)
@@ -1510,7 +1517,12 @@
     let annotated: Bool = byte_at(s.p.src, s.p.pos) eq 58
     let s2: st = if annotated then ck_type(set_pos(s, s.p.pos add 1)) else s
     let dcode: Text = if annotated then s2.e.res else ""
-    s = ck_expect(s2, 61)
+    // S38 checker safety: a missing `=` after the binding name/type reports
+    // SYN-EXPECTED-TOKEN at the offending token instead of silently returning
+    // the same position.
+    let s2w: st = skip_ws(s2)
+    let sEq: st = if byte_at(s2w.p.src, s2w.p.pos) eq 61 then set_pos(s2w, s2w.p.pos add 1) else ck_diag(s2w, "SYN-EXPECTED-TOKEN", s2w.p.pos, s2w.p.pos add 1, "expected =", false)
+    s = sEq
     s = set_disp(s, "")
     s = skip_ws(s)
     let rhsState: st = s
@@ -1694,8 +1706,11 @@
 
   fn ck_stmts (s0: st, rty: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    let b: Int = byte_at(s.p.src, s.p.pos)
-    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then s else if at_kw(s, "let") then ck_stmts(ck_let(s, rty), rty) else if at_kw(s, "ret") then ck_stmts(ck_ret(s, rty), rty) else if at_kw(s, "scope") then ck_stmts(ck_scope_stmt(s, rty), rty) else if at_kw(s, "region") then ck_stmts(ck_region_stmt(s, rty), rty) else if at_kw(s, "task") then ck_stmts(ck_task_stmt(s, rty), rty) else if at_kw(s, "join") then ck_stmts(set_pos(s, s.p.pos add 4), rty) else if at_kw(s, "checkpoint") then ck_stmts(ck_skip_line(s), rty) else if at_kw(s, "store") then ck_stmts(ck_store_stmt(s), rty) else if at_kw(s, "atomic") and (ck_next_char(s, 6) ne 40) then ck_stmts(ck_tier_bad(s), rty) else ck_stmts(ck_stmt_assign_or_expr(s, rty), rty)
+    let n: st = if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then s else if at_kw(s, "let") then ck_let(s, rty) else if at_kw(s, "ret") then ck_ret(s, rty) else if at_kw(s, "scope") then ck_scope_stmt(s, rty) else if at_kw(s, "region") then ck_region_stmt(s, rty) else if at_kw(s, "task") then ck_task_stmt(s, rty) else if at_kw(s, "join") then set_pos(s, s.p.pos add 4) else if at_kw(s, "checkpoint") then ck_skip_line(s) else if at_kw(s, "store") then ck_store_stmt(s) else if at_kw(s, "atomic") and (ck_next_char(s, 6) ne 40) then ck_tier_bad(s) else ck_stmt_assign_or_expr(s, rty)
+    // S38 checker safety: guarantee progress on malformed input. A statement
+    // handler that leaves the position unchanged (or rewinds it) must not
+    // recurse forever; emit SYN-UNEXPECTED-TOKEN and advance one byte.
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") or at_kw(s, "end") then s else if n.p.pos gt s.p.pos then ck_stmts(n, rty) else ck_stmts(ck_diag(set_pos(n, s.p.pos add 1), "SYN-UNEXPECTED-TOKEN", s.p.pos, s.p.pos add 1, "unexpected token in statement", false), rty)
   end
   fn ck_next_char (s: st, skip: Int) -> Int effects none do
     ret ck_next_char_at(s.p.src, s.p.pos add skip, text_len(s.p.src))

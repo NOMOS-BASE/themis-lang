@@ -301,6 +301,31 @@ backend, real modules and clean-VM (R8) closure remain S3/S4 work. See
 `selfhost/selfcontained/OPTION-A.md` section 40 and
 `tests/selfcontained/OPTION-A-S36-GUARDED-RESULTS.json`.
 
+**S38 status note (2027-01-02, candidate only).** S38 completes the S37 rich
+TIR path and closes the SYN-check crash: the approved checker-safety Patch A in
+`selfhost/src/50_checker.themis` (aggregate `406,185 B / 6,257 lines / 860
+declarations`, SHA-256 `c2f1f595...`) gives clean `check_program` JSON on
+malformed input (`SYN-EXPECTED-TOKEN`, `SYN-UNTERMINATED-STRING`,
+`SYN-DISALLOWED-TOKEN`) with unchanged valid-module TIR. Option A-side, out+wide
+targets (C1/C2/C3 and the rich target) request a 128 MiB `LC_MAIN` main-thread
+stack (the rich launcher used 128 MiB; the default 8 MiB stack exhausted at
+~27k frames in `ck_line` on the full self-source) and the wrapper copies TIR
+streams through a 32 MiB buffer. The new rich target (`15,007,744 B`, SHA-256
+`33084585...`, LC_MAIN stacksize 128 MiB) compiles the recorded R6.7
+`selfhost/compiler.themis` to 26,397,790 B TIR SHA-256 `aea6d736...`, matching
+the recorded stage1==stage2 fixed-point TIR digest, and the patched S38 source
+to 26,433,726 B SHA-256 `52484409...`. **Still open:** the TIR backend is
+stage0/LLVM (the rich target emits TIR only); compile/check separation is
+documented (rich `compile_program` does not typecheck; stage0
+`themis-lower`/`themis-build` run the V1 checker; no check gate because R6 has
+false positives on stage0-accepted modules such as text_concat); rich
+`coverage.obligations` semantics are unchanged; exports are internal; full
+V1/imports/stdlib, real modules, clean-VM (R8) closure and R7 sign-off remain
+open; selfhost records on the pre-Patch-A source are stale pending re-record.
+See `selfhost/selfcontained/OPTION-A.md` section 42,
+`tests/selfcontained/OPTION-A-S38-GUARDED-RESULTS.json` and
+`tests/selfcontained-audit/RESULTS.md` section 40. `release_evidence=false`.
+
 ## 4. Multi-file selfhost build readiness (bridge now, imports later)
 
 Implemented now: `tests/selfhost/run_workspace_suite.py` + fixture. Stage0
