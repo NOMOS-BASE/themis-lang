@@ -413,3 +413,32 @@ Recorded result:
 - Full `option-a` with argv_fs source: C0' -> C1 compile 0; C1 `33176c61...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 0 and writes no artifact when invoked with compile args); `chain.complete=false`, `produced=["c1"]`; no fixed point.
 - Driver/emitter untouched at S8: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S8 changes only the Option A compiler source.
 - Remaining before C1 (reported and consistent with the above): >8-parameter helpers (`g_assign_one` 12, `g_assign_rebuild` 13) exceed the 8-arg ABI; nested field assignment; bump-heap record allocation (inline page mmap per record/byte_text too heavy for S); string escapes; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
+
+
+## 18. cefaec3/29217b8 Option A S9 arity refactor and S10 pre-emission/stride fixes (not C1/C2/C3 evidence)
+
+Commands:
+
+```sh
+python3 scripts/build_option_a_compiler.py --out-dir <c0-dir-a>
+python3 scripts/build_option_a_compiler.py --out-dir <c0-dir-b>
+python3 scripts/audit-selfcontained.py audit --artifact <c0-dir-a>/option-a-compiler --no-tamper --json
+<option-a-compiler> compile selfhost/selfcontained/option_a/compiler.themis -o <out>
+<option-a-compiler> compile tests/selfcontained/option_a/neg_unsupported.themis -o <out>
+python3 tests/selfcontained/run_option_a_s8_test.py --work-dir <s8-dir> --keep-work   # and S2-S7 runners
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/programs/hello_write.themis --fixture-manifest <hello/text manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/option_a/argv_fs.themis --fixture-manifest <argv_fs manifest> --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --compile-only --c0 <c0-dir>/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture examples/hello.themis --output-dir <dir>
+python3 scripts/run_selfcontained_chain.py option-a --c0 <c0-dir>/option-a-compiler --source tests/selfcontained/programs/hello_write.themis --fixture-manifest <hello/text manifest> --output-dir <dir>
+```
+
+Recorded result:
+
+- S9 (cefaec3) refactored all S helpers to <=8 parameters and added a non-exported `themis_main(allocator)` wrapper; S10 (29217b8) fixed the pre-emission header detection (`g_is_header` now requires a line to start with `fn ` or `export ... fn `), large-slot Text-argument addressing (`movz+add` when slot >255) and ext stride (3072 / max 319 for ext sources >250 functions, gated by `ext and count>250`).
+- C0' at S10: **1,113,408 B**, SHA-256 `f7ef3fe4e371a4e0d0183938862148443a49bb3682a6f13325c80dbfe2fa8119`; reproduced identically in two build dirs. S9's C0' was 1,113,408 B `c1cb398a...`; S10's build is `f7ef3fe4...`. Source S is 116,607 B / 2,107 lines. C0' audit is non-gating with the same 5 expected seed findings (1 `libSystem`, 3 tool strings, 8 undefined libSystem/stack-protector symbols); codesign passes.
+- S2-S8 suites re-run with S10 C0': S2 5/5, S3 17/17, S4 23/23, S5 16/16, S6 18/18, S7 21/21, S8 20/20. S8 targets are byte-identical to the S8 baseline (ret42 `d1ef766a...`, hello_write `0b9da892...`, text_concat `23c75066...`, argv_fs `33176c61...`); no S9/S10 target suite exists.
+- `C0' compile S` passes pre-scan (ok=1, count=259, main=258), begins emission, and exits **1 cleanly with no artifact** (~0.5 s) inside `emit_image16k`; the exact failing statement is not yet isolated. `neg_unsupported` exits 1 with no artifact. Chain compile-only with source S reports `COMPILE-FAIL` (compiler exited 1, no artifact).
+- Real `option-a --compile-only` with S10 C0' and hello_write/text_concat manifest: **PASS**, C1 `0b9da892...`/`23c75066...`, C0' apps audit PASS/exit 12/4 with expected stdout. argv_fs manifest: **PASS**, C1 `33176c61...`. All C1 hashes are unchanged from S8.
+- Full `option-a` with hello_write source: C1 `0b9da892...` strict audit PASS; C1 -> C2 `COMPILE-FAIL` (C1 exits 12); `chain.complete=false`, `produced=["c1"]`; no fixed point.
+- Driver/emitter untouched at S10: pin `95cd0fd5...` (1,372,224 B); driver-source figures unchanged (179,320 B / 3,130,876 B TIR / 389 fn / 2,631 blocks / max 46 / 14 records / 14 params). S9/S10 change only the Option A compiler source.
+- Remaining before C1 (reported and consistent with the above): isolate the `emit_image16k` failure and first-failure marker; bump-heap record allocation (page per record/byte_text); string escapes if needed; then C0' compiles S -> C1 and C1==C2==C3. No self-compile, fixed point, clean-env compiler compile path or clean VM exists; no C1/C2/C3 claim.
