@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 
 use themis_llvm::build::{
     build_library_with_opt, build_with_opt, load_source_document, load_tir_document,
     verify_opt_level, BuildRequest,
 };
+use themis_llvm::parallel_admission::{AdmissionPlan, AdmissionPolicy};
 use themis_runner::compiler_resource;
 
 const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--lock <file>] [--store <dir>] [--root-dir <dir>] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--emit-build-record <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
@@ -249,7 +249,8 @@ fn run_workspace(
     emit_plan: Option<&Path>,
     host_bindings: Vec<themis_llvm::HostBinding>,
     diagnostics_json: bool,
-    jobs: u32,
+    admission_policy: AdmissionPolicy,
+    admission_failure_code: &mut Option<&'static str>,
     lock: Option<&Path>,
     store: Option<&Path>,
     root_dir: Option<&Path>,
@@ -455,7 +456,8 @@ fn run_workspace(
             emit_module_objects,
             level,
             host_bindings,
-            jobs,
+            admission_policy,
+            admission_failure_code,
             &mut built,
         );
         if status != 0 {
@@ -705,10 +707,44 @@ fn build_separate_link(
     emit_module_objects: Option<&Path>,
     level: &str,
     host_bindings: Vec<themis_llvm::HostBinding>,
-    jobs: u32,
+    admission_policy: AdmissionPolicy,
+    admission_failure_code: &mut Option<&'static str>,
     built: &mut Option<SeparateArtifacts>,
 ) -> i32 {
-    let _ = linked;
+    let module_total = set.order.len();
+    // Estimate each module from its per-module TIR JSON and source span before
+    // creating any output directory or starting any clang child. Admission
+    // uses the effective compiler memory budget (`--memory-limit` or the
+    // default 85 percent policy) minus the driver reserve.
+    let estimates: Vec<_> = set
+        .order
+        .iter()
+        .map(|module_id| {
+            let tir_bytes = set
+                .json
+                .get(module_id)
+                .map(|json| json.len() as u64)
+                .unwrap_or(0);
+            let source_bytes = linked
+                .modules
+                .get(module_id)
+                .map(|module| module.span.end_byte.saturating_sub(module.span.start_byte))
+                .unwrap_or(0);
+            themis_llvm::parallel_admission::estimate_unit(module_id, tir_bytes, source_bytes)
+        })
+        .collect();
+    let plan = match AdmissionPlan::new(estimates, admission_policy) {
+        Ok(plan) => plan,
+        Err(refusal) => {
+            *admission_failure_code = Some(refusal.code());
+            eprintln!("themis-build: {}", refusal.rendered());
+            return 1;
+        }
+    };
+    if let Some(warning) = plan.warning_line() {
+        eprintln!("themis-build: {}", warning);
+    }
+    let workers = plan.requested_workers;
     let temp_owned = emit_module_objects.is_none();
     let object_dir = match emit_module_objects {
         Some(dir) => dir.to_path_buf(),
@@ -731,8 +767,6 @@ fn build_separate_link(
     }
     let mut objects: Vec<PathBuf> = Vec::new();
     let mut entry_meta: Option<String> = None;
-    let module_total = set.order.len();
-    let workers = (jobs as usize).max(1).min(module_total.max(1));
     if workers <= 1 {
         for module_id in &set.order {
             let Some(document) = set.documents.get(module_id).cloned() else {
@@ -764,22 +798,39 @@ fn build_separate_link(
         // Per-module objects are independent: each object is compiled from its
         // own TIR document into its own path with a unique temporary directory,
         // and the link order below is the deterministic `set.order`. A bounded
-        // worker pool therefore runs up to `jobs` clang invocations without
-        // changing object or link bytes; diagnostics are reported in module
-        // order after all workers finish. There is no per-unit memory admission
-        // yet (the driver reserve/memory cap is reported policy, not an
-        // enforced allocator; R2), so `--jobs` should be lowered when modules
-        // are large.
-        let next = AtomicUsize::new(0);
+        // worker pool runs up to the planned worker count (never above `jobs`)
+        // and admits each unit only after its memory reservation fits the
+        // effective budget minus the driver reserve. Admission order follows
+        // canonical module order (skipping a unit that does not currently
+        // fit); the reservation is released when the unit completes.
+        // Diagnostics are reported in module order after all workers finish,
+        // so outputs and error ordering remain deterministic.
+        let window = Mutex::new(plan.window());
+        let ready = Condvar::new();
         let results: Mutex<Vec<Option<Result<(PathBuf, Option<String>), String>>>> =
             Mutex::new((0..module_total).map(|_| None).collect());
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| loop {
-                    let index = next.fetch_add(1, Ordering::SeqCst);
-                    if index >= module_total {
+                    let index = {
+                        let mut guard = window
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        loop {
+                            if guard.pending_count() == 0 {
+                                break None;
+                            }
+                            if let Some(index) = guard.try_admit() {
+                                break Some(index);
+                            }
+                            guard = ready
+                                .wait(guard)
+                                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        }
+                    };
+                    let Some(index) = index else {
                         break;
-                    }
+                    };
                     let module_id = &set.order[index];
                     let outcome = match set.documents.get(module_id).cloned() {
                         None => Err(format!("missing per-module TIR for {}", module_id)),
@@ -805,6 +856,14 @@ fn build_separate_link(
                             }
                         }
                     };
+                    {
+                        let mut guard = window
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        let released = guard.release(index);
+                        debug_assert!(released, "admitted index must be in flight");
+                    }
+                    ready.notify_all();
                     let mut guard = results
                         .lock()
                         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -1122,6 +1181,12 @@ fn run() -> i32 {
         let report_unit = entry
             .clone()
             .unwrap_or_else(|| workspace.to_string_lossy().into_owned());
+        let admission_policy = AdmissionPolicy {
+            memory_limit_bytes: effective.memory_limit_bytes,
+            driver_reserve_bytes: effective.driver_reserve_bytes,
+            jobs: effective.jobs,
+        };
+        let mut admission_failure_code: Option<&'static str> = None;
         let status = run_workspace(
             workspace,
             entry.as_deref(),
@@ -1139,7 +1204,8 @@ fn run() -> i32 {
             emit_plan.as_deref(),
             host_bindings,
             diagnostics_json,
-            effective.jobs,
+            admission_policy,
+            &mut admission_failure_code,
             lock.as_deref(),
             store.as_deref(),
             package_root.as_deref(),
@@ -1147,7 +1213,7 @@ fn run() -> i32 {
         let primary_code = if status == 0 {
             None
         } else {
-            Some("BUILD-E-FAILED")
+            Some(admission_failure_code.unwrap_or("BUILD-E-FAILED"))
         };
         if let Err(error) = compiler_resource::write_report_if_requested(
             cli.report.as_deref(),

@@ -23,10 +23,14 @@ Workloads:
 4. Zero-copy large reads: direct ``themis_rt_fs_read`` 1 MiB chunks versus the
    host-buffer ``themis_rt_fs_read_bytes`` fallback over a cached 8 MiB file.
 5. TLS/network: 512 loopback TLS handshakes and a 1 GiB TCP loopback transfer.
+6. Parallel ``--separate`` memory admission: tiny-budget concurrency reduction,
+   many-module admission under a shared budget, and large-TIR refusal with
+   deterministic diagnostics/exit/report code.
 
 Also exercises the stage0 compiler resource-manager R1 flags
 (``--jobs``/``-j``, ``--memory-limit``, ``--resource-report``) on
-``themis-build``, ``themis-lower``, ``themis-check`` and ``tir-check``.
+``themis-build``, ``themis-lower``, ``themis-check`` and ``tir-check``
+plus the task-66 R2 admission slice in ``themis-build --separate``.
 
 The suite targets the repository's reference macOS arm64 host (the TLS
 provider and pinned clang are macOS arm64). Values are cached and repeated
@@ -796,6 +800,270 @@ class Suite:
                 "note": "cached tiny 3-module workspace; per-build clang startup and link dominate; artifact bytes equal across jobs",
             }
 
+    # -- parallel --separate memory admission (task-66) -----------------
+    def parallel_admission(self) -> None:
+        work = self.work / "parallel_admission"
+        work.mkdir(parents=True, exist_ok=True)
+        metrics: dict = {}
+        self.metrics["parallel_admission"] = metrics
+        warning_prefix = "themis-build: RES-W-MEMORY-PRESSURE"
+        refusal_prefix = "themis-build: RES-E-UNIT-TOO-LARGE"
+
+        def comparison_problems(label: str, reference: Path, candidate: Path) -> list[str]:
+            problems: list[str] = []
+            if not reference.joinpath("app").exists() or not candidate.joinpath("app").exists():
+                return ["%s: executable missing" % label]
+            if sha256_file(reference / "app") != sha256_file(candidate / "app"):
+                problems.append("%s: executable differs" % label)
+            ref_objects = sorted((reference / "objects").glob("*.o"))
+            cand_objects = sorted((candidate / "objects").glob("*.o"))
+            if not ref_objects or [p.name for p in ref_objects] != [p.name for p in cand_objects]:
+                problems.append("%s: module object set differs (%d vs %d)" % (
+                    label, len(ref_objects), len(cand_objects)))
+            else:
+                for left, right in zip(ref_objects, cand_objects):
+                    if sha256_file(left) != sha256_file(right):
+                        problems.append("%s: module object differs: %s" % (label, left.name))
+                        break
+            return problems
+
+        # 1) Tiny budget on the 3-module fixture: admission reduces concurrency
+        # to one module at a time (two 32 MiB reservations exceed the 56 MiB
+        # capacity at --memory-limit 64MiB) and emits a deterministic warning,
+        # while outputs stay byte-identical to the normal budget run.
+        tiny_ref = work / "tiny-reference"
+        tiny_cap = work / "tiny-64mib"
+        tiny_cap2 = work / "tiny-64mib-repeat"
+        tiny_commands = (
+            ("reference", tiny_ref, "256MiB"),
+            ("tiny", tiny_cap, "64MiB"),
+            ("tiny-repeat", tiny_cap2, "64MiB"),
+        )
+        tiny_runs: dict[str, dict] = {}
+        tiny_problems: list[str] = []
+        for label, out_dir, memory in tiny_commands:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            proc = run_measured(
+                [THEMIS_BUILD, "--workspace", PARALLEL_WORKSPACE, "--separate",
+                 "--jobs", "3", "--memory-limit", memory,
+                 "--emit-module-objects", out_dir / "objects", "-o", out_dir / "app"],
+                timeout=300)
+            tiny_runs[label] = proc
+            if proc["returncode"] != 0:
+                tiny_problems.append("%s exit %d: %s" % (
+                    label, proc["returncode"], proc["stderr"].strip()[-250:]))
+        if not tiny_problems:
+            if "RES-W-MEMORY-PRESSURE" in tiny_runs["reference"]["stderr"]:
+                tiny_problems.append("normal 256MiB run unexpectedly emitted pressure warning")
+            tiny_warnings = [line for line in tiny_runs["tiny"]["stderr"].splitlines()
+                             if line.startswith(warning_prefix)]
+            repeat_warnings = [line for line in tiny_runs["tiny-repeat"]["stderr"].splitlines()
+                               if line.startswith(warning_prefix)]
+            if len(tiny_warnings) != 1:
+                tiny_problems.append("expected one deterministic pressure warning, got %r" % tiny_warnings)
+            elif not (("jobs=3" in tiny_warnings[0])
+                      and ("capacity=58720256" in tiny_warnings[0])
+                      and ("estimate_table=res-estimates-v1" in tiny_warnings[0])):
+                tiny_problems.append("pressure warning lacks expected fields: %s" % tiny_warnings[0])
+            if tiny_warnings != repeat_warnings:
+                tiny_problems.append("pressure warning differs between repeated runs")
+            tiny_problems.extend(comparison_problems("tiny budget", tiny_ref, tiny_cap))
+            tiny_problems.extend(comparison_problems("tiny budget repeat", tiny_ref, tiny_cap2))
+        self.check("perf_parallel_admission_tiny_budget", not tiny_problems,
+                   "3-module --separate build at --memory-limit 64MiB reduces admission to one module at a time, deterministic RES-W-MEMORY-PRESSURE warning, outputs byte-identical to 256MiB"
+                   if not tiny_problems else "; ".join(tiny_problems))
+        metrics["tiny_budget"] = {
+            "memory_limit_bytes": 67108864,
+            "capacity_bytes": 58720256,
+            "jobs": 3,
+            "reference_seconds": tiny_runs.get("reference", {}).get("wall_seconds", 0.0),
+            "tiny_seconds": tiny_runs.get("tiny", {}).get("wall_seconds", 0.0),
+            "tiny_peak_rss_bytes": tiny_runs.get("tiny", {}).get("max_rss_bytes", 0),
+            "warning": ("RES-W-MEMORY-PRESSURE" in tiny_runs.get("tiny", {}).get("stderr", "")),
+        }
+
+        # 2) Many modules: a 10-module chain with --jobs 8 and a 256MiB budget
+        # holds at most seven 32MiB-base reservations, so admission pauses some
+        # workers yet every module object and the executable match jobs=1.
+        many = work / "many"
+        (many / "src").mkdir(parents=True, exist_ok=True)
+        many_modules = []
+        for index in range(10):
+            module_id = "perf.many.m%d" % index
+            path = "m%d.themis" % index
+            if index == 0:
+                source = (
+                    'module m0 id "perf.many.m0" generation 1 aliasing tree_borrows do\n'
+                    "  export version 1 fn value () -> Int effects none do\n"
+                    "    ret 0\n"
+                    "  end\n"
+                    "end\n"
+                )
+            elif index < 9:
+                source = (
+                    'module m%d id "%s" generation 1 aliasing tree_borrows do\n'
+                    '  import "perf.many.m%d" as prev\n'
+                    "  export version 1 fn value () -> Int effects none do\n"
+                    "    ret prev.value() add 1\n"
+                    "  end\n"
+                    "end\n"
+                ) % (index, module_id, index - 1)
+            else:
+                source = (
+                    'module m9 id "perf.many.m9" generation 1 aliasing tree_borrows do\n'
+                    '  import "perf.many.m8" as prev\n'
+                    "  export version 1 fn themis_main () -> Int effects none do\n"
+                    "    ret prev.value() add 1\n"
+                    "  end\n"
+                    "end\n"
+                )
+            (many / "src" / path).write_text(source)
+            many_modules.append({"id": module_id, "path": "src/" + path})
+        (many / "themis.manifest.json").write_text(json.dumps({
+            "schema_version": "themis.package_manifest.v1.1",
+            "name": "perf_many",
+            "version": "0.1.0",
+            "modules": many_modules,
+        }, indent=2) + "\n")
+        many_1 = work / "many-jobs1"
+        many_8 = work / "many-jobs8"
+        many_problems: list[str] = []
+        many_runs: dict[str, dict] = {}
+        for jobs, out_dir in (("1", many_1), ("8", many_8)):
+            out_dir.mkdir(parents=True, exist_ok=True)
+            proc = run_measured(
+                [THEMIS_BUILD, "--workspace", many, "--separate",
+                 "--jobs", jobs, "--memory-limit", "256MiB",
+                 "--emit-module-objects", out_dir / "objects", "-o", out_dir / "app"],
+                timeout=300)
+            many_runs[jobs] = proc
+            if proc["returncode"] != 0:
+                many_problems.append("jobs=%s exit %d: %s" % (
+                    jobs, proc["returncode"], proc["stderr"].strip()[-250:]))
+        if not many_problems:
+            if "RES-W-MEMORY-PRESSURE" in many_runs["1"]["stderr"]:
+                many_problems.append("jobs=1 unexpectedly emitted pressure warning")
+            warnings = [line for line in many_runs["8"]["stderr"].splitlines()
+                        if line.startswith(warning_prefix)]
+            if not warnings or "jobs=8" not in warnings[0] or "modules=10" not in warnings[0]:
+                many_problems.append("jobs=8 expected pressure warning with jobs=8/modules=10, got %r" % warnings)
+            many_problems.extend(comparison_problems("many modules", many_1, many_8))
+            objects = sorted((many_8 / "objects").glob("*.o"))
+            if len(objects) != 10:
+                many_problems.append("expected 10 module objects, got %d" % len(objects))
+        self.check("perf_parallel_admission_many_modules", not many_problems,
+                   "10-module --separate build at --jobs 8 / 256MiB admits under the budget, emits pressure warning, and matches jobs=1 objects/executable"
+                   if not many_problems else "; ".join(many_problems))
+        t1 = many_runs.get("1", {}).get("wall_seconds", 0.0)
+        t8 = many_runs.get("8", {}).get("wall_seconds", 0.0)
+        metrics["many_modules"] = {
+            "modules": 10,
+            "jobs": 8,
+            "memory_limit_bytes": 268435456,
+            "capacity_bytes": 241591911,
+            "jobs_1_seconds": t1,
+            "jobs_8_seconds": t8,
+            "speedup": (t1 / t8) if t8 > 0 else 0.0,
+            "jobs_8_peak_rss_bytes": many_runs.get("8", {}).get("max_rss_bytes", 0),
+            "warning": ("RES-W-MEMORY-PRESSURE" in many_runs.get("8", {}).get("stderr", "")),
+        }
+
+        # 3) Large TIR under a small budget: one module's reservation exceeds
+        # budget minus driver reserve. Refuse before creating object/output
+        # paths or starting any clang child, with a deterministic diagnostic and
+        # run-class exit 1, and record the primary code in the resource report.
+        large = work / "large"
+        (large / "src").mkdir(parents=True, exist_ok=True)
+        function_count = 2000
+        big_lines = ['module big id "perf.large.big" generation 1 aliasing tree_borrows do']
+        for index in range(function_count):
+            big_lines.append("  export version 1 fn f%d (x: Int) -> Int effects none do" % index)
+            big_lines.append("    ret x add %d" % (index + 1))
+            big_lines.append("  end")
+        big_lines.append("end")
+        (large / "src" / "big.themis").write_text("\n".join(big_lines) + "\n")
+        (large / "src" / "app.themis").write_text(
+            'module app id "perf.large.app" generation 1 aliasing tree_borrows do\n'
+            '  import "perf.large.big" as big\n'
+            "  export version 1 fn themis_main () -> Int effects none do\n"
+            "    ret big.f0(1)\n"
+            "  end\n"
+            "end\n")
+        (large / "themis.manifest.json").write_text(json.dumps({
+            "schema_version": "themis.package_manifest.v1.1",
+            "name": "perf_large",
+            "version": "0.1.0",
+            "modules": [
+                {"id": "perf.large.big", "path": "src/big.themis"},
+                {"id": "perf.large.app", "path": "src/app.themis"},
+            ],
+        }, indent=2) + "\n")
+        refusal_problems: list[str] = []
+        refusal_runs: dict[str, dict] = {}
+        refusal_report = work / "refusal.resources.json"
+        for label, out_root, report_path in (
+            ("first", work / "refusal", refusal_report),
+            ("repeat", work / "refusal-repeat", work / "refusal-repeat.resources.json"),
+        ):
+            if out_root.exists():
+                shutil.rmtree(out_root)
+            proc = run_measured(
+                [THEMIS_BUILD, "--workspace", large, "--separate",
+                 "--jobs", "3", "--memory-limit", "256MiB",
+                 "--resource-report", report_path,
+                 "--emit-module-objects", out_root / "objects", "-o", out_root / "app"],
+                timeout=300)
+            refusal_runs[label] = proc
+            if label == "first":
+                if proc["returncode"] != 1:
+                    refusal_problems.append("exit %d expected 1; stderr=%s" % (
+                        proc["returncode"], proc["stderr"].strip()[-300:]))
+                diagnostics = [line for line in proc["stderr"].splitlines()
+                               if line.startswith(refusal_prefix)]
+                if len(diagnostics) != 1:
+                    refusal_problems.append("expected one refusal diagnostic, got %r" % diagnostics)
+                else:
+                    diagnostic = diagnostics[0]
+                    if not (("module `perf.large.big`" in diagnostic)
+                            and ("tir_bytes=" in diagnostic)
+                            and ("admission capacity is 241591911 bytes" in diagnostic)
+                            and ("refusing before starting any clang child" in diagnostic)
+                            and ("estimate_table=res-estimates-v1" in diagnostic)):
+                        refusal_problems.append("refusal diagnostic lacks expected fields: %s" % diagnostic)
+                if out_root.exists():
+                    refusal_problems.append("refused build created output/object path %s" % out_root)
+                if "RES-E-COMPILER-MEMORY" in proc["stderr"]:
+                    refusal_problems.append("watchdog fired before admission refusal")
+                try:
+                    report = json.loads(report_path.read_text())
+                    result = report.get("result", {})
+                    if result.get("exit_status") != 1 or result.get("primary_code") != "RES-E-UNIT-TOO-LARGE":
+                        refusal_problems.append("resource report result=%r expected exit_status=1 primary_code=RES-E-UNIT-TOO-LARGE" % result)
+                except (OSError, ValueError) as exc:
+                    refusal_problems.append("cannot parse refusal resource report: %s" % exc)
+            else:
+                first_diag = [line for line in refusal_runs["first"]["stderr"].splitlines()
+                              if line.startswith(refusal_prefix)]
+                repeat_diag = [line for line in proc["stderr"].splitlines()
+                               if line.startswith(refusal_prefix)]
+                if proc["returncode"] != 1 or first_diag != repeat_diag:
+                    refusal_problems.append("repeated refusal not deterministic: rc=%d diag=%r" % (
+                        proc["returncode"], repeat_diag))
+        self.check("perf_parallel_admission_refusal", not refusal_problems,
+                   "large-TIR module under 256MiB budget refused before clang with RES-E-UNIT-TOO-LARGE exit 1, deterministic diagnostic, no output/object paths, report primary code recorded"
+                   if not refusal_problems else "; ".join(refusal_problems))
+        metrics["refusal"] = {
+            "modules": 2,
+            "functions": function_count,
+            "jobs": 3,
+            "memory_limit_bytes": 268435456,
+            "capacity_bytes": 241591911,
+            "returncode": refusal_runs.get("first", {}).get("returncode", 0),
+            "seconds": refusal_runs.get("first", {}).get("wall_seconds", 0.0),
+            "primary_code": "RES-E-UNIT-TOO-LARGE",
+            "output_created": (work / "refusal").exists(),
+        }
+
     # -- app allocator --------------------------------------------------
     def app_allocator_workloads(self) -> None:
         allocator_src = (ROOT / "std" / "mem" / "allocator.themis").read_text()
@@ -1394,6 +1662,36 @@ class Suite:
                 "",
                 "Objects and executable are byte-identical across job counts. The fixture is tiny; clang process startup dominates, so this understates parallel savings on larger module graphs.",
             ]
+        admission = self.metrics.get("parallel_admission")
+        if admission:
+            lines += [
+                "",
+                "### Parallel `--separate` memory admission (task-66)",
+                "",
+                "Estimates: `32 MiB + 80 * TIR bytes + 32 * source bytes` per module (`res-estimates-v1`); admission capacity is `memory_limit_bytes - driver_reserve_bytes`.",
+                "",
+                "| workload | measured | notes |",
+                "| --- | --- | --- |",
+            ]
+            tiny = admission.get("tiny_budget")
+            if tiny:
+                lines.append(
+                    "| 3-module fixture, `--jobs 3`, `--memory-limit 64MiB` | %.4f s; peak RSS %d bytes | capacity %d bytes; deterministic `RES-W-MEMORY-PRESSURE` warning; concurrency reduced to one module; outputs match normal budget |"
+                    % (tiny.get("tiny_seconds", 0.0), tiny.get("tiny_peak_rss_bytes", 0),
+                       tiny.get("capacity_bytes", 0)))
+            many = admission.get("many_modules")
+            if many:
+                lines.append(
+                    "| 10-module chain, `--jobs 1` vs `--jobs 8`, `--memory-limit 256MiB` | %.4f s vs %.4f s; %.2fx; peak RSS %d bytes | capacity %d bytes; admission warning and reduced concurrency; objects/executable identical across job counts |"
+                    % (many.get("jobs_1_seconds", 0.0), many.get("jobs_8_seconds", 0.0),
+                       many.get("speedup", 0.0), many.get("jobs_8_peak_rss_bytes", 0),
+                       many.get("capacity_bytes", 0)))
+            refusal = admission.get("refusal")
+            if refusal:
+                lines.append(
+                    "| 2000-function module, `--jobs 3`, `--memory-limit 256MiB` | exit %d in %.4f s | `%s`; no output/object paths created; resource report primary code recorded |"
+                    % (refusal.get("returncode", 0), refusal.get("seconds", 0.0),
+                       refusal.get("primary_code", "")))
         lines += [
             "",
             "## App runtime memory/allocator",
@@ -1481,6 +1779,7 @@ def main(argv: list[str]) -> int:
         suite.build_bench()
         suite.compiler_workloads()
         suite.stage0_flags()
+        suite.parallel_admission()
         suite.app_allocator_workloads()
         suite.runtime_bench_workloads()
         suite.archive_bench_workloads()

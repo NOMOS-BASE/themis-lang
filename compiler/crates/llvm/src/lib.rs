@@ -9,6 +9,7 @@ pub mod build;
 pub mod debug;
 mod debug_line;
 pub mod host_bindings;
+pub mod parallel_admission;
 pub mod sourcemap;
 
 mod emit;

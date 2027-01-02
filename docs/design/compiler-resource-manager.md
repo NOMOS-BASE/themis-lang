@@ -1,21 +1,31 @@
 # Compiler resource manager: safe use of free hardware with core and memory limits
 
-**Status:** Design plus implemented R1 stage0 policy/flags/report (non-normative
-design; implementation is tracked in `tests/runtime-perf` and the stage0
-tools). `themis-build`, `themis-lower`, `themis-check` and `tir-check` accept
-`--jobs`/`-j`, `--memory-limit` and `--resource-report`; the shared policy,
-parser, summary and report live in `compiler/crates/runner/src/compiler_resource.rs`.
-The 85 percent default policy and clamps are implemented and reported. A
-50 ms in-process RSS watchdog enforces the effective budget (explicit **or**
-default 85 percent) on the compiler driver process for all four tools: exceeding
-it emits `RES-E-COMPILER-MEMORY` and terminates with ordinary exit 70 (no
-abort/signal). Per-child `RLIMIT`/admission, the clang-child budget, the full
-module-graph scheduler and the default `<output>.resources.json` sidecar are not
-implemented (R2). Workspace `--separate` builds run up to `--jobs` independent
-module-object workers with byte-identical outputs and a measured 1.85x on the
-tiny fixture. No grammar, TIR, ABI, diagnostics, package or release artifact
-change accompanies it.
-**Date:** 1 January 2027
+**Status:** Design plus implemented R1 stage0 policy/flags/report and the
+task-66 R2 admission slice for `themis-build --workspace --separate`
+(non-normative design; implementation is tracked in `tests/runtime-perf` and the
+stage0 tools). `themis-build`, `themis-lower`, `themis-check` and `tir-check`
+accept `--jobs`/`-j`, `--memory-limit` and `--resource-report`; the shared
+policy, parser, summary and report live in
+`compiler/crates/runner/src/compiler_resource.rs`. The 85 percent default policy
+and clamps are implemented and reported. A 50 ms in-process RSS watchdog
+enforces the effective budget (explicit **or** default 85 percent) on the
+compiler driver process for all four tools: exceeding it emits
+`RES-E-COMPILER-MEMORY` and terminates with ordinary exit 70 (no
+abort/signal). Task-66 adds conservative per-module admission for
+`--separate` object builds in `compiler/crates/llvm/src/parallel_admission.rs`:
+estimates from TIR/source bytes reserve against the effective budget minus the
+driver reserve, reduce concurrency under pressure (`RES-W-MEMORY-PRESSURE`) and
+refuse an over-capacity unit before any clang child starts
+(`RES-E-UNIT-TOO-LARGE`, exit 1, reported as the resource report primary code).
+Per-child `RLIMIT`, clang/linker child sampling, measured feedback, link
+reservation, the full module-graph scheduler and the default
+`<output>.resources.json` sidecar are not implemented (R2/R3). Workspace
+`--separate` builds run up to `--jobs` admission-bounded independent
+module-object workers with byte-identical outputs: 1.65x on the 3-module tiny
+fixture and 3.01x on a 10-module chain at `--jobs 8` under a 256 MiB budget in
+the task-66 runtime-perf capture. No grammar, TIR, ABI, diagnostics-registry,
+package or release artifact change accompanies it.
+**Date:** 2 January 2027
 **Scope:** The owner requirement that the compiler use free hardware safely,
 without crashing, with user flags for cores and RAM, and with a default policy
 that uses available free resources up to 85 percent of total hardware capacity.
@@ -105,10 +115,14 @@ These facts are from the current tree and frame the staging in section 8.
   `RES-E-COMPILER-MEMORY` when the sampled driver RSS exceeds it. The probe is
   `themis_runner::sys::sample_self_rss`: macOS
   `proc_pid_rusage(RUSAGE_INFO_V4)` physical footprint (resident fallback),
-  Linux `/proc/self/status` `VmRSS`. Stage0 tools do not set `RLIMIT`, do not
-  enforce driver-reserve admission, and do not sample `clang`/linker child
-  processes in R1; those remain R2. `#![forbid(unsafe_code)]` remains on the
-  tool binaries (the FFI lives in the runner's audited `sys` module).
+  Linux `/proc/self/status` `VmRSS`. Stage0 tools do not set `RLIMIT` and do
+  not sample `clang`/linker child processes. Task-66 implements driver-reserve
+  admission for `themis-build --workspace --separate` per-module object builds
+  in `compiler/crates/llvm/src/parallel_admission.rs` (section 4.4); single-file
+  units still rely on the driver watchdog, and link reservation, measured
+  feedback, family sampling and `RLIMIT` remain R2/R3. `#![forbid(unsafe_code)]`
+  remains on the tool binaries (the FFI lives in the runner's audited `sys`
+  module).
 - The build provenance record `themis.build_provenance.v1` is a closed JSON
   object with fixed fields (THEMIS-ABI-001 section 6.1); adding a field to it is
   an ABI/schema change, not a local edit. The build record `.build.json` and
@@ -428,21 +442,30 @@ requested jobs are validated, recorded and reported, but effective concurrency
 is 1 (`jobs_effective: 1`, `units: 1`). `themis-build --workspace --separate`
 has one object unit per reachable module and uses a bounded worker pool of up to
 `--jobs` (default 85 percent policy, capped at 256) for the independent
-`themis_llvm::build::build_module_object_with_opt` calls; link order and
-diagnostic order remain deterministic by module order. R1 measures a 3-module
-tiny workspace at about 1.9x with `--jobs 3` vs `--jobs 1` with byte-identical
-objects and executable (`tests/runtime-perf/BASELINE.md`).
+`themis_llvm::build::build_module_object_with_opt` calls, now gated by task-66
+memory admission. Before any object directory is created or clang child
+started, each module is estimated from its TIR/source bytes and checked against
+`B - driver_reserve`: a unit above capacity refuses with `RES-E-UNIT-TOO-LARGE`
+and exit 1; otherwise units reserve their estimate in canonical module order
+(skipping a unit that does not currently fit), respect `--jobs`, and release
+the reservation on completion. When the requested worker set cannot fit
+together, one deterministic `RES-W-MEMORY-PRESSURE` warning reports the
+capacity, requested workers and largest worker set. Link order, diagnostic
+order and artifact bytes remain deterministic by module order.
 
-`--memory-limit` now bounds the compiler driver process at runtime through the
-50 ms RSS watchdog described in section 5.7; this applies to the default 85
-percent effective budget as well as explicit values. Stage0 tools do not yet set
-`RLIMIT_AS`/`RLIMIT_RSS`, do not run the driver-reserve admission scheduler, and
-do not sample or cap `clang`/linker children. The report records driver reserve,
-the effective budget and the watchdog plan (`limit_bytes`, `interval_ms`,
-`scope=self-process`, `clang_children=not-sampled`). The default sidecar
-`<output>.resources.json` is deferred; `--resource-report FILE` writes the
-`themis.build_resources.v1` (schema 1.1) record explicitly. `--jobs` should be
-lowered when a workspace has large modules.
+`--memory-limit` bounds the compiler driver process at runtime through the 50 ms
+RSS watchdog described in section 5.7; this applies to the default 85 percent
+effective budget as well as explicit values. Stage0 tools do not set
+`RLIMIT_AS`/`RLIMIT_RSS` and do not sample or cap `clang`/linker children; link
+reservation, measured feedback and family cancellation remain R2/R3. The report
+records driver reserve, the effective budget and the watchdog plan
+(`limit_bytes`, `interval_ms`, `scope=self-process`, `clang_children=not-sampled`);
+on a `--separate` admission refusal `result.primary_code` is
+`RES-E-UNIT-TOO-LARGE`. The default sidecar `<output>.resources.json` is
+deferred; `--resource-report FILE` writes the `themis.build_resources.v1`
+(schema 1.1) record explicitly. Admission now reduces concurrency or refuses
+too-large modules automatically; `--jobs` still bounds concurrency, and link or
+child-memory overruns remain unsampled.
 
 ## 4. Scheduler architecture
 
@@ -502,6 +525,18 @@ lookup.
   deterministic for a fixed graph and a fixed set of estimates. Completion
   order may still vary with timing, but it does not choose the order in which
   units are admitted while the ready set is unchanged.
+- **Implemented task-66 subset for `--separate`:** the flat per-module graph is
+  all ready at start; worker threads share a mutex/condvar `AdmissionWindow`.
+  `try_admit` scans pending module indices in canonical order and reserves the
+  first unit that fits (`in_flight < requested_workers` and
+  `committed + reservation <= B - driver_reserve`); a blocked unit may be
+  skipped for a later unit that fits, always scanning from index zero.
+  Workers wait when nothing fits and are woken on release; results are written
+  by module index, so objects, link order and error reporting remain canonical
+  and deterministic. Completion timing can affect which units are pending
+  together, but not the estimate table, warning text, refusal order or output
+  bytes. The coordinator-thread/phase graph, ready-set bound, cancellation and
+  measured feedback in the rest of this section remain future R2/R3 work.
 - Output assembly is canonical: per-unit artifacts are keyed by module ID and
   content hash, and any concatenation, link order or diagnostic list is ordered
   by the build plan's canonical order, never by completion time.
@@ -560,15 +595,31 @@ admit(u) iff committed + reservation(u) <= B - driver_reserve
              and current_free() >= emergency_reserve + reservation(u)
 ```
 
-- **Initial estimates** are placeholder constants to be calibrated in R1/R2 from
-  the corpus and the selfhost compiler's measured peaks. A starting point is
-  `base = 16 MiB` and `ratio = 32` bytes of private memory per source byte for
-  an in-process module, `CODEGEN_BASE = 32 MiB` with `CODEGEN_RATIO = 8` on TIR
-  bytes for a codegen child, and `LINK_BASE = 96 MiB`; these are guesses marked
-  as such, not measurements. The record names the estimate table version so a
-  recorded run can be interpreted. Estimates are deliberately conservative:
-  over-estimating lowers concurrency and leaves memory unused, which is safe;
-  under-estimating is caught by the sampled footprint and the overrun rule.
+- **Task-66 implemented estimates (`res-estimates-v1`) for `--separate`:**
+  `reservation(unit) = 32 MiB + 80 * per_module_TIR_JSON_bytes + 32 *
+  module_source_span_bytes` (saturating arithmetic). The TIR ratio was
+  calibrated from the measured stage0 selfhost build (about 1.91 GB peak RSS
+  for 24.75 MB of per-module TIR, roughly 76 bytes per TIR byte) and rounded up;
+  `CODEGEN_BASE = 32 MiB` and `CODEGEN_SOURCE_RATIO = 32` remain conservative
+  placeholders. `driver_reserve = max(8 MiB, min(64 MiB, B / 10))` is the
+  policy-layer value. `capacity = B - driver_reserve`; a unit above capacity is
+  refused before any clang child starts, and admitted units release their
+  reservation on completion. The estimate table version is recorded in
+  admission diagnostics and the resource report; the same version name covers
+  the task-66 codegen constants. This is a reservation model, not a physical
+  cap on clang children: children are not sampled, the link step has no
+  reservation yet, and the driver watchdog still covers only the driver
+  process.
+- **Future measured feedback (R2/R3).** A coordinator may sample the process
+  family footprint (own process plus live children) every poll interval. A
+  unit that finishes reports its sampled peak if it ran isolated, or the
+  coordinator records the process peak delta as an upper bound. The estimate
+  table for later runs (or for the same run's remaining units of the same shape)
+  uses `peak * safety_factor` with a safety factor of at least 1.25, capped so a
+  single outlier does not starve all other units. Calibration belongs to the
+  resource record and is not part of build provenance. `LINK_BASE = 96 MiB` and
+  the in-process module estimates (`base = 16 MiB`, `ratio = 32` bytes per
+  source byte) remain design placeholders for those future phases.
 - **Measured feedback.** The coordinator samples the process family footprint
   (own process plus live children) every poll interval. A unit that finishes
   reports its sampled peak if it ran isolated, or the coordinator records the
@@ -678,11 +729,16 @@ that decision the codes are emitted by the driver only.
 
 ### 5.2 Layers of protection, in order
 
-1. **Policy and admission (always on).** Detection, the 85 percent formulas, the
-   hard ceiling, the 64 MiB minimum, the driver reserve and per-unit
-   reservations prevent the common case: a build that would not fit is refused
-   or serialised before an allocator is pushed. This layer owns the
-   `RES-E-MEMORY-TOO-LOW`, `RES-E-UNIT-TOO-LARGE` and soft pressure paths.
+1. **Policy and admission (driver policy always on; `--separate` admission
+   implemented in task-66).** Detection, the 85 percent formulas, the hard
+   ceiling, the 64 MiB minimum and the driver reserve are implemented in the
+   policy layer. Task-66 implements per-unit reservations for the
+   `themis-build --workspace --separate` object loop: a module that would not
+   fit is refused (`RES-E-UNIT-TOO-LARGE`) before clang starts, or concurrency
+   is reduced under a deterministic `RES-W-MEMORY-PRESSURE` warning.
+   Driver-reserve admission for other units/phases, free-memory/swap pressure,
+   measured feedback and hard overrun cancellation remain R2/R3; the
+   `RES-E-MEMORY-TOO-LOW` path is the policy layer's existing refusal.
 2. **Fallible allocation in the compiler (R1 and R2).** Large, source-driven
    allocations used by parsers, type checkers, text/TIR builders, JSON writers
    and output buffers use `try_reserve` and return `RES-E-ALLOCATION-FAILED`
@@ -736,7 +792,10 @@ that decision the codes are emitted by the driver only.
   (`RES-E-UNIT-TOO-LARGE`) or stops admitting (`RES-W-MEMORY-PRESSURE`);
   fallible allocation returns `RES-E-ALLOCATION-FAILED`; sampled footprint
   breach triggers `RES-E-MEMORY-EXHAUSTED`. These are ordinary error paths with
-  cleanup and exit 1.
+  cleanup and exit 1. Task-66 implements the per-unit reservation/refusal and
+  budget-pressure warning for `--separate` before any clang child starts;
+  fallible allocation, family sampling and hard overrun cancellation remain
+  future work.
 - **OS OOM kill of a child:** the parent sees the signal exit, reports
   `RES-E-WORKER-SIGNAL`, cleans up and exits 1. The driver is not the victim as
   long as heavy phases are isolated; this is the declared reason for R2
@@ -781,7 +840,10 @@ It can avoid driving the machine into thrash:
   (`RES-W-MEMORY-PRESSURE`). If available memory falls below the emergency
   floor, or the footprint breaches the budget, hard cancellation runs
   (section 4.5) and the build fails with `RES-E-MEMORY-EXHAUSTED` rather than
-  continuing to swap.
+  continuing to swap. Task-66 emits `RES-W-MEMORY-PRESSURE` for a budget
+  admission reduction when the requested `--separate` worker set cannot fit the
+  reservation capacity; it does not yet re-sample free memory or swap, so the
+  free-memory/swap thresholds and hard cancellation here remain R2/R3.
 - Load average is not used to make this decision because it is host-wide and
   does not measure memory pressure. The memory signals are available memory,
   swap growth and pressure-stall information where the OS exposes it.
@@ -976,9 +1038,15 @@ Rules:
   explicit flag the line shows `policy=explicit` and the requested value. The
   existing `themis-build: ok ...` success line stays; a resource line is
   additive and does not change existing parsers of the `ok` line.
-- Policy-changing events while the build runs: `RES-W-MEMORY-PRESSURE` once
-  per transition (pause and resume), `RES-W-UNIT-REESTIMATED` per affected unit,
-  `RES-E-*` on failure, the clamp and fallback warnings once at start.
+- Policy-changing events while the build runs: task-66 emits one
+  `RES-W-MEMORY-PRESSURE` line at `--separate` admission planning when the
+  requested worker set cannot fit, and one `RES-E-UNIT-TOO-LARGE` line on
+  refusal; future pause/resume transitions, `RES-W-UNIT-REESTIMATED` and the
+  clamp/fallback warnings follow the same stderr convention. Admission
+  diagnostics include the module ID, estimate, capacity, effective budget,
+  driver reserve and `estimate_table=res-estimates-v1`; the refusal is recorded
+  in `--resource-report` as `result.primary_code=RES-E-UNIT-TOO-LARGE` with
+  exit status 1.
 - `--json` modes of existing tools keep their current documents; resource
   information is added only through a schema version bump where an owning spec
   requires it. The first increment uses the sidecar and stderr, not new fields
@@ -1017,9 +1085,15 @@ Rules:
 
 ## 7. Testing and evidence
 
-Tests are proposed with the implementation; none exist yet. The named cases are
-drafts for the future `tests/resources` suite and crate unit tests. The design
-requires the following layers.
+Some tests exist now: `compiler/crates/runner/src/compiler_resource.rs` covers
+policy/flags/watchdog arithmetic, `compiler/crates/llvm/src/parallel_admission.rs`
+covers the task-66 estimate/plan/window state machine, and
+`tests/runtime-perf` has black-box checks `perf_stage0_build_flags_and_report`,
+`perf_stage0_default_watchdog_report`, `perf_stage0_watchdog_low_cap`,
+`perf_parallel_separate_build`, `perf_parallel_admission_tiny_budget`,
+`perf_parallel_admission_many_modules` and `perf_parallel_admission_refusal`.
+The remaining named cases below are drafts for future `tests/resources` and R2/R3
+crate integration tests.
 
 ### 7.1 Resource detection and policy unit tests
 
@@ -1325,10 +1399,12 @@ implemented; memory enforcement deferred to R2).**
 ### 9.1 Non-claims
 
 - R1 implements the stage0 policy/flags/report, the own-process RSS watchdog
-  and bounded parallel `--separate` module-object builds; R2/R3 items remain
-  proposals. No registry code change exists: `RES-E-COMPILER-MEMORY` is emitted
-  by the driver (as are the other run-class codes) until the registry decision
-  below.
+  and bounded parallel `--separate` module-object builds; task-66 adds
+  per-module reservation admission, `RES-E-UNIT-TOO-LARGE` refusal and
+  `RES-W-MEMORY-PRESSURE` for `--separate`; other R2/R3 items remain proposals.
+  No registry code change exists: `RES-E-COMPILER-MEMORY`,
+  `RES-E-UNIT-TOO-LARGE` and `RES-W-MEMORY-PRESSURE` are emitted by the driver
+  until the registry decision below.
 - Single-file tools remain single-unit and single-threaded; `--jobs` on a
   one-module build means effective concurrency 1. Only workspace `--separate`
   uses the bounded parallel object pool today.
@@ -1368,17 +1444,18 @@ implemented; memory enforcement deferred to R2).**
 
 | Decision | Proposed default | Owner to confirm |
 |---|---|---|
-| Register the run-class `RES-E-*` codes as a new `resource` diagnostics category (`registry_version` increment, schema 1.2 unchanged) | yes, in R1 or with the first driver that emits them | diagnostics registry and release docs |
 | Owning specification and schema for `themis.build_resources.v1` | new companion record or a schema addition in the build/evidence area; record kind distinct from provenance | architecture/build and release docs |
 | New crate name `themis-resources` and its workspace membership; TCB manifest entry for the macOS FFI module | yes, one crate with one audited `sys` module | architecture/TCB and lead |
 | Flag set for R1: `--jobs`/`-j`, `--memory-limit`, `--resource-report` only | yes; no environment variable and no config file | lead and CLI owners |
 | Which phases are process-isolated in the first parallel increment | codegen and link first; option for all units; all units by default in R4 | selfhost/module work and lead |
-| `MIN_COMPILER_MEMORY` (64 MiB), driver reserve formula, and initial estimate constants | as drafted; calibrate in R1/R2 with recorded measurements | runtime and release evidence |
+| `MIN_COMPILER_MEMORY` (64 MiB), driver reserve formula, and initial estimate constants | R1 minimum and driver reserve as drafted; task-66 calibrated `--separate` codegen estimates in the row below; future measurements may revise with recorded evidence | runtime and release evidence |
 | Whether `--jobs` above usable cores should warn or stay silent | stay silent, record an informational event | CLI owners |
 | Whether explicit `--memory-limit` above the hard ceiling is clamped with a warning or rejected | clamp with `RES-W-MEMORY-CLAMPED` and record requested vs effective; the hard ceiling is not user-overridable | safety and CLI owners |
 | Load guard as a future opt-in flag | deferred, lower-only, never default | lead |
 | Resource record written by default for `themis-build` as a new sidecar | deferred to R2: R1 writes it only with explicit `--resource-report` (schema 1.1); `themis-check`/`themis-lower`/`tir-check` only with the flag | release evidence owners |
-| Stage0 memory enforcement mechanism | **resolved for R1**: in-process 50 ms RSS watchdog on the driver, `RES-E-COMPILER-MEMORY`, ordinary exit 70; clang-child/family sampling and `RLIMIT`/admission remain R2 | compiler/runtime owners (R1 implemented; task-24 follow-up) |
+| Stage0 memory enforcement mechanism | **R1 implemented**: in-process 50 ms RSS watchdog on the driver, `RES-E-COMPILER-MEMORY`, ordinary exit 70. **Task-66 implemented**: per-module TIR/source reservation admission for `themis-build --workspace --separate`, `RES-E-UNIT-TOO-LARGE` (exit 1) and deterministic `RES-W-MEMORY-PRESSURE`; clang-child/family sampling, `RLIMIT`, measured feedback and link reservation remain R2/R3 | compiler/runtime owners (R1 + task-66 subset implemented) |
+| Initial estimate constants for `res-estimates-v1` | **calibrated for task-66 `--separate` codegen**: base 32 MiB, 80 bytes per TIR byte (measured stage0 ~76 bytes/TIR byte rounded up), 32 bytes per source byte; link/in-process constants remain placeholders | runtime/release evidence owners (revisit with measured feedback) |
+| Register run-class `RES-E-*`/`RES-W-*` codes as a new `resource` diagnostics category | task-66 emits `RES-E-UNIT-TOO-LARGE` and `RES-W-MEMORY-PRESSURE` on stderr (and the primary error code in `--resource-report`); registry/spec update remains an owner follow-up | diagnostics registry and release docs |
 | Binding a resource record hash into package or release evidence | not in this design; separate record and decision if wanted | release and package owners |
 
 ## 10. Related documents
