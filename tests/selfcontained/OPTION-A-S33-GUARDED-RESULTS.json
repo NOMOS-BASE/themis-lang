@@ -56,7 +56,7 @@
         "signal": null,
         "wall_us": 7762998
       },
-      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report /tmp/s33a/guarded/c0-to-c1.resources.json /tmp/s33a/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C1.macho",
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 2560MiB --resource-report /tmp/s33a/guarded/c0-to-c1.resources.json /tmp/s33a/c0-build/option-a-compiler compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C1.macho",
       "duration_s": 7.772,
       "exit_status": 0,
       "free_percent_after": 52,
@@ -114,7 +114,7 @@
         "signal": null,
         "wall_us": 3252793
       },
-      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c1-to-c2.resources.json /tmp/s33a/guarded/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C2.macho",
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c1-to-c2.resources.json /tmp/s33a/guarded/C1.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C2.macho",
       "duration_s": 3.256,
       "exit_status": 0,
       "free_percent_after": 52,
@@ -172,7 +172,7 @@
         "signal": null,
         "wall_us": 3252743
       },
-      "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c2-to-c3.resources.json /tmp/s33a/guarded/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C3.macho",
+      "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/guarded/c2-to-c3.resources.json /tmp/s33a/guarded/C2.macho compile selfhost/selfcontained/option_a/compiler.themis -o /tmp/s33a/guarded/C3.macho",
       "duration_s": 3.256,
       "exit_status": 0,
       "free_percent_after": 52,
@@ -313,7 +313,7 @@
       "checks": 83,
       "forbidden_tools_resolvable": false
     },
-    "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/run_selfcontained_chain.py option-a --c0 /tmp/s33a/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest tests/selfcontained/option_a/chain-fixtures-s32.json --c1 /tmp/s33a/guarded/C1.macho --c2 /tmp/s33a/guarded/C2.macho --c3 /tmp/s33a/guarded/C3.macho --output-dir /tmp/s33a/guarded/chain --report /tmp/s33a/guarded/chain-report.json --json",
+    "command": "/usr/local/bin/python3 ./scripts/run_selfcontained_chain.py option-a --c0 /tmp/s33a/c0-build/option-a-compiler --source selfhost/selfcontained/option_a/compiler.themis --fixture-manifest tests/selfcontained/option_a/chain-fixtures-s32.json --c1 /tmp/s33a/guarded/C1.macho --c2 /tmp/s33a/guarded/C2.macho --c3 /tmp/s33a/guarded/C3.macho --output-dir /tmp/s33a/guarded/chain --report /tmp/s33a/guarded/chain-report.json --json",
     "duration_s": 34.43,
     "errors": [],
     "evidence_class": "option-a-candidate-chain",
@@ -385,7 +385,7 @@
         "audit_exit": 0,
         "audit_overall_ok": true,
         "codesign_status": "pass",
-        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C1.macho",
+        "command": "/usr/local/bin/python3 ./scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C1.macho",
         "dylibs": [],
         "errors": [],
         "geometry": {
@@ -430,7 +430,7 @@
         "audit_exit": 0,
         "audit_overall_ok": true,
         "codesign_status": "pass",
-        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C2.macho",
+        "command": "/usr/local/bin/python3 ./scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C2.macho",
         "dylibs": [],
         "errors": [],
         "geometry": {
@@ -475,7 +475,7 @@
         "audit_exit": 0,
         "audit_overall_ok": true,
         "codesign_status": "pass",
-        "command": "/usr/local/bin/python3 /Users/tuanle/codes/themis-lang/scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C3.macho",
+        "command": "/usr/local/bin/python3 ./scripts/audit-selfcontained.py audit --tamper-exec --scan-source selfhost/selfcontained/option_a --json --artifact /tmp/s33a/guarded/C3.macho",
         "dylibs": [],
         "errors": [],
         "geometry": {

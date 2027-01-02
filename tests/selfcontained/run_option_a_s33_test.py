@@ -81,9 +81,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-BUILD = ROOT / "scripts" / "build_option_a_compiler.py"
-AUDIT = ROOT / "scripts" / "audit-selfcontained.py"
-THEMIS_RUN = ROOT / "compiler" / "target" / "release" / "themis-run"
+BUILD = "scripts/build_option_a_compiler.py"
+AUDIT = "scripts/audit-selfcontained.py"
+THEMIS_RUN = "compiler/target/release/themis-run"
 SOURCE = ROOT / "selfhost" / "selfcontained" / "option_a" / "compiler.themis"
 
 PROBES = [300, 400, 450, 500, 512]

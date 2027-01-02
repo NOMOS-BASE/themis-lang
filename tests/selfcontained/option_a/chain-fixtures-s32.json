@@ -32,7 +32,7 @@
       "name": "string_escapes",
       "source": "string_escapes.themis",
       "expect_exit": 42,
-      "expect_stdout": "A \" B \t C \n D \u0000 E u{ F \\\" G \\\\ H é I 😀 J"
+      "expect_stdout": "A \" B \t C \n D \u0000 E u{ F \\\" G \\\\ H \u00e9 I \ud83d\ude00 J"
     },
     {
       "name": "backslash_literal",
@@ -44,7 +44,7 @@
       "name": "unicode_escapes",
       "source": "unicode_escapes.themis",
       "expect_exit": 42,
-      "expect_stdout": "é😀"
+      "expect_stdout": "\u00e9\ud83d\ude00"
     },
     {
       "name": "args8",

@@ -118,7 +118,7 @@
           "signal": null,
           "wall_us": 2240953
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-300/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-300/probe_300.themis -o /tmp/s33a/s33-run/probe-300/out1.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-300/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-300/probe_300.themis -o /tmp/s33a/s33-run/probe-300/out1.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 2.25,
         "exit_status": 0,
@@ -168,7 +168,7 @@
           "signal": null,
           "wall_us": 2231941
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-300/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-300/probe_300.themis -o /tmp/s33a/s33-run/probe-300/out2.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-300/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-300/probe_300.themis -o /tmp/s33a/s33-run/probe-300/out2.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 2.235,
         "exit_status": 0,
@@ -279,7 +279,7 @@
           "signal": null,
           "wall_us": 2964621
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-400/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-400/probe_400.themis -o /tmp/s33a/s33-run/probe-400/out1.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-400/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-400/probe_400.themis -o /tmp/s33a/s33-run/probe-400/out1.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 2.967,
         "exit_status": 0,
@@ -329,7 +329,7 @@
           "signal": null,
           "wall_us": 2849051
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-400/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-400/probe_400.themis -o /tmp/s33a/s33-run/probe-400/out2.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-400/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-400/probe_400.themis -o /tmp/s33a/s33-run/probe-400/out2.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 2.852,
         "exit_status": 0,
@@ -440,7 +440,7 @@
           "signal": null,
           "wall_us": 3314041
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-450/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-450/probe_450.themis -o /tmp/s33a/s33-run/probe-450/out1.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-450/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-450/probe_450.themis -o /tmp/s33a/s33-run/probe-450/out1.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.317,
         "exit_status": 0,
@@ -490,7 +490,7 @@
           "signal": null,
           "wall_us": 3198754
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-450/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-450/probe_450.themis -o /tmp/s33a/s33-run/probe-450/out2.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-450/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-450/probe_450.themis -o /tmp/s33a/s33-run/probe-450/out2.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.202,
         "exit_status": 0,
@@ -601,7 +601,7 @@
           "signal": null,
           "wall_us": 3814855
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-500/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-500/probe_500.themis -o /tmp/s33a/s33-run/probe-500/out1.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-500/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-500/probe_500.themis -o /tmp/s33a/s33-run/probe-500/out1.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.819,
         "exit_status": 0,
@@ -651,7 +651,7 @@
           "signal": null,
           "wall_us": 3816525
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-500/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-500/probe_500.themis -o /tmp/s33a/s33-run/probe-500/out2.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-500/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-500/probe_500.themis -o /tmp/s33a/s33-run/probe-500/out2.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.82,
         "exit_status": 0,
@@ -762,7 +762,7 @@
           "signal": null,
           "wall_us": 3880329
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-512/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-512/probe_512.themis -o /tmp/s33a/s33-run/probe-512/out1.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-512/compile1.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-512/probe_512.themis -o /tmp/s33a/s33-run/probe-512/out1.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.885,
         "exit_status": 0,
@@ -812,7 +812,7 @@
           "signal": null,
           "wall_us": 3766299
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-512/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-512/probe_512.themis -o /tmp/s33a/s33-run/probe-512/out2.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/probe-512/compile2.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/probe-512/probe_512.themis -o /tmp/s33a/s33-run/probe-512/out2.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 3.769,
         "exit_status": 0,
@@ -883,7 +883,7 @@
           "signal": null,
           "wall_us": 22810
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/negative-513/compile.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/negative-513/probe_513.themis -o /tmp/s33a/s33-run/negative-513/out.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/negative-513/compile.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/negative-513/probe_513.themis -o /tmp/s33a/s33-run/negative-513/out.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 0.027,
         "exit_status": 1,
@@ -946,7 +946,7 @@
           "signal": null,
           "wall_us": 29341
         },
-        "command": "/Users/tuanle/codes/themis-lang/compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/negative-600/compile.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/negative-600/probe_600.themis -o /tmp/s33a/s33-run/negative-600/out.macho",
+        "command": "./compiler/target/release/themis-run --memory-metric rss --memory-limit 3072MiB --resource-report /tmp/s33a/s33-run/negative-600/compile.resources.json /tmp/s33a/C1.macho compile /tmp/s33a/s33-run/negative-600/probe_600.themis -o /tmp/s33a/s33-run/negative-600/out.macho",
         "compiler": "/tmp/s33a/C1.macho",
         "duration_s": 0.032,
         "exit_status": 1,
