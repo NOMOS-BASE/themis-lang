@@ -19,12 +19,12 @@
       "ok": true
     },
     {
-      "detail": "exit 0; tir_schema_version=0.0.9; output_bytes=24752691",
+      "detail": "exit 0; tir_schema_version=0.0.9; output_bytes=25657894",
       "name": "perf_stage0_lower_selfhost",
       "ok": true
     },
     {
-      "detail": "exit 0; object_bytes=14476520",
+      "detail": "exit 0; object_bytes=15025832",
       "name": "perf_stage0_build_stage1_object",
       "ok": true
     },
@@ -39,7 +39,7 @@
       "ok": true
     },
     {
-      "detail": "exit 0; bytes=25480539; sha256=4b6c87a6b02f1309",
+      "detail": "exit 0; bytes=26397790; sha256=aea6d736b4305079",
       "name": "perf_selfhost_stage1_compile",
       "ok": true
     },
@@ -134,7 +134,7 @@
       "ok": true
     },
     {
-      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663784 bytes, sha b20b666235e97df4); 69 ABI 0.6.0 symbols; differs from opt0",
+      "detail": "opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663768 bytes, sha 94bb13fd98872dd5); 69 ABI 0.6.0 symbols; differs from opt0",
       "name": "perf_host_runtime_archive_optimized",
       "ok": true
     },

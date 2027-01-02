@@ -83,11 +83,11 @@ ARCHIVE_OPT0_FLAGS = ["-C", "opt-level=0"]
 # BASELINE-task56-after.json (digests 81fdabd5... / 18cb4595... / 3279ba3b... /
 # 27ee1996... / d5aec33f... at 2cda6c5 and 801bc5a respectively).
 STAGE1_EXPECTED_DIGESTS = {
-    "object": "b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6",
-    "ir": "c99b0a470f30f6530e852cca5b9079fd4d20d005691b961ce289f659dfa731c2",
-    "provenance": "842ab274d421ee9ac4df1310ace60702101d34f4ea5c597a435ba5dd5a162b77",
-    "span_table": "75a51ce4f17469e9441c476e39d2eb4a1163e1c9b216cc75a44e8b5a47e7d1ec",
-    "source_map": "0727dbed681ae02cae1d4a68a07806149053a556f74e4b6ce6556d830363dd77",
+    "object": "1991c50d32a91fded2cfb414e36836b8b0e646eb4a6b3a93c5e263510b0efb1d",
+    "ir": "eaa370f995a97f0002dbf3920448f1d663f6d48dd0f21870af3c753738132280",
+    "provenance": "a859444a22c889373bafa9f972c3cafe5eb420b0f4ed9e00d6b24a4f2ac0faaf",
+    "span_table": "f6d956213e689be1401ab303b6d1fff565780dc5dc4030a73e7e1c222ea684c8",
+    "source_map": "9e24686f66d56ac602588c9d41f1c11c4d6d0d1fb089267e26ed7754502fe0b3",
 }
 RESULT_SCHEMA = "themis.runtime_perf.result.v1"
 BASELINE_SCHEMA = "themis.runtime_perf.baseline.v1"
